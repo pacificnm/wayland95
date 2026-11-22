@@ -1,3 +1,9 @@
+wayland95 (0.15.0) trixie; urgency=medium
+
+  * The Studio's Assistant: a model on this computer, in Ollama, builds apps with you in a pane of Wayland Studio (View > Assistant), with the same tools as Claude and guard rails for small models; win95studio --assistant runs it from a terminal. Ollama on the graphics built into the processor (a Ryzen's Radeon, through Vulkan) and with less memory for long conversations, in Control Panel > Services > Ollama > Settings.
+
+ -- Wayland 95 <wayland95@localhost>  Sat, 21 Nov 2026 21:47:28 -0800
+
 wayland95 (0.14.0) trixie; urgency=medium
 
   * Trading Lab (learning to trade with paper money: charts with studies and drawings, simulated paper accounts and an order ticket, research screens, a journal, strategy lessons and a Claude assistant, from trading-labs.app); Athenaeum answers with Claude as well as Ollama.

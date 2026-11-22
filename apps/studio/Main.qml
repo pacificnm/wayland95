@@ -52,6 +52,7 @@ Window {
     property int gridSize: 8
     property bool showGrid: true
     property bool showOutput: false
+    property bool showAssistant: false
     property var outputLines: []
     property bool dataReady: false
     property bool quitting: false
@@ -1475,6 +1476,7 @@ Window {
             { text: "Grid of 1&6", checked: gridSize === 16, action: function () { studio.gridSize = 16; } },
             { separator: true },
             { text: "Out&put", checked: showOutput, action: function () { studio.showOutput = !studio.showOutput; } },
+            { text: "&Assistant", shortcut: "Ctrl+Shift+A", checked: showAssistant, action: toggleAssistant },
         ];
     }
     function projectMenu() {
@@ -1586,6 +1588,16 @@ Window {
             }
         });
     }
+    // View > Assistant: a model in Ollama that builds the open project
+    function toggleAssistant() {
+        showAssistant = !showAssistant;
+        if (showAssistant) {
+            if (width < 1180 && visibility !== Window.Maximized && visibility !== Window.FullScreen)
+                width = 1180;
+            assistant.agent.refreshModels();
+            assistant.focusInput();
+        }
+    }
     function helpMenu() {
         return [
             { text: "&Contents", shortcut: "F1", action: function () { studio.openManual("index.md"); } },
@@ -1597,6 +1609,7 @@ Window {
             { separator: true },
             { text: "Open the Book Club &Sample", action: studio.openSample },
             { text: "Build Apps with &Claude...", action: studio.showClaude },
+            { text: "The &Assistant", action: function () { studio.openManual("assistant.md"); } },
             { separator: true },
             { text: "&About Wayland Studio", action: function () {
                 msgBox.show("About Wayland Studio",
@@ -1619,6 +1632,7 @@ Window {
     Shortcut { sequence: "Ctrl+O"; enabled: !studio.modalOpen; onActivated: studio.showOpen() }
     Shortcut { sequence: "Ctrl+S"; enabled: !studio.modalOpen; onActivated: studio.save() }
     Shortcut { sequence: "F5"; enabled: !studio.modalOpen; onActivated: studio.start() }
+    Shortcut { sequence: "Ctrl+Shift+A"; enabled: !studio.modalOpen; onActivated: studio.toggleAssistant() }
     Shortcut { sequence: "F7"; enabled: !studio.modalOpen && studio.viewKind === "form"; onActivated: studio.setMode("code") }
     Shortcut { sequence: "Shift+F7"; enabled: !studio.modalOpen && studio.viewKind === "form"; onActivated: studio.setMode("object") }
     // (while the canvas has the keyboard: a text box keeps these for itself)
@@ -1670,10 +1684,14 @@ Window {
         ToolButton95 { height: 24; glyph: "▶"; text: "Start"; enabled: !StudioTools.running; onClicked: studio.start() }
         ToolButton95 { height: 24; glyph: "■"; text: "End"; enabled: StudioTools.running; onClicked: StudioTools.stop() }
         ToolButton95 { height: 24; text: "Make Program"; onClicked: studio.makeProgram() }
+        Item { width: 8; height: 1 }
+        ToolButton95 { height: 24; text: "Assistant"; checked: studio.showAssistant; onClicked: studio.toggleAssistant() }
     }
 
     readonly property int topEdge: 56
     readonly property int rightWidth: 264
+    readonly property int assistantWidth: showAssistant ? 320 : 0
+    readonly property int rightEdge: width - (showAssistant ? assistantWidth + 4 : 0)
     readonly property int outputHeight: showOutput ? 124 : 0
     readonly property int bottomEdge: height - 24 - outputHeight
 
@@ -1744,7 +1762,7 @@ Window {
         id: workArea
         x: studio.designing ? toolbox.x + toolbox.width + 4 : 4
         y: studio.topEdge
-        width: parent.width - x - studio.rightWidth - 8
+        width: studio.rightEdge - x - studio.rightWidth - 8
         height: studio.bottomEdge - y
 
         Rectangle {
@@ -1826,7 +1844,7 @@ Window {
     // the Project window
     Item {
         id: explorer
-        x: parent.width - studio.rightWidth - 4
+        x: studio.rightEdge - studio.rightWidth - 4
         y: studio.topEdge
         width: studio.rightWidth
         height: 190
@@ -1999,6 +2017,19 @@ Window {
             text: studio.viewKind === "table" ? "A table's and its fields' properties are in the Data Designer, under the list of fields."
                                               : "Project > Add Form or Add Table starts one."
         }
+    }
+
+    // the Assistant (View > Assistant)
+    AssistantPane {
+        id: assistant
+        visible: studio.showAssistant
+        x: studio.rightEdge
+        y: studio.topEdge
+        width: studio.assistantWidth
+        height: studio.bottomEdge - y
+        studio: studio
+        popupMenu: popup
+        onCloseRequested: studio.showAssistant = false
     }
 
     // Output: what the running app says, and what the compiler finds wrong

@@ -54,7 +54,8 @@
 #                           service (and AMD's ROCm libraries if asked);
 #                           prints "percent N" and "status TEXT" lines
 #   ollama-remove [models] Ollama and its service (and its downloaded models)
-#   ollama-config         < listen=local|all keep_models=yes|no keep_alive=MINUTES
+#   ollama-config         < listen=local|all keep_models=yes|no keep_alive=MINUTES igpu=yes|no
+#                           compact=yes|no
 #
 # A tunnel's private and preshared keys never leave here: wg-show gives the
 # public key and whether a preshared key is set; wg-save takes "keep",
@@ -1256,13 +1257,19 @@ ollama-remove)
 ollama-config)
     # listen=local|all  keep_models=yes|no (two models stay loaded: the
     # answer and the embedding model, for Athenaeum)  keep_alive=MINUTES
+    # igpu=yes|no (graphics built into the processor, a Radeon in a Ryzen:
+    # Ollama leaves them out unless told, and uses them through Vulkan,
+    # which needs no ROCm)  compact=yes|no (flash attention, and the
+    # conversation's cache kept in 8 bits: about half the memory for it)
     [ -f /etc/systemd/system/ollama.service ] || die "Ollama isn't installed."
-    listen=local keep_models=no keep_alive=5
+    listen=local keep_models=no keep_alive=5 igpu=no compact=no
     while IFS= read -r line; do
         case "$line" in
             listen=*) listen=${line#*=}; case "$listen" in local|all) ;; *) die "listen must be local or all";; esac ;;
             keep_models=*) keep_models=${line#*=}; yesno keep_models "$keep_models" ;;
             keep_alive=*) keep_alive=${line#*=}; number "keep_alive" "$keep_alive" 0 1440 ;;
+            igpu=*) igpu=${line#*=}; yesno igpu "$igpu" ;;
+            compact=*) compact=${line#*=}; yesno compact "$compact" ;;
             '') ;;
             *) die "Unknown setting: ${line%%=*}" ;;
         esac
@@ -1274,6 +1281,14 @@ ollama-config)
         [ "$listen" = all ] && echo 'Environment="OLLAMA_HOST=0.0.0.0:11434"'
         [ "$keep_models" = yes ] && echo 'Environment="OLLAMA_MAX_LOADED_MODELS=2"'
         echo "Environment=\"OLLAMA_KEEP_ALIVE=${keep_alive}m\""
+        if [ "$igpu" = yes ]; then
+            echo 'Environment="OLLAMA_IGPU_ENABLE=1"'
+            echo 'Environment="OLLAMA_VULKAN=1"'
+        fi
+        if [ "$compact" = yes ]; then
+            echo 'Environment="OLLAMA_FLASH_ATTENTION=1"'
+            echo 'Environment="OLLAMA_KV_CACHE_TYPE=q8_0"'
+        fi
     } > /etc/systemd/system/ollama.service.d/wayland95.conf
     systemctl daemon-reload
     if systemctl is-active -q ollama.service; then systemctl restart ollama.service; fi

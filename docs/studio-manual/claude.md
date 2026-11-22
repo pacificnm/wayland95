@@ -1,4 +1,4 @@
-[Contents](index.md) | Previous: [When Something Isn't Right](troubleshooting.md)
+[Contents](index.md) | Previous: [When Something Isn't Right](troubleshooting.md) | Next: [The Assistant](assistant.md)
 
 # Building Apps with Claude
 
@@ -106,4 +106,4 @@ isn't made, and Claude is told why.
   be copied: Claude has to be told it may test on the database itself.)
 - Claude can be wrong. Try the app yourself before you rely on it.
 
-[Contents](index.md) | Previous: [When Something Isn't Right](troubleshooting.md)
+[Contents](index.md) | Previous: [When Something Isn't Right](troubleshooting.md) | Next: [The Assistant](assistant.md)

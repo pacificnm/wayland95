@@ -207,7 +207,12 @@ drawn by `Icon95` on a ToolBar, off the screen; disabled, greys only; an unknown
 Problems), and Claude's tools (`mcp.py`: `win95studio-mcp` over
 JSON-RPC as Claude Code drives it, building a Contacts app from nothing: every tool, what each refuses and
 why with the file left alone, names of things that aren't there, a form's picture, a program, and its table's
-rules holding in the database). To run it in a server too, name a database
+rules holding in the database), and the Assistant (`win95studio --assistant` against `mockollama.py`, a stand-in for
+Ollama's streamed `/api/chat` from a script: the tools offered without a path, a call's path ignored for the open
+project's, a table sent as a JSON string fitted to the schema, a tool that isn't there, a missing argument, code that
+doesn't compile caught by the Studio's own check and the problems sent back until it's fixed, `show_form`'s picture
+sent only to a model that sees, the same mistake four times stopping it, the steps running out, an error mid-stream,
+a model Ollama doesn't have, no Ollama, and the Studio's settings left alone). To run it in a server too, name a database
 you can throw away: `STUDIO_MYSQL="name=test user=me"
 STUDIO_POSTGRES="name=test" tests/studio/run.sh` (also `host=`, `port=`,
 `password=`): the same ORM checks against the same `orm.expected`, a

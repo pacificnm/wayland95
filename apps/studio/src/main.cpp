@@ -1,4 +1,11 @@
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTimer>
+
+#include <functional>
+#include <iostream>
+#include <utility>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -6,9 +13,101 @@
 #include <QtQml/qqmlextensionplugin.h>
 
 #include "crashhandler.h"
+#include "studioagent.h"
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
+
+// win95studio --assistant PROJECT [--model NAME] [--think] [--steps N] [--context N] REQUEST...
+// The Assistant without a window: each request in turn on the project, what
+// it does printed as JSON lines (the transcript's entries, pictures left
+// out) and a last line { "kind": "done", "steps": N }. For tests, and for
+// trying models against each other.
+static int assistant(QGuiApplication &app, QStringList args)
+{
+    args.removeFirst(); // (--assistant)
+    StudioAgent agent;
+    agent.setPersistent(false); // (the Studio's own choices stay as they are)
+    QStringList requests;
+    QString project;
+    while (!args.isEmpty()) {
+        const QString a = args.takeFirst();
+        if (a == QLatin1String("--model") && !args.isEmpty())
+            agent.setModel(args.takeFirst());
+        else if (a == QLatin1String("--think"))
+            agent.setThink(true);
+        else if (a == QLatin1String("--steps") && !args.isEmpty())
+            agent.setMaxSteps(args.takeFirst().toInt());
+        else if (a == QLatin1String("--context") && !args.isEmpty())
+            agent.setContextLength(args.takeFirst().toInt());
+        else if (a == QLatin1String("--url") && !args.isEmpty())
+            agent.setOllamaUrl(args.takeFirst());
+        else if (project.isEmpty())
+            project = QFileInfo(a).absoluteFilePath();
+        else
+            requests << a;
+    }
+    if (project.isEmpty() || requests.isEmpty()) {
+        std::cerr << "usage: win95studio --assistant PROJECT [--model NAME] [--think] [--steps N] [--context N] [--url URL] REQUEST...\n";
+        return 2;
+    }
+    int printed = 0;
+    auto print = [&] {
+        const QVariantList t = agent.transcript();
+        for (; printed < t.size(); ++printed) {
+            QVariantMap e = t.at(printed).toMap();
+            if (e.value(QStringLiteral("kind")) == QLatin1String("assistant") && e.value(QStringLiteral("text")).toString().isEmpty())
+                break; // (still coming)
+            e.remove(QStringLiteral("image"));
+            std::cout << QJsonDocument(QJsonObject::fromVariantMap(e)).toJson(QJsonDocument::Compact).toStdString() << std::endl;
+        }
+    };
+    int steps = 0;
+    std::function<void()> next = [&] {
+        if (requests.isEmpty()) {
+            print();
+            std::cout << QJsonDocument(QJsonObject{ { QStringLiteral("kind"), QStringLiteral("done") },
+                                                    { QStringLiteral("steps"), steps } }).toJson(QJsonDocument::Compact).toStdString() << std::endl;
+            app.quit();
+            return;
+        }
+        if (!agent.send(project, requests.takeFirst())) {
+            print();
+            app.exit(1);
+        }
+    };
+    QObject::connect(&agent, &StudioAgent::transcriptChanged, &app, [&] {
+        const QVariantList t = agent.transcript();
+        // (an assistant entry is printed when it's finished: the next entry, or the end)
+        if (printed < t.size() - 1)
+            print();
+    });
+    QObject::connect(&agent, &StudioAgent::statusChanged, &app, [&] {
+        if (agent.status() == QLatin1String("Thinking...") || agent.status() == QLatin1String("Reading the project..."))
+            ++steps;
+    });
+    QObject::connect(&agent, &StudioAgent::finished, &app, [&] {
+        print();
+        QTimer::singleShot(0, &app, next);
+    });
+    // the model's capabilities first (vision, thinking)
+    QObject::connect(&agent, &StudioAgent::modelsChanged, &app, [&] {
+        static bool started = false;
+        if (std::exchange(started, true))
+            return;
+        if (!agent.modelsError().isEmpty()) {
+            std::cout << QJsonDocument(QJsonObject{ { QStringLiteral("kind"), QStringLiteral("error") },
+                                                    { QStringLiteral("text"), agent.modelsError() } }).toJson(QJsonDocument::Compact).toStdString() << std::endl;
+            app.exit(1);
+            return;
+        }
+        if (agent.model().isEmpty() && !agent.models().isEmpty())
+            agent.setModel(agent.models().first());
+        next();
+    });
+    agent.refreshModels();
+    return app.exec();
+}
 
 // usage: win95studio [PROJECT.w95proj]
 int main(int argc, char *argv[])
@@ -20,6 +119,11 @@ int main(int argc, char *argv[])
     app.setDesktopFileName(QStringLiteral("win95studio"));
 
     const QStringList args = app.arguments();
+    if (args.size() > 1 && args.at(1) == QLatin1String("--assistant")) {
+        QStringList rest = args;
+        rest.removeFirst();
+        return assistant(app, rest);
+    }
     const QString initialProject = args.size() > 1 ? QFileInfo(args.at(1)).absoluteFilePath() : QString();
 
     QQmlApplicationEngine engine;

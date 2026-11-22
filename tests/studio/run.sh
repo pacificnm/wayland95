@@ -2,7 +2,8 @@
 # Tests Wayland Studio's runtime without a screen: the ORM and its
 # validation (AppDatabase, every Validation Rule), the compiler (a project into QML, what's wrong
 # with a broken one), a made program running its form's code, and Claude's
-# tools (win95studio-mcp, an MCP server: mcp.py).
+# tools (win95studio-mcp, an MCP server: mcp.py), and the Assistant (a model
+# in Ollama with those tools: win95studio --assistant against mockollama.py).
 # (The Studio's own windows are tests/run.sh's `studio` suite.)
 #
 #   tests/studio/run.sh
@@ -688,6 +689,114 @@ if [ -x "$BUILD/win95studio-mcp" ] && command -v python3 >/dev/null; then
     done < <(python3 "$HERE/mcp.py" "$BUILD" "$WORK/mcp" 2>&1)
 else
     bad "win95studio-mcp" "not built (or no python3)"
+fi
+
+echo "== The Assistant (a model in Ollama, with win95studio-mcp's tools)"
+# win95studio --assistant against mockollama.py: what's offered, the path always the open project's,
+# arguments fitted to the schema, a tool that isn't there, the Studio checking what it changed and
+# sending the problems back, a picture to a model that sees, the same mistake again and again, the
+# steps running out, and Ollama's errors
+if [ -x "$BUILD/win95studio" ] && [ -x "$BUILD/win95studio-mcp" ] && command -v python3 >/dev/null; then
+    A=$WORK/assistant; mkdir -p "$A"
+    python3 "$HERE/mockollama.py" "$A/port" "$A/requests.log" 2>"$A/mock.err" &
+    MOCK=$!
+    for _ in $(seq 50); do [ -s "$A/port" ] && break; sleep 0.1; done
+    cat > "$A/fresh.w95proj" <<'J'
+{"format":1,"app":{"name":"fresh","title":"Fresh","version":"1.0","startForm":"Form1"},"database":{"driver":"sqlite","file":"fresh.db"},"tables":[],"forms":[{"name":"Form1","width":400,"height":296,"props":{"title":"Fresh"},"code":{},"controls":[]}]}
+J
+    # assist MODEL REQUEST [STEPS]: the transcript's lines
+    assist() { (cd "$A" && timeout 120 env HOME="$A" XDG_CONFIG_HOME="$A/config" "$BUILD/win95studio" --assistant fresh.w95proj \
+                    --url "http://127.0.0.1:$(cat "$A/port")" --model "$1" --steps "${3:-8}" "please $2" 2>>"$A/studio.err"); }
+    has() { grep -qF -- "$2" <<<"$1"; }
+
+    out=$(assist mock-plain hello)
+    has "$out" '{"kind":"assistant","text":"Hi there."}' && has "$out" '"kind":"done"'
+    expect_true $? "an answer streamed in pieces, put together" "$out"
+    python3 - "$A/requests.log" <<'P'
+import json, sys
+r = json.loads(open(sys.argv[1]).readline())
+names = [t["function"]["name"] for t in r["tools"]]
+assert r["stream"] is True and r["options"]["num_ctx"] == 16384, r.get("options")
+assert names and not {"new_project", "build_program", "run_app"} & set(names), names
+assert not any("path" in t["function"]["parameters"]["properties"] or "path" in t["function"]["parameters"]["required"] for t in r["tools"])
+assert r["messages"][0]["role"] == "system" and "Wayland Studio" in r["messages"][0]["content"]
+first = r["messages"][1]["content"]
+assert '"Form1"' in first and first.rstrip().endswith("please hello"), first[-200:]
+assert "think" not in r   # (the model doesn't think)
+P
+    expect_true $? "the tools offered without a path or new_project/build_program/run_app; the reference and the project go first" "$(tail -3 "$A/studio.err")"
+
+    out=$(assist mock-plain addtable)
+    has "$out" '"tool":"put_table Books"' && has "$out" '"ok":true' && has "$out" 'check_project (by the Studio)' \
+        && python3 -c "import json,sys; p=json.load(open(sys.argv[1])); assert p['tables'][0]['name']=='Books'" "$A/fresh.w95proj" \
+        && [ ! -e /nowhere/wrong.w95proj ]
+    expect_true $? "a table sent as a JSON string, with a wrong path: put in the open project, then checked by the Studio" "$out"
+
+    out=$(assist mock-plain badcode)
+    has "$out" '"ok":false,"text":"Problems:' && has "$out" '"text":"Fixed it."' \
+        && [ "$(grep -c 'check_project (by the Studio)' <<<"$out")" -eq 2 ] \
+        && python3 -c "import json,sys; p=json.load(open(sys.argv[1])); assert p['forms'][0]['code']['load']=='var x = 1;'" "$A/fresh.w95proj"
+    expect_true $? "it stopped with code that doesn't compile: the problems sent back, fixed, checked again" "$out"
+
+    out=$(assist mock-plain nosuch)
+    has "$out" "There's no tool \\\"make_coffee\\\". The tools: check_project" && has "$out" '"text":"Sorry."'
+    expect_true $? "a tool that isn't there: told the tools there are" "$out"
+    out=$(assist mock-plain missing)
+    has "$out" '"text":"Missing: table (it got no arguments). Nothing was done'
+    expect_true $? "an argument it has to give, missing: told, nothing run" "$out"
+
+    out=$(assist mock-plain flat)
+    has "$out" '"tool":"put_table Authors"' && has "$out" '"ok":true' \
+        && python3 -c "import json,sys; p=json.load(open(sys.argv[1])); assert 'Authors' in [t['name'] for t in p['tables']]" "$A/fresh.w95proj"
+    expect_true $? "a table's own keys sent where \"table\" goes: put inside it, and made" "$out"
+    out=$(assist mock-plain named)
+    has "$out" '"tool":"put_table Publishers"' && has "$out" '"ok":true' \
+        && python3 -c "import json,sys; p=json.load(open(sys.argv[1])); t=[t for t in p['tables'] if t['name']=='Publishers']; assert t and t[0]['fields'][0]['name']=='name'" "$A/fresh.w95proj"
+    expect_true $? "a table given as its name, its fields beside it: put together, and made" "$out"
+
+    out=$(assist mock-vision look)
+    has "$out" '"kind":"image"' && has "$out" '"text":"I can see it."'
+    expect_true $? "show_form's picture in the transcript, and sent to a model that sees" "$out"
+    out=$(assist mock-plain look)
+    has "$out" '"kind":"image"' && has "$out" '"text":"I can'"'"'t see it."'
+    expect_true $? "a model that can't see pictures isn't sent one" "$out"
+
+    out=$(assist mock-plain loop)
+    [ "$(grep -c '"tool":"put_element Form1 x"' <<<"$out")" -eq 4 ] && has "$out" 'same call 4 times with the same result'
+    expect_true $? "the same failing call four times: stopped" "$out"
+    out=$(assist mock-plain cycle 20)
+    [ "$(grep -c '"tool":"set_code Form1 load"' <<<"$out")" -eq 4 ] && [ "$(grep -c '"tool":"check_project"' <<<"$out")" -eq 3 ] \
+        && has "$out" 'same call 4 times with the same result' \
+        && grep -q "You made this same call before" "$A/requests.log"
+    expect_true $? "round and round (set_code, check_project, the same each time): told the second time, stopped the fourth" "$out"
+    # (the round and round above left code that doesn't compile)
+    python3 -c "import json,sys; p=json.load(open(sys.argv[1])); p['forms'][0]['code']={}; json.dump(p,open(sys.argv[1],'w'))" "$A/fresh.w95proj"
+    out=$(assist mock-plain emptytest)
+    has "$out" '"text":"Tested, and told it checked nothing."'
+    expect_true $? "a test with no checks in it: told it shows nothing" "$out"
+    out=$(assist mock-plain reader)
+    [ "$(grep -c '"tool":"studio_reference' <<<"$out")" -eq 5 ] && has "$out" '"text":"Making it."'
+    expect_true $? "reading the reference over and over: told the fifth time to make the change" "$out"
+    out=$(assist mock-plain forever 3)
+    [ "$(grep -c '"tool":"get_project"' <<<"$out")" -eq 3 ] && has "$out" 'Stopped after 3 steps'
+    expect_true $? "the steps run out: stopped, and says how to carry on" "$out"
+
+    out=$(assist mock-plain fail)
+    [ "$(grep -c 'something broke in the model Asking again' <<<"$out")" -eq 2 ] \
+        && has "$out" '"kind":"error","text":"Ollama said: something broke in the model"' \
+        && grep -q "Make smaller tool calls" "$A/requests.log"
+    expect_true $? "an error part way through Ollama's stream: asked again (smaller calls) twice, then said" "$out"
+    out=$(assist absent hello)
+    has "$out" "Ollama doesn't have the model absent. Install it in a Terminal with: ollama pull absent"
+    expect_true $? "a model Ollama doesn't have: how to get it" "$out"
+    out=$(cd "$A" && timeout 30 env HOME="$A" XDG_CONFIG_HOME="$A/config" "$BUILD/win95studio" --assistant fresh.w95proj --url http://127.0.0.1:9 --model x hi 2>/dev/null)
+    has "$out" "Ollama isn't answering at http://127.0.0.1:9"
+    expect_true $? "no Ollama: said where it looked" "$out"
+    [ ! -e "$A/config/win95-wayland/win95studio.conf" ] || ! grep -q '^\[assistant\]' "$A/config/win95-wayland/win95studio.conf"
+    expect_true $? "--assistant leaves the Studio's own settings alone" "$(cat "$A/config/win95-wayland/win95studio.conf" 2>/dev/null)"
+    kill "$MOCK" 2>/dev/null
+else
+    bad "the Assistant" "not built (or no python3)"
 fi
 
 if [ -n "${STUDIO_MYSQL:-}" ]; then

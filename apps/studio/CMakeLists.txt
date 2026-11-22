@@ -5,7 +5,8 @@
 #                turns a project into QML and a program file, and `App`
 #   win95apprun  (runner/)  runs a project or, with a compiled app on the end
 #                of its file, is that app's program
-#   win95studio             the Studio: Data Designer, form designer, code
+#   win95studio             the Studio: Data Designer, form designer, code,
+#                           and the Assistant (a model in Ollama with the MCP tools)
 #   win95studio-mcp (mcp/)  the Studio's tools for Claude: an MCP server that
 #                           makes and changes projects
 
@@ -100,6 +101,8 @@ qt_add_executable(win95studio
     src/studiotools.cpp
     src/codehighlighter.h
     src/codehighlighter.cpp
+    src/studioagent.h
+    src/studioagent.cpp
 )
 set_target_properties(win95studio PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 target_include_directories(win95studio PRIVATE src runtime ${CMAKE_SOURCE_DIR}/apps/common)
@@ -115,6 +118,7 @@ qt_add_qml_module(win95studio
         PropertyGrid.qml
         StudioDialogs.qml
         Label95.qml
+        AssistantPane.qml
         codeassist.js
     RESOURCE_PREFIX /qt/qml
 )
@@ -136,6 +140,7 @@ target_link_libraries(win95studio PRIVATE
     Qt6::Qml
     Qt6::Quick
     Qt6::Sql
+    Qt6::Network
     win95apprtplugin
     win95uiplugin
 )

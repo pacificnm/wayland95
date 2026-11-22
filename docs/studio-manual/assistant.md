@@ -1,0 +1,127 @@
+[Contents](index.md) | Previous: [Building Apps with Claude](claude.md)
+
+# The Assistant
+
+The Assistant builds your app with you, in the Studio's own window. You
+say what you want, and it changes the open project: tables, forms, the
+code for their events. It runs on this computer, in *Ollama*, so nothing
+you ask, and nothing in your project, leaves it.
+
+It uses the same tools Claude does (see
+[Building Apps with Claude](claude.md)), and the Studio checks every
+change before it's made, the same way.
+
+## Opening it
+
+**View > Assistant** (**Ctrl+Shift+A**), or **Assistant** on the tool
+bar. It opens on the right of the window, and the window grows to make
+room for it. **✕** on its title bar closes it; what you said to it is
+still there when you open it again.
+
+## What it needs
+
+Ollama, running, with a model that can use tools:
+
+```
+ollama pull qwen3:8b
+```
+
+The **Model** list shows Ollama's models that can use tools; **↻** reads
+the list again after you install one. A model you choose is kept for the
+next time.
+
+Bigger models get more right. A model of 2 or 3 billion parameters
+manages a table or one element at a time; ask it for one thing, check it,
+then ask for the next. A model of 8 billion or more can build a whole
+form. Models that can see pictures (Ollama calls them *vision* models)
+look at the forms they make, as Claude does.
+
+### Using the graphics chip
+
+The Assistant sends the model a long message at every step (the
+reference, the project, what's happened so far), and the computer's
+graphics chip reads that several times faster than its processor does.
+On a computer with AMD graphics built in (a Ryzen with Radeon), Ollama
+has to be told to use it: **Control Panel > Services > Ollama >
+Settings**, **Use the graphics built into the processor**, then
+**Apply**. **Use less memory for long conversations** under it keeps
+the conversation in about half the memory, for a bigger **Context**.
+
+`ollama ps`, while a model is loaded, says `GPU` where it said `CPU`.
+
+## Asking
+
+Type in the box at the bottom and press **Enter** (or **Send**). The
+project is saved first (a new project asks where), because the Assistant
+works on its file.
+
+```
+Add a table of books: a title (required), an author and a rating from 1 to 5.
+```
+
+As it works, each tool it uses is a line in the conversation: ✓ when it
+worked, ✗ and why when it didn't (it's told why too, and tries again).
+When it draws a form to look at it, you see the picture as well. The
+Studio follows each change, as it does Claude's: with nothing unsaved,
+the change is just taken, and **Undo** takes it back.
+
+**Stop** stops it after the tool it's using finishes. Ask again to carry
+on from there.
+
+## How it's kept on track
+
+Small models make more mistakes than Claude does, so the Studio watches
+what the Assistant does:
+
+- It works on the open project only, and can't start the app or make a
+  program: **Start** and **Make Program** are yours.
+- Before it says it's done, the Studio checks the project (as **Run >
+  Check for Problems** does). If something's wrong, it's told what and
+  has to fix it.
+- When it reads the reference again and again without changing
+  anything, it's told to get on with it; when it runs a test that checks
+  nothing, it's told the test shows nothing.
+- If Ollama can't read what it sent (a whole form at once is a lot for a
+  small model), it's asked again, to do it in smaller steps.
+- If it makes the same call four times with the same result, it's
+  stopped. Ask for a smaller step, or use a bigger model.
+- After 40 steps it stops and asks. Say "go on" to let it carry on.
+
+## Options
+
+**Options** on the Assistant's second line:
+
+| Option | What it does |
+|---|---|
+| **Ollama address** | Where Ollama is: `http://localhost:11434` unless you've moved it. |
+| **Context (tokens)** | How much of the conversation the model reads at once (16384). More remembers more, and uses more memory. When the conversation is longer, the oldest results are cut short. |
+| **Steps** | The most model turns one request may take (40). |
+| **Let the model think before it acts** | For models that think (Ollama says *thinking*): better plans, but slower, and on a computer without a graphics card of its own often too slow to be worth it. |
+
+**Clear** on the title bar starts the conversation again. Opening
+another project starts a new one too.
+
+## From a Terminal
+
+The Assistant runs without the window too, to try models against each
+other or from a script:
+
+```
+win95studio --assistant ~/Books/books.w95proj --model qwen3:8b "Add a Notes field to Books"
+```
+
+Each thing it does is a line of JSON; the last is
+`{"kind":"done","steps":N}`. More than one request runs them in turn, in
+one conversation. `--think`, `--steps N`, `--context N` and `--url URL`
+are the options above; they aren't kept.
+
+## Things to know
+
+- Its changes go to the project's file at once. Copy the project's
+  folder first if you want to keep a version from before.
+- Tests it runs (`run_test`) work on a copy of the database, as Claude's
+  do.
+- The Assistant can be wrong more often than Claude. Look at what it
+  made, and try the app, before you rely on it.
+
+[Contents](index.md) | Previous: [Building Apps with Claude](claude.md)

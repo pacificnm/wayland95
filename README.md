@@ -606,6 +606,24 @@ up next to the shell first, then on `$PATH`.
     reloads when its file changes (asking first if there are unsaved
     changes; Undo takes a change back). The manual's last chapter
     ([claude.md](docs/studio-manual/claude.md)) is for people using it.
+  - **The Assistant** (View > Assistant, Ctrl+Shift+A): a model on this
+    computer, in Ollama, with the same tools, in a pane of the Studio
+    (`src/studioagent.cpp`, `AssistantPane.qml`). It starts
+    `win95studio-mcp` as a child and speaks MCP to it, and loops on
+    Ollama's streamed `/api/chat` until the model answers with no tool
+    calls. It keeps small models on the rails: `path` is taken out of
+    every schema and filled in with the open project's (new_project,
+    build_program and run_app aren't offered); arguments are fitted to
+    the schema (an object sent as a JSON string); the reference and the
+    project go with the first message; a request that changed the
+    project isn't done until `check_project` passes (the Studio checks
+    and sends the problems back, twice at most); the same failing call
+    four times, or 40 steps, ends it; old tool results are cut short as
+    the conversation outgrows the context. `show_form`'s picture shows in
+    the pane and goes to models that can see. `win95studio --assistant
+    PROJECT [--model M] REQUEST...` runs it without the window, as JSON
+    lines, for tests and for trying models
+    ([assistant.md](docs/studio-manual/assistant.md)).
   - **Adding an element:** write `apps/studio/runtime/App<Name>.qml` (its
     root is `AppElement`, which brings colors, font, DataField and the
     validation mark), list it in `apps/studio/CMakeLists.txt` and describe
@@ -1475,8 +1493,11 @@ up next to the shell first, then on `$PATH`.
       needs ..." gets its two in one click) and removes them, through
       Ollama's API as you. **Settings**: who can use it (this computer,
       or the network too on port 11434), keeping two models loaded, how
-      long an unused model stays in memory (a systemd drop-in,
-      `ollama.service.d/wayland95.conf`), **Update** (the latest
+      long an unused model stays in memory, **Graphics**: the graphics
+      built into the processor (a Ryzen's Radeon: `OLLAMA_IGPU_ENABLE`
+      and `OLLAMA_VULKAN`, no ROCm needed) and using less memory for long
+      conversations (`OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE=q8_0`)
+      (a systemd drop-in, `ollama.service.d/wayland95.conf`), **Update** (the latest
       release; models kept), **AMD Graphics...** (Ollama's ROCm
       libraries) and **Remove Ollama...** (keeping its models, or not).
       NVIDIA cards are used once NVIDIA's driver is installed; Services

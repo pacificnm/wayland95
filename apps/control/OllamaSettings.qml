@@ -5,7 +5,8 @@ import Win95Control
 // Ollama's settings: its models (the ones on this computer, getting more
 // with progress, removing them; the two Athenaeum needs a click away), and
 // how it runs: who may connect, keeping two models loaded, how long a model
-// stays in memory, updating Ollama, AMD graphics support, removing it.
+// stays in memory, graphics built into the processor, updating Ollama, AMD
+// graphics support, removing it.
 // Models go through Ollama's own API as you (Ollama), the rest through
 // wayland95-services (an administrator's password).
 PropertySheet {
@@ -13,7 +14,7 @@ PropertySheet {
 
     title: "Ollama Properties"
     titles: ["Models", "Settings"]
-    height: 470
+    height: 578
 
     readonly property var service: Services.services.filter(function (s) { return s.id === "ollama"; })[0] || ({})
     // the models Athenaeum uses (its defaults): answers, and linking sentences to sources
@@ -32,19 +33,25 @@ PropertySheet {
     property string listen: "local"
     property bool keepModels: false
     property int keepAlive: 5
+    property bool igpu: false
+    property bool compact: false
     function loadConfig() {
         var text = Services.readFile("/etc/systemd/system/ollama.service.d/wayland95.conf");
         listen = /OLLAMA_HOST=0\.0\.0\.0/.test(text) ? "all" : "local";
         keepModels = /OLLAMA_MAX_LOADED_MODELS=2/.test(text);
         var m = text.match(/OLLAMA_KEEP_ALIVE=(\d+)m/);
         keepAlive = m ? parseInt(m[1]) : 5;
+        igpu = /OLLAMA_IGPU_ENABLE=1/.test(text);
+        compact = /OLLAMA_FLASH_ATTENTION=1/.test(text);
         dirty = false;
     }
     Component.onCompleted: { loadConfig(); Ollama.refresh(); }
     onApplyRequested: {
         if (!sheet.service.installed)
             return;
-        Services.admin(["ollama-config"], "listen=" + listen + "\nkeep_models=" + (keepModels ? "yes" : "no") + "\nkeep_alive=" + keepAlive,
+        Services.admin(["ollama-config"], "listen=" + listen + "\nkeep_models=" + (keepModels ? "yes" : "no") + "\nkeep_alive=" + keepAlive
+                       + "\nigpu=" + (igpu ? "yes" : "no")
+                       + "\ncompact=" + (compact ? "yes" : "no"),
                        function (ok, out) {
                            if (!ok)
                                sheet.messageBox.show("Ollama", out, "error", ["OK"]);
@@ -344,8 +351,42 @@ PropertySheet {
         }
 
         GroupBox95 {
-            id: programBox
+            id: graphicsBox
             y: memoryBox.y + memoryBox.height + 8
+            width: parent.width
+            height: 100
+            title: "Graphics"
+            enabled: !!sheet.service.installed
+            CheckBox95 {
+                text: "Use the <u>g</u>raphics built into the processor"
+                checked: sheet.igpu
+                onToggled: (on) => { sheet.igpu = on; sheet.dirty = true; }
+            }
+            Label {
+                x: 20
+                y: 18
+                width: parent.width - 20
+                color: Theme.shadow
+                text: "A Ryzen with Radeon graphics: models run several times faster than on the processor alone."
+            }
+            CheckBox95 {
+                y: 40
+                text: "Use <u>l</u>ess memory for long conversations"
+                checked: sheet.compact
+                onToggled: (on) => { sheet.compact = on; sheet.dirty = true; }
+            }
+            Label {
+                x: 20
+                y: 58
+                width: parent.width - 20
+                color: Theme.shadow
+                text: "Flash attention, and the conversation kept in 8 bits: about half its memory, nearly the same answers."
+            }
+        }
+
+        GroupBox95 {
+            id: programBox
+            y: graphicsBox.y + graphicsBox.height + 8
             width: parent.width
             height: 112
             title: "Ollama"

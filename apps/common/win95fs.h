@@ -28,4 +28,7 @@ public:
     // `name` relative to `dir`, with ~ expanded; absolute names win
     Q_INVOKABLE QString resolve(const QString &dir, const QString &name) const;
     Q_INVOKABLE QUrl toUrl(const QString &path) const;
+    // FileIcon95's kind for a file ("folder", "text", "image"...), by its
+    // type (filetypes.h)
+    Q_INVOKABLE QString iconKind(const QString &path) const;
 };

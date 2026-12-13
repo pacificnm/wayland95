@@ -1,6 +1,7 @@
 #include "launcher.h"
 #include "wayland95settings.h"
 #include "desktopentry.h"
+#include "filetypes.h"
 
 #include <algorithm>
 
@@ -288,8 +289,32 @@ QString Launcher::run(const QString &commandLine)
     if (info.exists() && info.isDir()) {
         ok = launch(QStringLiteral("win95files"), {info.absoluteFilePath()});
     } else if (info.exists() && info.isFile()) {
-        ok = info.isExecutable() ? launch(info.absoluteFilePath())
-                                 : launch(QStringLiteral("xdg-open"), {info.absoluteFilePath()});
+        // a program runs; a document opens in its type's program (the file
+        // manager's choice: mimeapps.list, Wayland 95's own first), and
+        // when nothing opens it, the file manager asks with Open With
+        const QString file = info.absoluteFilePath();
+        const QMimeType mime = FileTypes::mimeType(file);
+        if (info.isExecutable() && (mime.inherits(QStringLiteral("application/x-executable"))
+                                    || mime.inherits(QStringLiteral("application/x-sharedlib"))
+                                    || mime.inherits(QStringLiteral("application/x-shellscript")))) {
+            ok = launch(file);
+        } else {
+            const DesktopEntry app = FileTypes::defaultApp(mime.name());
+            if (app.path.isEmpty()) {
+                ok = launch(QStringLiteral("win95files"), {QStringLiteral("--open-with"), file});
+            } else {
+                QList<QStringList> commands = app.commandsFor({file});
+                ok = !commands.isEmpty();
+                for (QStringList cmd : commands) {
+                    if (cmd.isEmpty())
+                        continue;
+                    if (app.terminal)
+                        cmd = QStringList{QStringLiteral("win95terminal"), QStringLiteral("-e")} + cmd;
+                    const QString program = cmd.takeFirst();
+                    ok = launch(program, cmd) && ok;
+                }
+            }
+        }
     } else if (command.contains(QLatin1String("://"))) {
         ok = launch(QStringLiteral("xdg-open"), {command});
     } else {

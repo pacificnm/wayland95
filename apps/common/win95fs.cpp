@@ -1,5 +1,7 @@
 #include "win95fs.h"
 
+#include "filetypes.h"
+
 #include <QDir>
 #include <QFileInfo>
 
@@ -64,4 +66,12 @@ QString Win95Fs::resolve(const QString &dir, const QString &name) const
 QUrl Win95Fs::toUrl(const QString &path) const
 {
     return QUrl::fromLocalFile(path);
+}
+
+QString Win95Fs::iconKind(const QString &path) const
+{
+    if (path.isEmpty())
+        return QStringLiteral("file");
+    const QFileInfo info(path);
+    return FileTypes::describe(path, info.isDir()).iconKind;
 }

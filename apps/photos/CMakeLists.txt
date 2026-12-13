@@ -50,3 +50,5 @@ target_link_libraries(win95photos PRIVATE
 )
 
 install(TARGETS win95photos RUNTIME DESTINATION bin)
+# what it opens (MimeType), for the file manager and xdg-open
+install(FILES win95photos.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)

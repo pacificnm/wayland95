@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Notepad
+GenericName=Text Editor
+Comment=Edit plain text files (Wayland 95)
+Exec=win95notepad %f
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/x-log;text/x-readme;text/csv;text/tab-separated-values;text/css;text/xml;application/xml;application/json;application/x-yaml;application/toml;application/x-desktop;application/x-shellscript;text/x-python;text/x-python3;application/x-perl;text/x-perl;application/javascript;text/javascript;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/x-c;text/x-c++;text/x-java;text/x-makefile;text/x-cmake;text/x-tex;text/x-patch;text/x-diff;application/x-ruby;application/x-php;text/x-lua;text/x-go;text/rust;text/x-rust;application/sql;text/x-sql;text/x-ini;text/x-systemd-unit;
+StartupWMClass=win95notepad
+NoDisplay=true
+X-Wayland95-Icon=notepad

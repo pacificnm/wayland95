@@ -3,7 +3,6 @@
 #include <QClipboard>
 #include <QCollator>
 #include <QCoreApplication>
-#include <QDesktopServices>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -17,6 +16,7 @@
 #include <QStorageInfo>
 
 #include "drives.h"
+#include "filetypes.h"
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -57,46 +57,6 @@ QString archiveBase(const QString &name)
             return name.left(name.size() - suffix.size());
     }
     return QFileInfo(name).completeBaseName();
-}
-
-QString iconKindForMime(const QMimeType &mime, const QFileInfo &info)
-{
-    const QString name = mime.name();
-    if (name.startsWith(QLatin1String("image/")))
-        return QStringLiteral("image");
-    if (name.startsWith(QLatin1String("audio/")))
-        return QStringLiteral("audio");
-    if (name.startsWith(QLatin1String("video/")))
-        return QStringLiteral("video");
-    if (name == QLatin1String("application/pdf"))
-        return QStringLiteral("pdf");
-    static const QStringList archives = {
-        QStringLiteral("application/zip"), QStringLiteral("application/x-tar"),
-        QStringLiteral("application/gzip"), QStringLiteral("application/x-7z-compressed"),
-        QStringLiteral("application/vnd.rar"), QStringLiteral("application/x-xz"),
-        QStringLiteral("application/x-bzip2"), QStringLiteral("application/zstd"),
-        QStringLiteral("application/x-compressed-tar"), QStringLiteral("application/x-xz-compressed-tar"),
-        QStringLiteral("application/x-zstd-compressed-tar"), QStringLiteral("application/vnd.debian.binary-package"),
-    };
-    for (const QString &a : archives)
-        if (mime.inherits(a))
-            return QStringLiteral("archive");
-    if (name == QLatin1String("application/x-executable") || name == QLatin1String("application/x-pie-executable")
-        || name == QLatin1String("application/x-sharedlib") || name == QLatin1String("application/vnd.appimage"))
-        return info.isExecutable() ? QStringLiteral("exec") : QStringLiteral("file");
-    if (mime.inherits(QStringLiteral("application/x-shellscript")) || name == QLatin1String("application/x-desktop"))
-        return QStringLiteral("exec");
-    if (mime.inherits(QStringLiteral("text/plain")))
-        return QStringLiteral("text");
-    return QStringLiteral("file");
-}
-
-bool isElfExecutable(const QString &path)
-{
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly))
-        return false;
-    return f.read(4) == QByteArray("\x7f" "ELF", 4) && QFileInfo(path).isExecutable();
 }
 
 // "Copy of x", "Copy (2) of x", ... - the Win95 naming for pasting a file
@@ -341,7 +301,12 @@ void DirectoryModel::navigate(const QString &requested, bool recordHistory)
         }
         if (!info.isDir()) {
             // typed a file name: open it instead
-            QDesktopServices::openUrl(QUrl::fromLocalFile(target));
+            QString noProgramType;
+            const QString problem = openFile(target, &noProgramType);
+            if (!problem.isEmpty())
+                emit error(info.fileName(), problem);
+            else if (!noProgramType.isEmpty())
+                emit openWithRequested(target);
             return;
         }
         if (!info.isReadable() || !info.isExecutable()) {
@@ -619,29 +584,9 @@ void DirectoryModel::describe(Entry &e) const
 
 void DirectoryModel::describeFile(const QString &path, bool isDir, QString *iconKind, QString *typeText)
 {
-    if (isDir) {
-        *typeText = QStringLiteral("File Folder");
-        *iconKind = QStringLiteral("folder");
-        return;
-    }
-    static const QMimeDatabase db;
-    const QFileInfo info(path);
-    // extension-only matching: sniffing file contents would make big
-    // folders slow to open
-    const QMimeType mime = db.mimeTypeForFile(info, QMimeDatabase::MatchExtension);
-    *iconKind = iconKindForMime(mime, info);
-    if (mime.isDefault() && info.isExecutable()) {
-        *iconKind = QStringLiteral("exec");
-        *typeText = QStringLiteral("Application");
-    } else if (mime.isDefault()) {
-        const QString suffix = info.suffix().toUpper();
-        *typeText = suffix.isEmpty() ? QStringLiteral("File") : QStringLiteral("%1 File").arg(suffix);
-    } else {
-        QString comment = mime.comment();
-        if (!comment.isEmpty())
-            comment[0] = comment[0].toUpper();
-        *typeText = comment;
-    }
+    const FileTypes::Info info = FileTypes::describe(path, isDir);
+    *iconKind = info.iconKind;
+    *typeText = info.typeText;
 }
 
 void DirectoryModel::sortEntries()
@@ -731,53 +676,59 @@ void DirectoryModel::openRow(int row)
                    QStringLiteral("Files in the Recycle Bin can't be opened. Restore '%1' first.").arg(e.name));
         return;
     }
-    const QString problem = openFile(e.path);
+    QString noProgramType;
+    const QString problem = openFile(e.path, &noProgramType);
     if (!problem.isEmpty())
         emit error(e.name, problem);
+    else if (!noProgramType.isEmpty())
+        emit openWithRequested(e.path); // nothing opens it: Open With
 }
 
-QString DirectoryModel::openFile(const QString &path)
+QString DirectoryModel::openFile(const QString &path, QString *noProgramType)
 {
+    // the program for its type (FileTypes: mimeapps.list, then the programs
+    // that list it, ours first)
+    const FileTypes::OpenResult r = FileTypes::open(path);
+    if (r.status == FileTypes::OpenResult::NoProgram) {
+        if (noProgramType) {
+            *noProgramType = r.mime;
+            return QString();
+        }
+        return QStringLiteral("There is no program associated with '%1'.").arg(QFileInfo(path).fileName());
+    }
+    return r.message;
+}
+
+QVariantList DirectoryModel::openWithChoices(const QString &path) const
+{
+    return FileTypes::openWithChoices(FileTypes::mimeType(path).name());
+}
+
+QString DirectoryModel::typeOf(const QString &path) const
+{
+    return FileTypes::describe(path, false).typeText;
+}
+
+QString DirectoryModel::openWith(const QString &path, const QString &desktopId, bool always)
+{
+    const DesktopEntry app = DesktopEntry::find(desktopId);
+    if (app.path.isEmpty())
+        return QStringLiteral("Cannot find the program '%1'.").arg(desktopId);
+    if (always) {
+        const QString mime = FileTypes::mimeType(path).name();
+        if (!FileTypes::setDefaultApp(mime, desktopId))
+            return QStringLiteral("Cannot save the choice of program for this type of file.");
+    }
     const QFileInfo info(path);
-    const QString name = info.fileName();
-    if (isElfExecutable(path)) {
-        if (!QProcess::startDetached(path, {}, info.absolutePath()))
-            return QStringLiteral("Cannot run '%1'.").arg(name);
+    return FileTypes::launch(app, { info.absoluteFilePath() }, info.absolutePath());
+}
+
+QString DirectoryModel::selectedFilePath() const
+{
+    const int row = firstSelectedRow();
+    if (row < 0 || selectionCount() != 1 || m_entries.at(row).isDir || isTrash() || isComputer())
         return QString();
-    }
-    QString kind, type;
-    describeFile(path, false, &kind, &type);
-    if (isArchiveName(name)) {
-        // archives open in Archive Manager
-        const QString archiver = ours(QStringLiteral("win95archive"));
-        if (!archiver.isEmpty() && QProcess::startDetached(archiver, {path}, info.absolutePath()))
-            return QString();
-    }
-    static const QStringList markdown{QStringLiteral("md"), QStringLiteral("markdown"), QStringLiteral("mdown"), QStringLiteral("mkd")};
-    if (markdown.contains(info.suffix().toLower())) {
-        // Markdown opens formatted, in the Markdown Editor
-        const QString editor = ours(QStringLiteral("win95markdown"));
-        if (!editor.isEmpty() && QProcess::startDetached(editor, {path}, info.absolutePath()))
-            return QString();
-    }
-    static const QStringList pictures{QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"),
-                                      QStringLiteral("gif"), QStringLiteral("bmp"), QStringLiteral("webp"),
-                                      QStringLiteral("tif"), QStringLiteral("tiff")};
-    if (pictures.contains(info.suffix().toLower())) {
-        // photos open in Photo Gallery, with the rest of their folder
-        const QString gallery = ours(QStringLiteral("win95photos"));
-        if (!gallery.isEmpty() && QProcess::startDetached(gallery, {path}, info.absolutePath()))
-            return QString();
-    }
-    if (kind == QLatin1String("text")) {
-        // plain text opens in our Notepad, as in Win95
-        const QString notepad = ours(QStringLiteral("win95notepad"));
-        if (!notepad.isEmpty() && QProcess::startDetached(notepad, {path}, info.absolutePath()))
-            return QString();
-    }
-    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
-        return QStringLiteral("There is no program associated with '%1'.").arg(name);
-    return QString();
+    return m_entries.at(row).path;
 }
 
 bool DirectoryModel::isArchiveName(const QString &name)

@@ -34,3 +34,5 @@ target_link_libraries(win95markdown PRIVATE
 )
 
 install(TARGETS win95markdown RUNTIME DESTINATION bin)
+# what it opens (MimeType), for the file manager and xdg-open
+install(FILES win95markdown.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)

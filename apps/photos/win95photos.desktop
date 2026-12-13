@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Photo Gallery
+GenericName=Image Viewer
+Comment=View and edit photos (Wayland 95)
+Exec=win95photos %f
+Icon=image-viewer
+Terminal=false
+Categories=Graphics;Viewer;Photography;
+MimeType=image/png;image/jpeg;image/gif;image/bmp;image/webp;image/tiff;image/avif;image/heif;image/x-portable-pixmap;image/x-tga;
+StartupWMClass=win95photos
+NoDisplay=true
+X-Wayland95-Icon=photos

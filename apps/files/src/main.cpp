@@ -1,16 +1,19 @@
 #include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QUrl>
 #include <QtQml/qqmlextensionplugin.h>
 #include "crashhandler.h"
+#include "desktopentry.h"
 #include "filesearch.h"
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 
 // usage: win95files [--details] [--select NAME] [folder | computer: | trash:]
 //        win95files --find [folder]     Find: All Files, looking in folder
+//        win95files --open-with FILE    the Open With box for a file
 int main(int argc, char *argv[])
 {
     // a problem report if it crashes (~/.local/state/wayland95/crashes)
@@ -29,10 +32,13 @@ int main(int argc, char *argv[])
         select = args.at(at + 1);
         args.remove(at, 2);
     }
+    const bool openWith = args.removeAll(QStringLiteral("--open-with")) > 0;
     const QString initialPath = !args.isEmpty() ? args.first() : QDir::homePath();
 
     QQmlApplicationEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qt/qml")); // Qt 6.4 doesn't search it by default
+    // programs' own icons, for Open With
+    engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
     engine.rootContext()->setContextProperty(QStringLiteral("initialPath"), initialPath);
     engine.rootContext()->setContextProperty(QStringLiteral("initialSelect"), select);
     if (find) {
@@ -49,6 +55,14 @@ int main(int argc, char *argv[])
         const int status = app.exec();
         search->stop();
         return status;
+    }
+    if (openWith) {
+        // Open With on its own (Find, the Run box): a file nothing opens
+        engine.rootContext()->setContextProperty(QStringLiteral("openWithFile"), QFileInfo(initialPath).absoluteFilePath());
+        engine.load(QUrl(QStringLiteral("qrc:/qt/qml/Win95Files/OpenWithMain.qml")));
+        if (engine.rootObjects().isEmpty())
+            return -1;
+        return app.exec();
     }
     engine.rootContext()->setContextProperty(QStringLiteral("initialViewMode"),
                                              details ? QStringLiteral("details") : QStringLiteral("icons"));

@@ -23,8 +23,9 @@ qt_add_qml_module(win95files
     VERSION 1.0
     QML_FILES
         Main.qml
-        FileIcon.qml
         FindWindow.qml
+        OpenWithDialog.qml
+        OpenWithMain.qml
     RESOURCE_PREFIX /qt/qml
 )
 
@@ -38,3 +39,5 @@ target_link_libraries(win95files PRIVATE
 )
 
 install(TARGETS win95files RUNTIME DESTINATION bin)
+# what it opens (MimeType), for the file manager and xdg-open
+install(FILES win95files.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)

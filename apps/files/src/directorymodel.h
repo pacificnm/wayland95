@@ -7,6 +7,7 @@
 #include <QSet>
 #include <QStringList>
 #include <QTimer>
+#include <QVariantList>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 // The contents of one folder, as a flat list model for the icon and details
@@ -143,6 +144,15 @@ public:
     Q_INVOKABLE void addSelectedToArchive(bool ask);
     Q_INVOKABLE QString propertiesText() const;
 
+    // Open With: the programs for a file's type (FileTypes::openWithChoices),
+    // and opening it with one, made the type's default if `always`; "" or
+    // what went wrong
+    Q_INVOKABLE QVariantList openWithChoices(const QString &path) const;
+    Q_INVOKABLE QString openWith(const QString &path, const QString &desktopId, bool always);
+    Q_INVOKABLE QString typeOf(const QString &path) const;
+    // the one file selected (not a folder), or ""
+    Q_INVOKABLE QString selectedFilePath() const;
+
     // drives you plug in (My Computer): open one (it's mounted first), and
     // Eject (unmounted and powered off, then safe to pull out)
     Q_INVOKABLE void openDrive(const QString &id);
@@ -166,6 +176,8 @@ signals:
     void rowFocusRequested(int row);
     // something worked that's worth saying (a drive is safe to remove)
     void notice(const QString &title, const QString &message);
+    // no program opens this file's type: the window asks with Open With
+    void openWithRequested(const QString &path);
 
 private:
     struct Entry {
@@ -199,9 +211,11 @@ public:
     static QString formatSize(qint64 bytes);
     // a file's icon ("folder", "text", ...) and Type column text
     static void describeFile(const QString &path, bool isDir, QString *iconKind, QString *typeText);
-    // open a file as a double-click does (a program runs, text goes to
-    // Notepad, the rest to its program); "" or what went wrong
-    static QString openFile(const QString &path);
+    // open a file as a double-click does (a program runs, the rest opens
+    // in its type's program); "" or what went wrong. When no program opens
+    // its type: `noProgramType` (if given) gets the type and "" comes back,
+    // else a message says so
+    static QString openFile(const QString &path, QString *noProgramType = nullptr);
     // a file Archive Manager opens (by its name)
     static bool isArchiveName(const QString &name);
 private:

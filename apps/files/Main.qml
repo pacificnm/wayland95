@@ -40,6 +40,7 @@ Window {
 
         onError: (title, message) => msgBox.show(title, message, "error", ["OK"], window.focusView)
         onNotice: (title, message) => msgBox.show(title, message, "info", ["OK"], window.focusView)
+        onOpenWithRequested: (path) => openWith.openFor(path)
         onPathChanged: {
             window.renameRow = -1;
             address.text = displayPath;
@@ -171,6 +172,7 @@ Window {
         var sel = dir.selectionCount;
         var items = [
             { text: "Open", shortcut: "Enter", enabled: sel > 0 && !dir.isTrash, action: dir.openSelected },
+            { text: "Open With...", enabled: dir.selectedFilePath() !== "", action: window.openSelectedWith },
             { text: "Open Terminal Here", action: dir.openTerminalHere },
             { separator: true },
             { text: "New Folder", shortcut: "Ctrl+Shift+N", enabled: dir.writable, action: window.newFolder },
@@ -268,7 +270,8 @@ Window {
         }
         return [
             { text: "Open", action: dir.openSelected },
-        ].concat(window.archiveItems(), [
+        ].concat(dir.selectedFilePath() !== "" ? [{ text: "Open Wit&h...", action: window.openSelectedWith }] : [],
+                 window.archiveItems(), [
             { separator: true },
             { text: "Cut", enabled: dir.writable, action: dir.cutSelected },
             { text: "Copy", enabled: !dir.isComputer, action: dir.copySelected },
@@ -278,6 +281,13 @@ Window {
             { separator: true },
             { text: "Properties", action: window.showProperties },
         ]);
+    }
+
+    // File > Open With: choose the program for the selected file
+    function openSelectedWith() {
+        var path = dir.selectedFilePath();
+        if (path !== "")
+            openWith.openFor(path);
     }
 
     // Archive Manager's: Extract Here / Extract to name\ / Open with on
@@ -605,7 +615,7 @@ Window {
                     width: iconView.cellWidth
                     height: iconView.cellHeight
 
-                    FileIcon {
+                    FileIcon95 {
                         id: cellIcon
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: 2
@@ -752,7 +762,7 @@ Window {
                         height: parent.height
                         clip: true
 
-                        FileIcon {
+                        FileIcon95 {
                             id: smallIcon
                             x: 3
                             anchors.verticalCenter: parent.verticalCenter
@@ -996,4 +1006,10 @@ Window {
         onClosed: if (!msgBox.visible && !address.activeFocus && window.renameRow < 0) window.focusView()
     }
     MessageBox95 { id: msgBox }
+    OpenWithDialog {
+        id: openWith
+        model: dir
+        transientParent: window
+        onFailed: (message) => msgBox.show(openWith.fileName, message, "error", ["OK"], window.focusView)
+    }
 }

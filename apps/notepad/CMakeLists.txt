@@ -30,3 +30,5 @@ target_link_libraries(win95notepad PRIVATE
 )
 
 install(TARGETS win95notepad RUNTIME DESTINATION bin)
+# what it opens (MimeType), for the file manager and xdg-open
+install(FILES win95notepad.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)

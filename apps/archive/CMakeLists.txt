@@ -47,3 +47,5 @@ target_link_libraries(win95archive PRIVATE
 )
 
 install(TARGETS win95archive RUNTIME DESTINATION bin)
+# what it opens (MimeType), for the file manager and xdg-open
+install(FILES win95archive.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)

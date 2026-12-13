@@ -1,0 +1,57 @@
+# Wayland 95's own programs for files, when nothing else is chosen: the
+# desktop's defaults under the MIME Applications spec, read when
+# XDG_CURRENT_DESKTOP is Wayland95. A choice of your own (Open With >
+# Always use this program, or ~/.config/mimeapps.list) comes first.
+[Default Applications]
+text/plain=win95notepad.desktop;
+text/x-log=win95notepad.desktop;
+text/csv=win95notepad.desktop;
+text/xml=win95notepad.desktop;
+application/xml=win95notepad.desktop;
+application/json=win95notepad.desktop;
+application/x-yaml=win95notepad.desktop;
+application/x-shellscript=win95notepad.desktop;
+text/x-python=win95notepad.desktop;
+text/x-python3=win95notepad.desktop;
+application/javascript=win95notepad.desktop;
+text/x-csrc=win95notepad.desktop;
+text/x-chdr=win95notepad.desktop;
+text/x-c++src=win95notepad.desktop;
+text/x-c++hdr=win95notepad.desktop;
+text/x-c=win95notepad.desktop;
+text/x-c++=win95notepad.desktop;
+text/x-java=win95notepad.desktop;
+text/x-makefile=win95notepad.desktop;
+text/x-tex=win95notepad.desktop;
+text/x-pascal=win95notepad.desktop;
+text/x-tcl=win95notepad.desktop;
+text/x-moc=win95notepad.desktop;
+text/english=win95notepad.desktop;
+text/markdown=win95markdown.desktop;
+text/x-markdown=win95markdown.desktop;
+text/html=win95web.desktop;
+application/xhtml+xml=win95web.desktop;
+x-scheme-handler/http=win95web.desktop;
+x-scheme-handler/https=win95web.desktop;
+image/png=win95photos.desktop;
+image/jpeg=win95photos.desktop;
+image/gif=win95photos.desktop;
+image/bmp=win95photos.desktop;
+image/webp=win95photos.desktop;
+image/tiff=win95photos.desktop;
+image/avif=win95photos.desktop;
+image/heif=win95photos.desktop;
+application/zip=win95archive.desktop;
+application/x-tar=win95archive.desktop;
+application/gzip=win95archive.desktop;
+application/x-compressed-tar=win95archive.desktop;
+application/x-bzip2=win95archive.desktop;
+application/x-bzip2-compressed-tar=win95archive.desktop;
+application/x-xz=win95archive.desktop;
+application/x-xz-compressed-tar=win95archive.desktop;
+application/zstd=win95archive.desktop;
+application/x-zstd-compressed-tar=win95archive.desktop;
+application/x-7z-compressed=win95archive.desktop;
+application/vnd.rar=win95archive.desktop;
+application/x-cd-image=win95archive.desktop;
+inode/directory=win95files.desktop;

@@ -79,6 +79,7 @@ DesktopEntry DesktopEntry::read(const QString &path, const QString &id)
         else if (key == "Exec") e.exec = value;
         else if (key == "TryExec") e.tryExec = value;
         else if (key == "Categories") e.categories = splitList(value);
+        else if (key == "MimeType") e.mimeTypes = splitList(value);
         else if (key == "Keywords") e.keywords = splitList(value);
         else if (key == "OnlyShowIn") e.onlyShowIn = splitList(value);
         else if (key == "NotShowIn") e.notShowIn = splitList(value);
@@ -92,9 +93,9 @@ DesktopEntry DesktopEntry::read(const QString &path, const QString &id)
     return e;
 }
 
-bool DesktopEntry::visible() const
+bool DesktopEntry::runnable() const
 {
-    if (!application || noDisplay || hidden || name.isEmpty() || exec.isEmpty())
+    if (!application || hidden || exec.isEmpty())
         return false;
     // only for some other desktop (KDE's or GNOME's own settings, say)
     if (!onlyShowIn.isEmpty() && !onlyShowIn.contains(QLatin1String("Wayland95")))
@@ -109,9 +110,17 @@ bool DesktopEntry::visible() const
     return true;
 }
 
-QStringList DesktopEntry::command() const
+bool DesktopEntry::visible() const
 {
-    // the spec's quoting: "..." with \" \` \$ \\ escapes; spaces separate
+    return runnable() && !noDisplay && !name.isEmpty();
+}
+
+namespace {
+
+// Exec's words: the spec's quoting, "..." with \" \` \$ \\ escapes;
+// spaces separate
+QStringList execWords(const QString &exec)
+{
     QStringList args;
     QString current;
     bool quoted = false, any = false;
@@ -140,7 +149,14 @@ QStringList DesktopEntry::command() const
     }
     if (any || !current.isEmpty())
         args << current;
+    return args;
+}
 
+} // namespace
+
+QStringList DesktopEntry::command() const
+{
+    const QStringList args = execWords(exec);
     // field codes: files and URLs (we open none), the icon, name and file
     QStringList out;
     for (const QString &a : std::as_const(args)) {
@@ -156,6 +172,71 @@ QStringList DesktopEntry::command() const
         QString v = a;
         v.replace(QLatin1String("%c"), name).replace(QLatin1String("%k"), path).replace(QLatin1String("%%"), QLatin1String("%"));
         out << v;
+    }
+    return out;
+}
+
+QList<QStringList> DesktopEntry::commandsFor(const QStringList &files) const
+{
+    const QStringList words = execWords(exec);
+    if (words.isEmpty())
+        return {};
+    auto url = [](const QString &f) { return QUrl::fromLocalFile(f).toString(QUrl::FullyEncoded); };
+
+    // %F/%U: one command for them all; %f/%u: a command per file
+    bool many = false, single = false;
+    for (const QString &w : words) {
+        if (w == QLatin1String("%F") || w == QLatin1String("%U"))
+            many = true;
+        else if (w.contains(QLatin1String("%f")) || w.contains(QLatin1String("%u")))
+            single = true;
+    }
+    const bool none = !many && !single;
+    QList<QStringList> groups;
+    if (many || none || files.isEmpty())
+        groups << files;
+    else
+        for (const QString &f : files)
+            groups << QStringList{ f };
+
+    QList<QStringList> out;
+    for (const QStringList &group : std::as_const(groups)) {
+        QStringList cmd;
+        for (const QString &w : words) {
+            if (w == QLatin1String("%F")) { cmd << group; continue; }
+            if (w == QLatin1String("%U")) { for (const QString &f : group) cmd << url(f); continue; }
+            if (w == QLatin1String("%i")) {
+                if (!icon.isEmpty())
+                    cmd << QStringLiteral("--icon") << icon;
+                continue;
+            }
+            // codes inside a word; deprecated ones (%d %D %n %N %v %m) go
+            QString v;
+            bool dropped = false;
+            for (int i = 0; i < w.size(); ++i) {
+                if (w.at(i) != QLatin1Char('%') || i + 1 >= w.size()) {
+                    v += w.at(i);
+                    continue;
+                }
+                const QChar c = w.at(++i);
+                switch (c.toLatin1()) {
+                case '%': v += QLatin1Char('%'); break;
+                case 'f': if (group.isEmpty()) dropped = true; else v += group.first(); break;
+                case 'u': if (group.isEmpty()) dropped = true; else v += url(group.first()); break;
+                case 'c': v += name; break;
+                case 'k': v += path; break;
+                case 'F': case 'U': case 'i': // only valid as a word of its own
+                case 'd': case 'D': case 'n': case 'N': case 'v': case 'm':
+                    break;
+                default: break; // unknown codes: dropped, as the spec says
+                }
+            }
+            if (!dropped && (!v.isEmpty() || w.isEmpty()))
+                cmd << v;
+        }
+        if (none)
+            cmd << group; // no file code: the files go at the end
+        out << cmd;
     }
     return out;
 }
@@ -192,6 +273,50 @@ QList<DesktopEntry> DesktopEntry::all()
         }
     }
     return out;
+}
+
+QList<DesktopEntry> DesktopEntry::allRunnable()
+{
+    QList<DesktopEntry> out;
+    QSet<QString> seen;
+    for (const QString &dir : applicationDirs()) {
+        QDirIterator it(dir, { QStringLiteral("*.desktop") }, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString path = it.next();
+            QString id = path.mid(dir.size() + 1);
+            id.replace(QLatin1Char('/'), QLatin1Char('-'));
+            if (seen.contains(id))
+                continue;
+            seen.insert(id);
+            const DesktopEntry e = read(path, id);
+            if (e.runnable())
+                out << e;
+        }
+    }
+    return out;
+}
+
+DesktopEntry DesktopEntry::find(const QString &id)
+{
+    if (id.isEmpty() || id.contains(QLatin1String("..")))
+        return DesktopEntry();
+    for (const QString &dir : applicationDirs()) {
+        // "org-foo-bar.desktop" may be dir/org/foo-bar.desktop: try the
+        // plain name, then each '-' as a subfolder from the left
+        QString rel = id;
+        for (;;) {
+            const QString path = dir + QLatin1Char('/') + rel;
+            if (QFileInfo(path).isFile())
+                return read(path, id);
+            const int dash = rel.indexOf(QLatin1Char('-'));
+            if (dash < 0)
+                break;
+            rel[dash] = QLatin1Char('/');
+        }
+    }
+    DesktopEntry none;
+    none.id = id;
+    return none;
 }
 
 QString appIconUrl(const QString &icon)

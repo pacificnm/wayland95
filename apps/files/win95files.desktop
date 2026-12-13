@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=File Manager
+GenericName=File Manager
+Comment=Browse your files and folders (Wayland 95)
+Exec=win95files %f
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;
+MimeType=inode/directory;
+StartupWMClass=win95files
+NoDisplay=true
+X-Wayland95-Icon=files

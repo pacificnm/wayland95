@@ -1,11 +1,23 @@
 import QtQuick
 
-// Generic Win95-flavored file icons, drawn from rectangles (no artwork).
-// Designed on a 32x32 grid and scaled for the 16px details view.
+// FileIcon95: a file's icon by its type, Win95-style, drawn from rectangles
+// and Icon95's glyphs (no artwork). Designed on a 32x32 grid and scaled
+// for 16px lists (the details view, the file dialogs). The kinds are
+// FileTypes::iconKind's (filetypes.h), which the C++ side picks from the
+// file's MIME type:
+//
+//   folder home drive removable                     places
+//   text script web markdown document spreadsheet   documents (a page with
+//   presentation pdf image audio video archive font  a mark of their type)
+//   exec                                            a program
+//   file                                            anything else
+//
+//   FileIcon95 { kind: "image" }               // 32x32
+//   FileIcon95 { kind: "web"; size: 16 }        // for a list
 Item {
     id: icon
 
-    property string kind: "file" // folder home drive removable file text image audio video archive pdf exec
+    property string kind: "file"
     property bool symlink: false
     property bool selected: false
     property int size: 32
@@ -19,8 +31,14 @@ Item {
         height: 32
         scale: icon.size / 32
         transformOrigin: Item.TopLeft
+        // smaller than drawn: rendered at 32 and shrunk smoothly, so the
+        // 1px outlines stay (grey) instead of dropping out
+        layer.enabled: icon.size < 32
+        layer.smooth: true
+        layer.mipmap: true
 
-        readonly property bool isPage: ["file", "text", "image", "audio", "video", "archive", "pdf"].indexOf(icon.kind) >= 0
+        readonly property bool isPage: ["file", "text", "script", "web", "markdown", "document", "spreadsheet",
+                                        "presentation", "pdf", "image", "audio", "video", "archive", "font"].indexOf(icon.kind) >= 0
 
         // --- folder / home -------------------------------------------------
         Item {
@@ -93,22 +111,6 @@ Item {
                     Rectangle { width: index % 3 === 2 ? 9 : 15; height: 1; color: "#000080" }
                 }
             }
-            // image: sky, sun and a hill
-            Item {
-                visible: icon.kind === "image"
-                x: 9; y: 10; width: 15; height: 15
-                Rectangle { anchors.fill: parent; color: "#80c0ff"; border.color: "#000080" }
-                Rectangle { x: 9; y: 3; width: 4; height: 4; radius: 2; color: "#ffff00" }
-                Rectangle { x: 1; y: 9; width: 13; height: 5; color: "#008000" }
-            }
-            // audio: a note
-            Text {
-                visible: icon.kind === "audio"
-                x: 9; y: 6
-                text: "♫"
-                color: "#800080"
-                font.pixelSize: 18
-            }
             // video: film strip
             Item {
                 visible: icon.kind === "video"
@@ -132,6 +134,42 @@ Item {
                     model: 9
                     Rectangle { width: 3; height: 3; color: index % 2 ? "#808080" : "#404040" }
                 }
+            }
+            // document: a word processor's blue title band over text
+            Item {
+                visible: icon.kind === "document"
+                Rectangle { x: 7; y: 9; width: 19; height: 6; color: "#2050b0" }
+                Rectangle { x: 9; y: 11; width: 9; height: 2; color: "#ffffff" }
+                Column {
+                    x: 9; y: 18; spacing: 3
+                    Repeater { model: 3; Rectangle { width: index === 2 ? 9 : 15; height: 1; color: "#000000" } }
+                }
+            }
+            // markdown: the "M down-arrow" mark
+            Rectangle {
+                visible: icon.kind === "markdown"
+                x: 8; y: 12; width: 17; height: 11
+                color: "#ffffff"
+                border.color: "#000000"
+                Rectangle { x: 2; y: 2; width: 2; height: 7; color: "#000000" }
+                Rectangle { x: 4; y: 3; width: 1; height: 2; color: "#000000" }
+                Rectangle { x: 5; y: 4; width: 1; height: 2; color: "#000000" }
+                Rectangle { x: 6; y: 3; width: 1; height: 2; color: "#000000" }
+                Rectangle { x: 7; y: 2; width: 2; height: 7; color: "#000000" }
+                Rectangle { x: 12; y: 2; width: 1; height: 5; color: "#000000" }
+                Rectangle { x: 10; y: 6; width: 5; height: 1; color: "#000000" }
+                Rectangle { x: 11; y: 7; width: 3; height: 1; color: "#000000" }
+            }
+            // font: a serif A
+            Text {
+                visible: icon.kind === "font"
+                x: 8; y: 7; width: 17
+                horizontalAlignment: Text.AlignHCenter
+                text: "A"
+                color: "#000080"
+                font.family: "serif"
+                font.pixelSize: 20
+                font.bold: true
             }
             // pdf: red band
             Rectangle {
@@ -162,6 +200,19 @@ Item {
                 font.bold: true
             }
         }
+    }
+
+    // Icon95's glyphs on the page (drawn at the icon's own size, so they
+    // stay sharp in 16px lists): pictures, music, the web, code, tables,
+    // charts
+    Icon95 {
+        readonly property var glyphs: ({ image: "picture", audio: "music", web: "globe", script: "code",
+                                         spreadsheet: "table", presentation: "chart" })
+        visible: name !== ""
+        name: glyphs[icon.kind] || ""
+        size: Math.round(icon.size / 2)
+        x: Math.round(icon.size * 8 / 32)
+        y: Math.round(icon.size * 11 / 32)
     }
 
     // selected icons get a navy wash, like Win95's dithered highlight

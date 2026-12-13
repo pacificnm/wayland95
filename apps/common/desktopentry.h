@@ -12,6 +12,7 @@ struct DesktopEntry
     QString path;
     QString name, genericName, comment, icon, exec, tryExec;
     QStringList categories, keywords, onlyShowIn, notShowIn;
+    QStringList mimeTypes; // MimeType: the file types it opens
     bool application = false;
     bool terminal = false;
     bool noDisplay = false;
@@ -27,12 +28,26 @@ struct DesktopEntry
     bool visible() const;
     // Exec split into program and arguments, field codes (%f, %U...) removed
     QStringList command() const;
+    // the command lines that open `files` (local paths) with it, the spec's
+    // field codes expanded: %F/%U take them all, %f/%u one each (a command
+    // per file), %u/%U as file:// URLs; with no file code they're added at
+    // the end. Empty if it has no Exec.
+    QList<QStringList> commandsFor(const QStringList &files) const;
+    // can run here: an application with an Exec, not Hidden, shown in
+    // Wayland 95 (OnlyShowIn/NotShowIn), its TryExec there. NoDisplay ones
+    // count: they open files without being in menus.
+    bool runnable() const;
 
     // where .desktop files live, most important first: the user's own,
     // Flatpak's exports, then XDG_DATA_DIRS
     static QStringList applicationDirs();
     // every visible program, by desktop file ID (the user's own win)
     static QList<DesktopEntry> all();
+    // every runnable() program, NoDisplay ones too (for file types)
+    static QList<DesktopEntry> allRunnable();
+    // the entry for a desktop file ID ("org.gnome.eog.desktop"), from the
+    // first applications dir that has it; its `path` is empty if none does
+    static DesktopEntry find(const QString &id);
 };
 
 // The URL QML should use for an icon name or path from a .desktop file:

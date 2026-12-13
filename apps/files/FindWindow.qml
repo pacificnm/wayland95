@@ -423,7 +423,7 @@ Window {
                             width: resultsArea.colName
                             height: parent.height
                             clip: true
-                            FileIcon {
+                            FileIcon95 {
                                 id: icon
                                 x: 3
                                 anchors.verticalCenter: parent.verticalCenter

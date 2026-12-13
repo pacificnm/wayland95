@@ -422,7 +422,13 @@ QString FileSearch::open(int row)
         return QStringLiteral("'%1' isn't there any more.").arg(r.name);
     if (r.isDir)
         return startFiles({r.path}) ? QString() : QStringLiteral("Cannot open '%1'.").arg(r.name);
-    return DirectoryModel::openFile(r.path);
+    QString noProgramType;
+    const QString problem = DirectoryModel::openFile(r.path, &noProgramType);
+    if (problem.isEmpty() && !noProgramType.isEmpty())
+        // nothing opens its type: the file manager's Open With box
+        return startFiles({QStringLiteral("--open-with"), r.path}) ? QString()
+                                                                    : QStringLiteral("Cannot open '%1'.").arg(r.name);
+    return problem;
 }
 
 QString FileSearch::openContainingFolder(int row)

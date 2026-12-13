@@ -36,6 +36,7 @@ qt_add_qml_module(win95ui
         FileDialog95.qml
         Graph95.qml
         Icon95.qml
+        FileIcon95.qml
         TabWidget95.qml
         Slider95.qml
         VSlider95.qml
@@ -71,6 +72,8 @@ qt_add_qml_module(win95ui
         timezones.cpp
         desktopentry.h
         desktopentry.cpp
+        filetypes.h
+        filetypes.cpp
         accountpassword.h
         accountpassword.cpp
         crashhandler.h

@@ -250,6 +250,10 @@ configure_file(session/wayland95.desktop.in ${CMAKE_BINARY_DIR}/wayland95.deskto
 install(PROGRAMS session/wayland95-session DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES ${CMAKE_BINARY_DIR}/wayland95.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland-sessions)
 install(FILES session/wayland95-portals.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal)
+# which of our programs opens which files (Notepad for text, Photo Gallery
+# for pictures...): the desktop's defaults, read when XDG_CURRENT_DESKTOP is
+# Wayland95, after the user's own mimeapps.list
+install(FILES session/wayland95-mimeapps.list DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 # the session's fonts (FONTCONFIG_FILE, from wayland95-session)
 install(FILES session/wayland95-fonts.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland95 RENAME fonts.conf)
 # win95portal: D-Bus starts it on demand; xdg-desktop-portal only looks for

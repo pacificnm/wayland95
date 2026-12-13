@@ -194,7 +194,7 @@ Dialog95 {
             x: 4
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
-            SmallIcon { isDir: true; anchors.verticalCenter: parent.verticalCenter }
+            FileIcon95 { kind: "folder"; size: 16; anchors.verticalCenter: parent.verticalCenter }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Win95Fs.displayName(fd.folder)
@@ -257,15 +257,17 @@ Dialog95 {
                 id: entry
                 required property int index
                 required property string fileName
+                required property string filePath
                 required property bool fileIsDir
                 readonly property bool current: list.currentIndex === index || fd.picked.indexOf(fileName) >= 0
                 width: list.width
                 height: 18
 
-                SmallIcon {
+                FileIcon95 {
                     x: 3
                     anchors.verticalCenter: parent.verticalCenter
-                    isDir: entry.fileIsDir
+                    size: 16
+                    kind: entry.fileIsDir ? "folder" : Win95Fs.iconKind(entry.filePath)
                 }
                 Rectangle {
                     x: 22
@@ -393,25 +395,5 @@ Dialog95 {
         y: typeCombo.y - 1
         text: "Cancel"
         onClicked: fd.close()
-    }
-
-    component SmallIcon: Item {
-        property bool isDir: false
-        width: 16
-        height: 16
-        // folder
-        Rectangle { visible: parent.isDir; x: 1; y: 3; width: 7; height: 3; color: "#e8c048"; border.color: "#806000" }
-        Rectangle { visible: parent.isDir; x: 1; y: 5; width: 14; height: 10; color: "#f8d878"; border.color: "#806000" }
-        // document
-        Rectangle {
-            visible: !parent.isDir
-            x: 3; y: 1; width: 11; height: 14
-            color: "#ffffff"
-            border.color: "#000000"
-            Column {
-                x: 2; y: 3; spacing: 2
-                Repeater { model: 4; Rectangle { width: 6; height: 1; color: "#000080" } }
-            }
-        }
     }
 }

@@ -1,6 +1,6 @@
 import QtQuick
 
-// A folder, drawn as the file manager draws its own (apps/files/FileIcon.qml):
+// A folder, drawn as the file manager draws its own (apps/common/FileIcon95.qml):
 // on a 32x32 grid, scaled to `size`.
 Item {
     id: icon

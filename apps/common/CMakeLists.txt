@@ -84,6 +84,8 @@ qt_add_qml_module(win95ui
         drives.cpp
         secrets.h
         secrets.cpp
+        networkfolders.h
+        networkfolders.cpp
 )
 
 target_link_libraries(win95ui PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)

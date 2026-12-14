@@ -19,6 +19,8 @@
 //   "computer:"  My Computer - home folder, the computer's disks, and the
 //                drives plugged in (Drives: UDisks2), opened or not
 //   "trash:"     the Recycle Bin (~/.local/share/Trash/files)
+//   "network:"   Network Folders: the folders on other computers that are
+//                mapped (NetworkFolders), connected or not
 class DirectoryModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -29,6 +31,9 @@ class DirectoryModel : public QAbstractListModel
     Q_PROPERTY(QString title READ title NOTIFY pathChanged)
     Q_PROPERTY(bool isComputer READ isComputer NOTIFY pathChanged)
     Q_PROPERTY(bool isTrash READ isTrash NOTIFY pathChanged)
+    Q_PROPERTY(bool isNetwork READ isNetwork NOTIFY pathChanged)
+    // My Computer or Network Folders: places, not files
+    Q_PROPERTY(bool isPlaces READ isPlaces NOTIFY pathChanged)
     Q_PROPERTY(bool canGoUp READ canGoUp NOTIFY pathChanged)
     Q_PROPERTY(bool canGoBack READ canGoBack NOTIFY historyChanged)
     Q_PROPERTY(bool canGoForward READ canGoForward NOTIFY historyChanged)
@@ -79,6 +84,8 @@ public:
     QString title() const;
     bool isComputer() const { return m_path == QLatin1String("computer:"); }
     bool isTrash() const { return m_path == QLatin1String("trash:"); }
+    bool isNetwork() const { return m_path == QLatin1String("network:"); }
+    bool isPlaces() const { return isComputer() || isNetwork(); }
     bool canGoUp() const;
     bool canGoBack() const { return !m_back.isEmpty(); }
     bool canGoForward() const { return !m_forward.isEmpty(); }
@@ -160,6 +167,11 @@ public:
     Q_INVOKABLE void ejectSelected();
     Q_INVOKABLE void ejectDrive(const QString &id);
 
+    // network folders: the one selected in My Computer / Network Folders,
+    // and the one the folder shown is on ("" none)
+    Q_INVOKABLE QString selectedNetworkId() const;
+    Q_INVOKABLE QString networkIdHere() const;
+
 signals:
     void pathChanged();
     void historyChanged();
@@ -178,6 +190,9 @@ signals:
     void notice(const QString &title, const QString &message);
     // no program opens this file's type: the window asks with Open With
     void openWithRequested(const QString &path);
+    // a network folder that isn't connected was opened: the window
+    // connects it (asking about the server's key, or for a password)
+    void networkFolderRequested(const QString &id);
 
 private:
     struct Entry {
@@ -193,11 +208,13 @@ private:
         QString iconKind;
         QString sizeText; // precomputed for drives (free of total)
         QString driveId;  // a plug-in drive (Drives' id)
+        QString networkId; // a network folder (NetworkFolders' id)
     };
 
     void navigate(const QString &path, bool recordHistory);
     void reload(bool keepSelection);
     void loadComputer();
+    void loadNetwork();
     void loadDirectory(const QString &dir);
     void sortEntries();
     void describe(Entry &e) const;

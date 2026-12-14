@@ -16,6 +16,7 @@
 #include <QStorageInfo>
 
 #include "drives.h"
+#include "networkfolders.h"
 #include "filetypes.h"
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
@@ -163,6 +164,17 @@ DirectoryModel::DirectoryModel(QObject *parent)
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &DirectoryModel::updateCanPaste);
     updateCanPaste();
 
+    // a network folder mapped, connected, disconnected or forgotten
+    connect(NetworkFolders::instance(), &NetworkFolders::foldersChanged, this, [this] {
+        if (isPlaces()) {
+            reload(true);
+            return;
+        }
+        if (!realDir().isEmpty() && m_path.startsWith(NetworkFolders::mountRoot() + QLatin1Char('/'))
+            && NetworkFolders::instance()->folderAt(m_path).value(QStringLiteral("mounted")).toBool() == false)
+            navigate(QStringLiteral("network:"), false);
+    });
+
     // a drive plugged in, pulled out, opened or ejected
     connect(Drives::instance(), &Drives::drivesChanged, this, [this] {
         if (isComputer()) {
@@ -234,7 +246,7 @@ QString DirectoryModel::trashInfoDir()
 
 QString DirectoryModel::realDir() const
 {
-    if (isComputer())
+    if (isPlaces())
         return {};
     if (isTrash())
         return trashFilesDir();
@@ -245,6 +257,8 @@ QString DirectoryModel::displayPath() const
 {
     if (isComputer())
         return QStringLiteral("My Computer");
+    if (isNetwork())
+        return QStringLiteral("Network Folders");
     if (isTrash())
         return QStringLiteral("Recycle Bin");
     return m_path;
@@ -252,7 +266,7 @@ QString DirectoryModel::displayPath() const
 
 QString DirectoryModel::title() const
 {
-    if (isComputer() || isTrash())
+    if (isPlaces() || isTrash())
         return displayPath();
     if (m_path == QLatin1String("/"))
         return QStringLiteral("File System");
@@ -266,7 +280,7 @@ bool DirectoryModel::canGoUp() const
 
 bool DirectoryModel::writable() const
 {
-    if (isComputer() || isTrash() || m_path.isEmpty())
+    if (isPlaces() || isTrash() || m_path.isEmpty())
         return false;
     return QFileInfo(m_path).isWritable();
 }
@@ -283,13 +297,16 @@ void DirectoryModel::navigate(const QString &requested, bool recordHistory)
         target = QStringLiteral("computer:");
     else if (target.compare(QLatin1String("Recycle Bin"), Qt::CaseInsensitive) == 0)
         target = QStringLiteral("trash:");
+    else if (target.compare(QLatin1String("Network Folders"), Qt::CaseInsensitive) == 0
+             || target.compare(QLatin1String("Network"), Qt::CaseInsensitive) == 0)
+        target = QStringLiteral("network:");
 
-    if (target != QLatin1String("computer:") && target != QLatin1String("trash:")) {
+    if (target != QLatin1String("computer:") && target != QLatin1String("trash:") && target != QLatin1String("network:")) {
         if (target.startsWith(QLatin1String("file://")))
             target = QUrl(target).toLocalFile();
         if (target == QLatin1String("~") || target.startsWith(QLatin1String("~/")))
             target = QDir::homePath() + target.mid(1);
-        if (QDir::isRelativePath(target) && !m_path.isEmpty() && !isComputer() && !isTrash())
+        if (QDir::isRelativePath(target) && !m_path.isEmpty() && !isPlaces() && !isTrash())
             target = QDir(m_path).filePath(target);
         target = QDir::cleanPath(QDir(target).absolutePath());
 
@@ -345,8 +362,13 @@ void DirectoryModel::goUp()
 {
     if (!canGoUp())
         return;
-    if (isTrash() || m_path == QLatin1String("/")) {
+    if (isTrash() || isNetwork() || m_path == QLatin1String("/")) {
         navigate(QStringLiteral("computer:"), true);
+        return;
+    }
+    // the top of a network folder: up is Network Folders
+    if (NetworkFolders::instance()->folderAt(m_path).value(QStringLiteral("mountPath")).toString() == m_path) {
+        navigate(QStringLiteral("network:"), true);
         return;
     }
     m_pendingFocusName = QFileInfo(m_path).fileName();
@@ -398,6 +420,8 @@ void DirectoryModel::reload(bool keepSelection)
     m_entries.clear();
     if (isComputer())
         loadComputer();
+    else if (isNetwork())
+        loadNetwork();
     else if (!m_path.isEmpty())
         loadDirectory(realDir());
     sortEntries();
@@ -491,6 +515,8 @@ void DirectoryModel::loadComputer()
         }
         m_entries.append(e);
     }
+    // mapped network folders, as Windows 95 showed mapped drives
+    loadNetwork();
     // (W95_FILES_DEBUG: what My Computer shows, for the tests)
     if (qEnvironmentVariableIsSet("W95_FILES_DEBUG")) {
         QStringList names;
@@ -498,6 +524,38 @@ void DirectoryModel::loadComputer()
             names << e.name;
         qInfo().noquote() << "files: computer:" << names.join(QStringLiteral(", "));
     }
+}
+
+// the mapped network folders (Network Folders, and My Computer's end)
+void DirectoryModel::loadNetwork()
+{
+    for (const QVariant &v : NetworkFolders::instance()->folders()) {
+        const QVariantMap f = v.toMap();
+        Entry e;
+        e.name = f.value(QStringLiteral("name")).toString();
+        e.networkId = f.value(QStringLiteral("id")).toString();
+        e.isDir = true;
+        e.iconKind = QStringLiteral("network");
+        const bool mounted = f.value(QStringLiteral("mounted")).toBool();
+        e.typeText = mounted ? QStringLiteral("Network Folder") : QStringLiteral("Network Folder (not connected)");
+        e.sizeText = f.value(QStringLiteral("label")).toString();
+        // opening one that isn't connected connects it first (openRow)
+        e.path = mounted ? f.value(QStringLiteral("mountPath")).toString() : QStringLiteral("network:") + e.networkId;
+        m_entries.append(e);
+    }
+}
+
+QString DirectoryModel::selectedNetworkId() const
+{
+    const int row = firstSelectedRow();
+    if (!isPlaces() || row < 0 || selectionCount() != 1)
+        return QString();
+    return m_entries.at(row).networkId;
+}
+
+QString DirectoryModel::networkIdHere() const
+{
+    return NetworkFolders::instance()->folderAt(m_path).value(QStringLiteral("id")).toString();
 }
 
 void DirectoryModel::openDrive(const QString &id)
@@ -591,8 +649,8 @@ void DirectoryModel::describeFile(const QString &path, bool isDir, QString *icon
 
 void DirectoryModel::sortEntries()
 {
-    if (isComputer())
-        return; // keep Home first, then drives in mount order
+    if (isPlaces())
+        return; // keep Home first, then drives in mount order (network folders as saved)
 
     QCollator collator;
     collator.setNumericMode(true);
@@ -662,6 +720,10 @@ void DirectoryModel::openRow(int row)
         openDrive(e.driveId);
         return;
     }
+    if (!e.networkId.isEmpty() && e.path.startsWith(QLatin1String("network:"))) {
+        emit networkFolderRequested(e.networkId); // (the window connects it, asking what it must)
+        return;
+    }
     if (e.isDir) {
         if (isTrash()) {
             emit error(QStringLiteral("Recycle Bin"),
@@ -726,7 +788,7 @@ QString DirectoryModel::openWith(const QString &path, const QString &desktopId, 
 QString DirectoryModel::selectedFilePath() const
 {
     const int row = firstSelectedRow();
-    if (row < 0 || selectionCount() != 1 || m_entries.at(row).isDir || isTrash() || isComputer())
+    if (row < 0 || selectionCount() != 1 || m_entries.at(row).isDir || isTrash() || isPlaces())
         return QString();
     return m_entries.at(row).path;
 }
@@ -752,7 +814,7 @@ bool DirectoryModel::hasArchiver() const
 
 bool DirectoryModel::selectionIsArchives() const
 {
-    if (isComputer() || isTrash())
+    if (isPlaces() || isTrash())
         return false;
     int n = 0;
     for (const Entry &e : m_entries) {
@@ -819,7 +881,7 @@ void DirectoryModel::addSelectedToArchive(bool ask)
 {
     const QString archiver = ours(QStringLiteral("win95archive"));
     const QStringList paths = selectedPaths();
-    if (archiver.isEmpty() || paths.isEmpty() || isComputer() || isTrash())
+    if (archiver.isEmpty() || paths.isEmpty() || isPlaces() || isTrash())
         return;
     const QStringList args = ask ? QStringList{QStringLiteral("--add-dialog")} + paths
                                  : QStringList{QStringLiteral("--add"), QDir(m_path).filePath(newArchiveName())} + paths;
@@ -1011,7 +1073,7 @@ QString DirectoryModel::statusText() const
 
 QString DirectoryModel::sizeStatusText() const
 {
-    if (isComputer())
+    if (isPlaces())
         return {};
     const bool anySelected = selectionCount() > 0;
     qint64 total = 0;
@@ -1051,6 +1113,18 @@ QString DirectoryModel::propertiesText() const
         return QStringLiteral("%1 Files, %2 Folders\n\nSize of files: %3").arg(files).arg(folders).arg(formatSize(total));
     }
     const Entry &e = m_entries.at(firstSelectedRow());
+    if (!e.networkId.isEmpty()) {
+        const QVariantMap f = NetworkFolders::instance()->folder(e.networkId);
+        QString text = QStringLiteral("%1\n\nType: Network folder (SSH)\nServer: %2\nFolder: %3\nSign in with: %4\n")
+                           .arg(e.name, e.sizeText.section(QLatin1Char(':'), 0, -2),
+                                f.value(QStringLiteral("remotePath")).toString().isEmpty() ? QStringLiteral("(the home folder)")
+                                                                                             : f.value(QStringLiteral("remotePath")).toString(),
+                                f.value(QStringLiteral("auth")).toString() == QLatin1String("password") ? QStringLiteral("a password")
+                                                                                                         : QStringLiteral("an SSH key"));
+        text += f.value(QStringLiteral("mounted")).toBool() ? QStringLiteral("Connected, at: %1").arg(f.value(QStringLiteral("mountPath")).toString())
+                                                            : QStringLiteral("Not connected: double-click it to connect.");
+        return text;
+    }
     if (!e.driveId.isEmpty()) {
         const QVariantMap d = Drives::instance()->drive(e.driveId);
         QString text = QStringLiteral("%1\n\nType: %2\nDevice: %3\n").arg(e.name, e.typeText, d.value(QStringLiteral("device")).toString());
@@ -1087,7 +1161,7 @@ QString DirectoryModel::propertiesText() const
 void DirectoryModel::setClipboard(bool cut)
 {
     const QStringList paths = selectedPaths();
-    if (paths.isEmpty() || isComputer())
+    if (paths.isEmpty() || isPlaces())
         return;
     QList<QUrl> urls;
     QByteArray gnome = cut ? "cut" : "copy";

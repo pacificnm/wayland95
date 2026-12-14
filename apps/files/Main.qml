@@ -41,6 +41,7 @@ Window {
         onError: (title, message) => msgBox.show(title, message, "error", ["OK"], window.focusView)
         onNotice: (title, message) => msgBox.show(title, message, "info", ["OK"], window.focusView)
         onOpenWithRequested: (path) => openWith.openFor(path)
+        onNetworkFolderRequested: (id) => window.connectNetwork(id)
         onPathChanged: {
             window.renameRow = -1;
             address.text = displayPath;
@@ -87,7 +88,7 @@ Window {
 
     function confirmDelete(permanent) {
         var n = dir.selectionCount;
-        if (n === 0 || dir.isComputer)
+        if (n === 0 || dir.isPlaces)
             return;
         var names = dir.selectedNames();
         var toTrash = !permanent && !dir.isTrash;
@@ -183,7 +184,7 @@ Window {
             items.push({ text: "Empty Recycle Bin", enabled: dir.count > 0, action: window.confirmEmptyTrash });
             items.push({ separator: true });
         }
-        items.push({ text: "Delete", shortcut: "Del", enabled: sel > 0 && !dir.isComputer,
+        items.push({ text: "Delete", shortcut: "Del", enabled: sel > 0 && !dir.isPlaces,
                      action: function () { window.confirmDelete(false); } });
         items.push({ text: "Rename", shortcut: "F2", enabled: sel === 1 && dir.writable, action: window.startRename });
         items.push({ text: "Properties", shortcut: "Alt+Enter", action: window.showProperties });
@@ -196,7 +197,7 @@ Window {
         var sel = dir.selectionCount;
         return [
             { text: "Cut", shortcut: "Ctrl+X", enabled: sel > 0 && dir.writable, action: dir.cutSelected },
-            { text: "Copy", shortcut: "Ctrl+C", enabled: sel > 0 && !dir.isComputer, action: dir.copySelected },
+            { text: "Copy", shortcut: "Ctrl+C", enabled: sel > 0 && !dir.isPlaces, action: dir.copySelected },
             { text: "Paste", shortcut: "Ctrl+V", enabled: dir.canPaste && dir.writable, action: dir.paste },
             { separator: true },
             { text: "Select All", shortcut: "Ctrl+A", enabled: dir.count > 0, action: dir.selectAll },
@@ -232,10 +233,113 @@ Window {
             { text: "Home", action: dir.goHome },
             { text: "My Computer", action: function () { dir.path = "computer:"; } },
             { text: "Recycle Bin", action: function () { dir.path = "trash:"; } },
+            { text: "Network Folders", action: function () { dir.path = "network:"; } },
         ].concat(Drives.drives.length === 0 ? [] : [{ separator: true }].concat(Drives.drives.map(function (d) {
             // the drives plugged in: opened (mounted) when chosen
             return { text: d.name + (d.sizeText ? " (" + d.sizeText + ")" : ""), action: function () { dir.openDrive(d.id); } };
         })));
+    }
+
+    // Network: map a folder on another computer (SSH), connect to the mapped
+    // ones, disconnect them
+    function networkMenu() {
+        var folders = NetworkFolders.folders;
+        var items = [
+            { text: "&Map Network Folder...", action: function () { mapDialog.openNew(); } },
+            { text: "&Disconnect Network Folder", enabled: folders.some(function (f) { return f.mounted; }),
+              submenu: folders.filter(function (f) { return f.mounted; }).map(function (f) {
+                  return { text: f.name.replace(/&/g, "&&"), action: function () { window.disconnectNetwork(f.id); } };
+              }) },
+            { separator: true },
+            { text: "&Network Folders", action: function () { dir.path = "network:"; } },
+        ];
+        if (folders.length > 0)
+            items.push({ separator: true });
+        folders.forEach(function (f) {
+            items.push({ text: f.name.replace(/&/g, "&&") + "  (" + f.label.replace(/&/g, "&&") + ")", checked: f.mounted,
+                         action: function () { window.connectNetwork(f.id); } });
+        });
+        return items;
+    }
+
+    // connect a network folder (asking about a server it hasn't met, or for
+    // its password, on the way) and open it
+    property string connecting: ""
+    function connectNetwork(id) {
+        var f = NetworkFolders.folder(id);
+        if (!f.id)
+            return;
+        if (f.mounted) {
+            dir.path = f.mountPath;
+            return;
+        }
+        if (!NetworkFolders.available) {
+            msgBox.show("Network Folders", "Network folders need sshfs, which isn't installed. Install it with:\n\nsudo apt install sshfs",
+                        "error", ["OK"], window.focusView);
+            return;
+        }
+        connecting = f.name;
+        NetworkFolders.checkHost(id, function (known, fingerprint, error) {
+            if (error !== "") {
+                window.networkFailed(f.name, error);
+            } else if (known) {
+                window.mountNetwork(id, "", false);
+            } else {
+                msgBox.show("Unknown Server",
+                            "This computer hasn't connected to " + f.host + " before. Its key's fingerprint is:\n\n"
+                            + fingerprint + "\n\nIf that's the server you expect (its owner can check), connect and "
+                            + "remember its key?", "question", ["Yes", "No"], function (i) {
+                    if (i !== 0) {
+                        window.connecting = "";
+                        window.focusView();
+                        return;
+                    }
+                    var problem = NetworkFolders.trustHost(id);
+                    if (problem !== "")
+                        window.networkFailed(f.name, problem);
+                    else
+                        window.mountNetwork(id, "", false);
+                });
+            }
+        });
+    }
+    function mountNetwork(id, password, remember) {
+        var f = NetworkFolders.folder(id);
+        connecting = f.name || "";
+        NetworkFolders.connect(id, password, remember, function (ok, result) {
+            window.connecting = "";
+            if (ok)
+                dir.path = result;
+            else if (result === "needPassword")
+                passwordDialog.ask(id);
+            else
+                window.networkFailed(f.name, result);
+        });
+    }
+    function networkFailed(name, message) {
+        connecting = "";
+        msgBox.show(name || "Network Folders", message, "error", ["OK"], window.focusView);
+    }
+    function disconnectNetwork(id) {
+        var f = NetworkFolders.folder(id);
+        // not looking into it while it goes
+        if (dir.networkIdHere() === id)
+            dir.path = "network:";
+        NetworkFolders.disconnect(id, function (ok, error) {
+            if (!ok)
+                msgBox.show("Disconnect Network Folder", error, "error", ["OK"], window.focusView);
+        });
+    }
+    function forgetNetwork(id) {
+        var f = NetworkFolders.folder(id);
+        msgBox.show("Forget Network Folder", "Forget '" + f.name + "' (" + f.label + ")? The files on the server stay where they are.",
+                    "question", ["Yes", "No"], function (i) {
+            if (i !== 0)
+                return;
+            if (dir.networkIdHere() === id)
+                dir.path = "network:";
+            NetworkFolders.remove(id);
+        });
     }
 
     function helpMenu() {
@@ -259,6 +363,18 @@ Window {
                 { text: "Properties", action: window.showProperties },
             ];
         }
+        var netId = dir.selectedNetworkId();
+        if (netId !== "") {
+            var connected = NetworkFolders.isConnected(netId);
+            return [
+                { text: connected ? "&Open" : "C&onnect", action: dir.openSelected },
+                { text: "&Disconnect", enabled: connected, action: function () { window.disconnectNetwork(netId); } },
+                { separator: true },
+                { text: "&Forget", action: function () { window.forgetNetwork(netId); } },
+                { separator: true },
+                { text: "P&roperties", action: function () { mapDialog.openEdit(netId); } },
+            ];
+        }
         if (dir.isComputer && dir.selectedIsDrive()) {
             return [
                 { text: "&Open", action: dir.openSelected },
@@ -274,9 +390,9 @@ Window {
                  window.archiveItems(), [
             { separator: true },
             { text: "Cut", enabled: dir.writable, action: dir.cutSelected },
-            { text: "Copy", enabled: !dir.isComputer, action: dir.copySelected },
+            { text: "Copy", enabled: !dir.isPlaces, action: dir.copySelected },
             { separator: true },
-            { text: "Delete", enabled: !dir.isComputer, action: function () { window.confirmDelete(false); } },
+            { text: "Delete", enabled: !dir.isPlaces, action: function () { window.confirmDelete(false); } },
             { text: "Rename", enabled: sel === 1 && dir.writable, action: window.startRename },
             { separator: true },
             { text: "Properties", action: window.showProperties },
@@ -293,7 +409,7 @@ Window {
     // Archive Manager's: Extract Here / Extract to name\ / Open with on
     // archives, Add to on the rest (none if it isn't installed)
     function archiveItems() {
-        if (dir.isComputer || dir.isTrash || dir.selectionCount === 0 || !dir.hasArchiver())
+        if (dir.isPlaces || dir.isTrash || dir.selectionCount === 0 || !dir.hasArchiver())
             return [];
         if (dir.selectionIsArchives()) {
             var name = dir.archiveFolderName().replace(/&/g, "&&");
@@ -467,6 +583,7 @@ Window {
             { title: "Edit", items: window.editMenu },
             { title: "View", items: window.viewMenu },
             { title: "Go", items: window.goMenu },
+            { title: "Network", items: window.networkMenu },
             { title: "Help", items: window.helpMenu },
         ]
     }
@@ -497,11 +614,11 @@ Window {
         Item { width: 6; height: 1 }
 
         ToolButton95 { text: "Cut"; enabled: dir.selectionCount > 0 && dir.writable; onClicked: dir.cutSelected() }
-        ToolButton95 { text: "Copy"; enabled: dir.selectionCount > 0 && !dir.isComputer; onClicked: dir.copySelected() }
+        ToolButton95 { text: "Copy"; enabled: dir.selectionCount > 0 && !dir.isPlaces; onClicked: dir.copySelected() }
         ToolButton95 { text: "Paste"; enabled: dir.canPaste && dir.writable; onClicked: dir.paste() }
         ToolButton95 {
             glyph: "✕"
-            enabled: dir.selectionCount > 0 && !dir.isComputer
+            enabled: dir.selectionCount > 0 && !dir.isPlaces
             onClicked: window.confirmDelete(false)
         }
 
@@ -717,7 +834,7 @@ Window {
                         onResized: (w) => window.colName = Math.max(60, w)
                     }
                     HeaderButton {
-                        width: window.colSize; text: dir.isComputer ? "Free Space" : "Size"; alignRight: true
+                        width: window.colSize; text: dir.isComputer ? "Free Space" : dir.isNetwork ? "Server" : "Size"; alignRight: true
                         sorted: dir.sortColumn === DirectoryModel.SortSize; ascending: dir.sortAscending
                         onActivated: window.sortBy(DirectoryModel.SortSize)
                         onResized: (w) => window.colSize = Math.max(40, w)
@@ -857,7 +974,7 @@ Window {
                 x: 4
                 width: parent.width - 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: dir.statusText
+                text: window.connecting !== "" ? "Connecting to " + window.connecting + "..." : dir.statusText
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
@@ -1006,6 +1123,22 @@ Window {
         onClosed: if (!msgBox.visible && !address.activeFocus && window.renameRow < 0) window.focusView()
     }
     MessageBox95 { id: msgBox }
+    MapNetworkFolderDialog {
+        id: mapDialog
+        transientParent: window
+        onSaved: (id, connectNow) => {
+            if (connectNow)
+                window.connectNetwork(id);
+            else if (!dir.isPlaces)
+                dir.path = "network:";
+        }
+    }
+    NetworkPasswordDialog {
+        id: passwordDialog
+        transientParent: window
+        onEntered: (id, password, remember) => window.mountNetwork(id, password, remember)
+        onCancelled: window.focusView()
+    }
     OpenWithDialog {
         id: openWith
         model: dir

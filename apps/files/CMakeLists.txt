@@ -26,6 +26,8 @@ qt_add_qml_module(win95files
         FindWindow.qml
         OpenWithDialog.qml
         OpenWithMain.qml
+        MapNetworkFolderDialog.qml
+        NetworkPasswordDialog.qml
     RESOURCE_PREFIX /qt/qml
 )
 

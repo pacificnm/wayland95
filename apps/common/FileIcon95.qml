@@ -6,7 +6,7 @@ import QtQuick
 // FileTypes::iconKind's (filetypes.h), which the C++ side picks from the
 // file's MIME type:
 //
-//   folder home drive removable                     places
+//   folder home drive removable network             places
 //   text script web markdown document spreadsheet   documents (a page with
 //   presentation pdf image audio video archive font  a mark of their type)
 //   exec                                            a program
@@ -66,6 +66,19 @@ Item {
             Rectangle { x: 2; y: 12; width: 28; height: 1; color: "#ffffff" }
             Rectangle { x: 4; y: 19; width: 16; height: 2; color: "#808080" }
             Rectangle { x: 25; y: 18; width: 3; height: 3; color: "#00e000"; border.color: "#006000" }
+        }
+
+        // --- network: a drive on a cable (a mapped network folder) -----------
+        Item {
+            visible: icon.kind === "network"
+            anchors.fill: parent
+            Rectangle { x: 1; y: 5; width: 30; height: 13; color: "#c0c0c0"; border.color: "#000000" }
+            Rectangle { x: 2; y: 6; width: 28; height: 1; color: "#ffffff" }
+            Rectangle { x: 4; y: 13; width: 16; height: 2; color: "#808080" }
+            Rectangle { x: 25; y: 12; width: 3; height: 3; color: "#00e000"; border.color: "#006000" }
+            Rectangle { x: 15; y: 18; width: 2; height: 7; color: "#000000" }
+            Rectangle { x: 2; y: 25; width: 28; height: 4; color: "#00a000"; border.color: "#004000" }
+            Rectangle { x: 3; y: 26; width: 26; height: 1; color: "#80e080" }
         }
 
         // --- removable: a USB stick ------------------------------------------

@@ -70,6 +70,9 @@ xdg-desktop-portal
 xdg-desktop-portal-gtk
 xdg-user-dirs
 udisks2
+# network folders (File Manager > Network): SSH folders mounted with sshfs
+sshfs
+openssh-client
 smartmontools
 dosfstools
 e2fsprogs

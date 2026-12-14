@@ -81,6 +81,11 @@ QString textOf(const QJsonObject &result)
 
 } // namespace
 
+QString StudioAgent::summary(const QString &tool, const QJsonObject &arguments)
+{
+    return callSummary(tool, arguments);
+}
+
 StudioAgent::StudioAgent(QObject *parent)
     : QObject(parent)
 {

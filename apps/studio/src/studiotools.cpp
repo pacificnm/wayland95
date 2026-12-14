@@ -1,5 +1,7 @@
 #include "studiotools.h"
 
+#include "claudeagent.h"
+
 #include "appcompiler.h"
 
 #include <QClipboard>
@@ -366,15 +368,10 @@ QString StudioTools::mcpServer() const
     return QStandardPaths::findExecutable(QStringLiteral("win95studio-mcp"));
 }
 
-// claude: on PATH, or where its installer puts it
+// claude: on PATH, where its installer puts it, or inside the VS Code extension
 QString StudioTools::claudeCode() const
 {
-    QString found = QStandardPaths::findExecutable(QStringLiteral("claude"));
-    for (const QString &place : { QStringLiteral("/.local/bin/claude"), QStringLiteral("/.claude/local/claude") }) {
-        if (found.isEmpty() && QFileInfo(QDir::homePath() + place).isExecutable())
-            found = QDir::homePath() + place;
-    }
-    return found;
+    return ClaudeAgent::findProgram();
 }
 
 bool StudioTools::claudeCodeInstalled() const

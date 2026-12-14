@@ -98,6 +98,10 @@ public:
     QJsonArray offeredTools() const { return m_ollamaTools; }
     QJsonObject fitArguments(const QString &tool, const QJsonValue &arguments, QString *problem) const;
 
+    // a tool call in a line (put_form Form1), as the transcript shows it
+    // (ClaudeAgent's too)
+    static QString summary(const QString &tool, const QJsonObject &arguments);
+
 signals:
     void settingsChanged();
     void modelsChanged();

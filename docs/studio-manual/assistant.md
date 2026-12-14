@@ -4,8 +4,10 @@
 
 The Assistant builds your app with you, in the Studio's own window. You
 say what you want, and it changes the open project: tables, forms, the
-code for their events. It runs on this computer, in *Ollama*, so nothing
-you ask, and nothing in your project, leaves it.
+code for their events. It can be Claude, paid for by your Claude
+subscription or by an API key, or a model running on this computer in
+*Ollama*, so that nothing you ask, and nothing in your project, leaves it.
+**Use** at the top of the pane picks which.
 
 It uses the same tools Claude does (see
 [Building Apps with Claude](claude.md)), and the Studio checks every
@@ -18,7 +20,41 @@ bar. It opens on the right of the window, and the window grows to make
 room for it. **✕** on its title bar closes it; what you said to it is
 still there when you open it again.
 
-## What it needs
+## Claude
+
+**Use: Claude (your subscription)** works with a Claude Pro or Max
+account, the way Claude Code does in VS Code: the Studio runs *Claude
+Code* (the `claude` program) and gives it only the Studio's tools. Claude
+Code has to be installed and signed in, and the pane says if it isn't:
+
+1. Install Claude Code (claude.com/claude-code). If VS Code's Claude Code
+   extension is installed, the Studio uses the `claude` that comes with it.
+2. Press **Sign In** (or open Terminal and run `claude`), type `/login`
+   and sign in with your Claude account. **↻** checks again.
+
+The Studio never sees your sign-in: Claude Code keeps it.
+
+**Use: Claude (API key)** pays with an Anthropic API key instead. Put it
+in **Options > API key** (`${env:NAME}` takes it from an environment
+variable), or leave that blank to use `ANTHROPIC_API_KEY`. Claude Code is
+still what runs, but it doesn't use its own sign-in.
+
+**Model** picks Opus, Sonnet, Haiku or Fable; *Claude Code's choice* is
+whatever Claude Code would use.
+
+Claude may read the project, the manual, check the project, look at a
+form and run a test without asking. Before it changes anything, it
+shows you the change and waits: **Allow**, **Always Allow** (that tool,
+until you press Clear) or **Don't**. **Options > Let Claude change the
+project without asking** turns that off. **Stop** stops it at once.
+
+| Option | |
+|---|---|
+| **Claude Code** | The `claude` to run. Blank: the one on your PATH, in `~/.local/bin`, or in VS Code's extension. |
+| **API key** | (API key only) as above. |
+| **Let Claude change the project without asking** | Every change is made without asking you first. Undo still takes them back. |
+
+## What Ollama needs
 
 Ollama, running, with a model that can use tools:
 

@@ -1,30 +1,67 @@
 import QtQuick
+import QtCore
 import Win95Ui
 import Win95Studio
 
-// The Assistant (View > Assistant): a model in Ollama building the open
-// project with the Studio's tools (StudioAgent). What's asked goes with
-// the saved project; each tool it uses is a line here, a form's picture
-// shows as it's drawn, and the Studio follows each change to the file.
+// The Assistant (View > Assistant): Claude or a model in Ollama building
+// the open project with the Studio's tools. Claude is Claude Code run as a
+// child (ClaudeAgent), paid for by the Claude subscription it's signed in
+// with or by an API key; Ollama is StudioAgent. What's asked goes with the
+// saved project; each tool it uses is a line here, a form's picture shows
+// as it's drawn, and the Studio follows each change to the file.
 Item {
     id: pane
 
     required property var studio
     property Menu95 popupMenu
     property alias agent: agent
+    property alias claude: claude
     property bool showOptions: false
 
     signal closeRequested()
 
-    // (the models are read when the pane opens: Main.qml's toggleAssistant)
     StudioAgent { id: agent }
+    ClaudeAgent { id: claude }
+
+    Settings {
+        id: choice
+        category: "assistant"
+        // "subscription", "apikey" (Claude) or "ollama"; "" not chosen yet:
+        // Claude when Claude Code is here, else Ollama
+        property string provider: ""
+    }
+    readonly property string provider: choice.provider !== "" ? choice.provider
+                                       : (claude.program !== "" ? "subscription" : "ollama")
+    readonly property bool usingClaude: provider !== "ollama"
+    // the one asked, and shown
+    readonly property var engine: usingClaude ? claude : agent
+
+    function setProvider(p) {
+        if (engine.busy)
+            return;
+        choice.provider = p;
+        if (p !== "ollama")
+            claude.auth = p;
+        opened();
+    }
+
+    // the pane was opened, or what's used changed: is it ready?
+    function opened() {
+        if (usingClaude) {
+            claude.auth = provider;
+            claude.checkLogin();
+        } else {
+            agent.refreshModels();
+        }
+    }
 
     function sendText() {
         var text = input.text.trim();
-        if (text === "" || agent.busy)
+        if (text === "" || engine.busy)
             return;
+        var e = engine;
         studio.ensureSaved(function () {
-            if (agent.send(studio.projectPath, text))
+            if (e.send(studio.projectPath, text))
                 input.text = "";
         });
     }
@@ -43,9 +80,9 @@ Item {
             spacing: 10
             Label95 {
                 height: parent.height
-                color: agent.busy ? Theme.titleInactiveText : Theme.titleActiveText
+                color: pane.engine.busy ? Theme.titleInactiveText : Theme.titleActiveText
                 text: "Clear"
-                MouseArea { anchors.fill: parent; anchors.margins: -3; enabled: !agent.busy; onClicked: agent.clear() }
+                MouseArea { anchors.fill: parent; anchors.margins: -3; enabled: !pane.engine.busy; onClicked: pane.engine.clear() }
             }
             Label95 {
                 height: parent.height
@@ -56,17 +93,84 @@ Item {
         }
     }
 
-    // the model, and the options
+    // who answers, and the options
+    readonly property var providers: [
+        { value: "subscription", label: "Claude (your subscription)" },
+        { value: "apikey", label: "Claude (API key)" },
+        { value: "ollama", label: "Ollama (this computer)" }
+    ]
     Item {
-        id: modelRow
+        id: useRow
         y: 21
         width: parent.width
         height: 22
-        Label95 { id: modelLabel; height: parent.height; text: "Model:" }
+        Label95 { id: useLabel; width: 40; height: parent.height; text: "Use:" }
+        ComboBox95 {
+            x: useLabel.width + 4
+            width: parent.width - x - options.width - 4
+            height: parent.height
+            popupMenu: pane.popupMenu
+            enabled: !pane.engine.busy
+            model: pane.providers.map(function (p) { return p.label; })
+            currentIndex: Math.max(0, pane.providers.findIndex(function (p) { return p.value === pane.provider; }))
+            onActivated: (index) => pane.setProvider(pane.providers[index].value)
+        }
+        ToolButton95 {
+            id: options
+            anchors.right: parent.right
+            height: parent.height
+            text: "Options"
+            checked: pane.showOptions
+            onClicked: pane.showOptions = !pane.showOptions
+        }
+    }
+
+    // Claude's model
+    readonly property var claudeModels: [
+        { value: "", label: "Claude Code's choice" },
+        { value: "opus", label: "Opus (the most capable)" },
+        { value: "sonnet", label: "Sonnet" },
+        { value: "haiku", label: "Haiku (the fastest)" },
+        { value: "fable", label: "Fable" }
+    ]
+    Item {
+        id: claudeModelRow
+        visible: pane.usingClaude
+        y: useRow.y + useRow.height + 3
+        width: parent.width
+        height: 22
+        Label95 { id: claudeModelLabel; width: 40; height: parent.height; text: "Model:" }
+        ComboBox95 {
+            x: claudeModelLabel.width + 4
+            width: parent.width - x
+            height: parent.height
+            popupMenu: pane.popupMenu
+            model: {
+                var list = pane.claudeModels.map(function (m) { return m.label; });
+                if (pane.claudeModels.findIndex(function (m) { return m.value === claude.model; }) < 0)
+                    list.push(claude.model);
+                return list;
+            }
+            currentIndex: {
+                var i = pane.claudeModels.findIndex(function (m) { return m.value === claude.model; });
+                return i >= 0 ? i : model.length - 1;
+            }
+            onActivated: (index) => { claude.model = index < pane.claudeModels.length ? pane.claudeModels[index].value : claude.model; }
+        }
+    }
+
+    // Ollama's model
+    Item {
+        id: modelRow
+        visible: !pane.usingClaude
+        y: useRow.y + useRow.height + 3
+        width: parent.width
+        height: 22
+        Label95 { id: modelLabel; width: 40; height: parent.height; text: "Model:" }
         ComboBox95 {
             id: modelCombo
             x: modelLabel.width + 4
-            width: parent.width - x - refresh.width - options.width - 4
+            width: parent.width - x - refresh.width - 2
             height: parent.height
             popupMenu: pane.popupMenu
             model: {
@@ -80,20 +184,48 @@ Item {
         }
         ToolButton95 {
             id: refresh
-            anchors.right: options.left
-            anchors.rightMargin: 2
+            anchors.right: parent.right
             width: 22
             height: parent.height
             glyph: "↻"
             onClicked: agent.refreshModels()
         }
-        ToolButton95 {
-            id: options
+    }
+
+    // Claude: is Claude Code here, and signed in (or is there a key)?
+    Item {
+        id: loginRow
+        visible: pane.usingClaude
+        y: claudeModelRow.y + claudeModelRow.height + 3
+        width: parent.width
+        height: visible ? Math.max(loginText.implicitHeight, 22) : 0
+        readonly property bool good: claude.loginState === "ok"
+        readonly property bool canSignIn: pane.provider === "subscription" && claude.program !== ""
+                                          && (claude.loginState === "signedOut" || claude.loginState === "unknown")
+        Label95 {
+            id: loginText
+            width: parent.width - loginButtons.width - 4
+            wrapMode: Text.Wrap
+            verticalAlignment: Text.AlignTop
+            color: loginRow.good || claude.loginState === "checking" ? Theme.shadow : "#a00000"
+            text: (loginRow.good ? "✓ " : "") + claude.loginText
+        }
+        Row {
+            id: loginButtons
             anchors.right: parent.right
-            height: parent.height
-            text: "Options"
-            checked: pane.showOptions
-            onClicked: pane.showOptions = !pane.showOptions
+            spacing: 2
+            ToolButton95 {
+                visible: loginRow.canSignIn
+                height: 22
+                text: "Sign In"
+                onClicked: claude.openSignIn()
+            }
+            ToolButton95 {
+                width: 22
+                height: 22
+                glyph: "↻"
+                onClicked: claude.checkLogin()
+            }
         }
     }
     // (no model chosen yet: the first that takes tools)
@@ -105,12 +237,66 @@ Item {
         }
     }
 
+    // Claude's options
+    Column {
+        id: claudeOptions
+        y: loginRow.y + loginRow.height + 4
+        width: parent.width
+        spacing: 3
+        visible: pane.showOptions && pane.usingClaude
+        height: visible ? implicitHeight : 0
+        Row {
+            spacing: 4
+            Label95 { width: 76; height: 21; text: "Claude Code:" }
+            TextField95 {
+                width: claudeOptions.width - 80
+                text: claude.programPath
+                onAccepted: claude.programPath = text
+                input.onActiveFocusChanged: if (!input.activeFocus && text !== claude.programPath) claude.programPath = text
+                Label95 {
+                    x: 4
+                    height: parent.height
+                    width: parent.width - 8
+                    elide: Text.ElideMiddle
+                    visible: parent.text === ""
+                    color: Theme.shadow
+                    text: claude.program !== "" ? claude.program : "claude (not found)"
+                }
+            }
+        }
+        Row {
+            visible: pane.provider === "apikey"
+            spacing: 4
+            Label95 { width: 76; height: 21; text: "API key:" }
+            TextField95 {
+                width: claudeOptions.width - 80
+                text: claude.apiKey
+                input.echoMode: text.indexOf("${") === 0 ? TextInput.Normal : TextInput.Password
+                onAccepted: claude.apiKey = text
+                input.onActiveFocusChanged: if (!input.activeFocus && text !== claude.apiKey) claude.apiKey = text
+                Label95 {
+                    x: 4
+                    height: parent.height
+                    visible: parent.text === ""
+                    color: Theme.shadow
+                    text: "blank: ANTHROPIC_API_KEY"
+                }
+            }
+        }
+        CheckBox95 {
+            text: "Let Claude change the project without asking"
+            checked: claude.allowChanges
+            onToggled: (on) => { claude.allowChanges = on; }
+        }
+    }
+
+    // Ollama's options
     Column {
         id: optionsBox
         y: modelRow.y + modelRow.height + 4
         width: parent.width
         spacing: 3
-        visible: pane.showOptions
+        visible: pane.showOptions && !pane.usingClaude
         height: visible ? implicitHeight : 0
         Row {
             spacing: 4
@@ -152,7 +338,7 @@ Item {
         y: optionsBox.y + optionsBox.height + (optionsBox.visible ? 4 : 0)
         width: parent.width
         height: visible ? implicitHeight + 4 : 0
-        visible: agent.modelsError !== ""
+        visible: !pane.usingClaude && agent.modelsError !== ""
         wrapMode: Text.Wrap
         verticalAlignment: Text.AlignTop
         color: "#a00000"
@@ -162,13 +348,13 @@ Item {
     // the conversation
     Item {
         id: talk
-        y: modelsError.y + modelsError.height + 2
+        y: pane.usingClaude ? claudeOptions.y + claudeOptions.height + 2 : modelsError.y + modelsError.height + 2
         width: parent.width
-        height: statusLine.y - y - 2
+        height: (permissionBox.visible ? permissionBox.y : statusLine.y) - y - 2
 
         Bevel { anchors.fill: parent; style: "sunken"; face: Theme.window }
         Label95 {
-            visible: agent.transcript.length === 0
+            visible: pane.engine.transcript.length === 0
             x: 8
             y: 8
             width: parent.width - 16
@@ -177,7 +363,10 @@ Item {
             color: Theme.shadow
             text: "Ask for what you want, and the Assistant builds it in this project with the Studio's tools: "
                   + "\"Add a table of books with a title, an author and a rating\", \"Put a Save button on Form1\".\n\n"
-                  + "It runs on this computer, in Ollama: nothing leaves it. Undo takes back its changes one at a time."
+                  + (pane.usingClaude
+                     ? "Claude works through Claude Code, with only the Studio's tools: it asks before it changes the project "
+                       + "(Options lets it go ahead). Undo takes back its changes one at a time."
+                     : "It runs on this computer, in Ollama: nothing leaves it. Undo takes back its changes one at a time.")
         }
         ListView {
             id: talkView
@@ -188,10 +377,10 @@ Item {
             clip: true
             spacing: 6
             boundsBehavior: Flickable.StopAtBounds
-            model: agent.transcript
+            model: pane.engine.transcript
             // (the list is made again as each piece comes: back to the end)
             Connections {
-                target: agent
+                target: pane.engine
                 function onTranscriptChanged() { Qt.callLater(talkView.positionViewAtEnd); }
             }
             delegate: Item {
@@ -206,7 +395,7 @@ Item {
                     visible: entry.kind === "user" || entry.kind === "assistant"
                     height: visible ? 14 : 0
                     font.bold: true
-                    text: entry.kind === "user" ? "You" : "Assistant"
+                    text: entry.kind === "user" ? "You" : (pane.usingClaude ? "Claude" : "Assistant")
                 }
                 Text {
                     id: body
@@ -223,7 +412,7 @@ Item {
                     font.pixelSize: entry.kind === "tool" ? Theme.fontSize - 1 : Theme.fontSize
                     font.italic: entry.kind === "note"
                     text: entry.kind === "tool"
-                          ? (entry.modelData.ok ? "✓ " : "✗ ") + entry.modelData.tool
+                          ? (entry.modelData.running ? "… " : entry.modelData.ok ? "✓ " : "✗ ") + entry.modelData.tool
                             + (entry.modelData.text ? "\n    " + entry.modelData.text.replace(/\n/g, "\n    ") : "")
                           : entry.modelData.text || (entry.kind === "assistant" ? "..." : "")
                     onLinkActivated: (link) => Qt.openUrlExternally(link)
@@ -242,6 +431,63 @@ Item {
         ScrollBar95 { id: talkBar; flickable: talkView; anchors.right: parent.right; anchors.rightMargin: 2; y: 2; height: parent.height - 4 }
     }
 
+    // Claude asks before it changes the project
+    Item {
+        id: permissionBox
+        visible: pane.usingClaude && claude.permission.tool !== undefined
+        y: statusLine.y - height - 2
+        width: parent.width
+        height: visible ? permissionText.y + permissionText.height + 8 + permissionButtons.height + 6 : 0
+        Bevel { anchors.fill: parent; style: "raised"; face: Theme.face }
+        Label95 {
+            id: permissionTitle
+            x: 6
+            y: 5
+            width: parent.width - 12
+            wrapMode: Text.Wrap
+            font.bold: true
+            text: "Claude wants to change the project: " + (claude.permission.summary || "")
+        }
+        Item {
+            id: permissionText
+            x: 6
+            y: permissionTitle.y + permissionTitle.height + 4
+            width: parent.width - 12
+            height: Math.min(detail.contentHeight + 8, 110)
+            Bevel { anchors.fill: parent; style: "sunken"; face: Theme.window }
+            Flickable {
+                id: detailView
+                x: 3
+                y: 3
+                width: parent.width - 6 - (detailBar.needed ? detailBar.width : 0)
+                height: parent.height - 6
+                clip: true
+                contentHeight: detail.contentHeight
+                boundsBehavior: Flickable.StopAtBounds
+                Text {
+                    id: detail
+                    width: detailView.width
+                    wrapMode: Text.WrapAnywhere
+                    font.family: Theme.monoFamily
+                    font.pixelSize: Theme.fontSize - 2
+                    color: Theme.text
+                    text: claude.permission.detail || ""
+                }
+            }
+            ScrollBar95 { id: detailBar; flickable: detailView; anchors.right: parent.right; anchors.rightMargin: 2; y: 2; height: parent.height - 4 }
+        }
+        Row {
+            id: permissionButtons
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            y: permissionText.y + permissionText.height + 6
+            spacing: 4
+            Button95 { width: 60; height: 23; text: "Allow"; onClicked: claude.answer(true, false) }
+            Button95 { width: 92; height: 23; text: "Always Allow"; onClicked: claude.answer(true, true) }
+            Button95 { width: 60; height: 23; text: "Don't"; onClicked: claude.answer(false, false) }
+        }
+    }
+
     Label95 {
         id: statusLine
         y: inputRow.y - height - 2
@@ -249,7 +495,7 @@ Item {
         height: 16
         elide: Text.ElideRight
         color: Theme.shadow
-        text: agent.busy ? agent.status : ""
+        text: pane.engine.busy ? pane.engine.status : ""
     }
 
     // what to ask
@@ -262,7 +508,7 @@ Item {
             id: input
             width: parent.width - sendButton.width - 4
             height: parent.height
-            enabled: !agent.busy
+            enabled: !pane.engine.busy
             onAccepted: pane.sendText()
         }
         Button95 {
@@ -270,8 +516,8 @@ Item {
             anchors.right: parent.right
             width: 56
             height: parent.height
-            text: agent.busy ? "Stop" : "Send"
-            onClicked: agent.busy ? agent.stop() : pane.sendText()
+            text: pane.engine.busy ? "Stop" : "Send"
+            onClicked: pane.engine.busy ? pane.engine.stop() : pane.sendText()
         }
     }
 

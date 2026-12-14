@@ -1588,13 +1588,13 @@ Window {
             }
         });
     }
-    // View > Assistant: a model in Ollama that builds the open project
+    // View > Assistant: Claude or a model in Ollama, building the open project
     function toggleAssistant() {
         showAssistant = !showAssistant;
         if (showAssistant) {
             if (width < 1180 && visibility !== Window.Maximized && visibility !== Window.FullScreen)
                 width = 1180;
-            assistant.agent.refreshModels();
+            assistant.opened();
             assistant.focusInput();
         }
     }

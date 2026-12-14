@@ -1,3 +1,12 @@
+wayland95 (0.16.0) trixie; urgency=medium
+
+  * Wayland Studio's Assistant can be Claude, paid for by your Claude Pro or Max subscription (through Claude Code's own sign-in, as the VS Code extension does) or by an API key, as well as a model in Ollama: Use: at the top of the pane. Claude has only the Studio's tools and asks before each change.
+  * The File Manager opens files in the right program by their type (the MIME Applications spec, mimeapps.list), with Open With... and icons by type.
+  * The live ISO's installs boot with Secure Boot on (the signed GRUB and shim).
+  * Jukebox 95 sample: mark songs and remove several at once.
+
+ -- Wayland 95 <wayland95@localhost>  Sun, 13 Dec 2026 16:29:59 -0800
+
 wayland95 (0.15.0) trixie; urgency=medium
 
   * The Studio's Assistant: a model on this computer, in Ollama, builds apps with you in a pane of Wayland Studio (View > Assistant), with the same tools as Claude and guard rails for small models; win95studio --assistant runs it from a terminal. Ollama on the graphics built into the processor (a Ryzen's Radeon, through Vulkan) and with less memory for long conversations, in Control Panel > Services > Ollama > Settings.

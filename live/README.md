@@ -58,8 +58,10 @@ The first build downloads about 2 GB of packages; later builds reuse them
   and what the installer puts on disk boots with it too.
 - [config/hooks/live/0100-wayland95.hook.chroot](config/hooks/live/0100-wayland95.hook.chroot):
   the installer's settings: automatic login goes to Wayland 95, and it uses
-  the Wayland 95 branding below. (New accounts need no extra groups: the
-  screen, keyboard and mouse come through logind.)
+  the Wayland 95 branding below, and on UEFI computers it installs the
+  signed GRUB and shim, so installs boot with Secure Boot on. (New accounts
+  need no extra groups: the screen, keyboard and mouse come through
+  logind.)
 - [config/includes.chroot/etc/calamares/branding/wayland95/](config/includes.chroot/etc/calamares/branding/wayland95/):
   the installer in Wayland 95's look. `stylesheet.qss` gives every control
   Win95 bevels, `calamares-sidebar.qml` is the navy step list with a ► at

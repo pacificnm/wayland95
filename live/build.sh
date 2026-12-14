@@ -32,7 +32,7 @@ say "Building the wayland95 package"
 DEB="$("$REPO/release/build-deb.sh")"
 
 # --- 2. the image ------------------------------------------------------------
-cd "$WORK"
+# (made first: on a first build none of it exists yet)
 mkdir -p "$IMAGE"
 cd "$IMAGE"
 # Each build starts from a clean system; the downloaded packages and the

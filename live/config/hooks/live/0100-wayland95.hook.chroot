@@ -24,3 +24,12 @@ sed -i 's/^Name=Install Debian$/Name=Install Wayland 95/' /usr/share/application
 # (from includes.chroot; artwork made by live/calamares/make-images.py)
 sed -i 's/^branding: .*/branding: wayland95/' /etc/calamares/settings.conf
 grep -q '^branding: wayland95$' /etc/calamares/settings.conf
+
+# Secure Boot: on a UEFI computer the installer puts in only the unsigned
+# grub-efi, which Secure Boot (on by default on most PCs, Dells among them)
+# refuses: "No bootable device". Add the signed GRUB and Microsoft-signed
+# shim, as Debian's own installer does; grub-install then sets up
+# shimx64.efi, and the fallback EFI/BOOT/BOOTX64.EFI, itself.
+helper=/usr/share/calamares/helpers/calamares-bootloader-config
+sed -i 's/apt-get -y install grub-efi$/apt-get -y install grub-efi grub-efi-amd64-signed shim-signed/' "$helper"
+grep -q 'install grub-efi grub-efi-amd64-signed shim-signed$' "$helper"

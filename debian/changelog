@@ -1,3 +1,9 @@
+wayland95 (0.17.0) trixie; urgency=medium
+
+  * File Manager: network folders over SSH. Network > Map Network Folder maps a folder on another computer you can scp to (mounted with sshfs), signing in with your SSH key or a password (remembered in the keyring if you like); mapped folders show in My Computer and Network Folders, connect when opened, and disconnect from the Network menu. A server it hasn't met shows its key's fingerprint first. sshfs comes with Wayland 95 now.
+
+ -- Wayland 95 <wayland95@localhost>  Sun, 13 Dec 2026 17:36:50 -0800
+
 wayland95 (0.16.0) trixie; urgency=medium
 
   * Wayland Studio's Assistant can be Claude, paid for by your Claude Pro or Max subscription (through Claude Code's own sign-in, as the VS Code extension does) or by an API key, as well as a model in Ollama: Use: at the top of the pane. Claude has only the Studio's tools and asks before each change.

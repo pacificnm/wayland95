@@ -1,5 +1,7 @@
 #include "programmenu.h"
 
+#include "startmenuconfig.h"
+
 #include "desktopentry.h"
 
 #include <QDir>
@@ -9,25 +11,6 @@
 
 #include <algorithm>
 
-namespace {
-
-// freedesktop main categories, most specific first, to Win95-ish folders
-QString folderFor(const QStringList &cats)
-{
-    static const QList<std::pair<const char *, const char *>> map = {
-        { "Game", "Games" }, { "Development", "Programming" }, { "Office", "Office" },
-        { "Graphics", "Graphics" }, { "AudioVideo", "Multimedia" }, { "Audio", "Multimedia" },
-        { "Video", "Multimedia" }, { "Network", "Internet" }, { "Education", "Education" },
-        { "Science", "Science" }, { "Utility", "Accessories" }, { "Settings", "System Tools" },
-        { "System", "System Tools" },
-    };
-    for (const auto &[from, to] : map)
-        if (cats.contains(QLatin1String(from)))
-            return QLatin1String(to);
-    return QStringLiteral("Other");
-}
-
-} // namespace
 
 ProgramMenu::ProgramMenu(QObject *parent)
     : QObject(parent)
@@ -64,7 +47,7 @@ void ProgramMenu::reload()
     m_paths.clear();
     for (const DesktopEntry &e : DesktopEntry::all()) {
         m_paths.insert(e.id, e.path);
-        folders[folderFor(e.categories)] << QVariantMap{
+        folders[StartMenuConfig::folderFor(e.categories)] << QVariantMap{
             { QStringLiteral("label"), e.name },
             { QStringLiteral("iconSource"), appIconUrl(e.icon) },
             { QStringLiteral("desktopId"), e.id },

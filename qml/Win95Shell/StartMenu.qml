@@ -70,43 +70,43 @@ FocusScope {
         ],
     })
 
-    // Wayland 95's own programs, and where they go
-    readonly property var ownPrograms: ({
-        "Accessories":  [{ label: "Archive Manager", icon: "archive", program: "win95archive" },
-                         { label: "Athenaeum",      icon: "athenaeum", program: "win95athenaeum" },
-                         { label: "Calculator",     icon: "calc",    program: "win95calc" },
-                         { label: "Markdown Editor", icon: "markdown", program: "win95markdown" },
-                         { label: "Notepad",        icon: "notepad", program: "win95notepad" },
-                         { label: "Photo Gallery",  icon: "photos",  program: "win95photos" },
-                         { label: "Trading Lab",    icon: "tradinglab", program: "win95tradinglab" }],
-        "Internet":     [{ label: "Email",          icon: "email",   program: "win95email" },
-                         { label: "Web Browser",    icon: "web",     program: "win95web" }],
-        "Programming":  [{ label: "Repositories",   icon: "repos",   program: "win95repos" },
-                         { label: "Wayland Studio", icon: "studio",  program: "win95studio" }],
-        "Games":        [{ label: "Mines",          icon: "mines",   program: "win95mines" },
-                         { label: "Solitaire",      icon: "solitaire", program: "win95solitaire" }],
-        "Multimedia":   [{ label: "Volume Control", icon: "volume",  program: "win95volume" }],
-        "System Tools": [{ label: "Disk Manager",   icon: "disks",   program: "win95disks" },
-                         { label: "Image Writer",   icon: "imagewriter", program: "win95imagewriter" },
-                         { label: "System Monitor", icon: "sysmon",  program: "win95sysmon" }],
-    })
-
-    // Programs: the category folders, then (like Win95's MS-DOS Prompt and
-    // Windows Explorer) the file manager and terminal
+    // Programs: the category folders - Wayland 95's own programs, the
+    // installed ones (ProgramMenu) and any you added, as you've arranged
+    // them (Control Panel > Taskbar > Start Menu Programs: StartMenuConfig)
+    // - then (like Win95's MS-DOS Prompt and Windows Explorer) the file
+    // manager and terminal
     readonly property var programsMenu: {
+        var cfg = Ui.StartMenuConfig.config;
+        var hidden = cfg.hidden || [];
+        var moved = cfg.folders || {};
+        var names = cfg.names || {};
         var byName = {};
+        function place(item, key, folder) {
+            if (hidden.indexOf(key) >= 0)
+                return;
+            var copy = Object.assign({}, item);
+            copy.menuKey = key; // (Remove from Start Menu)
+            if (names[key])
+                copy.label = names[key];
+            var f = moved[key] || folder;
+            (byName[f] = byName[f] || []).push(copy);
+        }
         var folders = ProgramMenu.folders;
         for (var i = 0; i < folders.length; ++i)
-            byName[folders[i].label] = folders[i].items;
-        for (var own in ownPrograms)
-            byName[own] = ownPrograms[own].concat(byName[own] || []);
-        var names = Object.keys(byName).sort(function (a, b) {
+            for (var j = 0; j < folders[i].items.length; ++j)
+                place(folders[i].items[j], folders[i].items[j].desktopId, folders[i].label);
+        Ui.StartMenuConfig.ownPrograms.forEach(function (o) {
+            place({ label: o.label, icon: o.icon, program: o.program }, o.key, o.folder);
+        });
+        (cfg.added || []).forEach(function (a) {
+            place({ label: a.label, icon: "app", program: a.program, args: a.args || [] }, "added:" + a.id, a.folder || "Other");
+        });
+        var list = Object.keys(byName).sort(function (a, b) {
             // "Other" last, like a catch-all should be
             if (a === "Other" || b === "Other")
                 return a === "Other" ? 1 : -1;
             return a.localeCompare(b);
-        });
-        var list = names.map(function (name) {
+        }).map(function (name) {
             var items = byName[name].slice().sort(function (a, b) { return a.label.localeCompare(b.label); });
             return { label: name, icon: "folder", submenu: items };
         });
@@ -438,6 +438,8 @@ FocusScope {
             { text: "Open as &Admin (Root)", action: function () { menu.openAsRoot(e); } },
             { separator: true },
             { text: "Add &Shortcut to Desktop", action: function () { menu.addShortcut(e); } },
+            { text: "&Remove from Start Menu", enabled: !!e.menuKey, action: function () { menu.removeFromMenu(e); } },
+            { text: "Customi&ze Start Menu...", action: function () { menu.customize(); } },
             { separator: true },
             // (Wayland 95's own programs come with the desktop itself)
             { text: "&Uninstall...", enabled: !!e.desktopId, action: function () { menu.uninstall(e); } },
@@ -464,6 +466,24 @@ FocusScope {
                                 : DesktopShortcuts.addCommand(e.label, e.program, e.args || [], e.icon || "");
         if (error)
             problem("Add Shortcut to Desktop", error);
+    }
+    // hides it (a program you added goes); Customize Start Menu brings it back
+    function removeFromMenu(e) {
+        var cfg = JSON.parse(JSON.stringify(Ui.StartMenuConfig.config));
+        if (e.menuKey.indexOf("added:") === 0) {
+            var id = e.menuKey.slice(6);
+            cfg.added = (cfg.added || []).filter(function (a) { return a.id !== id; });
+        } else {
+            cfg.hidden = (cfg.hidden || []).concat([e.menuKey]);
+        }
+        var error = Ui.StartMenuConfig.save(cfg);
+        if (error)
+            problem("Remove from Start Menu", "The Start menu couldn't be changed: " + error);
+    }
+    // Control Panel > Taskbar > Start Menu Programs
+    function customize() {
+        close();
+        Launcher.launch("win95control", ["--applet", "taskbar", "--tab", "1"]);
     }
     function uninstall(e) {
         close();

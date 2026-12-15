@@ -72,6 +72,8 @@ qt_add_qml_module(win95ui
         timezones.cpp
         desktopentry.h
         desktopentry.cpp
+        startmenuconfig.h
+        startmenuconfig.cpp
         filetypes.h
         filetypes.cpp
         accountpassword.h

@@ -56,6 +56,33 @@ When a program starts, it brings its database up to its tables: a table
 or a field that's new in the project is added, and records already there
 stay. Nothing is ever deleted, or changed to another type.
 
+## Make Installer
+
+**File > Make Installer...** makes a Setup package for the program: a
+`.deb` file that installs it on any Wayland 95, with its own place in
+**Start > Programs**, the way Win95 programs came with a Setup.
+
+- **Start menu folder**: Accessories, Games, Office, Multimedia... the
+  folder in Start > Programs it goes in.
+- **Description**: a line on what it does (the Start menu's tooltip and
+  Setup show it).
+- **Publisher** and **Email**: who it's from (your name or your
+  company's).
+- **Icon**: a picture of yours, made square, for the Start menu and the
+  taskbar. None: the plain program icon.
+
+**Make...** asks where to save it, named for the program, its version
+and the computer it's for (`bookclub_1.0_amd64.deb`). The project keeps
+these settings, for the next time.
+
+To install it, open the `.deb` (double-click it in the File Manager):
+Setup says what it is, who it's from, how big it is and where it goes,
+and **Install** installs it, asking for your password. **Add/Remove
+Programs** in the Control Panel takes it off again. Make a new installer
+when the program changes, with a higher **Version** (Project >
+Properties): installing it replaces the old one. As with Make Program,
+each person's data stays theirs, in `~/.local/share/<its name>`.
+
 ## The project's settings
 
 **Project > Properties...**:

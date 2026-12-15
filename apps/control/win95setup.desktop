@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Setup
+GenericName=Install a Program
+Comment=Install a program from its installer (a Debian package)
+Exec=win95control --install %f
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+MimeType=application/vnd.debian.binary-package;application/x-deb;
+StartupWMClass=win95setup
+NoDisplay=true

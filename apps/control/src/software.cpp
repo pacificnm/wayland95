@@ -1,4 +1,5 @@
 #include "software.h"
+#include "startmenuconfig.h"
 #include "desktopentry.h"
 
 #include <QDBusConnection>
@@ -37,7 +38,11 @@ enum : quint64 {
 enum : quint64 {
     FlagOnlyTrusted = 1 << 1,
     FlagSimulate = 1 << 2,
+    FlagAllowReinstall = 1 << 4,
+    FlagAllowDowngrade = 1 << 6,
 };
+
+bool setupOnly = false;
 enum : uint {
     InfoInstalled = 1, InfoAvailable = 2, InfoLow = 3, InfoEnhancement = 4, InfoNormal = 5,
     InfoBugfix = 6, InfoImportant = 7, InfoSecurity = 8, InfoBlocked = 9, InfoUpdating = 11,
@@ -639,8 +644,15 @@ QStringList SoftwareCenter::categories() const
              QStringLiteral("System"), QStringLiteral("Other") };
 }
 
+void SoftwareCenter::setSetupOnly(bool on)
+{
+    setupOnly = on;
+}
+
 void SoftwareCenter::loadCatalogAsync()
 {
+    if (setupOnly)
+        return;
     if (m_catalogThread) {
         m_catalogAgain = true; // flathub was just set up: read it once this load is done
         return;
@@ -669,6 +681,8 @@ void SoftwareCenter::loadCatalogAsync()
 
 void SoftwareCenter::reload()
 {
+    if (setupOnly)
+        return;
     if (m_loading > 0)
         return;
     if (m_packageKit)
@@ -1336,4 +1350,201 @@ void SoftwareCenter::setUpFlathub()
             });
         },
     });
+}
+
+// ---------------------------------------------------------------------------
+// Setup: installing a package file (a .deb, from Wayland Studio's Make
+// Installer or anywhere)
+
+namespace {
+
+QByteArray runFor(const QString &program, const QStringList &args, int *exitCode = nullptr, QByteArray *errors = nullptr)
+{
+    QProcess p;
+    p.start(program, args);
+    if (!p.waitForFinished(20000)) {
+        p.kill();
+        p.waitForFinished(1000);
+        if (exitCode)
+            *exitCode = -1;
+        return {};
+    }
+    if (exitCode)
+        *exitCode = p.exitStatus() == QProcess::NormalExit ? p.exitCode() : -1;
+    if (errors)
+        *errors = p.readAllStandardError();
+    return p.readAllStandardOutput();
+}
+
+// [Desktop Entry]'s own (unlocalized) keys
+QHash<QString, QString> desktopKeys(const QByteArray &data)
+{
+    QHash<QString, QString> keys;
+    bool inEntry = false;
+    for (const QByteArray &raw : data.split('\n')) {
+        const QByteArray line = raw.trimmed();
+        if (line.startsWith('[')) {
+            inEntry = line == "[Desktop Entry]";
+            continue;
+        }
+        const int eq = line.indexOf('=');
+        if (!inEntry || eq <= 0)
+            continue;
+        const QString key = QString::fromUtf8(line.left(eq)).trimmed();
+        if (!keys.contains(key))
+            keys.insert(key, QString::fromUtf8(line.mid(eq + 1)).trimmed());
+    }
+    return keys;
+}
+
+} // namespace
+
+QVariantMap SoftwareCenter::debInfo(const QString &path) const
+{
+    QVariantMap info{ { QStringLiteral("ok"), false }, { QStringLiteral("path"), path } };
+    const QString file = QFileInfo(path).fileName();
+    if (!QFileInfo(path).isFile()) {
+        info.insert(QStringLiteral("error"), QStringLiteral("%1 can't be found.").arg(path));
+        return info;
+    }
+    int code = 0;
+    QByteArray errors;
+    const QByteArray fields = runFor(QStringLiteral("dpkg-deb"), { QStringLiteral("-f"), path }, &code, &errors);
+    if (code != 0) {
+        info.insert(QStringLiteral("error"), QStringLiteral("%1 isn't a program's installer (a Debian package): %2")
+                                                 .arg(file, QString::fromUtf8(errors).trimmed()));
+        return info;
+    }
+
+    // the package's control fields; Description's own lines after its first
+    QHash<QString, QString> control;
+    QString last;
+    QStringList longDescription;
+    for (const QByteArray &raw : fields.split('\n')) {
+        const QString line = QString::fromUtf8(raw);
+        if (line.startsWith(QLatin1Char(' ')) || line.startsWith(QLatin1Char('\t'))) {
+            if (last == QLatin1String("Description")) {
+                const QString l = line.trimmed();
+                longDescription << (l == QLatin1String(".") ? QString() : l);
+            }
+            continue;
+        }
+        const int colon = line.indexOf(QLatin1Char(':'));
+        if (colon <= 0)
+            continue;
+        last = line.left(colon);
+        control.insert(last, line.mid(colon + 1).trimmed());
+    }
+    const QString package = control.value(QStringLiteral("Package"));
+    const QString maintainer = control.value(QStringLiteral("Maintainer"));
+    const qint64 kib = control.value(QStringLiteral("Installed-Size")).toLongLong();
+    const QString arch = control.value(QStringLiteral("Architecture"));
+    const QString nativeArch = QString::fromUtf8(runFor(QStringLiteral("dpkg"), { QStringLiteral("--print-architecture") })).trimmed();
+
+    // its Start menu entry, read out of the package
+    QString desktopId, title, folder, comment;
+    const QByteArray listing = runFor(QStringLiteral("dpkg-deb"), { QStringLiteral("-c"), path });
+    static const QRegularExpression desktopPath(QStringLiteral("\\./usr/share/applications/([^/\\s]+\\.desktop)$"));
+    for (const QByteArray &line : listing.split('\n')) {
+        const QRegularExpressionMatch m = desktopPath.match(QString::fromUtf8(line).trimmed());
+        if (m.hasMatch()) {
+            desktopId = m.captured(1);
+            break;
+        }
+    }
+    if (!desktopId.isEmpty()) {
+        QProcess unpack, tar;
+        unpack.setStandardOutputProcess(&tar);
+        unpack.start(QStringLiteral("dpkg-deb"), { QStringLiteral("--fsys-tarfile"), path });
+        tar.start(QStringLiteral("tar"), { QStringLiteral("-xO"), QStringLiteral("./usr/share/applications/") + desktopId });
+        unpack.waitForFinished(20000);
+        tar.waitForFinished(20000);
+        const QHash<QString, QString> keys = desktopKeys(tar.readAllStandardOutput());
+        title = keys.value(QStringLiteral("Name"));
+        comment = keys.value(QStringLiteral("Comment"));
+        folder = StartMenuConfig::folderFor(keys.value(QStringLiteral("Categories")).split(QLatin1Char(';'), Qt::SkipEmptyParts));
+    }
+
+    // already installed?
+    const QString status = QString::fromUtf8(runFor(QStringLiteral("dpkg-query"),
+        { QStringLiteral("-W"), QStringLiteral("-f=${Status}\t${Version}"), package }));
+    const QString installedVersion = status.startsWith(QLatin1String("install ok installed\t")) ? status.section(QLatin1Char('\t'), 1) : QString();
+
+    const QString summary = control.value(QStringLiteral("Description"));
+    info.insert(QStringLiteral("ok"), true);
+    info.insert(QStringLiteral("package"), package);
+    info.insert(QStringLiteral("version"), control.value(QStringLiteral("Version")));
+    info.insert(QStringLiteral("arch"), arch);
+    info.insert(QStringLiteral("rightArch"), arch == QLatin1String("all") || arch == nativeArch);
+    info.insert(QStringLiteral("title"), !title.isEmpty() ? title : !summary.isEmpty() ? summary : package);
+    info.insert(QStringLiteral("summary"), !comment.isEmpty() ? comment : summary);
+    info.insert(QStringLiteral("description"), longDescription.join(QLatin1Char('\n')).trimmed());
+    info.insert(QStringLiteral("publisher"), maintainer.section(QLatin1Char('<'), 0, 0).trimmed());
+    info.insert(QStringLiteral("sizeText"), kib >= 1024 ? QStringLiteral("%1 MB").arg(QString::number(kib / 1024.0, 'f', 1))
+                                                      : QStringLiteral("%1 KB").arg(kib));
+    info.insert(QStringLiteral("folder"), folder);
+    info.insert(QStringLiteral("desktopId"), desktopId);
+    info.insert(QStringLiteral("installedVersion"), installedVersion);
+    return info;
+}
+
+void SoftwareCenter::prepareInstallFile(const QString &path)
+{
+    const QVariantMap info = debInfo(path);
+    m_planSteps.clear();
+    m_planTitle = QStringLiteral("Installing ") + info.value(QStringLiteral("title")).toString();
+    if (!info.value(QStringLiteral("ok")).toBool()) {
+        emit plan(QStringLiteral("installFile"), { info }, {}, info.value(QStringLiteral("error")).toString());
+        return;
+    }
+    if (!info.value(QStringLiteral("rightArch")).toBool()) {
+        emit plan(QStringLiteral("installFile"), { info }, {},
+                  QStringLiteral("It's made for %1 computers, and this one isn't.").arg(info.value(QStringLiteral("arch")).toString()));
+        return;
+    }
+    if (!m_packageKit) {
+        emit plan(QStringLiteral("installFile"), { info }, {}, QStringLiteral("The package manager (PackageKit) isn't available."));
+        return;
+    }
+    // a reinstall or an older version too: Setup is asked for this file
+    const quint64 flags = FlagAllowReinstall | FlagAllowDowngrade;
+    const QString name = info.value(QStringLiteral("package")).toString();
+    const QString file = QFileInfo(path).absoluteFilePath();
+    auto others = std::make_shared<QStringList>();
+    auto *simulate = pk(QStringLiteral("InstallFiles"), { QVariant::fromValue(flags | FlagSimulate), QStringList{ file } }, false);
+    connect(simulate, &PkTransaction::package, this, [others, name](uint kind, const QString &id, const QString &) {
+        if (idName(id) != name && (kind == InfoInstalling || kind == InfoUpdating || kind == InfoRemoving || kind == InfoObsoleting))
+            *others << (kind == InfoRemoving || kind == InfoObsoleting ? QStringLiteral("-") : QString()) + idName(id);
+    });
+    connect(simulate, &PkTransaction::finished, this, [this, info, file, flags, others](bool ok, const QString &error) {
+        if (!ok) {
+            emit plan(QStringLiteral("installFile"), { info }, {}, error);
+            return;
+        }
+        m_planSteps = { [this, file, flags] {
+            setStatus(QStringLiteral("Waiting for permission..."), -1);
+            auto *t = pk(QStringLiteral("InstallFiles"), { QVariant::fromValue(flags), QStringList{ file } }, true);
+            connect(t, &PkTransaction::finished, this, [this](bool ok, const QString &error) { ok ? nextStep() : taskFailed(error); });
+        } };
+        others->removeDuplicates();
+        others->sort();
+        emit plan(QStringLiteral("installFile"), { info }, *others, QString());
+    });
+}
+
+bool SoftwareCenter::startProgram(const QString &desktopId) const
+{
+    if (desktopId.isEmpty() || desktopId.contains(QLatin1Char('/')))
+        return false;
+    const QString file = QStandardPaths::locate(QStandardPaths::ApplicationsLocation, desktopId);
+    QFile f(file);
+    if (file.isEmpty() || !f.open(QIODevice::ReadOnly))
+        return false;
+    QStringList command = QProcess::splitCommand(desktopKeys(f.readAll()).value(QStringLiteral("Exec")));
+    command.erase(std::remove_if(command.begin(), command.end(), [](const QString &a) {
+        return a.size() == 2 && a.startsWith(QLatin1Char('%')); }), command.end());
+    if (command.isEmpty())
+        return false;
+    const QString program = command.takeFirst();
+    return QProcess::startDetached(program, command);
 }

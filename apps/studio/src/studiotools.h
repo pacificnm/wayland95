@@ -59,6 +59,20 @@ public:
     // the saved project through the runner: { ok, problems: [...] }
     Q_INVOKABLE QVariantMap check(const QString &projectPath) const;
     Q_INVOKABLE QVariantMap build(const QString &projectPath, const QString &programPath) const;
+    // Make Installer: the program as a Debian package (.deb) that puts it
+    // in Start > Programs. `options`: { name, title, version, folder (a
+    // Start menu folder: installerFolders), description, publisher, email,
+    // icon (a picture, project-relative) }. { ok, path, problems: [...] }
+    Q_INVOKABLE QVariantMap makeInstaller(const QString &projectPath, const QVariantMap &options,
+                                          const QString &debPath) const;
+    // what Make Installer starts with: { publisher (your full name), arch }
+    Q_INVOKABLE QVariantMap installerDefaults() const;
+    // the Start menu folders an installed program can go in
+    Q_INVOKABLE QStringList installerFolders() const;
+    // what's wrong with these installer options ("" if nothing)
+    Q_INVOKABLE QString installerProblem(const QVariantMap &options) const;
+    // the package's name for a program name (jukebox_95 -> jukebox-95)
+    Q_INVOKABLE QString packageName(const QString &programName) const;
     // start the project; its output arrives line by line
     Q_INVOKABLE bool run(const QString &projectPath);
     Q_INVOKABLE void stop();

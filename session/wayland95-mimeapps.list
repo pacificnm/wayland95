@@ -54,4 +54,7 @@ application/x-zstd-compressed-tar=win95archive.desktop;
 application/x-7z-compressed=win95archive.desktop;
 application/vnd.rar=win95archive.desktop;
 application/x-cd-image=win95archive.desktop;
+# a program's installer: Setup (Control Panel, win95control --install)
+application/vnd.debian.binary-package=win95setup.desktop;
+application/x-deb=win95setup.desktop;
 inode/directory=win95files.desktop;

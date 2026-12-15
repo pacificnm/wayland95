@@ -12,12 +12,20 @@
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QFontDatabase>
+#include <QImage>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QPainter>
+#include <QTemporaryDir>
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
+
+#include <pwd.h>
+#include <unistd.h>
 
 StudioTools::StudioTools(QObject *parent)
     : QObject(parent)
@@ -254,6 +262,247 @@ QVariantMap StudioTools::check(const QString &projectPath) const
 QVariantMap StudioTools::build(const QString &projectPath, const QString &programPath) const
 {
     return runTool({ QStringLiteral("--build"), projectPath, QStringLiteral("-o"), programPath });
+}
+
+// ---------------------------------------------------------------------------
+// Make Installer
+
+namespace {
+
+// Start menu folders (ProgramMenu's, src/programmenu.cpp) and the
+// freedesktop category that puts a program in each
+const QList<std::pair<QString, QString>> &installerFolderList()
+{
+    static const QList<std::pair<QString, QString>> folders = {
+        { QStringLiteral("Accessories"), QStringLiteral("Utility;") },
+        { QStringLiteral("Education"), QStringLiteral("Education;") },
+        { QStringLiteral("Games"), QStringLiteral("Game;") },
+        { QStringLiteral("Graphics"), QStringLiteral("Graphics;") },
+        { QStringLiteral("Internet"), QStringLiteral("Network;") },
+        { QStringLiteral("Multimedia"), QStringLiteral("AudioVideo;") },
+        { QStringLiteral("Office"), QStringLiteral("Office;") },
+        { QStringLiteral("Programming"), QStringLiteral("Development;") },
+        { QStringLiteral("Science"), QStringLiteral("Education;Science;") },
+        { QStringLiteral("System Tools"), QStringLiteral("System;") },
+        { QStringLiteral("Other"), QString() },
+    };
+    return folders;
+}
+
+QString debArchitecture()
+{
+    static QString arch;
+    if (arch.isEmpty()) {
+        QProcess dpkg;
+        dpkg.start(QStringLiteral("dpkg"), { QStringLiteral("--print-architecture") });
+        if (dpkg.waitForFinished(5000))
+            arch = QString::fromUtf8(dpkg.readAllStandardOutput()).trimmed();
+        if (arch.isEmpty())
+            arch = QStringLiteral("amd64");
+    }
+    return arch;
+}
+
+// one line of a .desktop file's value (no line breaks)
+QString oneLine(const QString &text)
+{
+    return text.simplified();
+}
+
+bool writeText(const QString &path, const QByteArray &data, QFile::Permissions mode, QString *error)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || f.write(data) != data.size()) {
+        *error = QStringLiteral("Can't write %1: %2").arg(path, f.errorString());
+        return false;
+    }
+    f.close();
+    f.setPermissions(mode);
+    return true;
+}
+
+const QFile::Permissions FileMode = QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther;
+const QFile::Permissions ExecMode = FileMode | QFile::ExeOwner | QFile::ExeGroup | QFile::ExeOther;
+
+// every folder in the package 0755 (dpkg-deb refuses a DEBIAN folder that
+// isn't; QTemporaryDir makes 0700), and adds up what it all takes (KiB)
+qint64 settle(const QString &dir)
+{
+    QFile::setPermissions(dir, ExecMode);
+    qint64 bytes = 0;
+    for (const QFileInfo &info : QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden)) {
+        if (info.isDir())
+            bytes += settle(info.absoluteFilePath()) * 1024;
+        else
+            bytes += info.size();
+    }
+    return (bytes + 1023) / 1024;
+}
+
+} // namespace
+
+QStringList StudioTools::installerFolders() const
+{
+    QStringList names;
+    for (const auto &f : installerFolderList())
+        names << f.first;
+    return names;
+}
+
+QVariantMap StudioTools::installerDefaults() const
+{
+    QString publisher;
+    if (const passwd *pw = getpwuid(getuid())) {
+        publisher = QString::fromLocal8Bit(pw->pw_gecos).section(QLatin1Char(','), 0, 0).trimmed();
+        if (publisher.isEmpty())
+            publisher = QString::fromLocal8Bit(pw->pw_name);
+    }
+    return { { QStringLiteral("publisher"), publisher }, { QStringLiteral("arch"), debArchitecture() } };
+}
+
+QString StudioTools::packageName(const QString &programName) const
+{
+    return programName.toLower().replace(QLatin1Char('_'), QLatin1Char('-'));
+}
+
+QString StudioTools::installerProblem(const QVariantMap &options) const
+{
+    const QString name = options.value(QStringLiteral("name")).toString();
+    const QString pkg = packageName(name);
+    if (!QRegularExpression(QStringLiteral("^[a-z0-9][a-z0-9+.-]+$")).match(pkg).hasMatch())
+        return QStringLiteral("The program's name (Project > Properties) needs at least two letters or digits to name "
+                              "its package.");
+    const QString version = options.value(QStringLiteral("version")).toString().trimmed();
+    if (!QRegularExpression(QStringLiteral("^[0-9][A-Za-z0-9.+~]*$")).match(version).hasMatch())
+        return QStringLiteral("The version starts with a digit and has only letters, digits and . + ~ in it (1.0, 2.1.3...).");
+    if (options.value(QStringLiteral("publisher")).toString().simplified().isEmpty())
+        return QStringLiteral("Say who it's from (the publisher): your name or your company's.");
+    const QString email = options.value(QStringLiteral("email")).toString().trimmed();
+    if (!email.isEmpty() && !QRegularExpression(QStringLiteral("^[^\\s<>@]+@[^\\s<>@]+$")).match(email).hasMatch())
+        return QStringLiteral("That email address doesn't look right.");
+    if (!installerFolders().contains(options.value(QStringLiteral("folder")).toString()))
+        return QStringLiteral("Pick the Start menu folder it goes in.");
+    return {};
+}
+
+QVariantMap StudioTools::makeInstaller(const QString &projectPath, const QVariantMap &options, const QString &debPath) const
+{
+    auto failed = [](const QStringList &problems) {
+        return QVariantMap{ { QStringLiteral("ok"), false }, { QStringLiteral("problems"), problems } };
+    };
+    const QString problem = installerProblem(options);
+    if (!problem.isEmpty())
+        return failed({ problem });
+    if (QStandardPaths::findExecutable(QStringLiteral("dpkg-deb")).isEmpty())
+        return failed({ QStringLiteral("dpkg-deb, which makes Debian packages, isn't installed.") });
+
+    const QString name = options.value(QStringLiteral("name")).toString();
+    const QString pkg = packageName(name);
+    const QString title = options.value(QStringLiteral("title")).toString().trimmed().isEmpty()
+                              ? name : options.value(QStringLiteral("title")).toString().trimmed();
+    const QString version = options.value(QStringLiteral("version")).toString().trimmed();
+    const QString description = options.value(QStringLiteral("description")).toString().trimmed();
+    QString categories;
+    for (const auto &f : installerFolderList())
+        if (f.first == options.value(QStringLiteral("folder")).toString())
+            categories = f.second;
+    const QString arch = debArchitecture();
+
+    QTemporaryDir work;
+    if (!work.isValid())
+        return failed({ QStringLiteral("Can't make a folder to build the package in: %1").arg(work.errorString()) });
+    const QString root = work.path() + QStringLiteral("/root");
+    const QString libDir = QStringLiteral("/usr/lib/") + pkg;
+    const QString program = libDir + QLatin1Char('/') + name;
+    QDir().mkpath(root + libDir);
+
+    // the program, as Make Program makes it
+    QVariantMap built = build(projectPath, root + program);
+    if (!built.value(QStringLiteral("ok")).toBool())
+        return built;
+    QFile::setPermissions(root + program, ExecMode);
+
+    QString error;
+    // its icon: the picture, square, at the sizes the menus use
+    QString icon = QStringLiteral("application-x-executable");
+    const QString picture = options.value(QStringLiteral("icon")).toString();
+    if (!picture.isEmpty()) {
+        const QString file = QDir(QFileInfo(projectPath).absolutePath()).absoluteFilePath(picture);
+        const QImage image(file);
+        if (image.isNull())
+            return failed({ QStringLiteral("The icon, %1, isn't a picture that can be read.").arg(picture) });
+        for (int size : { 32, 48, 64, 128 }) {
+            QImage square(size, size, QImage::Format_ARGB32_Premultiplied);
+            square.fill(Qt::transparent);
+            const QImage scaled = image.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            QPainter painter(&square);
+            painter.drawImage((size - scaled.width()) / 2, (size - scaled.height()) / 2, scaled);
+            painter.end();
+            const QString path = root + QStringLiteral("/usr/share/icons/hicolor/%1x%1/apps/%2.png").arg(size).arg(pkg);
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            if (!square.save(path, "PNG"))
+                return failed({ QStringLiteral("Can't write the icon %1.").arg(path) });
+            QFile::setPermissions(path, FileMode);
+        }
+        icon = pkg;
+    }
+
+    // its Start menu entry: the file name is the app's Wayland ID (the
+    // runner's desktop file name), so its windows find their icon
+    QByteArray desktop = "[Desktop Entry]\nType=Application\n";
+    desktop += "Name=" + oneLine(title).toUtf8() + '\n';
+    if (!description.isEmpty())
+        desktop += "Comment=" + oneLine(description.section(QLatin1Char('\n'), 0, 0)).toUtf8() + '\n';
+    desktop += "Exec=" + program.toUtf8() + '\n';
+    desktop += "Icon=" + icon.toUtf8() + '\n';
+    desktop += "Terminal=false\n";
+    if (!categories.isEmpty())
+        desktop += "Categories=" + categories.toUtf8() + '\n';
+    desktop += "StartupWMClass=" + name.toUtf8() + '\n';
+    if (!writeText(root + QStringLiteral("/usr/share/applications/") + name + QStringLiteral(".desktop"), desktop, FileMode, &error))
+        return failed({ error });
+
+    // the package's own description
+    const qint64 installedSize = settle(root);
+    const QString publisher = options.value(QStringLiteral("publisher")).toString().simplified();
+    QString email = options.value(QStringLiteral("email")).toString().trimmed();
+    if (email.isEmpty())
+        email = QStringLiteral("nobody@localhost");
+    QByteArray control;
+    control += "Package: " + pkg.toUtf8() + '\n';
+    control += "Version: " + version.toUtf8() + '\n';
+    control += "Architecture: " + arch.toUtf8() + '\n';
+    control += "Maintainer: " + publisher.toUtf8() + " <" + email.toUtf8() + ">\n";
+    control += "Installed-Size: " + QByteArray::number(installedSize) + '\n';
+    // win95apprun's Qt and the Win95 look come with Wayland 95
+    control += "Depends: wayland95\n";
+    control += "Section: misc\nPriority: optional\n";
+    control += "Description: " + oneLine(title).toUtf8() + '\n';
+    const QString about = description.isEmpty() ? title + QStringLiteral(", made with Wayland Studio.") : description;
+    for (const QString &line : about.split(QLatin1Char('\n'))) {
+        const QString l = line.trimmed();
+        control += l.isEmpty() ? QByteArray(" .\n") : " " + l.toUtf8() + '\n';
+    }
+    if (!writeText(root + QStringLiteral("/DEBIAN/control"), control, FileMode, &error))
+        return failed({ error });
+    settle(root);
+
+    QProcess dpkg;
+    dpkg.setProcessChannelMode(QProcess::MergedChannels);
+    dpkg.start(QStringLiteral("dpkg-deb"), { QStringLiteral("--root-owner-group"), QStringLiteral("--build"), root, debPath });
+    if (!dpkg.waitForFinished(120000)) {
+        dpkg.kill();
+        return failed({ QStringLiteral("dpkg-deb didn't finish.") });
+    }
+    if (dpkg.exitStatus() != QProcess::NormalExit || dpkg.exitCode() != 0) {
+        QStringList problems = QString::fromUtf8(dpkg.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        if (problems.isEmpty())
+            problems << QStringLiteral("dpkg-deb couldn't make the package.");
+        return failed(problems);
+    }
+    return { { QStringLiteral("ok"), true }, { QStringLiteral("path"), debPath }, { QStringLiteral("problems"), QStringList() },
+             { QStringLiteral("package"), pkg } };
 }
 
 bool StudioTools::run(const QString &projectPath)

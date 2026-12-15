@@ -1,3 +1,4 @@
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -10,7 +11,8 @@
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 
-// usage: win95control [--applet accessibility|backup|bluetooth|datetime|display|firewall|fonts|hardware|keyboard|mouse|network|passwords|power|printers|problems|programs|regional|services|sounds|startup|system|systemlog|taskbar [--tab N] [--check] [--uninstall DESKTOP-ID] [--log system|kernel|user] [--find TEXT]]
+// usage: win95control --install FILE.deb   Setup: installs a program's package file
+//        win95control [--applet accessibility|backup|bluetooth|datetime|display|firewall|fonts|hardware|keyboard|mouse|network|passwords|power|printers|problems|programs|regional|services|sounds|startup|system|systemlog|taskbar [--tab N] [--check] [--uninstall DESKTOP-ID] [--log system|kernel|user] [--find TEXT]]
 // With --applet, only that applet's window opens (Start > Settings >
 // Taskbar... uses this), optionally on tab N (0-based), like Win95's
 // "control desk.cpl,,2"; otherwise the Control Panel folder opens.
@@ -35,6 +37,21 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qt/qml")); // Qt 6.4 doesn't search it by default
+
+    // --install FILE.deb: only Setup's window (opening a .deb in the File
+    // Manager: win95setup.desktop)
+    const int installIdx = args.indexOf(QStringLiteral("--install"));
+    if (installIdx != -1) {
+        if (installIdx + 1 >= args.size())
+            return 2;
+        app.setDesktopFileName(QStringLiteral("win95setup"));
+        SoftwareCenter::setSetupOnly(true);
+        engine.rootContext()->setContextProperty(QStringLiteral("setupFile"), QFileInfo(args.at(installIdx + 1)).absoluteFilePath());
+        engine.load(QUrl(QStringLiteral("qrc:/qt/qml/Win95Control/SetupMain.qml")));
+        if (engine.rootObjects().isEmpty())
+            return -1;
+        return app.exec();
+    }
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
     engine.rootContext()->setContextProperty(QStringLiteral("initialApplet"), applet);
     engine.rootContext()->setContextProperty(QStringLiteral("initialTab"), tab);

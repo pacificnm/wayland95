@@ -139,6 +139,10 @@ public:
     Q_INVOKABLE void prepareInstall(const QVariantMap &item);
     Q_INVOKABLE void prepareRemove(const QVariantMap &program);
     Q_INVOKABLE void prepareUpdates(const QVariantList &updates);
+    // Setup (win95control --install FILE.deb): a package file, installed
+    // with what it needs from the software sources. plan("installFile",
+    // [debInfo], others, error)
+    Q_INVOKABLE void prepareInstallFile(const QString &path);
     Q_INVOKABLE void commit();
     Q_INVOKABLE void cancel();
 
@@ -146,6 +150,16 @@ public:
     Q_INVOKABLE void checkUpdates(bool refresh = true);
     // adds Flathub to the user's installation and downloads its catalog
     Q_INVOKABLE void setUpFlathub();
+
+    // what a package file is: { ok, error, package, version, arch, title,
+    // summary, description, publisher, sizeText, folder (Start > Programs'),
+    // desktopId, installedVersion ("" if not installed) }
+    Q_INVOKABLE QVariantMap debInfo(const QString &path) const;
+    // runs an installed program by its desktop file ID (Setup's Finish)
+    Q_INVOKABLE bool startProgram(const QString &desktopId) const;
+    // Setup only: no catalog or list of installed programs (call before
+    // the singleton is first used)
+    static void setSetupOnly(bool on);
 
 signals:
     void programsChanged();

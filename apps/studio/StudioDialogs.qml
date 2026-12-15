@@ -24,6 +24,7 @@ Item {
     readonly property bool open: colorDialog.visible || listDialog.visible || textDialog.visible || iconDialog.visible
                                  || databaseDialog.visible || projectDialog.visible || menuEditor.visible || importDialog.visible
                                  || apiDialog.visible || endpointDialog.visible || graphEditor.visible
+                                 || installerDialog.visible
 
     // a picture file: the Studio's window has the file dialog
     signal pictureWanted(var callback)
@@ -91,6 +92,24 @@ Item {
         startCombo.currentIndex = Math.max(0, formNames.indexOf(app.startForm));
         projectDialog.show();
         appName.forceActiveFocus();
+    }
+
+    // Make Installer: where the installed program goes in Start > Programs,
+    // what it says about itself, who it's from and its icon. `app`: the
+    // project's (name, title, version); `settings`: the last ones
+    // (project.installer). callback(settings)
+    function makeInstaller(app, settings, callback) {
+        installerDialog.callback = callback;
+        installerDialog.app = app;
+        var folders = StudioTools.installerFolders();
+        installerDialog.folders = folders;
+        folderCombo.currentIndex = Math.max(0, folders.indexOf(settings.folder || "Accessories"));
+        installerDescription.text = settings.description || "";
+        installerPublisher.text = settings.publisher || StudioTools.installerDefaults().publisher || "";
+        installerEmail.text = settings.email || "";
+        installerDialog.icon = settings.icon || "";
+        installerDialog.show();
+        installerDescription.forceActiveFocus();
     }
 
     // a Menu's menus or a ToolBar's buttons (kind: "menu" or "toolbar")
@@ -701,6 +720,92 @@ Item {
         }
         Button95 { x: 174; y: 274; width: 70; text: "OK"; isDefault: true; onClicked: projectDialog.accept() }
         Button95 { x: 250; y: 274; width: 70; text: "Cancel"; onClicked: projectDialog.close() }
+    }
+
+    // --- Make Installer ---------------------------------------------------------
+    Dialog95 {
+        id: installerDialog
+        title: "Make Installer"
+        dialogWidth: 380
+        dialogHeight: 318
+        property var callback: null
+        property var app: ({})
+        property var folders: []
+        property string icon: ""
+        function settings() {
+            return { folder: folders[folderCombo.currentIndex] || "Accessories", description: installerDescription.text.trim(),
+                     publisher: installerPublisher.text.trim(), email: installerEmail.text.trim(), icon: icon };
+        }
+        function accept() {
+            var s = settings();
+            var problem = StudioTools.installerProblem({ name: app.name, version: app.version, folder: s.folder,
+                                                         publisher: s.publisher, email: s.email });
+            if (problem !== "") {
+                dialogs.messageBox.show("Make Installer", problem, "warning", ["OK"], null);
+                return;
+            }
+            var cb = callback;
+            callback = null;
+            close();
+            if (cb)
+                cb(s);
+        }
+
+        Label95 {
+            x: 12; y: 12; width: 356
+            wrapMode: Text.Wrap
+            text: "Makes a Setup package (.deb) for " + (installerDialog.app.title || installerDialog.app.name || "the program")
+                  + ". Opened on any Wayland 95, it installs the program and puts it in Start > Programs."
+        }
+        Label95 { x: 12; y: 52; height: 21; text: "Program:" }
+        Label95 {
+            x: 110; y: 52; width: 258; height: 21
+            elide: Text.ElideRight
+            text: (installerDialog.app.title || installerDialog.app.name || "") + "  " + (installerDialog.app.version || "")
+                  + "   (Project > Properties)"
+        }
+        Label95 { x: 12; y: 80; height: 21; text: "Start menu folder:" }
+        ComboBox95 {
+            id: folderCombo
+            x: 110; y: 80; width: 170
+            model: installerDialog.folders
+            popupMenu: dialogs.popupMenu
+        }
+        Label95 { x: 12; y: 110; height: 21; text: "Description:" }
+        TextField95 { id: installerDescription; x: 110; y: 110; width: 258; onAccepted: installerDialog.accept() }
+        Label95 { x: 12; y: 140; height: 21; text: "Publisher:" }
+        TextField95 { id: installerPublisher; x: 110; y: 140; width: 258; onAccepted: installerDialog.accept() }
+        Label95 { x: 12; y: 170; height: 21; text: "Email (optional):" }
+        TextField95 { id: installerEmail; x: 110; y: 170; width: 258; onAccepted: installerDialog.accept() }
+        Label95 { x: 12; y: 206; height: 21; text: "Icon:" }
+        Bevel {
+            id: installerIconWell
+            x: 110; y: 200; width: 40; height: 40
+            style: "sunken"
+            face: Theme.window
+            Image {
+                anchors.centerIn: parent
+                width: 32; height: 32
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                visible: installerDialog.icon !== ""
+                source: installerDialog.icon !== "" ? StudioTools.pictureUrl(dialogs.projectDir, installerDialog.icon) : ""
+            }
+            FileIcon95 { anchors.centerIn: parent; kind: "exec"; visible: installerDialog.icon === "" }
+        }
+        Button95 {
+            x: 160; y: 200; width: 80; text: "Browse..."
+            onClicked: dialogs.pickPicture(function (file) { installerDialog.icon = file; })
+        }
+        Button95 { x: 246; y: 200; width: 60; text: "None"; enabled: installerDialog.icon !== ""; onClicked: installerDialog.icon = "" }
+        Label95 {
+            x: 160; y: 226; width: 208
+            color: Theme.shadow
+            font.pixelSize: Theme.fontSize - 1
+            text: "A picture (PNG...), made square."
+        }
+        Button95 { x: 214; y: 262; width: 74; text: "Make..."; isDefault: true; onClicked: installerDialog.accept() }
+        Button95 { x: 294; y: 262; width: 74; text: "Cancel"; onClicked: installerDialog.close() }
     }
 
     // --- Graph Editor: a Graph's type, how it looks, and what it shows --------

@@ -1360,6 +1360,52 @@ Window {
             fileDialog.openAt(studio.projectDir, studio.project.app.name);
         });
     }
+    // File > Make Installer: a .deb that installs the program, with its
+    // Start menu entry (StudioTools.makeInstaller)
+    property var installerOptions: null
+    // the Start menu folder a first installer starts with: Multimedia for
+    // an app that plays sound or video, else Accessories
+    function installerFolderGuess() {
+        var media = ["MediaPlayer", "Equalizer", "Visualizer"];
+        var found = false;
+        function walk(v) {
+            if (found || v === null || typeof v !== "object")
+                return;
+            if (Array.isArray(v)) {
+                v.forEach(walk);
+                return;
+            }
+            if (media.indexOf(v.type) >= 0) {
+                found = true;
+                return;
+            }
+            for (var k in v)
+                walk(v[k]);
+        }
+        walk(project.forms);
+        return found ? "Multimedia" : "Accessories";
+    }
+    function makeInstaller() {
+        ensureSaved(function () {
+            if (!studio.checkProject(true))
+                return;
+            dialogs.makeInstaller(project.app, project.installer || { folder: studio.installerFolderGuess() }, function (settings) {
+                // kept in the project, for next time
+                studio.change(function () { project.installer = settings; });
+                var app = project.app;
+                studio.installerOptions = { name: app.name, title: app.title || app.name, version: app.version,
+                                            folder: settings.folder, description: settings.description,
+                                            publisher: settings.publisher, email: settings.email, icon: settings.icon };
+                studio.filePurpose = "installer";
+                fileDialog.mode = "save";
+                fileDialog.filters = [{ label: "Setup packages (*.deb)", patterns: ["*.deb"] }];
+                fileDialog.filterIndex = 0;
+                fileDialog.defaultSuffix = "deb";
+                fileDialog.openAt(studio.projectDir, StudioTools.packageName(app.name) + "_" + app.version + "_"
+                                  + StudioTools.installerDefaults().arch + ".deb");
+            });
+        });
+    }
     Connections {
         target: StudioTools
         function onOutput(line) { studio.say(line); }
@@ -1442,6 +1488,7 @@ Window {
             { text: "Save Project &As...", action: function () { studio.saveAs(null); } },
             { separator: true },
             { text: "Ma&ke Program...", action: makeProgram },
+            { text: "Make &Installer...", action: makeInstaller },
             { separator: true },
             { text: "E&xit", action: function () { studio.close(); } },
         ];
@@ -2178,6 +2225,19 @@ Window {
                 } else {
                     r.problems.forEach(function (p) { studio.say("    " + p); });
                     msgBox.show("Make Program", r.problems.join("\n"), "error", ["OK"], null);
+                }
+            } else if (purpose === "installer") {
+                var opts = studio.installerOptions;
+                var made = StudioTools.makeInstaller(studio.projectPath, opts, path);
+                if (made.ok) {
+                    studio.say("Made the installer " + path);
+                    msgBox.show("Make Installer", path + "\n\nis the installer for " + opts.title + " " + opts.version
+                                + ". Open it on any Wayland 95 (in the File Manager, say) to install " + opts.title
+                                + ": it goes in Start > Programs > " + opts.folder + ", and Add/Remove Programs can take it off again.",
+                                "info", ["OK"], null);
+                } else {
+                    made.problems.forEach(function (p) { studio.say("    " + p); });
+                    msgBox.show("Make Installer", made.problems.join("\n"), "error", ["OK"], null);
                 }
             } else if (purpose === "picture") {
                 var cb = studio.pictureCallback;

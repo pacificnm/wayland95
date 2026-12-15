@@ -94,6 +94,7 @@ qt_add_qml_module(win95control
     VERSION 1.0
     QML_FILES
         Main.qml
+        SetupMain.qml
         AppletIcon.qml
         PropertySheet.qml
         GroupBox95.qml
@@ -163,3 +164,5 @@ target_link_libraries(win95control PRIVATE
 )
 
 install(TARGETS win95control RUNTIME DESTINATION bin)
+# Setup: what opens a program's package file (.deb)
+install(FILES win95setup.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)

@@ -42,6 +42,7 @@ Window {
         onNotice: (title, message) => msgBox.show(title, message, "info", ["OK"], window.focusView)
         onOpenWithRequested: (path) => openWith.openFor(path)
         onNetworkFolderRequested: (id) => window.connectNetwork(id)
+        onOperationBusy: progressDialog.bringForward()
         onPathChanged: {
             window.renameRow = -1;
             address.text = displayPath;
@@ -1138,6 +1139,11 @@ Window {
         transientParent: window
         onEntered: (id, password, remember) => window.mountNetwork(id, password, remember)
         onCancelled: window.focusView()
+    }
+    FileProgressDialog {
+        id: progressDialog
+        transientParent: window
+        operation: dir.operation
     }
     OpenWithDialog {
         id: openWith

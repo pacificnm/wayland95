@@ -19,7 +19,6 @@
 #include "networkfolders.h"
 #include "filetypes.h"
 #include <QUrl>
-#include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
 #include <filesystem>
@@ -60,83 +59,6 @@ QString archiveBase(const QString &name)
     return QFileInfo(name).completeBaseName();
 }
 
-// "Copy of x", "Copy (2) of x", ... - the Win95 naming for pasting a file
-// next to an existing one with the same name
-QString uniqueName(const QDir &dir, const QString &name)
-{
-    if (!dir.exists(name))
-        return name;
-    for (int n = 1;; ++n) {
-        const QString candidate = n == 1 ? QStringLiteral("Copy of %1").arg(name)
-                                         : QStringLiteral("Copy (%1) of %2").arg(n).arg(name);
-        if (!dir.exists(candidate))
-            return candidate;
-    }
-}
-
-// Runs on a worker thread. Returns human-readable error lines.
-QStringList transferFiles(const QStringList &sources, const QString &destDir, bool move)
-{
-    QStringList errors;
-    const QDir dest(destDir);
-    const QString destCanonical = QFileInfo(destDir).canonicalFilePath();
-
-    for (const QString &src : sources) {
-        const QFileInfo info(src);
-        const QString name = info.fileName();
-        if (!info.exists() && !info.isSymLink()) {
-            errors << QStringLiteral("Cannot find '%1'.").arg(name);
-            continue;
-        }
-        if (info.isDir() && !info.isSymLink()) {
-            const QString srcCanonical = info.canonicalFilePath();
-            if (destCanonical == srcCanonical || destCanonical.startsWith(srcCanonical + QLatin1Char('/'))) {
-                errors << QStringLiteral("Cannot %1 '%2': the destination folder is inside the source folder.")
-                              .arg(move ? QStringLiteral("move") : QStringLiteral("copy"), name);
-                continue;
-            }
-        }
-        // moving something into the folder it's already in is a no-op
-        if (move && QFileInfo(info.absolutePath()).canonicalFilePath() == destCanonical)
-            continue;
-
-        const QString target = dest.filePath(uniqueName(dest, name));
-        std::error_code ec;
-        if (move) {
-            fs::rename(toFsPath(src), toFsPath(target), ec);
-            if (!ec)
-                continue;
-            if (ec != std::errc::cross_device_link) {
-                errors << QStringLiteral("Cannot move '%1': %2").arg(name, QString::fromLocal8Bit(ec.message()));
-                continue;
-            }
-            ec.clear(); // different filesystem: copy, then delete the original
-        }
-        fs::copy(toFsPath(src), toFsPath(target),
-                 fs::copy_options::recursive | fs::copy_options::copy_symlinks, ec);
-        if (ec) {
-            errors << QStringLiteral("Cannot copy '%1': %2").arg(name, QString::fromLocal8Bit(ec.message()));
-            continue;
-        }
-        if (move) {
-            fs::remove_all(toFsPath(src), ec);
-            if (ec)
-                errors << QStringLiteral("Copied '%1' but could not remove the original: %2")
-                              .arg(name, QString::fromLocal8Bit(ec.message()));
-        }
-    }
-    return errors;
-}
-
-bool removePath(const QString &path, QString *errorOut)
-{
-    std::error_code ec;
-    fs::remove_all(toFsPath(path), ec); // does not follow symlinks
-    if (ec && errorOut)
-        *errorOut = QString::fromLocal8Bit(ec.message());
-    return !ec;
-}
-
 } // namespace
 
 DirectoryModel::DirectoryModel(QObject *parent)
@@ -152,13 +74,22 @@ DirectoryModel::DirectoryModel(QObject *parent)
     });
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_reloadTimer.start(); });
 
-    connect(&m_transfer, &QFutureWatcher<QStringList>::finished, this, [this] {
+    connect(&m_operation, &FileOperation::finished, this, [this](const QStringList &errors, bool) {
         m_busy = false;
         emit busyChanged();
-        const QStringList errors = m_transfer.result();
+        emit selectionChanged(); // status text
         reload(true);
-        if (!errors.isEmpty())
-            emit error(QStringLiteral("Error Copying File or Folder"), errors.join(QLatin1Char('\n')));
+        if (errors.isEmpty())
+            return;
+        // a whole folder that can't be read can be thousands of lines
+        QStringList shown = errors.mid(0, 12);
+        if (errors.size() > shown.size())
+            shown << QStringLiteral("...and %1 more.").arg(errors.size() - shown.size());
+        const QString kind = m_operation.kind();
+        const QString title = kind == QLatin1String("copy") ? QStringLiteral("Error Copying File or Folder")
+            : kind == QLatin1String("move") ? QStringLiteral("Error Moving File or Folder")
+                                            : QStringLiteral("Error Deleting File or Folder");
+        emit error(title, shown.join(QLatin1Char('\n')));
     });
 
     connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &DirectoryModel::updateCanPaste);
@@ -1064,8 +995,13 @@ QString DirectoryModel::formatSize(qint64 bytes)
 QString DirectoryModel::statusText() const
 {
     const int sel = selectionCount();
+    if (m_operation.running()) {
+        const QString kind = m_operation.kind();
+        return kind == QLatin1String("copy") ? QStringLiteral("Copying...")
+            : kind == QLatin1String("move") ? QStringLiteral("Moving...") : QStringLiteral("Deleting...");
+    }
     if (m_busy)
-        return QStringLiteral("Copying...");
+        return QStringLiteral("Please wait...");
     if (sel > 0)
         return QStringLiteral("%1 object(s) selected").arg(sel);
     return QStringLiteral("%1 object(s)").arg(m_entries.size());
@@ -1223,10 +1159,23 @@ void DirectoryModel::paste()
 
 void DirectoryModel::startTransfer(const QStringList &sources, const QString &destDir, bool move)
 {
+    startOperation(move ? FileOperation::Move : FileOperation::Copy, sources, destDir);
+}
+
+bool DirectoryModel::startOperation(int kind, const QStringList &sources, const QString &destDir,
+                                    const QString &trashInfoDir)
+{
+    if (m_operation.running() || m_busy) {
+        emit operationBusy(); // one at a time: its progress box comes to the front
+        return false;
+    }
+    if (sources.isEmpty())
+        return false;
     m_busy = true;
     emit busyChanged();
+    m_operation.start(FileOperation::Kind(kind), sources, destDir, trashInfoDir);
     emit selectionChanged(); // status text
-    m_transfer.setFuture(QtConcurrent::run(transferFiles, sources, destDir, move));
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1238,30 +1187,12 @@ void DirectoryModel::trashSelected()
         deleteSelectedPermanently();
         return;
     }
-    QStringList errors;
-    for (const QString &p : selectedPaths())
-        if (!QFile::moveToTrash(p))
-            errors << QStringLiteral("Cannot move '%1' to the Recycle Bin.").arg(QFileInfo(p).fileName());
-    reload(false);
-    if (!errors.isEmpty())
-        emit error(QStringLiteral("Error Deleting File or Folder"), errors.join(QLatin1Char('\n')));
+    startOperation(FileOperation::Trash, selectedPaths());
 }
 
 void DirectoryModel::deleteSelectedPermanently()
 {
-    QStringList errors;
-    for (const QString &p : selectedPaths()) {
-        QString why;
-        if (!removePath(p, &why)) {
-            errors << QStringLiteral("Cannot delete '%1': %2").arg(QFileInfo(p).fileName(), why);
-            continue;
-        }
-        if (isTrash())
-            QFile::remove(trashInfoDir() + QLatin1Char('/') + QFileInfo(p).fileName() + QStringLiteral(".trashinfo"));
-    }
-    reload(false);
-    if (!errors.isEmpty())
-        emit error(QStringLiteral("Error Deleting File or Folder"), errors.join(QLatin1Char('\n')));
+    startOperation(FileOperation::Delete, selectedPaths(), QString(), isTrash() ? trashInfoDir() : QString());
 }
 
 void DirectoryModel::restoreSelected()
@@ -1306,13 +1237,11 @@ void DirectoryModel::restoreSelected()
 
 void DirectoryModel::emptyTrash()
 {
-    for (const QString &dir : {trashFilesDir(), trashInfoDir()}) {
-        const QFileInfoList all = QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
-        for (const QFileInfo &info : all)
-            removePath(info.absoluteFilePath(), nullptr);
-    }
-    if (isTrash())
-        reload(false);
+    QStringList all;
+    for (const QString &dir : {trashFilesDir(), trashInfoDir()})
+        for (const QFileInfo &info : QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System))
+            all << info.absoluteFilePath();
+    startOperation(FileOperation::Delete, all);
 }
 
 bool DirectoryModel::renameRow(int row, const QString &requestedName)

@@ -3,12 +3,13 @@
 #include <QAbstractListModel>
 #include <QDateTime>
 #include <QFileSystemWatcher>
-#include <QFutureWatcher>
 #include <QSet>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
 #include <QtQmlIntegration/qqmlintegration.h>
+
+#include "fileoperation.h"
 
 // The contents of one folder, as a flat list model for the icon and details
 // views, plus everything the window does to it: navigation (with history),
@@ -47,6 +48,8 @@ class DirectoryModel : public QAbstractListModel
     Q_PROPERTY(bool sortAscending READ sortAscending WRITE setSortAscending NOTIFY sortChanged)
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY canPasteChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    // the copy, move or delete running (its progress box shows it)
+    Q_PROPERTY(FileOperation *operation READ operation CONSTANT)
     // set false while the user is renaming, so a folder-watcher refresh
     // doesn't rebuild the delegate under the edit box
     Q_PROPERTY(bool autoRefresh READ autoRefresh WRITE setAutoRefresh NOTIFY autoRefreshChanged)
@@ -102,6 +105,7 @@ public:
     void setSortAscending(bool ascending);
     bool canPaste() const { return m_canPaste; }
     bool busy() const { return m_busy; }
+    FileOperation *operation() { return &m_operation; }
     bool autoRefresh() const { return m_autoRefresh; }
     void setAutoRefresh(bool on);
 
@@ -193,6 +197,8 @@ signals:
     // a network folder that isn't connected was opened: the window
     // connects it (asking about the server's key, or for a password)
     void networkFolderRequested(const QString &id);
+    // asked to copy or delete while one is running (one at a time)
+    void operationBusy();
 
 private:
     struct Entry {
@@ -223,6 +229,9 @@ private:
     void setClipboard(bool cut);
     void updateCanPaste();
     void startTransfer(const QStringList &sources, const QString &destDir, bool move);
+    // a FileOperation::Kind; false if one is running already
+    bool startOperation(int kind, const QStringList &sources, const QString &destDir = QString(),
+                        const QString &trashInfoDir = QString());
     void emitAllRowsChanged(int role);
 public:
     static QString formatSize(qint64 bytes);
@@ -255,5 +264,5 @@ private:
 
     QFileSystemWatcher m_watcher;
     QTimer m_reloadTimer;
-    QFutureWatcher<QStringList> m_transfer;
+    FileOperation m_operation;
 };

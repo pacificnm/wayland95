@@ -8,6 +8,8 @@ qt_add_executable(win95files
     src/main.cpp
     src/directorymodel.h
     src/directorymodel.cpp
+    src/fileoperation.h
+    src/fileoperation.cpp
     src/filesearch.h
     src/filesearch.cpp
 )
@@ -28,6 +30,7 @@ qt_add_qml_module(win95files
         OpenWithMain.qml
         MapNetworkFolderDialog.qml
         NetworkPasswordDialog.qml
+        FileProgressDialog.qml
     RESOURCE_PREFIX /qt/qml
 )
 

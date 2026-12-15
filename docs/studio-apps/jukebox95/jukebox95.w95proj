@@ -13,13 +13,13 @@
     "forms": [
         {
             "code": {
-                "general": "// Title, Artist and Album from where the file is. Under a Music folder:\n// Music/artist/album/05-title.mp3 (the folders' names, - and _ as spaces).\n// Elsewhere: \"Artist - Title.mp3\", and the folder it's in as the album.\nfunction words(s) {\n    s = String(s || \"\").replace(/[-_]+/g, \" \").replace(/\\s+/g, \" \").trim();\n    return s.replace(/(^|\\s)(\\S)/g, function (m, sp, c) { return sp + c.toUpperCase(); });\n}\nfunction guess(path) {\n    var clean = String(path).trim().replace(/[?#].*$/, \"\");\n    var web = /^[a-z]+:\\/\\//i.test(clean);\n    var parts = clean.replace(/^[a-z]+:\\/\\/[^\\/]*/i, \"\").split(\"/\").filter(function (p) { return p !== \"\"; });\n    var file = parts.length ? decodeURIComponent(parts[parts.length - 1]) : \"\";\n    var dirs = parts.slice(0, -1);\n    // the file's name, less its extension and one track number (\"05-\", \"05. \", \"05 \")\n    var base = file.replace(/\\.[A-Za-z0-9]{2,5}$/, \"\").replace(/^\\d{1,3}(\\s*[-.]\\s*|\\s+)/, \"\");\n    var artist = \"\", album = \"\", title = \"\";\n    var music = -1;\n    for (var i = 0; i < dirs.length; ++i)\n        if (dirs[i].toLowerCase() === \"music\")\n            music = i;\n    var dash = base.indexOf(\" - \");\n    if (dash > 0) {\n        artist = base.substring(0, dash).trim();\n        title = base.substring(dash + 3).trim();\n    } else {\n        title = base;\n    }\n    if (music >= 0 && !web) {\n        var under = dirs.slice(music + 1);\n        if (under.length >= 1 && dash < 0) {\n            artist = words(under[0]);\n            // \"the-doors-break-on-through\": the artist's name at the front goes\n            if (base.toLowerCase().indexOf(under[0].toLowerCase() + \"-\") === 0)\n                title = base.substring(under[0].length + 1);\n        }\n        if (under.length >= 2)\n            album = under[under.length - 1];\n    } else if (!web && dirs.length >= 1) {\n        album = dirs[dirs.length - 1];\n    }\n    // \"1982-the-number-of-the-beast\": the year goes\n    album = words(album.replace(/^\\d{4}\\s*[-. ]\\s*/, \"\"));\n    // a slug (\"hallowed-be-thy-name\") as words; a name with spaces as it is\n    title = title.indexOf(\" \") < 0 ? words(title) : title.trim();\n    return { Title: title || file, Artist: artist, Album: album, File: String(path).trim() };\n}// --- adding songs: each one's own tags (title, artist, album, length),\n// or a guess from where it is when it has none\nfunction addPaths(paths, done) {\n    paths = paths.map(function (p) { return String(p).trim().replace(/^file:\\/\\//, \"\"); })\n                 .filter(function (p) { return p !== \"\"; });\n    var result = { added: 0, there: 0, refused: [] };\n    var pos = Db.count(\"Tracks\"), left = paths.length;\n    if (left === 0) {\n        if (done) done(result);\n        return;\n    }\n    statusLabel.text = \"ADDING \" + left + \"...\";\n    paths.forEach(function (path) {\n        if (path.indexOf(\"%\") >= 0)\n            path = decodeURIComponent(path);\n        if (Db.count(\"Tracks\", { File: path }) > 0) {\n            result.there += 1;\n            finishOne();\n            return;\n        }\n        var position = ++pos;\n        App.readTags(path, function (t) {\n            var g = guess(path), track = {\n                File: path,\n                Title: t.title || g.Title,\n                Artist: t.artist || t.albumArtist || g.Artist,\n                Album: t.album || g.Album,\n                Position: position\n            };\n            if (t.duration > 0)\n                track.Length = player1.clock(t.duration);\n            var r = Db.insert(\"Tracks\", track);\n            if (r.ok)\n                result.added += 1;\n            else\n                result.refused.push(path + \": \" + (r.messages || []).join(\" \"));\n            finishOne();\n        });\n    });\n    function finishOne() {\n        left -= 1;\n        if (left > 0)\n            return;\n        reorder();\n        statusLabel.text = player1.isPlaying ? \"▶ PLAYING\" : \"■ STOPPED\";\n        if (done) done(result);\n    }\n}\n\nfunction said(result) {\n    var text = result.added + (result.added === 1 ? \" song\" : \" songs\") + \" added.\";\n    if (result.there > 0)\n        text += \"\\n\" + result.there + \" were on the playlist already.\";\n    if (result.refused.length > 0)\n        text += \"\\n\" + result.refused.length + \" couldn't be added:\\n\" + result.refused.slice(0, 5).join(\"\\n\") + (result.refused.length > 5 ? \"\\n...\" : \"\");\n    return text;\n}\n\nproperty string musicFolder: \"~/Music\"\nfunction addFiles() {\n    App.chooseFiles({ title: \"Add Files\", folder: musicFolder,\n                      filters: [\"Music (*.mp3 *.flac *.ogg *.m4a *.wav *.opus)\", \"Video (*.mp4 *.webm *.mkv)\", \"All Files (*.*)\"] },\n                    function (paths) {\n        if (paths.length === 0)\n            return;\n        musicFolder = App.fileInfo(paths[0]).folder;\n        addPaths(paths, function (r) { if (r.refused.length > 0) form.msgBox(said(r), \"Add Files\", \"warning\"); });\n    });\n}\nfunction addFolder() {\n    App.chooseFolder({ title: \"Add Folder\", folder: musicFolder }, function (folder) {\n        if (folder === \"\")\n            return;\n        musicFolder = folder;\n        var paths = App.listFiles(folder, \"*.mp3 *.flac *.ogg *.m4a *.wav *.opus\", true);\n        if (paths.length === 0) {\n            form.msgBox(\"There's no music in \" + folder + \" (or in its folders).\", \"Add Folder\", \"info\");\n            return;\n        }\n        addPaths(paths, function (r) { form.msgBox(said(r), \"Add Folder\", r.refused.length > 0 ? \"warning\" : \"info\"); });\n    });\n}\n\n// --- the display: the time, and a title too long for it going round\nproperty string marquee: \"\"\nproperty int marqueeAt: 0\nfunction tick() {\n    timeLabel.text = player1.duration > 0 || player1.isPlaying ? player1.clock(player1.position) : \"0:00\";\n    var full = nowText;\n    if (full.length <= 22) {\n        nowLabel.text = full;\n        return;\n    }\n    if (marquee !== full + \"   ***   \") {\n        marquee = full + \"   ***   \";\n        marqueeAt = 0;\n    }\n    if (player1.isPlaying)\n        marqueeAt = (marqueeAt + 1) % marquee.length;\n    nowLabel.text = (marquee + marquee).substring(marqueeAt, marqueeAt + 22);\n}\nproperty string nowText: \"Jukebox 95\"\n\n// --- settings, kept in the Settings table\nfunction setting(name) {\n    var r = Db.select(\"Settings\", { where: { Name: name } });\n    return r.length ? r[0].Value : \"\";\n}\nfunction saveSetting(name, value) {\n    var r = Db.select(\"Settings\", { where: { Name: name } });\n    if (r.length)\n        Db.update(\"Settings\", r[0].id, { Value: String(value) });\n    else\n        Db.insert(\"Settings\", { Name: name, Value: String(value) });\n}\n\n// --- the equalizer: under the playlist (View > Equalizer, or the EQ in the display)\nfunction showEq(on) {\n    eq1.visible = on;\n    form.height = on ? 622 : 462;\n    menu1.setChecked(\"viewEq\", on);\n    saveSetting(\"showEqualizer\", on ? \"yes\" : \"no\");\n}\nfunction eqChanged() {\n    eqLabel.foreColor = player1.equalizer ? \"#00e000\" : \"#205020\";\n    saveSetting(\"equalizer\", JSON.stringify({ on: player1.equalizer, gains: player1.eqGains, preamp: player1.eqPreamp }));\n}\nfunction restoreEq() {\n    var e = setting(\"equalizer\");\n    if (e !== \"\") {\n        try {\n            e = JSON.parse(e);\n            player1.eqGains = e.gains;\n            player1.eqPreamp = e.preamp || 0;\n            player1.equalizer = !!e.on;\n        } catch (x) {\n            console.warn(\"the saved equalizer can't be read: \" + x);\n        }\n    }\n    eqLabel.foreColor = player1.equalizer ? \"#00e000\" : \"#205020\";\n    showEq(setting(\"showEqualizer\") === \"yes\");\n}\n\n// the play order (track ids), where the playing song is in it, and which it is\nproperty var order: []\nproperty int at: -1\nproperty var playingId: null\n// songs that failed in a row (so a list of missing files doesn't go round forever)\nproperty int failures: 0\n// whether the song playing has been counted (Plays, LastPlayed) yet\nproperty bool counted: true\n\nfunction stars(n) {\n    n = Math.max(0, Math.min(5, n || 0));\n    return \"★★★★★\".substring(0, n) + \"☆☆☆☆☆\".substring(0, 5 - n);\n}\n\n// the order again: by Position, or shuffled with the playing song first\nfunction reorder() {\n    var ids = Db.select(\"Tracks\", { orderBy: \"Position\" }).map(function (t) { return t.id; });\n    if (shuffleBox.checked) {\n        for (var i = ids.length - 1; i > 0; --i) {\n            var j = Math.floor(Math.random() * (i + 1));\n            var s = ids[i]; ids[i] = ids[j]; ids[j] = s;\n        }\n        var k = ids.indexOf(playingId);\n        if (k > 0) {\n            ids.splice(k, 1);\n            ids.unshift(playingId);\n        }\n    }\n    order = ids;\n    at = order.indexOf(playingId);\n    showCount();\n    // (the playing song may have been changed or taken away)\n    if (playingId !== null)\n        show(Db.get(\"Tracks\", playingId));\n}\n\nfunction showCount() {\n    var marked = Db.count(\"Tracks\", { Marked: \"✓\" });\n    if (order.length === 0)\n        countLabel.text = \"No songs: Add Files or Add Folder\";\n    else if (marked > 0)\n        countLabel.text = marked + \" of \" + order.length + \" marked\";\n    else if (at >= 0)\n        countLabel.text = \"Track \" + (at + 1) + \" of \" + order.length;\n    else\n        countLabel.text = order.length + (order.length === 1 ? \" song\" : \" songs\");\n}\n\nfunction show(t) {\n    nowText = t && t.id ? (t.Artist ? t.Artist + \" - \" : \"\") + t.Title : \"Jukebox 95\";\n    starsLabel.text = t && t.id ? stars(t.Rating) + (t.Length ? \"   \" + t.Length : \"\") : \"\";\n    tick();\n}\n\nfunction selectRow(id) {\n    for (var i = 0; i < grid.rows.length; ++i) {\n        if (String(grid.rows[i].id) === String(id)) {\n            grid.select(i);\n            return;\n        }\n    }\n}\n\nfunction playId(id) {\n    var t = Db.get(\"Tracks\", id);\n    if (!t.id)\n        return false;\n    playingId = t.id;\n    if (order.indexOf(t.id) < 0)\n        reorder();\n    at = order.indexOf(t.id);\n    counted = false;\n    show(t);\n    showCount();\n    selectRow(t.id);\n    coverImage.picture = \"\";\n    player1.source = t.File;\n    player1.play();\n    return true;\n}\n\n// auto: the song ended by itself (then the end of the list stops, unless Repeat)\nfunction next(auto) {\n    if (order.length === 0)\n        return;\n    var i = at + 1;\n    if (i >= order.length) {\n        if (auto && !repeatBox.checked) {\n            player1.stop();\n            at = -1;\n            showCount();\n            return;\n        }\n        i = 0;\n    }\n    playId(order[i]);\n}\n\nfunction previous() {\n    if (order.length === 0)\n        return;\n    if (player1.position > 3000 || at < 0) {\n        player1.seek(0);\n        return;\n    }\n    var i = at - 1;\n    if (i < 0)\n        i = repeatBox.checked ? order.length - 1 : 0;\n    playId(order[i]);\n}\n\nfunction playPause() {\n    if (player1.isPlaying)\n        player1.pause();\n    else if (playingId !== null && player1.source !== \"\" && (grid.currentId === null || String(grid.currentId) === String(playingId)))\n        player1.play();\n    else if (grid.currentId !== null)\n        playId(grid.currentId);\n    else if (order.length > 0)\n        playId(order[0]);\n}\n\n// it started: one more play (the first time, not after a pause), and its length\nfunction songStarted() {\n    failures = 0;\n    if (playingId === null)\n        return;\n    var t = Db.get(\"Tracks\", playingId), change = {};\n    if (!t.id)\n        return;\n    if (!counted) {\n        counted = true;\n        change.Plays = (t.Plays || 0) + 1;\n        change.LastPlayed = AppDates.stored(\"now\", \"Date and Time\");\n    }\n    if (!t.Length && player1.duration > 0)\n        change.Length = player1.clock(player1.duration);\n    if (Object.keys(change).length > 0)\n        Db.update(\"Tracks\", t.id, change);\n}\n\nfunction editSong() {\n    if (grid.currentId === null)\n        form.msgBox(\"Choose a song in the list first.\", \"Edit Song\", \"info\");\n    else\n        App.openForm(\"SongForm\", { id: grid.currentId });\n}\n\n// --- marking songs (the ✓ column), so Remove can take several off at once\nfunction refreshGrid() {\n    var keep = grid.currentId;\n    grid.refresh();\n    if (keep !== null)\n        selectRow(keep);\n    showCount();\n}\n// mark the chosen song, or unmark it; then the next one is chosen, so\n// Ctrl+M Ctrl+M Ctrl+M marks a run of songs\nfunction toggleMark() {\n    var t = grid.currentRow;\n    if (!t) {\n        form.msgBox(\"Choose a song in the list first.\", \"Mark Song\", \"info\");\n        return;\n    }\n    Db.update(\"Tracks\", t.id, { Marked: t.Marked === \"✓\" ? \"\" : \"✓\" });\n    var i = grid.currentIndex;\n    refreshGrid();\n    if (i + 1 < grid.rows.length)\n        grid.select(i + 1);\n}\n// every song showing (the ones the search finds), or none\nfunction markAll(on) {\n    grid.rows.forEach(function (r) {\n        if ((r.Marked === \"✓\") !== on)\n            Db.update(\"Tracks\", r.id, { Marked: on ? \"✓\" : \"\" });\n    });\n    refreshGrid();\n}\nfunction clearMarks() {\n    Db.select(\"Tracks\", { where: { Marked: \"✓\" } }).forEach(function (r) {\n        Db.update(\"Tracks\", r.id, { Marked: \"\" });\n    });\n}\n\n// the marked songs, or the chosen one when none are marked\nfunction removeSong() {\n    var songs = Db.select(\"Tracks\", { where: { Marked: \"✓\" }, orderBy: \"Position\" });\n    if (songs.length === 0 && grid.currentRow)\n        songs = [grid.currentRow];\n    if (songs.length === 0) {\n        form.msgBox(\"Choose a song in the list first, or mark several (Ctrl+M).\", \"Remove Songs\", \"info\");\n        return;\n    }\n    var question = songs.length === 1\n        ? \"Take \\\"\" + songs[0].Title + \"\\\" off the playlist? (The file stays where it is.)\"\n        : \"Take these \" + songs.length + \" songs off the playlist? (The files stay where they are.)\";\n    form.msgBox(question, \"Remove Songs\", \"question\", [\"Yes\", \"No\"], function (answer) {\n        if (answer !== 0)\n            return;\n        songs.forEach(function (t) {\n            if (String(t.id) === String(playingId)) {\n                player1.stop();\n                player1.source = \"\";\n                playingId = null;\n                show(null);\n                statusLabel.text = \"■ STOPPED\";\n            }\n            Db.remove(\"Tracks\", t.id);\n        });\n        grid.refresh();\n        reorder();\n    });\n}\n\nfunction setShuffle(on) {\n    shuffleBox.checked = on;\n    menu1.setChecked(\"playShuffle\", on);\n    reorder();\n}\n\nfunction setRepeat(on) {\n    repeatBox.checked = on;\n    menu1.setChecked(\"playRepeat\", on);\n}",
-                "load": "clearMarks();\nreorder();\nshow(null);\nrestoreEq();"
+                "general": "// Title, Artist and Album from where the file is. Under a Music folder:\n// Music/artist/album/05-title.mp3 (the folders' names, - and _ as spaces).\n// Elsewhere: \"Artist - Title.mp3\", and the folder it's in as the album.\n// The track number from the file's name (\"05-\"), the year from its\n// folder's (\"1982-the-number-of-the-beast\").\nfunction words(s) {\n    s = String(s || \"\").replace(/[-_]+/g, \" \").replace(/\\s+/g, \" \").trim();\n    return s.replace(/(^|\\s)(\\S)/g, function (m, sp, c) { return sp + c.toUpperCase(); });\n}\nfunction guess(path) {\n    var clean = String(path).trim().replace(/[?#].*$/, \"\");\n    var web = /^[a-z]+:\\/\\//i.test(clean);\n    var parts = clean.replace(/^[a-z]+:\\/\\/[^\\/]*/i, \"\").split(\"/\").filter(function (p) { return p !== \"\"; });\n    var file = parts.length ? decodeURIComponent(parts[parts.length - 1]) : \"\";\n    var dirs = parts.slice(0, -1);\n    // the file's name, less its extension and one track number (\"05-\", \"05. \", \"05 \")\n    var stem = file.replace(/\\.[A-Za-z0-9]{2,5}$/, \"\");\n    var num = stem.match(/^(\\d{1,3})(\\s*[-.]\\s*|\\s+)/);\n    var base = stem.replace(/^\\d{1,3}(\\s*[-.]\\s*|\\s+)/, \"\");\n    var artist = \"\", album = \"\", title = \"\";\n    var music = -1;\n    for (var i = 0; i < dirs.length; ++i)\n        if (dirs[i].toLowerCase() === \"music\")\n            music = i;\n    var dash = base.indexOf(\" - \");\n    if (dash > 0) {\n        artist = base.substring(0, dash).trim();\n        title = base.substring(dash + 3).trim();\n    } else {\n        title = base;\n    }\n    if (music >= 0 && !web) {\n        var under = dirs.slice(music + 1);\n        if (under.length >= 1 && dash < 0) {\n            artist = words(under[0]);\n            // \"the-doors-break-on-through\": the artist's name at the front goes\n            if (base.toLowerCase().indexOf(under[0].toLowerCase() + \"-\") === 0)\n                title = base.substring(under[0].length + 1);\n        }\n        if (under.length >= 2)\n            album = under[under.length - 1];\n    } else if (!web && dirs.length >= 1) {\n        album = dirs[dirs.length - 1];\n    }\n    // the year at the front of the folder's name (\"1969-led-zeppelin-i\")\n    var y = (!web && dirs.length ? dirs[dirs.length - 1] : \"\").match(/^(\\d{4})\\s*[-. _]/), year = y ? parseInt(y[1], 10) : 0;\n    // \"1982-the-number-of-the-beast\": the year goes from the album\n    album = words(album.replace(/^\\d{4}\\s*[-. ]\\s*/, \"\"));\n    // a slug (\"hallowed-be-thy-name\") as words; a name with spaces as it is\n    title = title.indexOf(\" \") < 0 ? words(title) : title.trim();\n    return { Title: title || file, Artist: artist, Album: album, File: String(path).trim(),\n             TrackNo: num ? parseInt(num[1], 10) : 0, Year: year >= 1900 && year <= 2100 ? year : 0 };\n}\n// a title tag that's a file's name (\"01 Good Times Bad Times.mp3\") as a title\nfunction cleanTitle(s) {\n    s = String(s || \"\").trim();\n    if (/\\.(mp3|flac|ogg|oga|m4a|aac|wav|opus|wma)$/i.test(s))\n        s = s.replace(/\\.[A-Za-z0-9]{2,5}$/, \"\").replace(/^\\d{1,3}(\\s*[-.]\\s*|\\s+)/, \"\").trim();\n    return s;\n}\n\n// A song's details from its tags (App.readTags), with what its file's name and\n// folders say where a tag is missing, and its file's type, size and bitrate\nfunction fromTags(path, t) {\n    var g = guess(path), info = App.fileInfo(path), r = {\n        Title: String(cleanTitle(t.title) || g.Title).substring(0, 120),\n        Artist: String(t.artist || t.albumArtist || g.Artist || \"\").substring(0, 120),\n        Album: String(t.album || g.Album || \"\").substring(0, 120)\n    };\n    if (t.albumArtist)\n        r.AlbumArtist = String(t.albumArtist).substring(0, 120);\n    var genre = genreName(t.genre);\n    if (genre)\n        r.Genre = genre;\n    var year = t.year > 0 ? t.year : g.Year;\n    if (year > 0)\n        r.Year = year;\n    var no = t.trackNumber > 0 ? t.trackNumber : g.TrackNo;\n    if (no > 0)\n        r.TrackNo = no;\n    if (t.comment)\n        r.Comment = String(t.comment).substring(0, 255);\n    if (t.duration > 0) {\n        r.Length = player1.clock(t.duration);\n        // bits per millisecond is kilobits per second (the tags, a picture in them too, count)\n        if (info.size > 0)\n            r.Bitrate = Math.round(info.size * 8 / t.duration);\n    }\n    if (info.exists) {\n        r.Size = Math.round(info.size / 1024);\n        r.Format = String(info.suffix || \"?\").toLowerCase().substring(0, 10);\n    } else {\n        r.Format = \"?\";\n    }\n    return r;\n}\n\n// A picture of the album beside the song, in its folder (cover.jpg,\n// folder.jpg, front.png...: the first if none has a name like those), as\n// an address an Image shows; looked for once a folder\nproperty var artCache: null\nfunction folderArt(path) {\n    if (!path || /^[a-z]+:\\/\\//i.test(path))\n        return \"\";\n    var folder = App.fileInfo(path).folder;\n    if (!artCache)\n        artCache = {};\n    if (artCache[folder] !== undefined)\n        return artCache[folder];\n    var pics = App.listFiles(folder, \"*.jpg *.jpeg *.png *.gif *.bmp *.webp\", false), best = \"\";\n    [\"cover\", \"folder\", \"front\", \"albumart\", \"album\"].forEach(function (name) {\n        if (best !== \"\")\n            return;\n        pics.forEach(function (p) {\n            if (best === \"\" && App.fileInfo(p).baseName.toLowerCase().indexOf(name) === 0)\n                best = p;\n        });\n    });\n    if (best === \"\" && pics.length > 0)\n        best = pics[0];\n    // file:///... (with a name's spaces and # written so an address can have them)\n    if (best !== \"\")\n        best = \"file://\" + best.split(\"/\").map(encodeURIComponent).join(\"/\");\n    artCache[folder] = best;\n    return best;\n}\n// a song's picture before its file is open: its folder's, else the one\n// MusicBrainz found (the one in its tags, when it has one, comes after)\nfunction songArt(t) {\n    return t && t.id ? (folderArt(t.File) || t.CoverUrl || \"\") : \"\";\n}\n\n// 12345 as \"12,345\"\nfunction fmt(n) {\n    return String(n).replace(/\\B(?=(\\d{3})+(?!\\d))/g, \",\");\n}\n\n// The library's own order, kept in each song's SortKey (a database sorts\n// by one field): artist (\"The\" left off), album, track number, title.\nfunction sortKey(t) {\n    function k(s) { return String(s || \"\").toLowerCase().replace(/^the\\s+/, \"\").replace(/\\s+/g, \" \").trim(); }\n    return ((k(t.Artist) || \"~\") + \"\\u0001\" + k(t.Album) + \"\\u0001\" + (\"000\" + (t.TrackNo || 0)).slice(-3) + \"\\u0001\" + k(t.Title)).substring(0, 255);\n}\n// the Sort list's choices: the field, and whether the biggest comes first\nfunction sortChoice(i) {\n    var s = [[\"SortKey\", false], [\"Title\", false], [\"Genre\", false], [\"Year\", true],\n             [\"Added\", true], [\"Plays\", true], [\"Rating\", true], [\"LastPlayed\", true]];\n    var c = s[i] || s[0];\n    return { field: c[0], desc: c[1] };\n}\n\n// ===== MusicBrainz (musicbrainz.org: who made what, on which album, and\n// when) and the Cover Art Archive (its albums' covers). MusicBrainz asks\n// for one request a second at most, from a program that says who it is:\n// the requests wait their turn here, and one it's too busy for goes again.\nproperty var mbQueue: []\nproperty bool mbBusy: false\nproperty double mbLast: 0\nproperty bool mbStopping: false\nproperty var coverCache: null\nfunction mbGet(url, done) {\n    mbQueue.push({ url: url, done: done, tries: 0 });\n    if (!mbTimer.running)\n        mbTimer.start();\n    mbPump();\n}\nfunction mbPump() {\n    if (mbBusy)\n        return;\n    if (mbQueue.length === 0) {\n        mbTimer.stop();\n        return;\n    }\n    if (Date.now() - mbLast < 1100)\n        return;\n    var job = mbQueue.shift(), x = new XMLHttpRequest();\n    mbBusy = true;\n    mbLast = Date.now();\n    x.open(\"GET\", job.url);\n    x.setRequestHeader(\"User-Agent\", \"Jukebox95/\" + App.version + \" ( Wayland 95 music player )\");\n    x.setRequestHeader(\"Accept\", \"application/json\");\n    x.onreadystatechange = function () {\n        if (x.readyState !== 4)\n            return;\n        mbBusy = false;\n        // too busy (503), or no answer: again, three times at most\n        if ((x.status === 503 || x.status === 0) && job.tries < 3 && !mbStopping) {\n            job.tries += 1;\n            mbQueue.unshift(job);\n            return;\n        }\n        var data = null;\n        if (x.status >= 200 && x.status < 300) {\n            try { data = JSON.parse(x.responseText); } catch (e) { }\n        }\n        job.done(data, x.status);\n    };\n    x.send();\n}\n// Stop: what's waiting is dropped (each is told, so what asked can finish)\nfunction mbStop() {\n    mbStopping = true;\n    var waiting = mbQueue.splice(0, mbQueue.length);\n    waiting.forEach(function (job) { job.done(null, -1); });\n    statusLabel.text = player1.isPlaying ? \"▶ PLAYING\" : \"■ STOPPED\";\n}\nfunction mbEsc(s) {\n    return String(s || \"\").replace(/([+\\-!(){}\\[\\]^\"~*?:\\\\\\/&|])/g, \"\\\\$1\");\n}\n// for comparing names: small letters and the letters and digits alone\nfunction norm(s) {\n    return String(s || \"\").toLowerCase().replace(/^the\\s+/, \"\").replace(/&/g, \"and\").replace(/[^a-z0-9]+/g, \"\");\n}\nfunction lengthMs(s) {\n    var m = String(s || \"\").match(/^(\\d+):(\\d{2})$/);\n    return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) * 1000 : 0;\n}\n// Songs on MusicBrainz like t ({ Title, Artist, Album, Length }): an album's\n// once, the likeliest first (done(rows, why none came))\nfunction mbSearch(t, done) {\n    var title = cleanTitle(t.Title);\n    var q = 'recording:\"' + mbEsc(title) + '\"' + (t.Artist ? ' AND artist:\"' + mbEsc(t.Artist) + '\"' : \"\");\n    function url(query) { return \"https://musicbrainz.org/ws/2/recording?fmt=json&limit=40&query=\" + encodeURIComponent(query); }\n    // the official releases first; then any\n    mbGet(url(q + \" AND status:official\"), function (d, status) {\n        if (status === -1) {\n            done([], \"Stopped.\");\n            return;\n        }\n        if (d && d.recordings && d.recordings.length > 0) {\n            done(mbRows(t, d.recordings), \"\");\n            return;\n        }\n        mbGet(url(q), function (d2, status2) {\n            if (!d2)\n                done([], status2 === -1 ? \"Stopped.\" : \"MusicBrainz didn't answer (\" + (status2 || \"no connection\") + \"). Try again in a minute.\");\n            else\n                done(mbRows(t, d2.recordings || []), \"\");\n        });\n    });\n}\n// a row for each recording and album, scored: MusicBrainz's own score, an\n// official studio album, the album and length the song has\nfunction mbRows(t, recs) {\n    var best = {}, album = norm(t.Album), ms = lengthMs(t.Length);\n    recs.forEach(function (rec) {\n        var credit = rec[\"artist-credit\"] || [];\n        var artist = credit.map(function (a) { return (a.name || \"\") + (a.joinphrase || \"\"); }).join(\"\");\n        var artistId = credit.length && credit[0].artist ? credit[0].artist.id : \"\";\n        (rec.releases && rec.releases.length ? rec.releases : [{}]).forEach(function (rel) {\n            var rg = rel[\"release-group\"] || {}, sec = rg[\"secondary-types\"] || [], s = rec.score || 0;\n            if (rel.status === \"Official\")\n                s += 20;\n            else if (rel.status)\n                s -= 30;\n            if (rg[\"primary-type\"] === \"Album\")\n                s += 15;\n            else if (rg[\"primary-type\"] === \"Single\" || rg[\"primary-type\"] === \"EP\")\n                s += 5;\n            s -= 15 * sec.length;\n            var name = norm(rel.title);\n            if (album && name) {\n                if (name === album)\n                    s += 40;\n                else if (name.indexOf(album) >= 0 || album.indexOf(name) >= 0)\n                    s += 20;\n            }\n            if (ms && rec.length) {\n                var off = Math.abs(ms - rec.length);\n                s += off < 3000 ? 15 : off < 10000 ? 5 : -20;\n            }\n            var medium = (rel.media || [])[0] || {}, track = (medium.track || medium.tracks || [])[0] || {};\n            var year = parseInt(String(rel.date || \"\").substring(0, 4), 10) || 0;\n            var kind = [rel.status || \"\", rg[\"primary-type\"] || \"\"].concat(sec).filter(function (k) { return k; }).join(\" · \");\n            var row = { Title: String(rec.title || \"\").substring(0, 120), Artist: artist.substring(0, 120),\n                        Album: String(rel.title || \"\").substring(0, 120), Year: year,\n                        TrackNo: parseInt(track.number, 10) || 0, Length: rec.length ? player1.clock(rec.length) : \"\",\n                        Kind: kind, Score: s, Recording: rec.id, Release: rel.id || \"\", ReleaseGroup: rg.id || \"\",\n                        ArtistId: artistId };\n            var key = norm(rec.title) + \"|\" + (rg.id || rel.id || rec.id), had = best[key];\n            if (had && year && (!had.Year || year < had.Year))\n                had.Year = year;\n            if (!had || s > had.Score) {\n                if (had && had.Year && (!row.Year || had.Year < row.Year))\n                    row.Year = had.Year;\n                best[key] = row;\n            }\n        });\n    });\n    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) {\n        return b.Score - a.Score || (a.Year || 9999) - (b.Year || 9999);\n    }).slice(0, 40);\n}\n// the cover of a release (else of its album's other releases): its address, or \"\"\nfunction mbCover(release, group, done) {\n    if (!coverCache)\n        coverCache = {};\n    var key = release || group;\n    if (!key) {\n        done(\"\");\n        return;\n    }\n    if (coverCache[key] !== undefined) {\n        done(coverCache[key]);\n        return;\n    }\n    function front(d) {\n        var img = d && d.images ? d.images.filter(function (i) { return i.front; })[0] || d.images[0] : null;\n        if (!img)\n            return \"\";\n        var th = img.thumbnails || {};\n        return String(th[\"500\"] || th.large || img.image || \"\").replace(/^http:/, \"https:\");\n    }\n    function ask(kind, id, then) {\n        if (!id) {\n            then(\"\");\n            return;\n        }\n        mbGet(\"https://coverartarchive.org/\" + kind + \"/\" + id, function (d) { then(front(d)); });\n    }\n    ask(\"release\", release, function (url) {\n        if (url) {\n            coverCache[key] = url;\n            done(url);\n            return;\n        }\n        ask(\"release-group\", group, function (url2) {\n            coverCache[key] = url2;\n            done(url2);\n        });\n    });\n}\n// the album's genre on MusicBrainz (the one most people gave it), else the artist's\nfunction mbGenre(group, artistId, done) {\n    function top(d) {\n        var g = (d && (d.genres || []).length ? d.genres : []).slice().sort(function (a, b) { return b.count - a.count; })[0];\n        return g ? String(g.name).replace(/(^|[\\s\\-\\/])(\\S)/g, function (m, sp, c) { return sp + c.toUpperCase(); }) : \"\";\n    }\n    function artist() {\n        if (!artistId) {\n            done(\"\");\n            return;\n        }\n        mbGet(\"https://musicbrainz.org/ws/2/artist/\" + artistId + \"?fmt=json&inc=genres\", function (d) { done(top(d)); });\n    }\n    if (!group) {\n        artist();\n        return;\n    }\n    mbGet(\"https://musicbrainz.org/ws/2/release-group/\" + group + \"?fmt=json&inc=genres\", function (d) {\n        var g = top(d);\n        if (g)\n            done(g);\n        else\n            artist();\n    });\n}\n// What MusicBrainz says (a row of mbRows) into the song: what it hasn't, or\n// all of it with replace; its genre and cover too. done(ok, what was said)\nfunction mbApply(id, r, replace, done) {\n    if (!Db.get(\"Tracks\", id).id) {\n        done(false, \"The song isn't in the library any more.\");\n        return;\n    }\n    mbGenre(r.ReleaseGroup, r.ArtistId, function (genre) {\n        mbCover(r.Release, r.ReleaseGroup, function (cover) {\n            var t = Db.get(\"Tracks\", id);\n            if (!t.id) {\n                done(false, \"The song isn't in the library any more.\");\n                return;\n            }\n            var found = { Title: r.Title, Artist: r.Artist, Album: r.Album, Year: r.Year, TrackNo: r.TrackNo,\n                          Genre: genre ? genreName(genre) : \"\", CoverUrl: cover };\n            var names = { Title: \"title\", Artist: \"artist\", Album: \"album\", Year: \"year\", TrackNo: \"track\",\n                          Genre: \"genre\", CoverUrl: \"cover\" };\n            var change = { MbRecording: r.Recording || null, MbRelease: r.Release || null }, filled = [];\n            Object.keys(found).forEach(function (k) {\n                var v = found[k], have = t[k];\n                if (v === null || v === undefined || v === \"\" || v === 0)\n                    return;\n                var empty = have === null || have === undefined || have === \"\" || have === 0;\n                if ((replace || empty) && String(v) !== String(have)) {\n                    change[k] = v;\n                    filled.push(names[k]);\n                }\n            });\n            var merged = {};\n            Object.keys(t).forEach(function (k) { merged[k] = t[k]; });\n            Object.keys(change).forEach(function (k) { merged[k] = change[k]; });\n            change.SortKey = sortKey(merged);\n            var u = Db.update(\"Tracks\", id, change);\n            if (!u.ok) {\n                done(false, \"It couldn't be saved: \" + (u.messages || []).join(\" \"));\n                return;\n            }\n            if (change.Genre && t.Genre)\n                tidyGenres([t.Genre]);\n            if (String(id) === String(playingId)) {\n                show(Db.get(\"Tracks\", id));\n                if (change.CoverUrl && !player1.coverArt && !folderArt(t.File)) {\n                    coverImage.picture = change.CoverUrl;\n                    noCoverLabel.visible = false;\n                }\n            }\n            done(true, filled.length ? \"Filled in: \" + filled.join(\", \") + \".\" : \"Nothing to fill in: the song had all of that.\");\n        });\n    });\n}\n// the likeliest is surely it: the same title and artist, an official release\nfunction mbSure(t, r) {\n    var artistOk = !t.Artist || norm(r.Artist).indexOf(norm(t.Artist)) >= 0 || norm(t.Artist).indexOf(norm(r.Artist)) >= 0;\n    return r && norm(r.Title) === norm(cleanTitle(t.Title)) && artistOk && r.Score >= 100;\n}\n// Look Up Song: MusicBrainzForm, for the chosen song (or the one playing)\nfunction mbLookUp() {\n    var id = grid.currentRow ? grid.currentRow.TrackId : playingId;\n    if (id === null || id === undefined) {\n        form.msgBox(\"Choose a song in the list first.\", \"Look Up on MusicBrainz\", \"info\");\n        return;\n    }\n    mbLookUpId(id);\n}\nfunction mbLookUpId(id) {\n    var f = App.form(\"MusicBrainzForm\");\n    if (f) {\n        f.start(id);\n        App.showForm(\"MusicBrainzForm\");\n    } else {\n        App.openForm(\"MusicBrainzForm\", { id: id });\n    }\n}\n// Fill In Marked Songs: each one the likeliest, when it's surely the song;\n// what's missing only, and its cover\nfunction mbFillChosen() {\n    var rows = chosenRows();\n    if (rows.length === 0) {\n        form.msgBox(\"Choose a song in the list first, or mark several (Ctrl+M).\", \"Fill In from MusicBrainz\", \"info\");\n        return;\n    }\n    var ids = rows.map(function (r) { return r.TrackId; }), i = 0, filled = 0, unsure = [];\n    mbStopping = false;\n    menu1.setEnabled(\"mbStop\", true);\n    function step() {\n        if (mbStopping || i >= ids.length) {\n            finish();\n            return;\n        }\n        var t = Db.get(\"Tracks\", ids[i]);\n        i += 1;\n        statusLabel.text = \"MB \" + i + \" OF \" + ids.length;\n        if (!t.id) {\n            step();\n            return;\n        }\n        mbSearch(t, function (found, why) {\n            if (mbStopping) {\n                finish();\n                return;\n            }\n            if (found.length === 0 || !mbSure(t, found[0])) {\n                unsure.push(t.Title + (why ? \" (\" + why + \")\" : \"\"));\n                step();\n                return;\n            }\n            mbApply(t.id, found[0], false, function (ok) {\n                if (ok)\n                    filled += 1;\n                step();\n            });\n        });\n    }\n    function finish() {\n        menu1.setEnabled(\"mbStop\", false);\n        statusLabel.text = player1.isPlaying ? \"▶ PLAYING\" : \"■ STOPPED\";\n        showLists();\n        refreshView();\n        refreshInfo();\n        var text = fmt(filled) + \" of \" + fmt(ids.length) + (ids.length === 1 ? \" song\" : \" songs\") + \" filled in from MusicBrainz.\";\n        if (unsure.length > 0)\n            text += \"\\n\\nWhich of its songs these are isn't sure (Look Up Song... shows them all to choose from):\\n\" +\n                    unsure.slice(0, 8).join(\"\\n\") + (unsure.length > 8 ? \"\\n... and \" + (unsure.length - 8) + \" more\" : \"\");\n        if (mbStopping)\n            text += \"\\n\\nStopped before the rest.\";\n        form.msgBox(text, \"Fill In from MusicBrainz\", \"info\");\n    }\n    step();\n}\n\n// ===== Genres: the Genres table has each one once (\"rock\" and \"Rock\" are one)\nproperty var genreMap: null\nproperty bool genresDirty: false\nfunction loadGenres() {\n    var m = {};\n    Db.select(\"Genres\", {}).forEach(function (g) { m[g.Name.toLowerCase()] = g.Name; });\n    genreMap = m;\n}\n// a tag's genre as the library keeps it (\"\" for none), made if it's new\nfunction genreName(raw) {\n    var g = String(raw || \"\").replace(/\\s+/g, \" \").trim().substring(0, 60);\n    if (g === \"\")\n        return \"\";\n    var key = g.toLowerCase();\n    if (genreMap[key] !== undefined)\n        return genreMap[key];\n    if (!Db.insert(\"Genres\", { Name: g }).ok)\n        return \"\";\n    genreMap[key] = g;\n    genresDirty = true;\n    return g;\n}\n// genres no song has any more go\nfunction tidyGenres(names) {\n    var seen = {};\n    names.forEach(function (g) {\n        if (!g || seen[g])\n            return;\n        seen[g] = true;\n        if (Db.count(\"Tracks\", { Genre: g }) > 0)\n            return;\n        Db.select(\"Genres\", { where: { Name: g } }).forEach(function (r) { Db.remove(\"Genres\", r.id); });\n        delete genreMap[g.toLowerCase()];\n        genresDirty = true;\n    });\n}\n\n// ===== The lists on the left: the library by genre, and the playlists\nproperty var genreSources: []\nproperty var playlistIds: []\nproperty var toId: null\nfunction showLists() {\n    var items = [\"♫ All Songs\"], src = [{ kind: \"all\", genre: null }];\n    Db.select(\"Genres\", { orderBy: \"Name\" }).forEach(function (g) {\n        items.push(g.Name);\n        src.push({ kind: \"genre\", genre: g.Name });\n    });\n    if (Db.count(\"Tracks\", { Genre: null }) > 0) {\n        items.push(\"(No Genre)\");\n        src.push({ kind: \"genre\", genre: null });\n    }\n    genreSources = src;\n    genreList.items = items;\n    var pls = Db.select(\"Playlists\", { orderBy: \"Name\" });\n    playlistIds = pls.map(function (p) { return p.id; });\n    var names = pls.map(function (p) { return p.Name; });\n    playlistList.items = names;\n    toCombo.items = names;\n    var ti = playlistIds.indexOf(toId);\n    toCombo.currentIndex = ti >= 0 ? ti : (names.length ? 0 : -1);\n    toId = toCombo.currentIndex >= 0 ? playlistIds[toCombo.currentIndex] : null;\n    genresDirty = false;\n    // the genre or playlist showing may be gone\n    if (view && ((view.kind === \"playlist\" && playlistIds.indexOf(view.playlist) < 0) ||\n                 (view.kind === \"genre\" && genreIndex(view) < 0)))\n        chooseView(\"all\", null, null);\n    else\n        markLists();\n}\nfunction genreIndex(v) {\n    for (var i = 0; i < genreSources.length; ++i)\n        if (genreSources[i].kind === v.kind && genreSources[i].genre === v.genre)\n            return i;\n    return -1;\n}\n// the lists show what the view is\nfunction markLists() {\n    genreList.currentIndex = view && view.kind !== \"playlist\" ? genreIndex(view) : -1;\n    playlistList.currentIndex = view && view.kind === \"playlist\" ? playlistIds.indexOf(view.playlist) : -1;\n}\n\n// ===== The view: what the list shows (all songs, a genre or a playlist,\n// with the search), a page of it at a time in the Showing table. The grid\n// shows Showing: a few hundred rows, not the whole library.\nproperty var view: null\nproperty int pageAt: 0\nproperty int pageSize: 500\nfunction viewName(v) {\n    v = v || view;\n    if (!v)\n        return \"\";\n    if (v.kind === \"playlist\")\n        return Db.get(\"Playlists\", v.playlist).Name || \"Playlist\";\n    if (v.kind === \"genre\")\n        return v.genre === null ? \"(No Genre)\" : v.genre;\n    return \"All Songs\";\n}\n// the library's songs in a view: what Db.select is asked\nfunction libQuery(v) {\n    var s = sortChoice(v.sort), q = { orderBy: s.field, descending: s.desc };\n    if (v.kind === \"genre\")\n        q.where = { Genre: v.genre };\n    if (v.search)\n        q.search = v.search;\n    return q;\n}\n// what's in a view: a playlist, or a search, as a list of its songs\n// ({ track, entry, num }); the rest of the library is read a page at a time\nfunction build(v) {\n    v.ids = null;\n    if (v.kind === \"playlist\") {\n        var s = v.search.toLowerCase(), list = [];\n        Db.select(\"PlaylistSongs\", { where: { Playlist: v.playlist }, orderBy: \"Position\" }).forEach(function (e, i) {\n            if (s !== \"\") {\n                var t = Db.get(\"Tracks\", e.Track);\n                if (!t.id || [t.Title, t.Artist, t.Album, t.Genre].join(\" \").toLowerCase().indexOf(s) < 0)\n                    return;\n            }\n            list.push({ track: e.Track, entry: e.id, num: i + 1 });\n        });\n        v.ids = list;\n    } else if (v.search) {\n        v.ids = Db.select(\"Tracks\", libQuery(v)).map(function (t, i) { return { track: t.id, num: i + 1 }; });\n    }\n    v.total = v.ids ? v.ids.length : (v.kind === \"genre\" ? Db.count(\"Tracks\", { Genre: v.genre }) : Db.count(\"Tracks\"));\n}\n// n songs of a view from the i-th: [{ t (the track), track, entry, num }]\nfunction songsAt(v, i, n) {\n    if (v.ids)\n        return v.ids.slice(i, i + n).map(function (x) {\n            return { t: Db.get(\"Tracks\", x.track), track: x.track, entry: x.entry, num: x.num };\n        });\n    var q = libQuery(v);\n    q.limit = n;\n    q.offset = i;\n    return Db.select(\"Tracks\", q).map(function (t, k) { return { t: t, track: t.id, num: i + k + 1 }; });\n}\nfunction chooseView(kind, genre, playlist) {\n    var v = { kind: kind, genre: genre, playlist: playlist, search: searchBox.text.trim(),\n              sort: Math.max(0, sortCombo.currentIndex) };\n    build(v);\n    view = v;\n    pageAt = 0;\n    fillPage();\n    markLists();\n}\n// the view again, after its songs changed\nfunction refreshView() {\n    if (!view)\n        return;\n    build(view);\n    if (pageAt >= view.total)\n        pageAt = Math.max(0, Math.floor((view.total - 1) / pageSize) * pageSize);\n    fillPage();\n}\nfunction doSearch() {\n    if (!view || searchBox.text.trim() === view.search)\n        return;\n    view.search = searchBox.text.trim();\n    build(view);\n    pageAt = 0;\n    fillPage();\n}\nfunction sortChanged() {\n    if (!view || view.sort === sortCombo.currentIndex || sortCombo.currentIndex < 0)\n        return;\n    view.sort = sortCombo.currentIndex;\n    if (view.kind !== \"playlist\") {\n        build(view);\n        pageAt = 0;\n        fillPage();\n    }\n}\n// the page's songs into Showing, with the grid let go of meanwhile (else it\n// reads the table again after every row); select: the row to choose after\nfunction fillPage(select) {\n    var v = view, rows = songsAt(v, pageAt, pageSize), keep = grid.currentIndex;\n    grid.table = \"\";\n    Db.select(\"Showing\", {}).forEach(function (r) { Db.remove(\"Showing\", r.id); });\n    rows.forEach(function (x) {\n        var t = x.t;\n        Db.insert(\"Showing\", { Marked: \"\", Num: x.num, TrackId: x.track, EntryId: x.entry || null,\n                               Title: t.id ? t.Title : \"(gone)\", Artist: t.Artist || \"\", Album: t.Album || \"\",\n                               Genre: t.Genre || \"\", Length: t.Length || \"\" });\n    });\n    grid.table = \"Showing\";\n    var last = Math.min(pageAt + pageSize, v.total), inPlaylist = v.kind === \"playlist\";\n    pageLabel.text = v.total === 0 ? \"No songs\" : fmt(pageAt + 1) + \"–\" + fmt(last) + \" of \" + fmt(v.total);\n    prevPageButton.enabled = pageAt > 0;\n    nextPageButton.enabled = last < v.total;\n    upButton.enabled = inPlaylist && !v.search;\n    downButton.enabled = inPlaylist && !v.search;\n    menu1.setEnabled(\"plUp\", inPlaylist && !v.search);\n    menu1.setEnabled(\"plDown\", inPlaylist && !v.search);\n    sortCombo.enabled = !inPlaylist;\n    removeButton.toolTip = inPlaylist ? \"Take the marked songs (or the chosen one) off this playlist\"\n                                      : \"Take the marked songs (or the chosen one) out of the library\";\n    if (select !== undefined && select >= 0 && select < grid.rows.length)\n        grid.select(select);\n    else if (!selectTrack(playingId) && select === undefined && keep >= 0 && keep < grid.rows.length)\n        grid.select(keep);\n    showCount();\n}\nfunction page(step) {\n    var p = pageAt + step * pageSize;\n    if (!view || p < 0 || p >= view.total)\n        return;\n    pageAt = p;\n    fillPage(0);\n}\n// choose the row of a song, if it's on the page\nfunction selectTrack(id) {\n    if (id === null || id === undefined)\n        return false;\n    for (var i = 0; i < grid.rows.length; ++i) {\n        if (String(grid.rows[i].TrackId) === String(id)) {\n            grid.select(i);\n            return true;\n        }\n    }\n    return false;\n}\n\n// ===== Adding songs: each one's own tags, or a guess from where it is when\n// it has none. While a playlist shows, they go on it too.\nfunction addPaths(paths, done) {\n    paths = paths.map(function (p) { return String(p).trim().replace(/^file:\\/\\//, \"\"); })\n                 .filter(function (p) { return p !== \"\"; });\n    var result = { added: 0, there: 0, refused: [], playlist: \"\" };\n    var target = view && view.kind === \"playlist\" ? view.playlist : null;\n    var ids = [], left = paths.length;\n    if (left === 0) {\n        if (done) done(result);\n        return;\n    }\n    statusLabel.text = \"ADDING \" + fmt(left);\n    paths.forEach(function (path, n) {\n        if (path.indexOf(\"%\") >= 0) {\n            try { path = decodeURIComponent(path); } catch (x) { }\n        }\n        var had = Db.select(\"Tracks\", { where: { File: path }, limit: 1 });\n        if (had.length) {\n            result.there += 1;\n            ids[n] = had[0].id;\n            finishOne();\n            return;\n        }\n        App.readTags(path, function (t) {\n            var track = fromTags(path, t);\n            track.File = path;\n            track.SortKey = sortKey(track);\n            var r = Db.insert(\"Tracks\", track);\n            if (r.ok) {\n                result.added += 1;\n                ids[n] = r.id;\n            } else {\n                result.refused.push(path + \": \" + (r.messages || []).join(\" \"));\n            }\n            finishOne();\n        });\n    });\n    function finishOne() {\n        left -= 1;\n        if (left > 0) {\n            if (left % 50 === 0)\n                statusLabel.text = \"ADDING \" + fmt(left);\n            return;\n        }\n        if (target !== null && Db.get(\"Playlists\", target).id) {\n            appendToPlaylist(target, ids.filter(function (x) { return x !== undefined; }));\n            result.playlist = Db.get(\"Playlists\", target).Name;\n        }\n        showLists();\n        refreshView();\n        statusLabel.text = player1.isPlaying ? \"▶ PLAYING\" : \"■ STOPPED\";\n        if (done) done(result);\n    }\n}\n\nfunction said(result) {\n    var text = fmt(result.added) + (result.added === 1 ? \" song\" : \" songs\") + \" added to the library.\";\n    if (result.there > 0)\n        text += \"\\n\" + fmt(result.there) + \" were in it already.\";\n    if (result.playlist)\n        text += \"\\nThey're on the playlist \\\"\" + result.playlist + \"\\\" too.\";\n    if (result.refused.length > 0)\n        text += \"\\n\" + result.refused.length + \" couldn't be added:\\n\" + result.refused.slice(0, 5).join(\"\\n\") + (result.refused.length > 5 ? \"\\n...\" : \"\");\n    return text;\n}\n\nproperty string musicFolder: \"~/Music\"\nfunction addFiles() {\n    App.chooseFiles({ title: \"Add Files\", folder: musicFolder,\n                      filters: [\"Music (*.mp3 *.flac *.ogg *.m4a *.wav *.opus)\", \"Video (*.mp4 *.webm *.mkv)\", \"All Files (*.*)\"] },\n                    function (paths) {\n        if (paths.length === 0)\n            return;\n        musicFolder = App.fileInfo(paths[0]).folder;\n        addPaths(paths, function (r) { if (r.refused.length > 0) form.msgBox(said(r), \"Add Files\", \"warning\"); });\n    });\n}\nfunction addFolder() {\n    App.chooseFolder({ title: \"Add Folder\", folder: musicFolder }, function (folder) {\n        if (folder === \"\")\n            return;\n        musicFolder = folder;\n        var paths = App.listFiles(folder, \"*.mp3 *.flac *.ogg *.m4a *.wav *.opus\", true);\n        if (paths.length === 0) {\n            form.msgBox(\"There's no music in \" + folder + \" (or in its folders).\", \"Add Folder\", \"info\");\n            return;\n        }\n        // listFiles gives 20,000 at most\n        var full = paths.length >= 20000;\n        addPaths(paths, function (r) {\n            var text = said(r);\n            if (full)\n                text += \"\\n\\nA folder's first 20,000 songs are added at a time: \" + folder +\n                        \" may have more. Add its folders one at a time for the rest (the songs already in are passed over).\";\n            form.msgBox(text, \"Add Folder\", r.refused.length > 0 || full ? \"warning\" : \"info\");\n        });\n    });\n}\n\n// The tags read again for these songs. overwrite: every detail from the\n// tags (Read Tags Again); else only the details that are empty, and a\n// title that's a file's name (songs added before these details were kept).\nfunction readTagsFor(list, overwrite, quietly) {\n    list = list.filter(function (t) { return t && t.id && !/^[a-z]+:\\/\\//i.test(t.File); });\n    if (list.length === 0) {\n        if (!quietly)\n            form.msgBox(\"There are no songs to read the tags of (a web address has none to read).\", \"Read Tags\", \"info\");\n        return;\n    }\n    var left = list.length, changed = 0, oldGenres = [];\n    statusLabel.text = \"READING \" + fmt(left);\n    list.forEach(function (t) {\n        App.readTags(t.File, function (tags) {\n            var r = fromTags(t.File, tags), change = {}, all = overwrite && tags.ok;\n            Object.keys(r).forEach(function (k) {\n                var have = t[k], empty = have === null || have === undefined || have === \"\" || have === 0;\n                if ((all || empty || (k === \"Title\" && cleanTitle(have) !== have)) && String(r[k]) !== String(have))\n                    change[k] = r[k];\n            });\n            if (Object.keys(change).length > 0) {\n                var merged = {};\n                Object.keys(t).forEach(function (k) { merged[k] = t[k]; });\n                Object.keys(change).forEach(function (k) { merged[k] = change[k]; });\n                change.SortKey = sortKey(merged);\n                if (change.Genre && t.Genre)\n                    oldGenres.push(t.Genre);\n                if (Db.update(\"Tracks\", t.id, change).ok)\n                    changed += 1;\n            }\n            left -= 1;\n            if (left > 0) {\n                if (left % 50 === 0)\n                    statusLabel.text = \"READING \" + fmt(left);\n                return;\n            }\n            tidyGenres(oldGenres);\n            showLists();\n            refreshView();\n            refreshInfo();\n            if (playingId !== null)\n                show(Db.get(\"Tracks\", playingId));\n            statusLabel.text = player1.isPlaying ? \"▶ PLAYING\" : \"■ STOPPED\";\n            if (!quietly)\n                form.msgBox(fmt(changed) + \" of \" + fmt(list.length) + (list.length === 1 ? \" song\" : \" songs\") +\n                            \" brought up to date from the tags.\", \"Read Tags\", \"info\");\n        });\n    });\n}\n// Read Tags Again: the marked songs, or the chosen one\nfunction retagChosen() {\n    var rows = chosenRows();\n    if (rows.length === 0) {\n        form.msgBox(\"Choose a song in the list first, or mark several (Ctrl+M).\", \"Read Tags Again\", \"info\");\n        return;\n    }\n    readTagsFor(rows.map(function (r) { return Db.get(\"Tracks\", r.TrackId); }), true, false);\n}\n// Update Library from Tags: the songs missing a genre, a year or the file's details\nfunction updateLibrary(quietly) {\n    var seen = {}, list = [];\n    Db.select(\"Tracks\", { where: { Format: null } })\n      .concat(Db.select(\"Tracks\", { where: { Genre: null } }))\n      .concat(Db.select(\"Tracks\", { where: { Year: null } })).forEach(function (t) {\n        if (!seen[t.id]) {\n            seen[t.id] = true;\n            list.push(t);\n        }\n    });\n    if (list.length === 0) {\n        if (!quietly)\n            form.msgBox(\"Every song in the library has its details from its tags.\", \"Update Library\", \"info\");\n        return;\n    }\n    readTagsFor(list, false, quietly);\n}\n\n// songs from before genres and playlists: the old play list becomes\n// \"My Playlist\", and each song gets its sort key and what its tags say\nfunction upgrade() {\n    if (setting(\"playlistsMade\") !== \"yes\") {\n        saveSetting(\"playlistsMade\", \"yes\");\n        var old = Db.select(\"Tracks\", { orderBy: \"Position\" });\n        if (old.length > 0 && Db.count(\"Playlists\") === 0) {\n            var r = Db.insert(\"Playlists\", { Name: \"My Playlist\" });\n            if (r.ok)\n                appendToPlaylist(r.id, old.map(function (t) { return t.id; }));\n        }\n    }\n    Db.select(\"Tracks\", { where: { SortKey: null } }).forEach(function (t) { Db.update(\"Tracks\", t.id, { SortKey: sortKey(t) }); });\n    var unread = Db.select(\"Tracks\", { where: { Format: null } });\n    if (unread.length > 0)\n        readTagsFor(unread, false, true);\n}\n\n// ===== Song Info: everything about a song, and its picture\nfunction showInfo(id) {\n    if (id === null || id === undefined)\n        id = grid.currentRow ? grid.currentRow.TrackId : playingId;\n    if (id === null || id === undefined) {\n        form.msgBox(\"Choose a song in the list first.\", \"Song Info\", \"info\");\n        return;\n    }\n    var f = App.form(\"SongInfoForm\");\n    if (f) {\n        f.trackId = id;\n        f.fill();\n        App.showForm(\"SongInfoForm\");\n    } else {\n        App.openForm(\"SongInfoForm\", { id: id });\n    }\n}\nfunction refreshInfo() {\n    var f = App.form(\"SongInfoForm\");\n    if (f)\n        f.fill();\n}\n\n// ===== Playlists\nfunction chosenPlaylist() {\n    var i = playlistList.currentIndex;\n    return i >= 0 && i < playlistIds.length ? playlistIds[i] : null;\n}\nfunction newPlaylist() {\n    App.openForm(\"PlaylistForm\", {});\n}\nfunction renamePlaylist() {\n    var id = chosenPlaylist();\n    if (id === null)\n        form.msgBox(\"Choose a playlist in the list first.\", \"Rename Playlist\", \"info\");\n    else\n        App.openForm(\"PlaylistForm\", { id: id });\n}\nfunction deletePlaylist() {\n    var id = chosenPlaylist();\n    if (id === null) {\n        form.msgBox(\"Choose a playlist in the list first.\", \"Delete Playlist\", \"info\");\n        return;\n    }\n    var p = Db.get(\"Playlists\", id), n = Db.count(\"PlaylistSongs\", { Playlist: id });\n    form.msgBox(\"Delete the playlist \\\"\" + p.Name + \"\\\" (\" + fmt(n) + (n === 1 ? \" song\" : \" songs\") + \")? The songs stay in the library.\",\n                \"Delete Playlist\", \"question\", [\"Yes\", \"No\"], function (answer) {\n        if (answer !== 0)\n            return;\n        Db.select(\"PlaylistSongs\", { where: { Playlist: id } }).forEach(function (e) { Db.remove(\"PlaylistSongs\", e.id); });\n        Db.remove(\"Playlists\", id);\n        showLists();\n    });\n}\n// PlaylistForm made or renamed one: it's the one Add to puts songs on\nfunction playlistSaved(id) {\n    if (id !== null && id !== undefined)\n        toId = id;\n    showLists();\n    showCount();\n}\n// songs onto the end of a playlist (the ones on it already aren't put twice)\nfunction appendToPlaylist(pid, ids) {\n    var on = {}, pos = 0, r = { added: 0, there: 0 };\n    Db.select(\"PlaylistSongs\", { where: { Playlist: pid } }).forEach(function (e) {\n        on[e.Track] = true;\n        if (e.Position > pos)\n            pos = e.Position;\n    });\n    ids.forEach(function (id) {\n        if (on[id]) {\n            r.there += 1;\n            return;\n        }\n        if (Db.insert(\"PlaylistSongs\", { Playlist: pid, Track: id, Position: ++pos }).ok) {\n            on[id] = true;\n            r.added += 1;\n        }\n    });\n    return r;\n}\n// Add to: the marked songs (or the chosen one); all: every song in the view\nfunction addToPlaylist(all) {\n    var pid = toCombo.currentIndex >= 0 ? playlistIds[toCombo.currentIndex] : null;\n    if (pid === null || pid === undefined) {\n        form.msgBox(\"Make a playlist first (New... under the playlists).\", \"Add to Playlist\", \"info\");\n        return;\n    }\n    var name = Db.get(\"Playlists\", pid).Name;\n    function done(r) {\n        if (Db.count(\"Showing\", { Marked: \"✓\" }) > 0)\n            markAll(false);\n        if (view.kind === \"playlist\" && view.playlist === pid)\n            refreshView();\n        countLabel.text = fmt(r.added) + (r.added === 1 ? \" song\" : \" songs\") + \" added to \" + name +\n                          (r.there > 0 ? \" (\" + fmt(r.there) + \" on it already)\" : \"\");\n    }\n    if (all) {\n        var n = view.total;\n        if (n === 0)\n            return;\n        var go = function () {\n            var ids = view.ids ? view.ids.map(function (x) { return x.track; })\n                               : Db.select(\"Tracks\", libQuery(view)).map(function (t) { return t.id; });\n            done(appendToPlaylist(pid, ids));\n        };\n        form.msgBox(\"Put all \" + fmt(n) + \" songs of \" + viewName() + (view.search ? \" (that the search finds)\" : \"\") +\n                    \" on the playlist \\\"\" + name + \"\\\"?\", \"Add to Playlist\", \"question\", [\"Yes\", \"No\"],\n                    function (answer) { if (answer === 0) go(); });\n        return;\n    }\n    var rows = chosenRows();\n    if (rows.length === 0) {\n        form.msgBox(\"Choose a song in the list first, or mark several (Ctrl+M).\", \"Add to Playlist\", \"info\");\n        return;\n    }\n    done(appendToPlaylist(pid, rows.map(function (r) { return r.TrackId; })));\n}\n// a song up or down its playlist\nfunction moveSong(step) {\n    if (!view || view.kind !== \"playlist\" || view.search)\n        return;\n    var i = grid.currentIndex;\n    if (i < 0) {\n        form.msgBox(\"Choose a song in the list first.\", \"Move Song\", \"info\");\n        return;\n    }\n    var k = pageAt + i, j = k + step;\n    if (j < 0 || j >= view.ids.length)\n        return;\n    var a = Db.get(\"PlaylistSongs\", view.ids[k].entry), b = Db.get(\"PlaylistSongs\", view.ids[j].entry);\n    Db.update(\"PlaylistSongs\", a.id, { Position: b.Position });\n    Db.update(\"PlaylistSongs\", b.id, { Position: a.Position });\n    build(view);\n    pageAt = Math.floor(j / pageSize) * pageSize;\n    fillPage(j - pageAt);\n}\n\n// ===== The display: the time, and a title too long for it going round\nproperty string marquee: \"\"\nproperty int marqueeAt: 0\nproperty int marqueeWidth: 62\nfunction tick() {\n    timeLabel.text = player1.duration > 0 || player1.isPlaying ? player1.clock(player1.position) : \"0:00\";\n    var full = nowText;\n    if (full.length <= marqueeWidth) {\n        nowLabel.text = full;\n        return;\n    }\n    if (marquee !== full + \"   ***   \") {\n        marquee = full + \"   ***   \";\n        marqueeAt = 0;\n    }\n    if (player1.isPlaying)\n        marqueeAt = (marqueeAt + 1) % marquee.length;\n    nowLabel.text = (marquee + marquee).substring(marqueeAt, marqueeAt + marqueeWidth);\n}\nproperty string nowText: \"Jukebox 95\"\n\n// ===== Settings, kept in the Settings table\nfunction setting(name) {\n    var r = Db.select(\"Settings\", { where: { Name: name } });\n    return r.length ? r[0].Value : \"\";\n}\nfunction saveSetting(name, value) {\n    var r = Db.select(\"Settings\", { where: { Name: name } });\n    if (r.length)\n        Db.update(\"Settings\", r[0].id, { Value: String(value) });\n    else\n        Db.insert(\"Settings\", { Name: name, Value: String(value) });\n}\n\n// ===== The equalizer: under the list (View > Equalizer, or the EQ in the display)\nfunction showEq(on) {\n    eq1.visible = on;\n    form.height = on ? 724 : 564;\n    menu1.setChecked(\"viewEq\", on);\n    saveSetting(\"showEqualizer\", on ? \"yes\" : \"no\");\n}\nfunction eqChanged() {\n    eqLabel.foreColor = player1.equalizer ? \"#00e000\" : \"#205020\";\n    saveSetting(\"equalizer\", JSON.stringify({ on: player1.equalizer, gains: player1.eqGains, preamp: player1.eqPreamp }));\n}\nfunction restoreEq() {\n    var e = setting(\"equalizer\");\n    if (e !== \"\") {\n        try {\n            e = JSON.parse(e);\n            player1.eqGains = e.gains;\n            player1.eqPreamp = e.preamp || 0;\n            player1.equalizer = !!e.on;\n        } catch (x) {\n            console.warn(\"the saved equalizer can't be read: \" + x);\n        }\n    }\n    eqLabel.foreColor = player1.equalizer ? \"#00e000\" : \"#205020\";\n    showEq(setting(\"showEqualizer\") === \"yes\");\n}\n\n// ===== Playing. What plays is the view it was started from, as it was then\n// (another genre or playlist can be looked at meanwhile): its songs one\n// after another, or shuffled. at is where in that order the song playing is.\nproperty var playing: null\nproperty int at: -1\nproperty var playingId: null\n// songs that failed in a row (so a list of missing files doesn't go round forever)\nproperty int failures: 0\n// whether the song playing has been counted (Plays, LastPlayed) yet\nproperty bool counted: true\n\nfunction stars(n) {\n    n = Math.max(0, Math.min(5, n || 0));\n    return \"★★★★★\".substring(0, n) + \"☆☆☆☆☆\".substring(0, 5 - n);\n}\n// 0 to n-1 in a random order, first first\nfunction shuffled(n, first) {\n    var a = new Array(n);\n    for (var i = 0; i < n; ++i)\n        a[i] = i;\n    for (i = n - 1; i > 0; --i) {\n        var j = Math.floor(Math.random() * (i + 1)), s = a[i];\n        a[i] = a[j];\n        a[j] = s;\n    }\n    if (first >= 0 && first < n) {\n        var k = a.indexOf(first);\n        a[k] = a[0];\n        a[0] = first;\n    }\n    return a;\n}\n// the id of the k-th song in the playing order (null: none)\nfunction trackAt(k) {\n    if (!playing || k < 0 || k >= playing.total)\n        return null;\n    var i = playing.perm ? playing.perm[k] : k;\n    if (playing.ids)\n        return playing.ids[i] ? playing.ids[i].track : null;\n    var q = libQuery(playing);\n    q.limit = 1;\n    q.offset = i;\n    var r = Db.select(\"Tracks\", q);\n    return r.length ? r[0].id : null;\n}\n// play the view's i-th song, and its songs after it (i -1: from the start, or anywhere shuffled)\nfunction startAt(i) {\n    if (!view || view.total === 0)\n        return;\n    playing = { kind: view.kind, genre: view.genre, playlist: view.playlist, search: view.search,\n                sort: view.sort, ids: view.ids, total: view.total, perm: null };\n    if (i < 0)\n        i = shuffleBox.checked ? Math.floor(Math.random() * view.total) : 0;\n    if (shuffleBox.checked)\n        playing.perm = shuffled(view.total, i);\n    playAt(shuffleBox.checked ? 0 : i);\n}\nfunction playRow() {\n    if (grid.currentIndex >= 0)\n        startAt(pageAt + grid.currentIndex);\n}\nfunction playAt(k) {\n    var id = trackAt(k);\n    at = k;\n    return id !== null && playId(id);\n}\nfunction playId(id) {\n    var t = Db.get(\"Tracks\", id);\n    if (!t.id)\n        return false;\n    playingId = t.id;\n    counted = false;\n    show(t);\n    showCount();\n    selectTrack(t.id);\n    // the folder's (or MusicBrainz's) picture now; the one in the file's tags when it's loaded\n    var pic = songArt(t);\n    coverImage.picture = pic;\n    noCoverLabel.visible = pic === \"\";\n    player1.source = t.File;\n    player1.play();\n    return true;\n}\n// auto: the song ended by itself (then the end of the list stops, unless Repeat)\nfunction next(auto) {\n    if (!playing || playing.total === 0)\n        return;\n    var k = at + 1;\n    if (k >= playing.total) {\n        if (auto && !repeatBox.checked) {\n            player1.stop();\n            at = -1;\n            showCount();\n            return;\n        }\n        k = 0;\n    }\n    // a song taken out of the library meanwhile: the one after it\n    if (!playAt(k) && failures++ < 50)\n        next(auto);\n}\nfunction previous() {\n    if (!playing || playing.total === 0)\n        return;\n    if (player1.position > 3000 || at < 0) {\n        player1.seek(0);\n        return;\n    }\n    var k = at - 1;\n    if (k < 0)\n        k = repeatBox.checked ? playing.total - 1 : 0;\n    playAt(k);\n}\nfunction playPause() {\n    var row = grid.currentRow;\n    if (player1.isPlaying)\n        player1.pause();\n    else if (playingId !== null && player1.source !== \"\" && (!row || String(row.TrackId) === String(playingId)))\n        player1.play();\n    else if (row)\n        playRow();\n    else\n        startAt(-1);\n}\n// it started: one more play (the first time, not after a pause), and its length\nfunction songStarted() {\n    failures = 0;\n    if (playingId === null)\n        return;\n    var t = Db.get(\"Tracks\", playingId), change = {};\n    if (!t.id)\n        return;\n    if (!counted) {\n        counted = true;\n        change.Plays = (t.Plays || 0) + 1;\n        change.LastPlayed = AppDates.stored(\"now\", \"Date and Time\");\n    }\n    if (!t.Length && player1.duration > 0)\n        change.Length = player1.clock(player1.duration);\n    if (Object.keys(change).length > 0)\n        Db.update(\"Tracks\", t.id, change);\n}\nfunction setShuffle(on) {\n    shuffleBox.checked = on;\n    menu1.setChecked(\"playShuffle\", on);\n    if (playing && at >= 0) {\n        var i = playing.perm ? playing.perm[at] : at;\n        playing.perm = on ? shuffled(playing.total, i) : null;\n        at = on ? 0 : i;\n    }\n    showCount();\n}\nfunction setRepeat(on) {\n    repeatBox.checked = on;\n    menu1.setChecked(\"playRepeat\", on);\n}\n\nfunction showCount() {\n    var marked = Db.count(\"Showing\", { Marked: \"✓\" });\n    if (Db.count(\"Tracks\") === 0)\n        countLabel.text = \"No songs: Add Files or Add Folder\";\n    else if (marked > 0)\n        countLabel.text = fmt(marked) + \" marked\";\n    else if (playing && at >= 0 && playingId !== null)\n        countLabel.text = viewName(playing) + \": track \" + fmt(at + 1) + \" of \" + fmt(playing.total);\n    else if (view)\n        countLabel.text = viewName() + \": \" + fmt(view.total) + (view.total === 1 ? \" song\" : \" songs\");\n}\nfunction show(t) {\n    var on = t && t.id;\n    nowText = on ? (t.Artist ? t.Artist + \" - \" : \"\") + t.Title : \"Jukebox 95\";\n    var about = on ? [t.Album, t.Year ? String(t.Year) : \"\", t.Genre].filter(function (s) { return s; }).join(\" · \") : \"\";\n    starsLabel.text = on ? (about ? about + \"   \" : \"\") + stars(t.Rating) + (t.Length ? \"   \" + t.Length : \"\") : \"\";\n    if (!on) {\n        coverImage.picture = \"\";\n        noCoverLabel.visible = true;\n    }\n    tick();\n}\n\nfunction editSong() {\n    if (!grid.currentRow)\n        form.msgBox(\"Choose a song in the list first.\", \"Edit Song\", \"info\");\n    else\n        App.openForm(\"SongForm\", { id: grid.currentRow.TrackId });\n}\n// SongForm saved a song: its sort key and genre, and the list again\nfunction songChanged(id, oldGenre) {\n    var t = Db.get(\"Tracks\", id);\n    if (t.id) {\n        var g = genreName(t.Genre);\n        Db.update(\"Tracks\", t.id, { SortKey: sortKey(t), Genre: g === \"\" ? null : g });\n        if (String(t.id) === String(playingId))\n            show(Db.get(\"Tracks\", t.id));\n    }\n    if (oldGenre)\n        tidyGenres([oldGenre]);\n    showLists();\n    refreshView();\n    refreshInfo();\n}\n\n// ===== Marking songs (the ✓ column), to add or remove several at once\nfunction chosenRows() {\n    var rows = Db.select(\"Showing\", { where: { Marked: \"✓\" }, orderBy: \"Num\" });\n    if (rows.length === 0 && grid.currentRow)\n        rows = [grid.currentRow];\n    return rows;\n}\n// mark the chosen song, or unmark it; then the next one is chosen, so\n// Ctrl+M Ctrl+M Ctrl+M marks a run of songs\nfunction toggleMark() {\n    var r = grid.currentRow, i = grid.currentIndex;\n    if (!r) {\n        form.msgBox(\"Choose a song in the list first.\", \"Mark Song\", \"info\");\n        return;\n    }\n    Db.update(\"Showing\", r.id, { Marked: r.Marked === \"✓\" ? \"\" : \"✓\" });\n    grid.select(i + 1 < grid.rows.length ? i + 1 : i);\n    showCount();\n}\n// every song on the page, or none\nfunction markAll(on) {\n    var keep = grid.currentIndex;\n    grid.table = \"\";\n    Db.select(\"Showing\", {}).forEach(function (r) {\n        if ((r.Marked === \"✓\") !== on)\n            Db.update(\"Showing\", r.id, { Marked: on ? \"✓\" : \"\" });\n    });\n    grid.table = \"Showing\";\n    if (keep >= 0 && keep < grid.rows.length)\n        grid.select(keep);\n    showCount();\n}\n\n// Remove: off the playlist showing; or, from the library, out of it (and every playlist)\nfunction removeSong() {\n    var rows = chosenRows();\n    if (rows.length === 0) {\n        form.msgBox(\"Choose a song in the list first, or mark several (Ctrl+M).\", \"Remove Songs\", \"info\");\n        return;\n    }\n    var one = rows.length === 1, name = one ? \"\\\"\" + rows[0].Title + \"\\\"\" : \"these \" + fmt(rows.length) + \" songs\";\n    if (view.kind === \"playlist\") {\n        form.msgBox(\"Take \" + name + \" off the playlist \\\"\" + viewName() + \"\\\"? (\" + (one ? \"It stays\" : \"They stay\") + \" in the library.)\",\n                    \"Remove Songs\", \"question\", [\"Yes\", \"No\"], function (answer) {\n            if (answer !== 0)\n                return;\n            rows.forEach(function (r) { if (r.EntryId) Db.remove(\"PlaylistSongs\", r.EntryId); });\n            refreshView();\n        });\n        return;\n    }\n    form.msgBox(\"Take \" + name + \" out of the library? \" + (one ? \"It comes\" : \"They come\") +\n                \" off every playlist too. (The files stay where they are.)\",\n                \"Remove Songs\", \"question\", [\"Yes\", \"No\"], function (answer) {\n        if (answer !== 0)\n            return;\n        var genres = [];\n        rows.forEach(function (r) {\n            if (String(r.TrackId) === String(playingId)) {\n                player1.stop();\n                player1.source = \"\";\n                playingId = null;\n                show(null);\n                statusLabel.text = \"■ STOPPED\";\n            }\n            Db.select(\"PlaylistSongs\", { where: { Track: r.TrackId } }).forEach(function (e) { Db.remove(\"PlaylistSongs\", e.id); });\n            genres.push(r.Genre);\n            Db.remove(\"Tracks\", r.TrackId);\n        });\n        tidyGenres(genres);\n        showLists();\n        refreshView();\n        var f = App.form(\"SongInfoForm\");\n        if (f && !Db.get(\"Tracks\", f.trackId).id)\n            f.close();\n    });\n}",
+                "load": "loadGenres();\nupgrade();\nshowLists();\nchooseView(\"all\", null, null);\nshow(null);\nrestoreEq();"
             },
             "controls": [
                 {
                     "events": {
-                        "itemClicked": "switch (menu1.item) {\ncase \"fileAdd\": addFiles(); break;\ncase \"fileAddFolder\": addFolder(); break;\ncase \"filePaste\": App.openForm(\"AddForm\"); break;\ncase \"fileNew\": App.openForm(\"SongForm\", {}); break;\ncase \"fileEdit\": editSong(); break;\ncase \"fileRemove\": removeSong(); break;\ncase \"editMark\": toggleMark(); break;\ncase \"editMarkAll\": markAll(true); break;\ncase \"editUnmarkAll\": markAll(false); break;\ncase \"playPlay\": playPause(); break;\ncase \"playStop\": player1.stop(); break;\ncase \"playPrevious\": previous(); break;\ncase \"playNext\": next(false); break;\ncase \"playShuffle\": setShuffle(!shuffleBox.checked); break;\ncase \"playRepeat\": setRepeat(!repeatBox.checked); break;\ncase \"viewEq\": showEq(!eq1.visible); break;\n}"
+                        "itemClicked": "switch (menu1.item) {\ncase \"fileAdd\": addFiles(); break;\ncase \"fileAddFolder\": addFolder(); break;\ncase \"filePaste\": App.openForm(\"AddForm\"); break;\ncase \"fileNew\": App.openForm(\"SongForm\", {}); break;\ncase \"fileInfo\": showInfo(null); break;\ncase \"fileEdit\": editSong(); break;\ncase \"fileRetag\": retagChosen(); break;\ncase \"fileRemove\": removeSong(); break;\ncase \"fileUpdate\": updateLibrary(false); break;\ncase \"editMark\": toggleMark(); break;\ncase \"editMarkAll\": markAll(true); break;\ncase \"editUnmarkAll\": markAll(false); break;\ncase \"plNew\": newPlaylist(); break;\ncase \"plRename\": renamePlaylist(); break;\ncase \"plDelete\": deletePlaylist(); break;\ncase \"plAdd\": addToPlaylist(false); break;\ncase \"plAddAll\": addToPlaylist(true); break;\ncase \"plUp\": moveSong(-1); break;\ncase \"plDown\": moveSong(1); break;\ncase \"mbLook\": mbLookUp(); break;\ncase \"mbFill\": mbFillChosen(); break;\ncase \"mbStop\": mbStop(); break;\ncase \"playPlay\": playPause(); break;\ncase \"playStop\": player1.stop(); break;\ncase \"playPrevious\": previous(); break;\ncase \"playNext\": next(false); break;\ncase \"playShuffle\": setShuffle(!shuffleBox.checked); break;\ncase \"playRepeat\": setRepeat(!repeatBox.checked); break;\ncase \"viewEq\": showEq(!eq1.visible); break;\ncase \"viewPrevPage\": page(-1); break;\ncase \"viewNextPage\": page(1); break;\n}"
                     },
                     "height": 20,
                     "name": "menu1",
@@ -46,13 +46,32 @@
                                         "text": "&New Song..."
                                     },
                                     {
+                                        "separator": true
+                                    },
+                                    {
+                                        "name": "fileInfo",
+                                        "shortcut": "Ctrl+I",
+                                        "text": "Song &Info..."
+                                    },
+                                    {
                                         "name": "fileEdit",
                                         "shortcut": "Ctrl+E",
                                         "text": "&Edit Song..."
                                     },
                                     {
+                                        "name": "fileRetag",
+                                        "text": "Read &Tags Again"
+                                    },
+                                    {
                                         "name": "fileRemove",
                                         "text": "&Remove Songs..."
+                                    },
+                                    {
+                                        "separator": true
+                                    },
+                                    {
+                                        "name": "fileUpdate",
+                                        "text": "&Update Library from Tags"
                                     },
                                     {
                                         "separator": true
@@ -76,7 +95,7 @@
                                     {
                                         "name": "editMarkAll",
                                         "shortcut": "Ctrl+A",
-                                        "text": "Mark &All"
+                                        "text": "Mark &All on This Page"
                                     },
                                     {
                                         "name": "editUnmarkAll",
@@ -86,6 +105,74 @@
                                 ],
                                 "name": "editMenu",
                                 "text": "&Edit"
+                            },
+                            {
+                                "items": [
+                                    {
+                                        "name": "plNew",
+                                        "shortcut": "Ctrl+Shift+N",
+                                        "text": "&New Playlist..."
+                                    },
+                                    {
+                                        "name": "plRename",
+                                        "text": "&Rename Playlist..."
+                                    },
+                                    {
+                                        "name": "plDelete",
+                                        "text": "&Delete Playlist..."
+                                    },
+                                    {
+                                        "separator": true
+                                    },
+                                    {
+                                        "name": "plAdd",
+                                        "shortcut": "Ctrl+D",
+                                        "text": "&Add Marked Songs to Playlist"
+                                    },
+                                    {
+                                        "name": "plAddAll",
+                                        "text": "Add &Everything Showing to Playlist..."
+                                    },
+                                    {
+                                        "separator": true
+                                    },
+                                    {
+                                        "name": "plUp",
+                                        "shortcut": "Ctrl+Up",
+                                        "text": "Move Song &Up"
+                                    },
+                                    {
+                                        "name": "plDown",
+                                        "shortcut": "Ctrl+Down",
+                                        "text": "Move Song Do&wn"
+                                    }
+                                ],
+                                "name": "playlistMenu",
+                                "text": "P&laylist"
+                            },
+                            {
+                                "items": [
+                                    {
+                                        "name": "mbLook",
+                                        "shortcut": "Ctrl+K",
+                                        "text": "&Look Up Song..."
+                                    },
+                                    {
+                                        "name": "mbFill",
+                                        "shortcut": "Ctrl+Shift+K",
+                                        "text": "&Fill In Marked Songs"
+                                    },
+                                    {
+                                        "separator": true
+                                    },
+                                    {
+                                        "enabled": false,
+                                        "name": "mbStop",
+                                        "text": "&Stop"
+                                    }
+                                ],
+                                "name": "mbMenu",
+                                "text": "&MusicBrainz"
                             },
                             {
                                 "items": [
@@ -135,6 +222,19 @@
                                         "name": "viewEq",
                                         "shortcut": "Ctrl+G",
                                         "text": "&Equalizer"
+                                    },
+                                    {
+                                        "separator": true
+                                    },
+                                    {
+                                        "name": "viewPrevPage",
+                                        "shortcut": "Ctrl+PgUp",
+                                        "text": "&Previous Page"
+                                    },
+                                    {
+                                        "name": "viewNextPage",
+                                        "shortcut": "Ctrl+PgDown",
+                                        "text": "&Next Page"
                                     }
                                 ],
                                 "name": "viewMenu",
@@ -155,7 +255,7 @@
                         ]
                     },
                     "type": "Menu",
-                    "width": 480,
+                    "width": 800,
                     "x": 0,
                     "y": 0
                 },
@@ -167,7 +267,7 @@
                         "borderColor": "#404040"
                     },
                     "type": "Shape",
-                    "width": 464,
+                    "width": 784,
                     "x": 8,
                     "y": 28
                 },
@@ -229,7 +329,7 @@
                         "text": ""
                     },
                     "type": "Label",
-                    "width": 156,
+                    "width": 476,
                     "x": 140,
                     "y": 32
                 },
@@ -243,7 +343,7 @@
                         "text": "Jukebox 95"
                     },
                     "type": "Label",
-                    "width": 156,
+                    "width": 476,
                     "x": 140,
                     "y": 50
                 },
@@ -257,21 +357,24 @@
                         "text": ""
                     },
                     "type": "Label",
-                    "width": 156,
+                    "width": 476,
                     "x": 140,
                     "y": 68
                 },
                 {
+                    "events": {
+                        "clicked": "showInfo(playingId);"
+                    },
                     "height": 52,
                     "name": "coverImage",
                     "props": {
                         "backColor": "#000000",
                         "sizeMode": "Fit",
-                        "toolTip": "The song's own picture"
+                        "toolTip": "The album's picture: click for the song's details"
                     },
                     "type": "Image",
                     "width": 52,
-                    "x": 304,
+                    "x": 624,
                     "y": 32
                 },
                 {
@@ -287,14 +390,14 @@
                     },
                     "type": "Visualizer",
                     "width": 108,
-                    "x": 360,
+                    "x": 680,
                     "y": 32
                 },
                 {
                     "events": {
-                        "failed": "statusLabel.text = \"✖ CAN'T PLAY THIS\";\nfailures += 1;\nif (failures < order.length)\n    next(true);",
+                        "failed": "statusLabel.text = \"✖ CAN'T PLAY THIS\";\nfailures += 1;\nif (playing && failures < Math.min(playing.total, 50))\n    next(true);",
                         "finished": "songStarted();\nstatusLabel.text = \"■ STOPPED\";\nnext(true);",
-                        "loaded": "coverImage.picture = player1.coverArt;",
+                        "loaded": "// the picture in the file's tags, if it has one (else the folder's stays)\nif (player1.coverArt) {\n    coverImage.picture = player1.coverArt;\n    noCoverLabel.visible = false;\n}",
                         "nextTrack": "next(false);",
                         "paused": "statusLabel.text = \"❚❚ PAUSED\";",
                         "previousTrack": "previous();",
@@ -308,7 +411,7 @@
                         "volume": 80
                     },
                     "type": "MediaPlayer",
-                    "width": 464,
+                    "width": 784,
                     "x": 8,
                     "y": 92
                 },
@@ -323,8 +426,23 @@
                     },
                     "type": "Timer",
                     "width": 28,
-                    "x": 444,
-                    "y": 4
+                    "x": 764,
+                    "y": 124
+                },
+                {
+                    "events": {
+                        "timer": "searchTimer.stop();\ndoSearch();"
+                    },
+                    "height": 28,
+                    "name": "searchTimer",
+                    "props": {
+                        "enabled": false,
+                        "interval": 350
+                    },
+                    "type": "Timer",
+                    "width": 28,
+                    "x": 600,
+                    "y": 124
                 },
                 {
                     "events": {
@@ -443,7 +561,7 @@
                     },
                     "type": "Label",
                     "width": 48,
-                    "x": 328,
+                    "x": 644,
                     "y": 130
                 },
                 {
@@ -462,8 +580,8 @@
                         "value": 80
                     },
                     "type": "Slider",
-                    "width": 92,
-                    "x": 380,
+                    "width": 96,
+                    "x": 696,
                     "y": 123
                 },
                 {
@@ -474,9 +592,106 @@
                         "shape": "Horizontal Line"
                     },
                     "type": "Shape",
-                    "width": 464,
+                    "width": 784,
                     "x": 8,
                     "y": 158
+                },
+                {
+                    "height": 17,
+                    "name": "libLabel",
+                    "props": {
+                        "text": "Library (by genre):"
+                    },
+                    "type": "Label",
+                    "width": 168,
+                    "x": 8,
+                    "y": 170
+                },
+                {
+                    "events": {
+                        "changed": "var s = genreSources[genreList.currentIndex];\nif (s && !(view && view.kind === s.kind && view.genre === s.genre))\n    chooseView(s.kind, s.genre, null);",
+                        "doubleClicked": "startAt(-1);"
+                    },
+                    "height": 186,
+                    "name": "genreList",
+                    "props": {
+                        "toolTip": "All the songs, or one genre's (double-click: play them)"
+                    },
+                    "type": "ListBox",
+                    "width": 168,
+                    "x": 8,
+                    "y": 196
+                },
+                {
+                    "height": 17,
+                    "name": "plLabel",
+                    "props": {
+                        "text": "Playlists:"
+                    },
+                    "type": "Label",
+                    "width": 168,
+                    "x": 8,
+                    "y": 390
+                },
+                {
+                    "events": {
+                        "changed": "var id = playlistIds[playlistList.currentIndex];\nif (id !== undefined && !(view && view.kind === \"playlist\" && view.playlist === id))\n    chooseView(\"playlist\", null, id);",
+                        "doubleClicked": "startAt(-1);"
+                    },
+                    "height": 116,
+                    "name": "playlistList",
+                    "props": {
+                        "toolTip": "A playlist's songs (double-click: play it)"
+                    },
+                    "type": "ListBox",
+                    "width": 168,
+                    "x": 8,
+                    "y": 408
+                },
+                {
+                    "events": {
+                        "clicked": "newPlaylist();"
+                    },
+                    "height": 24,
+                    "name": "newPlButton",
+                    "props": {
+                        "text": "New...",
+                        "toolTip": "A new playlist (Ctrl+Shift+N)"
+                    },
+                    "type": "Button",
+                    "width": 52,
+                    "x": 8,
+                    "y": 532
+                },
+                {
+                    "events": {
+                        "clicked": "renamePlaylist();"
+                    },
+                    "height": 24,
+                    "name": "renamePlButton",
+                    "props": {
+                        "text": "Rename...",
+                        "toolTip": "Rename the chosen playlist"
+                    },
+                    "type": "Button",
+                    "width": 60,
+                    "x": 64,
+                    "y": 532
+                },
+                {
+                    "events": {
+                        "clicked": "deletePlaylist();"
+                    },
+                    "height": 24,
+                    "name": "deletePlButton",
+                    "props": {
+                        "text": "Delete",
+                        "toolTip": "Delete the chosen playlist (its songs stay in the library)"
+                    },
+                    "type": "Button",
+                    "width": 48,
+                    "x": 128,
+                    "y": 532
                 },
                 {
                     "height": 17,
@@ -485,22 +700,59 @@
                         "text": "Search:"
                     },
                     "type": "Label",
-                    "width": 48,
-                    "x": 8,
+                    "width": 44,
+                    "x": 184,
                     "y": 170
                 },
                 {
                     "events": {
-                        "changed": "grid.search = searchBox.text;"
+                        "accepted": "searchTimer.stop();\ndoSearch();",
+                        "changed": "searchTimer.restart();"
                     },
                     "height": 21,
                     "name": "searchBox",
                     "props": {
-                        "toolTip": "Show only the songs with this in their title, artist or album"
+                        "toolTip": "Show only the songs with this in their title, artist, album or genre"
                     },
                     "type": "TextBox",
-                    "width": 72,
-                    "x": 56,
+                    "width": 124,
+                    "x": 228,
+                    "y": 168
+                },
+                {
+                    "height": 17,
+                    "name": "sortLabel",
+                    "props": {
+                        "text": "Sort:"
+                    },
+                    "type": "Label",
+                    "width": 30,
+                    "x": 360,
+                    "y": 170
+                },
+                {
+                    "events": {
+                        "changed": "sortChanged();"
+                    },
+                    "height": 21,
+                    "name": "sortCombo",
+                    "props": {
+                        "currentIndex": 0,
+                        "items": [
+                            "Artist & Album",
+                            "Title",
+                            "Genre",
+                            "Year (Newest)",
+                            "Recently Added",
+                            "Most Played",
+                            "Top Rated",
+                            "Recently Played"
+                        ],
+                        "toolTip": "The library's order (a playlist keeps its own)"
+                    },
+                    "type": "ComboBox",
+                    "width": 128,
+                    "x": 392,
                     "y": 168
                 },
                 {
@@ -512,11 +764,11 @@
                     "props": {
                         "icon": "add",
                         "text": "Files...",
-                        "toolTip": "Add songs (Ctrl+O)"
+                        "toolTip": "Add songs to the library (Ctrl+O); while a playlist shows, to it too"
                     },
                     "type": "Button",
                     "width": 64,
-                    "x": 196,
+                    "x": 594,
                     "y": 167
                 },
                 {
@@ -532,7 +784,7 @@
                     },
                     "type": "Button",
                     "width": 68,
-                    "x": 264,
+                    "x": 662,
                     "y": 167
                 },
                 {
@@ -547,8 +799,111 @@
                     },
                     "type": "Button",
                     "width": 58,
-                    "x": 336,
+                    "x": 734,
                     "y": 167
+                },
+                {
+                    "events": {
+                        "rowActivated": "playRow();"
+                    },
+                    "height": 328,
+                    "name": "grid",
+                    "props": {
+                        "columns": [
+                            "Marked:24",
+                            "Num:48",
+                            "Title",
+                            "Artist:112",
+                            "Album:112",
+                            "Genre:80",
+                            "Length:44"
+                        ],
+                        "followForm": false,
+                        "orderBy": "Num",
+                        "table": "Showing"
+                    },
+                    "type": "DataGrid",
+                    "width": 608,
+                    "x": 184,
+                    "y": 196
+                },
+                {
+                    "events": {
+                        "clicked": "toggleMark();"
+                    },
+                    "height": 24,
+                    "name": "markButton",
+                    "props": {
+                        "icon": "ok",
+                        "text": "Mark",
+                        "toolTip": "Mark or unmark the chosen song, to add or remove several at once (Ctrl+M)"
+                    },
+                    "type": "Button",
+                    "width": 60,
+                    "x": 184,
+                    "y": 532
+                },
+                {
+                    "events": {
+                        "clicked": "addToPlaylist(false);"
+                    },
+                    "height": 24,
+                    "name": "addToButton",
+                    "props": {
+                        "icon": "add",
+                        "text": "Add to",
+                        "toolTip": "Put the marked songs (or the chosen one) on this playlist (Ctrl+D)"
+                    },
+                    "type": "Button",
+                    "width": 76,
+                    "x": 248,
+                    "y": 532
+                },
+                {
+                    "events": {
+                        "changed": "if (toCombo.currentIndex >= 0)\n    toId = playlistIds[toCombo.currentIndex];"
+                    },
+                    "height": 21,
+                    "name": "toCombo",
+                    "props": {
+                        "toolTip": "The playlist Add to puts songs on"
+                    },
+                    "type": "ComboBox",
+                    "width": 136,
+                    "x": 328,
+                    "y": 533
+                },
+                {
+                    "events": {
+                        "clicked": "moveSong(-1);"
+                    },
+                    "height": 24,
+                    "name": "upButton",
+                    "props": {
+                        "icon": "up",
+                        "text": "",
+                        "toolTip": "Move the song up the playlist (Ctrl+Up)"
+                    },
+                    "type": "Button",
+                    "width": 28,
+                    "x": 472,
+                    "y": 532
+                },
+                {
+                    "events": {
+                        "clicked": "moveSong(1);"
+                    },
+                    "height": 24,
+                    "name": "downButton",
+                    "props": {
+                        "icon": "down",
+                        "text": "",
+                        "toolTip": "Move the song down the playlist (Ctrl+Down)"
+                    },
+                    "type": "Button",
+                    "width": 28,
+                    "x": 504,
+                    "y": 532
                 },
                 {
                     "events": {
@@ -559,36 +914,56 @@
                     "props": {
                         "icon": "remove",
                         "text": "Remove",
-                        "toolTip": "Take the marked songs (or the chosen one) off the playlist"
+                        "toolTip": "Take the marked songs (or the chosen one) out of the library"
                     },
                     "type": "Button",
                     "width": 74,
-                    "x": 398,
-                    "y": 167
+                    "x": 540,
+                    "y": 532
                 },
                 {
                     "events": {
-                        "rowActivated": "playId(grid.currentId);"
+                        "clicked": "page(-1);"
                     },
-                    "height": 256,
-                    "name": "grid",
+                    "height": 24,
+                    "name": "prevPageButton",
                     "props": {
-                        "columns": [
-                            "Marked:24",
-                            "Position:32",
-                            "Title",
-                            "Artist:104",
-                            "Album:104",
-                            "Length:48"
-                        ],
-                        "followForm": false,
-                        "orderBy": "Position",
-                        "table": "Tracks"
+                        "icon": "back",
+                        "text": "",
+                        "toolTip": "The page before (Ctrl+PgUp)"
                     },
-                    "type": "DataGrid",
-                    "width": 464,
-                    "x": 8,
-                    "y": 198
+                    "type": "Button",
+                    "width": 24,
+                    "x": 640,
+                    "y": 532
+                },
+                {
+                    "height": 17,
+                    "name": "pageLabel",
+                    "props": {
+                        "alignment": "Center",
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 100,
+                    "x": 666,
+                    "y": 536
+                },
+                {
+                    "events": {
+                        "clicked": "page(1);"
+                    },
+                    "height": 24,
+                    "name": "nextPageButton",
+                    "props": {
+                        "icon": "forward",
+                        "text": "",
+                        "toolTip": "The next page (Ctrl+PgDown)"
+                    },
+                    "type": "Button",
+                    "width": 24,
+                    "x": 768,
+                    "y": 532
                 },
                 {
                     "events": {
@@ -601,40 +976,75 @@
                         "visible": false
                     },
                     "type": "Equalizer",
-                    "width": 464,
+                    "width": 784,
                     "x": 8,
-                    "y": 462
+                    "y": 564
                 },
                 {
                     "events": {
-                        "clicked": "toggleMark();"
+                        "clicked": "showInfo(null);"
                     },
                     "height": 24,
-                    "name": "markButton",
+                    "name": "infoButton",
                     "props": {
-                        "icon": "ok",
-                        "text": "Mark",
-                        "toolTip": "Mark or unmark the chosen song, to remove several at once (Ctrl+M)"
+                        "icon": "info",
+                        "text": "Info...",
+                        "toolTip": "Everything about the chosen song, and its picture (Ctrl+I)"
                     },
                     "type": "Button",
-                    "width": 60,
-                    "x": 132,
+                    "width": 62,
+                    "x": 528,
                     "y": 167
+                },
+                {
+                    "events": {
+                        "clicked": "if (playingId !== null)\n    showInfo(playingId);"
+                    },
+                    "height": 40,
+                    "name": "noCoverLabel",
+                    "props": {
+                        "alignment": "Center",
+                        "backColor": "#000000",
+                        "borderStyle": "None",
+                        "fontSize": 28,
+                        "foreColor": "#205020",
+                        "text": "♪",
+                        "toolTip": "No picture for this song: click for its details"
+                    },
+                    "type": "Label",
+                    "width": 48,
+                    "x": 626,
+                    "y": 40
+                },
+                {
+                    "events": {
+                        "timer": "mbPump();"
+                    },
+                    "height": 28,
+                    "name": "mbTimer",
+                    "props": {
+                        "enabled": false,
+                        "interval": 200
+                    },
+                    "type": "Timer",
+                    "width": 28,
+                    "x": 568,
+                    "y": 124
                 }
             ],
-            "height": 462,
+            "height": 564,
             "name": "PlayerForm",
             "props": {
                 "title": "Jukebox 95"
             },
-            "width": 480
+            "width": 800
         },
         {
             "code": {
-                "current": "form.title = form.isNew ? \"New Song\" : \"Song: \" + form.record.Title;\nratingBox.currentIndex = form.record.Rating || 0;\nstatsLabel.text = form.isNew ? \"\" : \"Played \" + (form.record.Plays || 0) + \" times\" + (form.record.Length ? \", \" + form.record.Length : \"\");",
-                "general": "// Title, Artist and Album from where the file is. Under a Music folder:\n// Music/artist/album/05-title.mp3 (the folders' names, - and _ as spaces).\n// Elsewhere: \"Artist - Title.mp3\", and the folder it's in as the album.\nfunction words(s) {\n    s = String(s || \"\").replace(/[-_]+/g, \" \").replace(/\\s+/g, \" \").trim();\n    return s.replace(/(^|\\s)(\\S)/g, function (m, sp, c) { return sp + c.toUpperCase(); });\n}\nfunction guess(path) {\n    var clean = String(path).trim().replace(/[?#].*$/, \"\");\n    var web = /^[a-z]+:\\/\\//i.test(clean);\n    var parts = clean.replace(/^[a-z]+:\\/\\/[^\\/]*/i, \"\").split(\"/\").filter(function (p) { return p !== \"\"; });\n    var file = parts.length ? decodeURIComponent(parts[parts.length - 1]) : \"\";\n    var dirs = parts.slice(0, -1);\n    // the file's name, less its extension and one track number (\"05-\", \"05. \", \"05 \")\n    var base = file.replace(/\\.[A-Za-z0-9]{2,5}$/, \"\").replace(/^\\d{1,3}(\\s*[-.]\\s*|\\s+)/, \"\");\n    var artist = \"\", album = \"\", title = \"\";\n    var music = -1;\n    for (var i = 0; i < dirs.length; ++i)\n        if (dirs[i].toLowerCase() === \"music\")\n            music = i;\n    var dash = base.indexOf(\" - \");\n    if (dash > 0) {\n        artist = base.substring(0, dash).trim();\n        title = base.substring(dash + 3).trim();\n    } else {\n        title = base;\n    }\n    if (music >= 0 && !web) {\n        var under = dirs.slice(music + 1);\n        if (under.length >= 1 && dash < 0) {\n            artist = words(under[0]);\n            // \"the-doors-break-on-through\": the artist's name at the front goes\n            if (base.toLowerCase().indexOf(under[0].toLowerCase() + \"-\") === 0)\n                title = base.substring(under[0].length + 1);\n        }\n        if (under.length >= 2)\n            album = under[under.length - 1];\n    } else if (!web && dirs.length >= 1) {\n        album = dirs[dirs.length - 1];\n    }\n    // \"1982-the-number-of-the-beast\": the year goes\n    album = words(album.replace(/^\\d{4}\\s*[-. ]\\s*/, \"\"));\n    // a slug (\"hallowed-be-thy-name\") as words; a name with spaces as it is\n    title = title.indexOf(\" \") < 0 ? words(title) : title.trim();\n    return { Title: title || file, Artist: artist, Album: album, File: String(path).trim() };\n}",
-                "load": "if (form.args && form.args.id)\n    form.loadRecord(form.args.id);\nelse {\n    form.newRecord();\n    form.setField(\"Position\", Db.count(\"Tracks\") + 1);\n}",
-                "saved": "var p = App.form(\"PlayerForm\");\nif (p)\n    p.reorder();"
+                "current": "form.title = form.isNew ? \"New Song\" : \"Song: \" + form.record.Title;\noldGenre = form.isNew ? \"\" : (form.record.Genre || \"\");\nratingBox.currentIndex = form.record.Rating || 0;\nstatsLabel.text = form.isNew ? \"\" : \"Played \" + (form.record.Plays || 0) + \" times\" + (form.record.Length ? \", \" + form.record.Length : \"\");",
+                "general": "// the song's genre when it was loaded (PlayerForm tidies away a genre no song has now)\nproperty string oldGenre: \"\"",
+                "load": "if (form.args && form.args.id)\n    form.loadRecord(form.args.id);\nelse\n    form.newRecord();",
+                "saved": "var p = App.form(\"PlayerForm\");\nif (p)\n    p.songChanged(form.recordId, oldGenre);\noldGenre = form.record.Genre || \"\";"
             },
             "controls": [
                 {
@@ -644,9 +1054,20 @@
                         "text": "File:"
                     },
                     "type": "Label",
-                    "width": 64,
+                    "width": 76,
                     "x": 12,
                     "y": 14
+                },
+                {
+                    "height": 21,
+                    "name": "fileBox",
+                    "props": {
+                        "field": "File"
+                    },
+                    "type": "TextBox",
+                    "width": 264,
+                    "x": 92,
+                    "y": 12
                 },
                 {
                     "events": {
@@ -664,29 +1085,18 @@
                     "y": 12
                 },
                 {
-                    "height": 21,
-                    "name": "fileBox",
-                    "props": {
-                        "field": "File"
-                    },
-                    "type": "TextBox",
-                    "width": 276,
-                    "x": 80,
-                    "y": 12
-                },
-                {
                     "events": {
-                        "clicked": "var path = fileBox.text, g = guess(path);\nApp.readTags(path, function (t) {\n    form.setField(\"Title\", t.title || g.Title);\n    form.setField(\"Artist\", t.artist || t.albumArtist || g.Artist);\n    form.setField(\"Album\", t.album || g.Album);\n    if (t.duration > 0)\n        form.setField(\"Length\", Math.floor(t.duration / 60000) + \":\" + (\"0\" + Math.floor(t.duration / 1000) % 60).slice(-2));\n    statsLabel.text = t.ok ? \"Read from its tags\" : (App.fileInfo(path).exists ? \"No tags: a guess from its name\" : \"There's no such file\");\n});"
+                        "clicked": "var path = fileBox.text, p = App.form(\"PlayerForm\");\nif (!p || path.trim() === \"\")\n    return;\nApp.readTags(path, function (t) {\n    var r = p.fromTags(path, t);\n    Object.keys(r).forEach(function (k) { form.setField(k, r[k]); });\n    statsLabel.text = t.ok ? \"Read from its tags\" : (App.fileInfo(path).exists ? \"No tags: a guess from its name\" : \"There's no such file\");\n});"
                     },
                     "height": 24,
                     "name": "guessButton",
                     "props": {
                         "text": "From the File",
-                        "toolTip": "Fill in Title, Artist, Album and Length from the file's own tags (or from its name and folders)"
+                        "toolTip": "Fill in the details from the file's own tags (or from its name and folders)"
                     },
                     "type": "Button",
                     "width": 120,
-                    "x": 80,
+                    "x": 92,
                     "y": 40
                 },
                 {
@@ -696,7 +1106,7 @@
                         "text": "Title:"
                     },
                     "type": "Label",
-                    "width": 64,
+                    "width": 76,
                     "x": 12,
                     "y": 76
                 },
@@ -707,8 +1117,8 @@
                         "field": "Title"
                     },
                     "type": "TextBox",
-                    "width": 304,
-                    "x": 80,
+                    "width": 292,
+                    "x": 92,
                     "y": 74
                 },
                 {
@@ -718,7 +1128,7 @@
                         "text": "Artist:"
                     },
                     "type": "Label",
-                    "width": 64,
+                    "width": 76,
                     "x": 12,
                     "y": 106
                 },
@@ -729,8 +1139,8 @@
                         "field": "Artist"
                     },
                     "type": "TextBox",
-                    "width": 304,
-                    "x": 80,
+                    "width": 292,
+                    "x": 92,
                     "y": 104
                 },
                 {
@@ -740,7 +1150,7 @@
                         "text": "Album:"
                     },
                     "type": "Label",
-                    "width": 64,
+                    "width": 76,
                     "x": 12,
                     "y": 136
                 },
@@ -751,9 +1161,75 @@
                         "field": "Album"
                     },
                     "type": "TextBox",
-                    "width": 304,
-                    "x": 80,
+                    "width": 292,
+                    "x": 92,
                     "y": 134
+                },
+                {
+                    "height": 17,
+                    "name": "albumArtistLabel",
+                    "props": {
+                        "text": "Album Artist:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 12,
+                    "y": 166
+                },
+                {
+                    "height": 21,
+                    "name": "albumArtistBox",
+                    "props": {
+                        "field": "AlbumArtist"
+                    },
+                    "type": "TextBox",
+                    "width": 292,
+                    "x": 92,
+                    "y": 164
+                },
+                {
+                    "height": 17,
+                    "name": "genreLabel",
+                    "props": {
+                        "text": "Genre:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 12,
+                    "y": 196
+                },
+                {
+                    "height": 21,
+                    "name": "genreBox",
+                    "props": {
+                        "field": "Genre"
+                    },
+                    "type": "TextBox",
+                    "width": 176,
+                    "x": 92,
+                    "y": 194
+                },
+                {
+                    "height": 17,
+                    "name": "yearLabel",
+                    "props": {
+                        "text": "Year:"
+                    },
+                    "type": "Label",
+                    "width": 40,
+                    "x": 276,
+                    "y": 196
+                },
+                {
+                    "height": 21,
+                    "name": "yearBox",
+                    "props": {
+                        "field": "Year"
+                    },
+                    "type": "TextBox",
+                    "width": 64,
+                    "x": 320,
+                    "y": 194
                 },
                 {
                     "height": 17,
@@ -762,9 +1238,9 @@
                         "text": "Rating:"
                     },
                     "type": "Label",
-                    "width": 64,
+                    "width": 76,
                     "x": 12,
-                    "y": 166
+                    "y": 226
                 },
                 {
                     "events": {
@@ -785,24 +1261,67 @@
                     },
                     "type": "ComboBox",
                     "width": 120,
-                    "x": 80,
-                    "y": 164
+                    "x": 92,
+                    "y": 224
+                },
+                {
+                    "height": 17,
+                    "name": "trackLabel",
+                    "props": {
+                        "text": "Track:"
+                    },
+                    "type": "Label",
+                    "width": 40,
+                    "x": 276,
+                    "y": 226
+                },
+                {
+                    "height": 21,
+                    "name": "trackBox",
+                    "props": {
+                        "field": "TrackNo"
+                    },
+                    "type": "TextBox",
+                    "width": 64,
+                    "x": 320,
+                    "y": 224
+                },
+                {
+                    "height": 17,
+                    "name": "commentLabel",
+                    "props": {
+                        "text": "Comment:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 12,
+                    "y": 256
+                },
+                {
+                    "height": 21,
+                    "name": "commentBox",
+                    "props": {
+                        "field": "Comment"
+                    },
+                    "type": "TextBox",
+                    "width": 292,
+                    "x": 92,
+                    "y": 254
                 },
                 {
                     "height": 17,
                     "name": "statsLabel",
                     "props": {
-                        "alignment": "Right",
                         "text": ""
                     },
                     "type": "Label",
-                    "width": 172,
-                    "x": 212,
-                    "y": 166
+                    "width": 208,
+                    "x": 12,
+                    "y": 294
                 },
                 {
                     "events": {
-                        "clicked": "if (!form.record.Title && form.record.File) {\n    var g = guess(form.record.File);\n    form.setField(\"Title\", g.Title);\n}\nif (form.save())\n    form.close();"
+                        "clicked": "if (!form.record.Title && form.record.File) {\n    var p = App.form(\"PlayerForm\");\n    if (p)\n        form.setField(\"Title\", p.guess(form.record.File).Title);\n}\nif (form.save())\n    form.close();"
                     },
                     "height": 24,
                     "name": "saveButton",
@@ -814,7 +1333,7 @@
                     "type": "Button",
                     "width": 76,
                     "x": 228,
-                    "y": 200
+                    "y": 290
                 },
                 {
                     "events": {
@@ -827,11 +1346,11 @@
                     },
                     "type": "Button",
                     "width": 76,
-                    "x": 310,
-                    "y": 200
+                    "x": 308,
+                    "y": 290
                 }
             ],
-            "height": 236,
+            "height": 326,
             "name": "SongForm",
             "props": {
                 "resizable": false,
@@ -1002,6 +1521,764 @@
                 "title": "About Jukebox 95"
             },
             "width": 300
+        },
+        {
+            "code": {
+                "load": "if (form.args && form.args.id) {\n    form.loadRecord(form.args.id);\n    form.title = \"Rename Playlist\";\n} else {\n    form.newRecord();\n    form.title = \"New Playlist\";\n}\nnameBox.forceActiveFocus();\nnameBox.selectAll();"
+            },
+            "controls": [
+                {
+                    "height": 17,
+                    "name": "nameLabel",
+                    "props": {
+                        "text": "Name:"
+                    },
+                    "type": "Label",
+                    "width": 44,
+                    "x": 12,
+                    "y": 16
+                },
+                {
+                    "events": {
+                        "accepted": "okButton.clicked();"
+                    },
+                    "height": 21,
+                    "name": "nameBox",
+                    "props": {
+                        "field": "Name"
+                    },
+                    "type": "TextBox",
+                    "width": 240,
+                    "x": 60,
+                    "y": 14
+                },
+                {
+                    "events": {
+                        "clicked": "if (form.save()) {\n    var p = App.form(\"PlayerForm\");\n    if (p)\n        p.playlistSaved(form.recordId);\n    form.close();\n}"
+                    },
+                    "height": 24,
+                    "name": "okButton",
+                    "props": {
+                        "isDefault": true,
+                        "text": "OK"
+                    },
+                    "type": "Button",
+                    "width": 76,
+                    "x": 144,
+                    "y": 48
+                },
+                {
+                    "events": {
+                        "clicked": "form.close();"
+                    },
+                    "height": 24,
+                    "name": "cancelButton",
+                    "props": {
+                        "text": "Cancel"
+                    },
+                    "type": "Button",
+                    "width": 76,
+                    "x": 224,
+                    "y": 48
+                }
+            ],
+            "height": 84,
+            "name": "PlaylistForm",
+            "props": {
+                "resizable": false,
+                "table": "Playlists",
+                "title": "Playlist"
+            },
+            "width": 312
+        },
+        {
+            "code": {
+                "general": "// the song showing (PlayerForm.showInfo changes it, then fill())\nproperty var trackId: null\n\nfunction stars(n) {\n    n = Math.max(0, Math.min(5, n || 0));\n    return \"★★★★★\".substring(0, n) + \"☆☆☆☆☆\".substring(0, 5 - n);\n}\nfunction when(v) {\n    return v ? AppDates.display(v, \"Date and Time\", \"MMMM d, yyyy\", \"h:mm AP\") : \"Never\";\n}\nfunction fill() {\n    var t = Db.get(\"Tracks\", trackId);\n    if (!t.id) {\n        form.close();\n        return;\n    }\n    form.title = \"Song Info: \" + t.Title;\n    titleValue.text = t.Title;\n    artistValue.text = t.Artist || \"\";\n    albumValue.text = t.Album || \"\";\n    albumArtistValue.text = t.AlbumArtist || \"\";\n    genreValue.text = t.Genre || \"\";\n    yearValue.text = t.Year ? String(t.Year) : \"\";\n    trackValue.text = t.TrackNo ? String(t.TrackNo) : \"\";\n    lengthValue.text = t.Length || \"\";\n    ratingValue.text = stars(t.Rating);\n    playsValue.text = (t.Plays || 0) + ((t.Plays || 0) === 1 ? \" time\" : \" times\");\n    lastValue.text = when(t.LastPlayed);\n    addedValue.text = t.Added ? when(t.Added) : \"\";\n    var parts = [];\n    if (t.Format && t.Format !== \"?\")\n        parts.push(t.Format.toUpperCase());\n    if (t.Bitrate)\n        parts.push(\"about \" + t.Bitrate + \" kbps\");\n    if (t.Size)\n        parts.push(t.Size >= 1024 ? (t.Size / 1024).toFixed(1) + \" MB\" : t.Size + \" KB\");\n    formatValue.text = t.Format === \"?\" ? \"The file isn't there\" : (parts.length ? parts.join(\", \") : \"Not read yet: Read Tags Again\");\n    commentValue.text = t.Comment || \"\";\n    fileBox.text = t.File;\n    // the picture: the folder's (or MusicBrainz's) now, the one in the file's tags if it has one\n    var id = t.id, p = App.form(\"PlayerForm\"), pic = p ? p.songArt(t) : (t.CoverUrl || \"\");\n    coverBig.picture = pic;\n    noArtLabel.visible = pic === \"\";\n    coverBig.toolTip = pic.indexOf(\"coverartarchive\") >= 0 ? \"The album's cover, from the Cover Art Archive\" : \"\";\n    if (/^[a-z]+:\\/\\//i.test(t.File))\n        return;\n    App.readTags(t.File, function (tags) {\n        if (String(trackId) !== String(id) || !tags.coverArt)\n            return;\n        coverBig.picture = tags.coverArt;\n        coverBig.toolTip = \"The picture in the song's own tags\";\n        noArtLabel.visible = false;\n    });\n}",
+                "load": "trackId = form.args ? form.args.id : null;\nfill();"
+            },
+            "controls": [
+                {
+                    "height": 160,
+                    "name": "coverBig",
+                    "props": {
+                        "backColor": "#000000",
+                        "borderStyle": "Sunken",
+                        "sizeMode": "Fit"
+                    },
+                    "type": "Image",
+                    "width": 160,
+                    "x": 12,
+                    "y": 12
+                },
+                {
+                    "height": 48,
+                    "name": "noArtLabel",
+                    "props": {
+                        "alignment": "Center",
+                        "backColor": "#000000",
+                        "borderStyle": "None",
+                        "fontSize": 14,
+                        "foreColor": "#808080",
+                        "text": "♪\nNo picture",
+                        "toolTip": "No picture yet: its tags have none, its folder has no cover.jpg, and MusicBrainz hasn't found one (MusicBrainz... to look)",
+                        "wordWrap": true
+                    },
+                    "type": "Label",
+                    "width": 152,
+                    "x": 16,
+                    "y": 66
+                },
+                {
+                    "height": 17,
+                    "name": "titleCaption",
+                    "props": {
+                        "text": "Title:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 184,
+                    "y": 12
+                },
+                {
+                    "height": 17,
+                    "name": "titleValue",
+                    "props": {
+                        "fontBold": true,
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 180,
+                    "x": 264,
+                    "y": 12
+                },
+                {
+                    "height": 17,
+                    "name": "artistCaption",
+                    "props": {
+                        "text": "Artist:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 184,
+                    "y": 32
+                },
+                {
+                    "height": 17,
+                    "name": "artistValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 180,
+                    "x": 264,
+                    "y": 32
+                },
+                {
+                    "height": 17,
+                    "name": "albumCaption",
+                    "props": {
+                        "text": "Album:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 184,
+                    "y": 52
+                },
+                {
+                    "height": 17,
+                    "name": "albumValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 180,
+                    "x": 264,
+                    "y": 52
+                },
+                {
+                    "height": 17,
+                    "name": "albumArtistCaption",
+                    "props": {
+                        "text": "Album Artist:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 184,
+                    "y": 72
+                },
+                {
+                    "height": 17,
+                    "name": "albumArtistValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 180,
+                    "x": 264,
+                    "y": 72
+                },
+                {
+                    "height": 17,
+                    "name": "genreCaption",
+                    "props": {
+                        "text": "Genre:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 184,
+                    "y": 92
+                },
+                {
+                    "height": 17,
+                    "name": "genreValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 180,
+                    "x": 264,
+                    "y": 92
+                },
+                {
+                    "height": 17,
+                    "name": "yearCaption",
+                    "props": {
+                        "text": "Year:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 184,
+                    "y": 112
+                },
+                {
+                    "height": 17,
+                    "name": "yearValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 180,
+                    "x": 264,
+                    "y": 112
+                },
+                {
+                    "height": 17,
+                    "name": "trackCaption",
+                    "props": {
+                        "text": "Track:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 184,
+                    "y": 132
+                },
+                {
+                    "height": 17,
+                    "name": "trackValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 180,
+                    "x": 264,
+                    "y": 132
+                },
+                {
+                    "height": 17,
+                    "name": "lengthCaption",
+                    "props": {
+                        "text": "Length:"
+                    },
+                    "type": "Label",
+                    "width": 76,
+                    "x": 184,
+                    "y": 152
+                },
+                {
+                    "height": 17,
+                    "name": "lengthValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 180,
+                    "x": 264,
+                    "y": 152
+                },
+                {
+                    "height": 2,
+                    "name": "rule1",
+                    "props": {
+                        "borderColor": "#808080",
+                        "shape": "Horizontal Line"
+                    },
+                    "type": "Shape",
+                    "width": 432,
+                    "x": 12,
+                    "y": 182
+                },
+                {
+                    "height": 17,
+                    "name": "ratingCaption",
+                    "props": {
+                        "text": "Rating:"
+                    },
+                    "type": "Label",
+                    "width": 80,
+                    "x": 12,
+                    "y": 194
+                },
+                {
+                    "height": 17,
+                    "name": "ratingValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 348,
+                    "x": 96,
+                    "y": 194
+                },
+                {
+                    "height": 17,
+                    "name": "playsCaption",
+                    "props": {
+                        "text": "Played:"
+                    },
+                    "type": "Label",
+                    "width": 80,
+                    "x": 12,
+                    "y": 214
+                },
+                {
+                    "height": 17,
+                    "name": "playsValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 348,
+                    "x": 96,
+                    "y": 214
+                },
+                {
+                    "height": 17,
+                    "name": "lastCaption",
+                    "props": {
+                        "text": "Last played:"
+                    },
+                    "type": "Label",
+                    "width": 80,
+                    "x": 12,
+                    "y": 234
+                },
+                {
+                    "height": 17,
+                    "name": "lastValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 348,
+                    "x": 96,
+                    "y": 234
+                },
+                {
+                    "height": 17,
+                    "name": "addedCaption",
+                    "props": {
+                        "text": "Added:"
+                    },
+                    "type": "Label",
+                    "width": 80,
+                    "x": 12,
+                    "y": 254
+                },
+                {
+                    "height": 17,
+                    "name": "addedValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 348,
+                    "x": 96,
+                    "y": 254
+                },
+                {
+                    "height": 17,
+                    "name": "formatCaption",
+                    "props": {
+                        "text": "File type:"
+                    },
+                    "type": "Label",
+                    "width": 80,
+                    "x": 12,
+                    "y": 274
+                },
+                {
+                    "height": 17,
+                    "name": "formatValue",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 348,
+                    "x": 96,
+                    "y": 274
+                },
+                {
+                    "height": 17,
+                    "name": "commentCaption",
+                    "props": {
+                        "text": "Comment:"
+                    },
+                    "type": "Label",
+                    "width": 80,
+                    "x": 12,
+                    "y": 294
+                },
+                {
+                    "height": 32,
+                    "name": "commentValue",
+                    "props": {
+                        "text": "",
+                        "wordWrap": true
+                    },
+                    "type": "Label",
+                    "width": 348,
+                    "x": 96,
+                    "y": 294
+                },
+                {
+                    "height": 17,
+                    "name": "fileCaption",
+                    "props": {
+                        "text": "File:"
+                    },
+                    "type": "Label",
+                    "width": 80,
+                    "x": 12,
+                    "y": 334
+                },
+                {
+                    "height": 21,
+                    "name": "fileBox",
+                    "props": {
+                        "readOnly": true,
+                        "toolTip": "Where the song is (it can be copied)"
+                    },
+                    "type": "TextBox",
+                    "width": 348,
+                    "x": 96,
+                    "y": 332
+                },
+                {
+                    "events": {
+                        "clicked": "var p = App.form(\"PlayerForm\");\nif (p)\n    p.readTagsFor([Db.get(\"Tracks\", trackId)], true, false);"
+                    },
+                    "height": 24,
+                    "name": "retagButton",
+                    "props": {
+                        "icon": "refresh",
+                        "text": "Read Tags Again",
+                        "toolTip": "Every detail again from the file's own tags"
+                    },
+                    "type": "Button",
+                    "width": 120,
+                    "x": 12,
+                    "y": 364
+                },
+                {
+                    "events": {
+                        "clicked": "App.openForm(\"SongForm\", { id: trackId });"
+                    },
+                    "height": 24,
+                    "name": "editButton",
+                    "props": {
+                        "icon": "edit",
+                        "text": "Edit..."
+                    },
+                    "type": "Button",
+                    "width": 76,
+                    "x": 288,
+                    "y": 364
+                },
+                {
+                    "events": {
+                        "clicked": "form.close();"
+                    },
+                    "height": 24,
+                    "name": "closeButton",
+                    "props": {
+                        "isDefault": true,
+                        "text": "Close"
+                    },
+                    "type": "Button",
+                    "width": 76,
+                    "x": 368,
+                    "y": 364
+                },
+                {
+                    "events": {
+                        "clicked": "var p = App.form(\"PlayerForm\");\nif (p)\n    p.mbLookUpId(trackId);"
+                    },
+                    "height": 24,
+                    "name": "mbButton",
+                    "props": {
+                        "icon": "globe",
+                        "text": "MusicBrainz...",
+                        "toolTip": "Look the song up on MusicBrainz: its details and the album's cover"
+                    },
+                    "type": "Button",
+                    "width": 104,
+                    "x": 136,
+                    "y": 364
+                }
+            ],
+            "height": 400,
+            "name": "SongInfoForm",
+            "props": {
+                "resizable": false,
+                "title": "Song Info"
+            },
+            "width": 456
+        },
+        {
+            "code": {
+                "general": "// the song being looked up, and its length (to tell recordings apart)\nproperty var trackId: null\nproperty string songLength: \"\"\n// the release whose cover is showing (or being looked for)\nproperty string previewFor: \"\"\n\nfunction start(id) {\n    var t = Db.get(\"Tracks\", id), p = App.form(\"PlayerForm\");\n    if (!t.id) {\n        form.close();\n        return;\n    }\n    trackId = t.id;\n    songLength = t.Length || \"\";\n    form.title = \"Look Up on MusicBrainz: \" + t.Title;\n    titleBox.text = p ? p.cleanTitle(t.Title) : t.Title;\n    artistBox.text = t.Artist || \"\";\n    albumBox.text = t.Album || \"\";\n    songLabel.text = \"Your song:\\n\" + t.Title + \"\\n\" + (t.Artist || \"(no artist)\") + \"\\n\" + (t.Album || \"(no album)\") +\n                     (t.Year ? \" (\" + t.Year + \")\" : \"\") + (t.Length ? \"\\n\" + t.Length : \"\");\n    search();\n}\nfunction showPic(url, text) {\n    coverPreview.picture = url;\n    noPicLabel.visible = url === \"\";\n    coverLabel.text = text;\n}\nfunction search() {\n    var p = App.form(\"PlayerForm\");\n    if (!p)\n        return;\n    if (titleBox.text.trim() === \"\") {\n        statusLabel.text = \"Type the song's title first.\";\n        return;\n    }\n    previewFor = \"\";\n    showPic(\"\", \"\");\n    grid.table = \"\";\n    Db.select(\"MbResults\", {}).forEach(function (r) { Db.remove(\"MbResults\", r.id); });\n    grid.table = \"MbResults\";\n    statusLabel.text = \"Asking MusicBrainz...\";\n    searchButton.enabled = false;\n    useButton.enabled = false;\n    p.mbStopping = false;\n    p.mbSearch({ Title: titleBox.text.trim(), Artist: artistBox.text.trim(), Album: albumBox.text.trim(), Length: songLength },\n               function (rows, why) {\n        searchButton.enabled = true;\n        grid.table = \"\";\n        rows.forEach(function (r, i) {\n            r.Num = i + 1;\n            r.Year = r.Year || null;\n            r.TrackNo = r.TrackNo || null;\n            Db.insert(\"MbResults\", r);\n        });\n        grid.table = \"MbResults\";\n        useButton.enabled = rows.length > 0;\n        statusLabel.text = rows.length ? rows.length + \" found, the likeliest first: choose one, then Use This.\"\n                                       : (why || \"MusicBrainz has nothing like that: try fewer words, or no artist.\");\n        if (rows.length > 0) {\n            grid.select(0);\n            preview();\n        }\n    });\n}\n// the chosen one's cover\nfunction preview() {\n    var r = grid.currentRow, p = App.form(\"PlayerForm\");\n    if (!r || !p)\n        return;\n    var key = r.Release + \"|\" + r.ReleaseGroup, album = r.Album, year = r.Year;\n    if (key === previewFor)\n        return;\n    previewFor = key;\n    showPic(\"\", \"Looking for its cover...\");\n    p.mbCover(r.Release, r.ReleaseGroup, function (url) {\n        if (previewFor !== key)\n            return;\n        showPic(url, url ? album + (year ? \" (\" + year + \")\" : \"\") + \"\\nfrom the Cover Art Archive\"\n                         : \"No cover for this album on the Cover Art Archive.\");\n    });\n}\nfunction use() {\n    var r = grid.currentRow, p = App.form(\"PlayerForm\");\n    if (!r) {\n        statusLabel.text = \"Choose one of them first.\";\n        return;\n    }\n    if (!p)\n        return;\n    var pick = {};\n    Object.keys(r).forEach(function (k) { pick[k] = r[k]; });\n    useButton.enabled = false;\n    statusLabel.text = \"Filling in from MusicBrainz...\";\n    p.mbApply(trackId, pick, replaceBox.checked, function (ok, text) {\n        useButton.enabled = true;\n        statusLabel.text = text;\n        if (!ok)\n            return;\n        p.showLists();\n        p.refreshView();\n        p.refreshInfo();\n        form.msgBox(text, \"MusicBrainz\", \"info\", [\"OK\"], function () { form.close(); });\n    });\n}",
+                "load": "start(form.args ? form.args.id : null);"
+            },
+            "controls": [
+                {
+                    "height": 17,
+                    "name": "titleLabel",
+                    "props": {
+                        "text": "Title:"
+                    },
+                    "type": "Label",
+                    "width": 44,
+                    "x": 12,
+                    "y": 14
+                },
+                {
+                    "events": {
+                        "accepted": "search();"
+                    },
+                    "height": 21,
+                    "name": "titleBox",
+                    "props": {
+                    },
+                    "type": "TextBox",
+                    "width": 240,
+                    "x": 60,
+                    "y": 12
+                },
+                {
+                    "height": 17,
+                    "name": "artistLabel",
+                    "props": {
+                        "text": "Artist:"
+                    },
+                    "type": "Label",
+                    "width": 44,
+                    "x": 312,
+                    "y": 14
+                },
+                {
+                    "events": {
+                        "accepted": "search();"
+                    },
+                    "height": 21,
+                    "name": "artistBox",
+                    "props": {
+                    },
+                    "type": "TextBox",
+                    "width": 180,
+                    "x": 360,
+                    "y": 12
+                },
+                {
+                    "events": {
+                        "clicked": "search();"
+                    },
+                    "height": 24,
+                    "name": "searchButton",
+                    "props": {
+                        "icon": "find",
+                        "isDefault": true,
+                        "text": "Search"
+                    },
+                    "type": "Button",
+                    "width": 76,
+                    "x": 552,
+                    "y": 11
+                },
+                {
+                    "height": 17,
+                    "name": "albumLabel",
+                    "props": {
+                        "text": "Album:"
+                    },
+                    "type": "Label",
+                    "width": 44,
+                    "x": 12,
+                    "y": 44
+                },
+                {
+                    "events": {
+                        "accepted": "search();"
+                    },
+                    "height": 21,
+                    "name": "albumBox",
+                    "props": {
+                        "toolTip": "Not searched for: the results on this album come first"
+                    },
+                    "type": "TextBox",
+                    "width": 240,
+                    "x": 60,
+                    "y": 42
+                },
+                {
+                    "height": 17,
+                    "name": "replaceBox",
+                    "props": {
+                        "text": "Replace what the song has (else fill in the blanks)"
+                    },
+                    "type": "CheckBox",
+                    "width": 316,
+                    "x": 312,
+                    "y": 44
+                },
+                {
+                    "events": {
+                        "rowActivated": "use();",
+                        "rowSelected": "preview();"
+                    },
+                    "height": 280,
+                    "name": "grid",
+                    "props": {
+                        "columns": [
+                            "Title",
+                            "Artist:110",
+                            "Album:150",
+                            "Year:44",
+                            "TrackNo:40",
+                            "Length:44",
+                            "Kind:120"
+                        ],
+                        "followForm": false,
+                        "orderBy": "Num",
+                        "table": "MbResults"
+                    },
+                    "type": "DataGrid",
+                    "width": 616,
+                    "x": 12,
+                    "y": 72
+                },
+                {
+                    "height": 160,
+                    "name": "coverPreview",
+                    "props": {
+                        "backColor": "#000000",
+                        "borderStyle": "Sunken",
+                        "sizeMode": "Fit"
+                    },
+                    "type": "Image",
+                    "width": 160,
+                    "x": 640,
+                    "y": 12
+                },
+                {
+                    "height": 48,
+                    "name": "noPicLabel",
+                    "props": {
+                        "alignment": "Center",
+                        "backColor": "#000000",
+                        "fontSize": 14,
+                        "foreColor": "#808080",
+                        "text": "♪\nNo cover",
+                        "wordWrap": true
+                    },
+                    "type": "Label",
+                    "width": 152,
+                    "x": 644,
+                    "y": 66
+                },
+                {
+                    "height": 48,
+                    "name": "coverLabel",
+                    "props": {
+                        "text": "",
+                        "wordWrap": true
+                    },
+                    "type": "Label",
+                    "width": 160,
+                    "x": 640,
+                    "y": 180
+                },
+                {
+                    "height": 116,
+                    "name": "songLabel",
+                    "props": {
+                        "foreColor": "#404040",
+                        "text": "",
+                        "wordWrap": true
+                    },
+                    "type": "Label",
+                    "width": 160,
+                    "x": 640,
+                    "y": 236
+                },
+                {
+                    "height": 17,
+                    "name": "statusLabel",
+                    "props": {
+                        "text": ""
+                    },
+                    "type": "Label",
+                    "width": 616,
+                    "x": 12,
+                    "y": 368
+                },
+                {
+                    "events": {
+                        "clicked": "use();"
+                    },
+                    "height": 24,
+                    "name": "useButton",
+                    "props": {
+                        "icon": "ok",
+                        "text": "Use This",
+                        "toolTip": "Fill in the song from the chosen one, and use its album's cover (double-click does it too)"
+                    },
+                    "type": "Button",
+                    "width": 76,
+                    "x": 640,
+                    "y": 364
+                },
+                {
+                    "events": {
+                        "clicked": "form.close();"
+                    },
+                    "height": 24,
+                    "name": "closeButton",
+                    "props": {
+                        "text": "Close"
+                    },
+                    "type": "Button",
+                    "width": 76,
+                    "x": 724,
+                    "y": 364
+                }
+            ],
+            "height": 400,
+            "name": "MusicBrainzForm",
+            "props": {
+                "resizable": false,
+                "title": "Look Up on MusicBrainz"
+            },
+            "width": 812
         }
     ],
     "tables": [
@@ -1024,6 +2301,34 @@
                     "type": "text"
                 },
                 {
+                    "label": "Album Artist",
+                    "maxLength": 120,
+                    "name": "AlbumArtist",
+                    "type": "text"
+                },
+                {
+                    "maxLength": 60,
+                    "name": "Genre",
+                    "type": "text"
+                },
+                {
+                    "max": 2999,
+                    "min": 0,
+                    "name": "Year",
+                    "type": "integer"
+                },
+                {
+                    "label": "Track",
+                    "min": 0,
+                    "name": "TrackNo",
+                    "type": "integer"
+                },
+                {
+                    "maxLength": 255,
+                    "name": "Comment",
+                    "type": "text"
+                },
+                {
                     "maxLength": 255,
                     "message": "File is a path (/... or ~/...) or a web address.",
                     "name": "File",
@@ -1031,6 +2336,23 @@
                     "required": true,
                     "type": "text",
                     "unique": true
+                },
+                {
+                    "maxLength": 10,
+                    "name": "Format",
+                    "type": "text"
+                },
+                {
+                    "label": "Bitrate (kbps)",
+                    "min": 0,
+                    "name": "Bitrate",
+                    "type": "integer"
+                },
+                {
+                    "label": "Size (KB)",
+                    "min": 0,
+                    "name": "Size",
+                    "type": "integer"
                 },
                 {
                     "maxLength": 10,
@@ -1071,6 +2393,30 @@
                     "maxLength": 1,
                     "name": "Marked",
                     "type": "text"
+                },
+                {
+                    "label": "Sort Key",
+                    "maxLength": 255,
+                    "name": "SortKey",
+                    "type": "text"
+                },
+                {
+                    "label": "MusicBrainz Recording",
+                    "maxLength": 36,
+                    "name": "MbRecording",
+                    "type": "text"
+                },
+                {
+                    "label": "MusicBrainz Release",
+                    "maxLength": 36,
+                    "name": "MbRelease",
+                    "type": "text"
+                },
+                {
+                    "label": "Cover",
+                    "maxLength": 255,
+                    "name": "CoverUrl",
+                    "type": "text"
                 }
             ],
             "label": "Tracks",
@@ -1092,6 +2438,167 @@
             ],
             "label": "Settings",
             "name": "Settings"
+        },
+        {
+            "fields": [
+                {
+                    "maxLength": 60,
+                    "name": "Name",
+                    "required": true,
+                    "type": "text",
+                    "unique": true
+                }
+            ],
+            "label": "Genres",
+            "name": "Genres"
+        },
+        {
+            "fields": [
+                {
+                    "maxLength": 60,
+                    "message": "Every playlist has a name of its own.",
+                    "name": "Name",
+                    "required": true,
+                    "type": "text",
+                    "unique": true
+                },
+                {
+                    "auto": "created",
+                    "name": "Created",
+                    "type": "datetime"
+                }
+            ],
+            "label": "Playlists",
+            "name": "Playlists"
+        },
+        {
+            "fields": [
+                {
+                    "lookupTable": "Playlists",
+                    "name": "Playlist",
+                    "required": true,
+                    "type": "lookup"
+                },
+                {
+                    "lookupTable": "Tracks",
+                    "name": "Track",
+                    "required": true,
+                    "type": "lookup"
+                },
+                {
+                    "label": "#",
+                    "min": 1,
+                    "name": "Position",
+                    "type": "integer"
+                }
+            ],
+            "label": "Playlist Songs",
+            "name": "PlaylistSongs"
+        },
+        {
+            "fields": [
+                {
+                    "label": "✓",
+                    "maxLength": 1,
+                    "name": "Marked",
+                    "type": "text"
+                },
+                {
+                    "label": "#",
+                    "name": "Num",
+                    "type": "integer"
+                },
+                {
+                    "name": "Title",
+                    "type": "text"
+                },
+                {
+                    "name": "Artist",
+                    "type": "text"
+                },
+                {
+                    "name": "Album",
+                    "type": "text"
+                },
+                {
+                    "name": "Genre",
+                    "type": "text"
+                },
+                {
+                    "name": "Length",
+                    "type": "text"
+                },
+                {
+                    "name": "TrackId",
+                    "type": "integer"
+                },
+                {
+                    "name": "EntryId",
+                    "type": "integer"
+                }
+            ],
+            "label": "Showing",
+            "name": "Showing"
+        },
+        {
+            "fields": [
+                {
+                    "label": "#",
+                    "name": "Num",
+                    "type": "integer"
+                },
+                {
+                    "name": "Title",
+                    "type": "text"
+                },
+                {
+                    "name": "Artist",
+                    "type": "text"
+                },
+                {
+                    "name": "Album",
+                    "type": "text"
+                },
+                {
+                    "name": "Year",
+                    "type": "integer"
+                },
+                {
+                    "label": "Track",
+                    "name": "TrackNo",
+                    "type": "integer"
+                },
+                {
+                    "name": "Length",
+                    "type": "text"
+                },
+                {
+                    "name": "Kind",
+                    "type": "text"
+                },
+                {
+                    "name": "Score",
+                    "type": "integer"
+                },
+                {
+                    "name": "Recording",
+                    "type": "text"
+                },
+                {
+                    "name": "Release",
+                    "type": "text"
+                },
+                {
+                    "name": "ReleaseGroup",
+                    "type": "text"
+                },
+                {
+                    "name": "ArtistId",
+                    "type": "text"
+                }
+            ],
+            "label": "MusicBrainz Results",
+            "name": "MbResults"
         }
     ]
 }

@@ -397,17 +397,25 @@ Item {
                     font.bold: true
                     text: entry.kind === "user" ? "You" : (pane.usingClaude ? "Claude" : "Assistant")
                 }
-                Text {
+                // selectable (drag, Ctrl+A in it) and copyable (Ctrl+C, or
+                // right-click: Copy, Copy Message, Select All)
+                TextEdit {
                     id: body
                     visible: entry.kind !== "image"
                     y: who.height
                     width: parent.width
-                    wrapMode: Text.Wrap
-                    textFormat: entry.kind === "assistant" ? Text.MarkdownText : Text.PlainText
+                    readOnly: true
+                    selectByMouse: true
+                    selectByKeyboard: true
+                    persistentSelection: true // through its right-click menu
+                    wrapMode: TextEdit.Wrap
+                    textFormat: entry.kind === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
                     color: entry.kind === "error" ? "#a00000"
                          : entry.kind === "note" ? Theme.shadow
                          : entry.kind === "tool" ? (entry.modelData.ok ? Theme.shadow : "#a00000")
                          : Theme.text
+                    selectionColor: Theme.selection
+                    selectedTextColor: Theme.selectionText
                     font.family: entry.kind === "tool" ? Theme.monoFamily : Theme.fontFamily
                     font.pixelSize: entry.kind === "tool" ? Theme.fontSize - 1 : Theme.fontSize
                     font.italic: entry.kind === "note"
@@ -416,6 +424,14 @@ Item {
                             + (entry.modelData.text ? "\n    " + entry.modelData.text.replace(/\n/g, "\n    ") : "")
                           : entry.modelData.text || (entry.kind === "assistant" ? "..." : "")
                     onLinkActivated: (link) => Qt.openUrlExternally(link)
+
+                    HoverHandler { cursorShape: body.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.RightButton
+                        onClicked: (mouse) => pane.messageMenu(body, entry.kind === "tool" ? body.text : entry.modelData.text || "",
+                                                               mouse.x, mouse.y)
+                    }
                 }
                 Image {
                     id: picture
@@ -509,7 +525,13 @@ Item {
             width: parent.width - sendButton.width - 4
             height: parent.height
             enabled: !pane.engine.busy
+            input.persistentSelection: true // through its right-click menu
             onAccepted: pane.sendText()
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton
+                onClicked: (mouse) => pane.inputMenu(mouse.x, mouse.y)
+            }
         }
         Button95 {
             id: sendButton
@@ -522,4 +544,50 @@ Item {
     }
 
     function focusInput() { input.input.forceActiveFocus(); }
+
+    // puts text on the clipboard
+    TextEdit {
+        id: clipboardHelper
+        visible: false
+        function put(t) {
+            text = t;
+            selectAll();
+            copy();
+            text = "";
+        }
+    }
+
+    // right-click on a message: what's selected in it, or all of it (as
+    // written: Claude's Markdown, code blocks and all)
+    function messageMenu(edit, whole, mx, my) {
+        if (!popupMenu)
+            return;
+        edit.forceActiveFocus();
+        var p = edit.mapToItem(popupMenu, mx, my);
+        popupMenu.popup(p.x, p.y, [
+            { text: "&Copy", shortcut: "Ctrl+C", enabled: edit.selectedText !== "", action: function () { edit.copy(); } },
+            { text: "Copy &Message", enabled: whole !== "", action: function () { clipboardHelper.put(whole); } },
+            { separator: true },
+            { text: "Select &All", shortcut: "Ctrl+A", action: function () { edit.forceActiveFocus(); edit.selectAll(); } },
+        ]);
+    }
+
+    // right-click in what to ask
+    function inputMenu(mx, my) {
+        if (!popupMenu || !input.enabled)
+            return;
+        var field = input.input;
+        field.forceActiveFocus();
+        var p = input.mapToItem(popupMenu, mx, my);
+        var has = field.selectedText !== "";
+        popupMenu.popup(p.x, p.y, [
+            { text: "Cu&t", shortcut: "Ctrl+X", enabled: has, action: function () { field.cut(); field.forceActiveFocus(); } },
+            { text: "&Copy", shortcut: "Ctrl+C", enabled: has, action: function () { field.copy(); field.forceActiveFocus(); } },
+            { text: "&Paste", shortcut: "Ctrl+V", enabled: field.canPaste,
+              action: function () { field.paste(); field.forceActiveFocus(); } },
+            { separator: true },
+            { text: "Select &All", shortcut: "Ctrl+A", enabled: field.text !== "",
+              action: function () { field.forceActiveFocus(); field.selectAll(); } },
+        ]);
+    }
 }

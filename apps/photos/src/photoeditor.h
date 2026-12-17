@@ -57,6 +57,8 @@ public:
     bool previewing() const { return !m_preview.isNull(); }
     QString imageUrl() const;
 
+    // the picture as edited so far (without a preview)
+    QImage image() const { return m_image; }
     // what's shown: the preview while there is one, else the picture
     QImage displayImage() const;
 

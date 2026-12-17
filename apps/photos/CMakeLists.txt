@@ -1,6 +1,7 @@
 # win95photos - Photo Gallery: browses folders of photos as thumbnails,
 # shows them full-window (zoom, slide show) and does basic editing (rotate,
-# crop, resize, light and color, effects) with undo (a standalone Wayland
+# crop, resize, light and color, effects) with undo, copies photos to and
+# pastes them from the clipboard (a standalone Wayland
 # client). Start > Programs > Accessories > Photo Gallery; the file
 # manager opens pictures with it.
 
@@ -18,6 +19,8 @@ qt_add_executable(win95photos
     src/photoeditor.cpp
     src/photoservices.h
     src/photoservices.cpp
+    src/photoclipboard.h
+    src/photoclipboard.cpp
 )
 
 set_target_properties(win95photos PROPERTIES

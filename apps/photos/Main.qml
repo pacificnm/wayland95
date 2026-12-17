@@ -504,6 +504,35 @@ Window {
             grid.forceActiveFocus();
     }
 
+    // -------------------------------------------------------------- clipboard
+
+    // the selected (or shown) photo, as edited, to the clipboard
+    function copyPhoto() {
+        var path = selectedPath;
+        if (!path)
+            return;
+        var error = PhotoClipboard.copy(path);
+        if (error) {
+            msgBox.show("Photo Gallery", error, "error", ["OK"], refocus);
+            return;
+        }
+        log("copied " + path + (editorOwns && PhotoEditor.modified ? " (as edited)" : ""));
+    }
+
+    // the clipboard's photos (files, or a picture from another program)
+    // into this folder; the gallery selects the (last) new one
+    function pastePhotos() {
+        var r = PhotoClipboard.paste(folder.folder);
+        for (var i = 0; i < r.paths.length; ++i)
+            log("pasted " + r.paths[i]);
+        if (r.paths.length > 0) {
+            keepSelected = photoMode ? "" : r.paths[r.paths.length - 1];
+            folder.refresh();
+        }
+        if (r.error)
+            msgBox.show("Photo Gallery", r.error, "error", ["OK"], refocus);
+    }
+
     // ------------------------------------------------------------------ menus
 
     // File > Import From / Export To / Share: the photo services that can
@@ -559,6 +588,9 @@ Window {
         return [
             { text: u ? "&Undo " + PhotoEditor.undoText : "&Undo", shortcut: "Ctrl+Z", enabled: u, action: window.undo },
             { text: r ? "&Redo " + PhotoEditor.redoText : "&Redo", shortcut: "Ctrl+Y", enabled: r, action: window.redo },
+            { separator: true },
+            { text: "&Copy", shortcut: "Ctrl+C", enabled: !!selectedPath, action: window.copyPhoto },
+            { text: "&Paste", shortcut: "Ctrl+V", enabled: PhotoClipboard.canPaste, action: window.pastePhotos },
             { separator: true },
             { text: "Edit &Panel", shortcut: "E", checked: editing, enabled: !!selectedPath,
               action: function () { window.setEditing(!window.editing); } },
@@ -637,6 +669,8 @@ Window {
               action: photoMode ? window.showGallery : function () { window.showPhoto(window.selectedPath); } },
             { text: "&Edit", enabled: has, action: function () { window.setEditing(true); } },
             { separator: true },
+            { text: "&Copy", enabled: has, action: window.copyPhoto },
+            { separator: true },
             { text: "Rotate &Left", enabled: has, action: function () { window.edit("rotateLeft"); } },
             { text: "Rotate &Right", enabled: has, action: function () { window.edit("rotateRight"); } },
             { separator: true },
@@ -653,7 +687,7 @@ Window {
     // edit:rotateLeft|rotateRight|flipH|flipV|grayscale|sepia|enhance
     // crop:X,Y,W,H  resize:W,H  adjust:B,C,S  preview:B,C,S  undo  redo
     // revert  write  saveas:PATH  props  trash  slideshow  stopshow  quit
-    // panel:on|off  cropmode  zoom:in|out|1|fit  grab:PNG
+    // panel:on|off  cropmode  zoom:in|out|1|fit  grab:PNG  copy  paste
     property var scriptSteps: photosScript ? photosScript.split(";") : []
     Timer {
         id: scriptTimer
@@ -702,6 +736,8 @@ Window {
             break;
         }
         case "trash": trashPhoto(selectedPath); break;
+        case "copy": copyPhoto(); break;
+        case "paste": pastePhotos(); break;
         case "slideshow": startSlideShow(); break;
         case "stopshow": slideShow.stop(); break;
         case "grab": window.contentItem.grabToImage(function (r) { r.saveToFile(arg); window.log("grabbed " + arg); }); break;
@@ -725,6 +761,16 @@ Window {
     Shortcut { sequences: ["Alt+Return", "Alt+Enter"]; enabled: window.keys && !!window.selectedPath; onActivated: window.showProperties() }
     Shortcut { sequence: "F11"; enabled: window.keys; onActivated: window.startSlideShow() }
     Shortcut { sequence: "F5"; enabled: window.keys; onActivated: folder.refresh() }
+    Shortcut {
+        sequences: ["Ctrl+C", "Ctrl+Ins"]
+        enabled: window.keys && !window.cropping && !addressField.activeFocus && !!window.selectedPath
+        onActivated: window.copyPhoto()
+    }
+    Shortcut {
+        sequences: ["Ctrl+V", "Shift+Ins"]
+        enabled: window.keys && !window.cropping && !addressField.activeFocus
+        onActivated: window.pastePhotos()
+    }
 
     // ----------------------------------------------------------------- layout
 
@@ -1000,6 +1046,8 @@ Window {
                             popup.popup(p.x, p.y, [
                                 { text: "Arrange &Icons", submenu: window.arrangeMenu() },
                                 { text: "&Refresh", action: function () { folder.refresh(); } },
+                                { separator: true },
+                                { text: "&Paste", enabled: PhotoClipboard.canPaste, action: window.pastePhotos },
                             ]);
                         }
                     }

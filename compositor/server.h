@@ -468,6 +468,9 @@ void xdg_init(struct server *server);
 // xwayland.c
 void xwayland_init(struct server *server);
 
+// crash.c: a backtrace and the last Wayland requests in the log on a crash
+void crash_init(struct server *server);
+
 // xscale.c: X11 programs at the displays' own pixels
 void xscale_init(struct server *server);
 void xscale_update(struct server *server); // the displays or the setting changed

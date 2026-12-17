@@ -155,6 +155,7 @@ int main(int argc, char *argv[])
 	struct server server = {0};
 	server.display = wl_display_create();
 	server.event_loop = wl_display_get_event_loop(server.display);
+	crash_init(&server); // a backtrace in the log if it crashes (crash.c)
 
 	if (headless_w > 0) {
 		// no GPU needed: draw with pixman into memory

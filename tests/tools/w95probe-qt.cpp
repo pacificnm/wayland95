@@ -3,14 +3,17 @@
 //
 //   EVT ready | press B X Y | release B X Y | scroll up|down | key NAME
 //   EVT focus in|out | size W H | state maximized|... | menu ITEM
-//   EVT clipboard TEXT | primary TEXT
+//   EVT clipboard TEXT | primary TEXT | image WxH RRGGBB | image (none)
 // stdin: copy TEXT | select TEXT | paste | paste-primary
+//        copy-image WxH RRGGBB | paste-image
 //
 //   w95probe-qt [--title T] [--color RRGGBB]
 #include <QApplication>
 #include <QClipboard>
 #include <QKeyEvent>
+#include <QImage>
 #include <QMenu>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSocketNotifier>
@@ -114,6 +117,22 @@ int main(int argc, char *argv[])
 			if (line.startsWith(QLatin1String("copy "))) {
 				cb->setText(line.mid(5), QClipboard::Clipboard);
 				out(QStringLiteral("copied"));
+			} else if (line.startsWith(QLatin1String("copy-image "))) {
+				// a picture of one colour: copy-image 40x30 cc0000
+				const QStringList a = line.mid(11).split(QLatin1Char(' '));
+				const QStringList wh = a.value(0).split(QLatin1Char('x'));
+				QImage image(wh.value(0).toInt(), wh.value(1).toInt(), QImage::Format_RGB32);
+				image.fill(QColor(QLatin1Char('#') + a.value(1)));
+				cb->setImage(image, QClipboard::Clipboard);
+				out(QStringLiteral("copied image"));
+			} else if (line == QLatin1String("paste-image")) {
+				const QMimeData *data = cb->mimeData(QClipboard::Clipboard);
+				const QImage image = data && data->hasImage() ? qvariant_cast<QImage>(data->imageData()) : QImage();
+				if (image.isNull())
+					out(QStringLiteral("image (none)"));
+				else
+					out(QStringLiteral("image %1x%2 %3").arg(image.width()).arg(image.height())
+					        .arg(image.pixelColor(0, 0).name().mid(1)));
 			} else if (line.startsWith(QLatin1String("select "))) {
 				cb->setText(line.mid(7), QClipboard::Selection);
 				out(QStringLiteral("selected"));

@@ -18,6 +18,7 @@ PropertySheet {
     property bool showBluetooth: Wayland95Settings.showBluetooth
     property bool showBattery: Wayland95Settings.showBattery
     property bool showDrives: Wayland95Settings.showDrives
+    property bool showClipboard: Wayland95Settings.showClipboard
     property bool showAppIcons: Wayland95Settings.showAppIcons
     property int startMenuSize: Wayland95Settings.startMenuSize
     property bool showNotifications: Wayland95Settings.showNotifications
@@ -30,6 +31,7 @@ PropertySheet {
         Wayland95Settings.showBluetooth = showBluetooth;
         Wayland95Settings.showBattery = showBattery;
         Wayland95Settings.showDrives = showDrives;
+        Wayland95Settings.showClipboard = showClipboard;
         Wayland95Settings.showAppIcons = showAppIcons;
         Wayland95Settings.startMenuSize = startMenuSize;
         Wayland95Settings.showNotifications = showNotifications;
@@ -297,6 +299,11 @@ PropertySheet {
                     text: "No<u>t</u>ifications"
                     checked: sheet.showNotifications
                     onToggled: (on) => { sheet.showNotifications = on; sheet.dirty = true; }
+                }
+                CheckBox95 {
+                    text: "Cli<u>p</u>board"
+                    checked: sheet.showClipboard
+                    onToggled: (on) => { sheet.showClipboard = on; sheet.dirty = true; }
                 }
                 CheckBox95 {
                     text: "<u>O</u>ther programs' icons"

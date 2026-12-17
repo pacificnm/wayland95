@@ -216,6 +216,7 @@ void Wayland95Settings::load()
     const bool showBluetooth = m_settings.value(QStringLiteral("Taskbar/ShowBluetooth"), true).toBool();
     const bool showBattery = m_settings.value(QStringLiteral("Taskbar/ShowBattery"), true).toBool();
     const bool showDrives = m_settings.value(QStringLiteral("Taskbar/ShowDrives"), true).toBool();
+    const bool showClipboard = m_settings.value(QStringLiteral("Taskbar/ShowClipboard"), true).toBool();
     const bool showAppIcons = m_settings.value(QStringLiteral("Taskbar/ShowAppIcons"), true).toBool();
     const int startMenuSize = qBound(0, m_settings.value(QStringLiteral("StartMenu/Size"), 1).toInt(), 2);
     const QString layout = m_settings.value(QStringLiteral("Keyboard/Layout")).toString();
@@ -237,7 +238,7 @@ void Wayland95Settings::load()
 
     const bool differs = bg != m_backgroundColor || wallpaper != m_wallpaper || mode != m_wallpaperMode
         || colors != m_colors || colorScheme != m_colorScheme || showClock != m_showClock || otherPrograms != m_otherProgramsLook || sharpX11 != m_sharpX11
-        || clock24 != m_clock24Hour || showVolume != m_showVolume || showNotifications != m_showNotifications || doNotDisturb != m_doNotDisturb || showNetwork != m_showNetwork || showBluetooth != m_showBluetooth || showBattery != m_showBattery || showDrives != m_showDrives || showAppIcons != m_showAppIcons || startMenuSize != m_startMenuSize || layout != m_keyboardLayout || delay != m_keyRepeatDelay
+        || clock24 != m_clock24Hour || showVolume != m_showVolume || showNotifications != m_showNotifications || doNotDisturb != m_doNotDisturb || showNetwork != m_showNetwork || showBluetooth != m_showBluetooth || showBattery != m_showBattery || showDrives != m_showDrives || showClipboard != m_showClipboard || showAppIcons != m_showAppIcons || startMenuSize != m_startMenuSize || layout != m_keyboardLayout || delay != m_keyRepeatDelay
         || rate != m_keyRepeatRate || flash != m_cursorFlashTime || dblClick != m_doubleClickInterval
         || sounds != m_sounds || soundScheme != m_soundScheme;
 
@@ -298,6 +299,7 @@ void Wayland95Settings::load()
     m_showBluetooth = showBluetooth;
     m_showBattery = showBattery;
     m_showDrives = showDrives;
+    m_showClipboard = showClipboard;
     m_showAppIcons = showAppIcons;
     m_startMenuSize = startMenuSize;
     m_keyboardLayout = layout;
@@ -691,6 +693,14 @@ void Wayland95Settings::setShowDrives(bool on)
         return;
     m_showDrives = on;
     store(QStringLiteral("Taskbar/ShowDrives"), on);
+}
+
+void Wayland95Settings::setShowClipboard(bool on)
+{
+    if (on == m_showClipboard)
+        return;
+    m_showClipboard = on;
+    store(QStringLiteral("Taskbar/ShowClipboard"), on);
 }
 
 void Wayland95Settings::setShowAppIcons(bool on)

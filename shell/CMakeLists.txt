@@ -18,6 +18,7 @@ qt_add_executable(win95shell
     sessionlock.h sessionlock.cpp
     screensaverservice.h screensaverservice.cpp
     screencopy.h screencopy.cpp
+    clipboardhistory.h clipboardhistory.cpp
     accessibilityservice.h accessibilityservice.cpp
     # services shared with the Qt compositor
     ${CMAKE_SOURCE_DIR}/src/launcher.h ${CMAKE_SOURCE_DIR}/src/launcher.cpp
@@ -51,6 +52,7 @@ qt6_generate_wayland_protocol_client_sources(win95shell FILES
     ${CMAKE_SOURCE_DIR}/protocols/wayland95/wayland95-shell-v1.xml
     ${CMAKE_SOURCE_DIR}/protocols/wlr/wlr-output-power-management-unstable-v1.xml
     ${CMAKE_SOURCE_DIR}/protocols/wlr/wlr-screencopy-unstable-v1.xml
+    ${CMAKE_SOURCE_DIR}/protocols/wlr/wlr-data-control-unstable-v1.xml
     ${WAYLAND_PROTOCOLS_DIR}/staging/ext-idle-notify/ext-idle-notify-v1.xml
     ${WAYLAND_PROTOCOLS_DIR}/staging/ext-session-lock/ext-session-lock-v1.xml
 )
@@ -72,7 +74,7 @@ target_compile_definitions(win95shell PRIVATE
 set(shared_qml
     Taskbar.qml TaskButton.qml StartButton.qml StartMenu.qml Clock.qml Bevel.qml
     DesktopIcons.qml DesktopBackground.qml Theme.qml MenuIcon.qml
-    Tray.qml TrayIcon.qml ClockTray.qml NotificationsTray.qml VolumeTray.qml
+    Tray.qml TrayIcon.qml ClockTray.qml NotificationsTray.qml ClipboardTray.qml VolumeTray.qml
     NetworkTray.qml BluetoothTray.qml BatteryTray.qml DrivesTray.qml
     RunDialog.qml ShutDownDialog.qml
     SystemNotices.qml NotificationPopup.qml LevelOsd.qml PasswordDialog.qml NetworkPasswordDialog.qml

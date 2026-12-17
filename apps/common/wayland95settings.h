@@ -62,6 +62,8 @@ class Wayland95Settings : public QObject
     Q_PROPERTY(bool showBattery READ showBattery WRITE setShowBattery NOTIFY changed)
     // an icon for each removable drive plugged in (Open, Eject)
     Q_PROPERTY(bool showDrives READ showDrives WRITE setShowDrives NOTIFY changed)
+    // the clipboard icon: what's been copied, to copy again
+    Q_PROPERTY(bool showClipboard READ showClipboard WRITE setShowClipboard NOTIFY changed)
     Q_PROPERTY(bool showAppIcons READ showAppIcons WRITE setShowAppIcons NOTIFY changed)
     // the Start menu's size: 0 small (Win95's own), 1 medium, 2 large
     Q_PROPERTY(int startMenuSize READ startMenuSize WRITE setStartMenuSize NOTIFY changed)
@@ -144,6 +146,8 @@ public:
     void setShowBattery(bool on);
     bool showDrives() const { return m_showDrives; }
     void setShowDrives(bool on);
+    bool showClipboard() const { return m_showClipboard; }
+    void setShowClipboard(bool on);
     bool showAppIcons() const { return m_showAppIcons; }
     int startMenuSize() const { return m_startMenuSize; }
     void setShowAppIcons(bool on);
@@ -233,6 +237,7 @@ private:
     bool m_showBluetooth = true;
     bool m_showBattery = true;
     bool m_showDrives = true;
+    bool m_showClipboard = true;
     bool m_showAppIcons = true;
     int m_startMenuSize = 1;
     QString m_keyboardLayout;

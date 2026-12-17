@@ -17,6 +17,7 @@
 #include "statusnotifier.h"
 #include <QElapsedTimer>
 #include "desktopkeys.h"
+#include "clipboardhistory.h"
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 
@@ -99,8 +100,12 @@ int main(int argc, char *argv[])
         }
     }
 
+    // the clipboard's history: from the start, not only once its icon shows
+    new ClipboardHistory(&app);
+
     QQmlApplicationEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
+    engine.addImageProvider(QStringLiteral("clipboard"), ClipboardHistory::imageProvider());
     engine.addImageProvider(QStringLiteral("trayicon"), new TrayIconProvider);
     engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider);
     engine.addImageProvider(QStringLiteral("notification"), new NotificationImageProvider);

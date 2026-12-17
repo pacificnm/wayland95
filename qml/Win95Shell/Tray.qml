@@ -4,7 +4,7 @@ import Win95Shell
 
 // The taskbar's notification area: a sunken box at the right end holding
 // other programs' icons (StatusNotifierItem), Wayland 95's own indicators
-// (network, Bluetooth, battery, volume) and the clock. Control Panel >
+// (notifications, clipboard, network, Bluetooth, battery, volume) and the clock. Control Panel >
 // Taskbar chooses which of them show.
 //
 // To add a built-in indicator: make a TrayIcon (see VolumeTray.qml), add it
@@ -103,6 +103,12 @@ Ui.Bevel {
             NotificationsTray {
                 tray: area
                 visible: Ui.Wayland95Settings.showNotifications
+            }
+            // (win95shell's: the old Qt compositor has no ClipboardHistory)
+            ClipboardTray {
+                tray: area
+                visible: Ui.Wayland95Settings.showClipboard && typeof ClipboardHistory !== "undefined"
+                         && ClipboardHistory.available
             }
             NetworkTray {
                 tray: area

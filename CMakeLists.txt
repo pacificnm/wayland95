@@ -131,6 +131,7 @@ set(win95shell_qml_files
     NotificationPopup.qml
     LevelOsd.qml
     NotificationsTray.qml
+    ClipboardTray.qml
     VolumeTray.qml
     NetworkTray.qml
     BluetoothTray.qml

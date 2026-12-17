@@ -7,7 +7,7 @@
 #
 #   tests/run.sh [SUITE...]        all suites, or some of: input (Chromium) firefox
 #                                  windows popups x11 clipboard qt frames snap places alttab
-#                                  settings shell startitems dialogs notifications session screensaver power
+#                                  settings shell startitems dialogs notifications clipboardtray session screensaver power
 #                                  capture accessibility windowkeys shellstart timezone network
 #                                  games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio monitors screen
 #                                  classic vscode
@@ -1233,6 +1233,84 @@ suite_shell() {
 }
 
 
+
+# --- the clipboard icon (win95shell, ClipboardHistory): history, copy again, clear --
+# its board's brown, leftmost x in the notification area ("" if not there)
+clip_icon_x() { magick "$WORK/$SUITE-$1.png" -crop 500x20+780+774 +repage txt:- 2>/dev/null | grep -i "#A06428" | head -1 | cut -d, -f1 | awk '{ if ($1 != "") print $1 + 780 + 5 }'; }
+# with its pop-up open: the list's white box, from the column at X (sets LTOP
+# LRIGHT). Its top is just under the sunken box's black inner edge (the
+# pop-up's own top edge above it is white too)
+clip_list_box() { # SHOT X
+    LTOP=$(magick "$WORK/$SUITE-$1.png" -crop 1x700+$2+60 +repage txt:- 2>/dev/null | grep -i "#000000" | head -1 | cut -d, -f2 | cut -d: -f1)
+    [ -n "$LTOP" ] || return 1
+    LTOP=$((LTOP + 60 + 1))
+    LRIGHT=$(magick "$WORK/$SUITE-$1.png" -crop 1280x1+0+$((LTOP + 3)) +repage txt:- 2>/dev/null | grep -i "#FFFFFF" | tail -1 | cut -d, -f1)
+    [ -n "$LRIGHT" ]
+}
+suite_clipboardtray() {
+    say "clipboardtray: the clipboard icon: what's been copied (text and pictures), copied again, cleared (win95shell)"
+    [ -x "$SHELL_BIN" ] || { bad "win95shell" "not built"; return; }
+    fresh
+    start_shell || return
+    start_probe A qt cc0000 || return
+    start_probe B qt 0000cc || return
+    shell_said "clipboard: watching it"; expect_true $? "the shell watches the clipboard (data-control)" "$(grep clipboard "$WORK/$SUITE-shell.log")"
+    local n kept
+    use() { query activate "$1"; sleep 0.3; pointer type:c; }
+    kept() { grep -c "clipboard: .* kept" "$WORK/$SUITE-shell.log"; }
+    use A; probe_cmd A "copy first-copy"; sleep 0.6
+    use A; probe_cmd A "copy second-copy"; sleep 0.6
+    [ "$(kept)" -eq 2 ]; expect_true $? "two things copied: both kept" "$(grep clipboard "$WORK/$SUITE-shell.log" | tr '\n' ' ')"
+    ! grep -q "first-copy\|second-copy" "$WORK/$SUITE-shell.log"; expect_true $? "(what was copied isn't logged)" "it was"
+    use A; probe_cmd A "copy second-copy"; sleep 0.6
+    [ "$(kept)" -eq 2 ]; expect_true $? "the same again isn't kept twice" "$(kept) kept"
+
+    away; shot icon
+    local ix; ix=$(clip_icon_x icon)
+    [ -n "$ix" ]; expect_true $? "the clipboard icon is in the notification area" "no clipboard brown in the tray"
+    [ -n "$ix" ] || return
+    pointer move:$ix,$TASKBAR_Y wait:1.2; shot tip
+    pointer click:$ix,$TASKBAR_Y wait:0.8; away; shot open
+    clip_list_box open $ix; expect_true $? "clicking it opens its list" "no list box above x=$ix"
+    [ -n "$LTOP" ] || return
+    # rows newest first, about 34 high (text) or 44 (a picture): the second's at +52
+    pointer click:$((LRIGHT - 100)),$((LTOP + 52)) wait:0.8
+    use B; n=$(pmark B); probe_cmd B paste
+    pexpect "clicking an earlier one puts it back on the clipboard" B "$n" "clipboard first-copy"
+    shell_said "an earlier text put back"; expect_true $? "(the shell says so)" "$(grep clipboard "$WORK/$SUITE-shell.log" | tail -2)"
+    away; shot after-pick
+    [ "$(pixel after-pick $((LRIGHT - 100)) $((LTOP + 52)))" != ffffff ]; expect_true $? "and the list closes" "still open"
+
+    # a picture
+    use A; probe_cmd A "copy-image 40x30 cc0000"; sleep 1
+    shell_said "a picture kept (40x30"; expect_true $? "a picture copied is kept" "$(grep clipboard "$WORK/$SUITE-shell.log" | tail -2)"
+    use B; n=$(pmark B); probe_cmd B paste-image
+    pexpect "(it's still the program's on the clipboard)" B "$n" "image 40x30 cc0000"
+    use A; probe_cmd A "copy after-picture"; sleep 0.6
+    pointer click:$ix,$TASKBAR_Y wait:0.8; away; shot pictures
+    local thumb; thumb=$(magick "$WORK/$SUITE-pictures.png" -crop 60x44+$((LRIGHT - 270))+$((LTOP + 34)) +repage txt:- 2>/dev/null | grep -ci "#CC0000")
+    [ "${thumb:-0}" -gt 100 ]; expect_true $? "the list shows the picture" "${thumb:-0} red pixels where its thumbnail goes"
+    pointer click:$((LRIGHT - 100)),$((LTOP + 52)) wait:0.8
+    use B; n=$(pmark B); probe_cmd B paste-image
+    pexpect "clicking it puts the picture back on the clipboard" B "$n" "image 40x30 cc0000"
+
+    # Clear All: the clipboard and the list emptied
+    pointer click:$ix,$TASKBAR_Y wait:0.8; away; shot before-clear
+    clip_list_box before-clear $ix
+    pointer click:$((LRIGHT - 36)),$((LTOP + 284 - 30 + 21)) wait:0.8
+    shell_said "clipboard: cleared"; expect_true $? "Clear All clears it" "$(grep clipboard "$WORK/$SUITE-shell.log" | tail -2)"
+    away; shot cleared
+    local rows; rows=$(magick "$WORK/$SUITE-cleared.png" -crop 200x200+$((LRIGHT - 220))+$((LTOP + 2)) +repage txt:- 2>/dev/null | grep -ci "#000080\|#000000")
+    [ "${rows:-0}" -lt 400 ]; expect_true $? "and the list is empty" "${rows:-0} dark pixels in it"
+    pointer click:$ix,$TASKBAR_Y wait:0.5
+    use B; n=$(pmark B); probe_cmd B paste
+    pexpect "a program pasting finds the clipboard empty" B "$n" "clipboard \(empty\)"
+
+    # Control Panel > Taskbar: Clipboard off
+    settings_write $'[Taskbar]\nShowClipboard=false'; sleep 0.5
+    away; shot hidden
+    [ -z "$(clip_icon_x hidden)" ]; expect_true $? "Taskbar settings: Clipboard off takes the icon away" "still there"
+}
 
 # --- a program's menu in the Start menu (right-click, the Menu key) -----------
 suite_startitems() {
@@ -5328,7 +5406,7 @@ suite_x11sharp() {
     unset W95INPUT_EXTENT
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications session screensaver power capture accessibility windowkeys shellstart timezone network games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

@@ -1,3 +1,9 @@
+wayland95 (0.20.0) trixie; urgency=medium
+
+  * Photo Gallery: copy and paste pictures (Edit > Copy, Edit > Paste); a clipboard icon in the notification area that keeps what you copied (text and pictures), puts an earlier one back, and clears it (Control Panel > Taskbar: Show Clipboard); the compositor writes a backtrace and the last Wayland requests to the log when it crashes
+
+ -- Wayland 95 <wayland95@localhost>  Thu, 17 Dec 2026 05:12:53 -0800
+
 wayland95 (0.19.0) trixie; urgency=medium
 
   * Start Menu Programs: customize Start > Programs (hide, add, rename, move); Wayland Studio: Make Installer and a Setup wizard for .deb files; Assistant chat copy and paste

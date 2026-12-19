@@ -949,6 +949,27 @@ assert "think" not in r   # (the model doesn't think)
 P
     expect_true $? "the tools offered without a path or new_project/build_program/run_app; the reference and the project go first" "$(tail -3 "$A/studio.err")"
 
+    # --chat: kept with the project (fresh.chats/), as the Studio keeps the pane's; gone on
+    # with later, the model sent the conversation so far
+    out=$(cd "$A" && timeout 120 env HOME="$A" XDG_CONFIG_HOME="$A/config" "$BUILD/win95studio" --assistant fresh.w95proj \
+              --url "http://127.0.0.1:$(cat "$A/port")" --model mock-plain --chat new "please hello" 2>>"$A/studio.err")
+    chat=$(sed -n 's/^{"id":"\([^"]*\)","kind":"chat"}$/\1/p; s/^{"kind":"chat","id":"\([^"]*\)"}$/\1/p' <<<"$out")
+    : >"$A/requests.log"
+    out2=$(cd "$A" && timeout 120 env HOME="$A" XDG_CONFIG_HOME="$A/config" "$BUILD/win95studio" --assistant fresh.w95proj \
+              --url "http://127.0.0.1:$(cat "$A/port")" --model mock-plain --chat "$chat" "please hello" 2>>"$A/studio.err")
+    [ -n "$chat" ] && [ -f "$A/fresh.chats/$chat.json" ] && grep -q '^\*\*You:\*\* please hello' "$A/fresh.chats/$chat.md" \
+        && grep -q '"id":"'"$chat"'"' <<<"$out2" \
+        && python3 - "$A/requests.log" "$A/fresh.chats/$chat.json" <<'P'
+import json, sys
+r = json.loads(open(sys.argv[1]).readline())
+said = [m["content"] for m in r["messages"] if m["role"] == "user"]
+assert len(said) == 2 and said[1].rstrip().endswith("please hello"), said
+assert any(m["role"] == "assistant" and "Hi there." in m.get("content", "") for m in r["messages"])
+c = json.load(open(sys.argv[2]))
+assert c["title"] == "please hello" and c["provider"] == "ollama" and [e["kind"] for e in c["transcript"]].count("user") == 2, c["title"]
+P
+    expect_true $? "a chat kept with the project (JSON, and Markdown to read); gone on with, the model sent what was said before" "$out $out2 $(ls "$A"/fresh.chats 2>&1)"
+
     out=$(assist mock-plain addtable)
     has "$out" '"tool":"put_table Books"' && has "$out" '"ok":true' && has "$out" 'check_project (by the Studio)' \
         && python3 -c "import json,sys; p=json.load(open(sys.argv[1])); assert p['tables'][0]['name']=='Books'" "$A/fresh.w95proj" \
@@ -962,7 +983,7 @@ P
     expect_true $? "it stopped with code that doesn't compile: the problems sent back, fixed, checked again" "$out"
 
     out=$(assist mock-plain nosuch)
-    has "$out" "There's no tool \\\"make_coffee\\\". The tools: check_project" && has "$out" '"text":"Sorry."'
+    has "$out" "There's no tool \\\"make_coffee\\\". The tools: assistant_chats, check_project" && has "$out" '"text":"Sorry."'
     expect_true $? "a tool that isn't there: told the tools there are" "$out"
     out=$(assist mock-plain missing)
     has "$out" '"text":"Missing: table (it got no arguments). Nothing was done'

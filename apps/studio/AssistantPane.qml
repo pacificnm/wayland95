@@ -61,9 +61,113 @@ Item {
             return;
         var e = engine;
         studio.ensureSaved(function () {
+            // (another project: the chat so far stays with the last one, and a new one starts)
+            if (pane.chatProject !== "" && pane.chatProject !== studio.projectPath && e.transcript.length) {
+                pane.saveChat();
+                e.clear();
+                pane.chatId = "";
+            }
+            pane.chatProject = studio.projectPath;
             if (e.send(studio.projectPath, text))
                 input.text = "";
         });
+    }
+
+    // ------------------------------------------------ chats, kept with the project
+    // (beside it: money.w95proj's in money.chats/, StudioTools.saveChat)
+    property string chatId: ""         // the one shown ("" a new one)
+    property string chatProject: ""    // the project it's about
+    function saveChat() {
+        var e = engine;
+        if (chatProject === "" || !e.transcript.some(function (x) { return x.kind === "user"; }))
+            return;
+        var state = e.saveState();
+        var now = JSON.stringify(state.transcript);
+        if (now === savedText && chatId !== "")
+            return; // (nothing new since it was kept, or opened)
+        var id = StudioTools.saveChat(chatProject, {
+            id: chatId, provider: provider, model: usingClaude ? claude.model : agent.model,
+            transcript: state.transcript, context: state.context
+        });
+        if (id !== "") {
+            chatId = id;
+            savedText = now;
+        }
+    }
+    property string savedText: ""
+    // a new chat: this one kept (History has it)
+    function newChat() {
+        if (engine.busy)
+            return;
+        saveChat();
+        engine.clear();
+        chatId = "";
+        chatProject = studio.projectPath;
+        focusInput();
+    }
+    function openChat(id) {
+        if (engine.busy || studio.projectPath === "")
+            return;
+        saveChat();
+        var chat = StudioTools.loadChat(studio.projectPath, id);
+        if (!chat.id)
+            return;
+        // (who it was with: Claude's conversations with Claude, Ollama's with Ollama)
+        var wasOllama = chat.provider === "ollama";
+        if (wasOllama !== !usingClaude)
+            setProvider(wasOllama ? "ollama" : (chat.provider || "subscription"));
+        if (wasOllama && chat.model)
+            agent.model = chat.model;
+        engine.clear();
+        engine.restore(studio.projectPath, chat.transcript || [], chat.context || {});
+        savedText = JSON.stringify(engine.saveState().transcript);
+        chatId = id;
+        chatProject = studio.projectPath;
+    }
+    function historyMenu(item) {
+        if (!popupMenu)
+            return;
+        var list = studio.projectPath !== "" ? StudioTools.chats(studio.projectPath) : [];
+        var items = [{ text: "&New Chat", enabled: !engine.busy, action: newChat }, { separator: true }];
+        if (!list.length)
+            items.push({ text: studio.projectPath === "" ? "(save the project first)" : "(no chats kept yet)", enabled: false });
+        list.slice(0, 25).forEach(function (c) {
+            var when = String(c.updated).replace("T", " ").slice(0, 16);
+            items.push({ text: (c.id === chatId ? "• " : "") + c.title.replace(/&/g, "&&") + "    " + when,
+                         enabled: !engine.busy, action: function () { pane.openChat(c.id); } });
+        });
+        if (list.length > 25)
+            items.push({ text: "(" + (list.length - 25) + " older in the chats folder)", enabled: false });
+        items.push({ separator: true });
+        items.push({ text: "&Delete This Chat", enabled: chatId !== "" && !engine.busy, action: function () {
+            StudioTools.removeChat(studio.projectPath, pane.chatId);
+            pane.engine.clear();
+            pane.chatId = "";
+        } });
+        items.push({ text: "Open the Chats &Folder", enabled: list.length > 0, action: function () {
+            Qt.openUrlExternally("file://" + StudioTools.chatsFolder(studio.projectPath));
+        } });
+        var p = item.mapToItem(popupMenu, 0, item.height);
+        popupMenu.popup(p.x, p.y, items);
+    }
+    // kept as it goes: a moment after each change, and when an answer ends
+    Timer { id: saveTimer; interval: 1500; onTriggered: pane.saveChat() }
+    Connections {
+        target: pane.engine
+        function onTranscriptChanged() { if (pane.chatProject !== "") saveTimer.restart(); }
+        function onBusyChanged() { if (!pane.engine.busy) pane.saveChat(); }
+    }
+    // another project opened: its own chats (this one kept with the last)
+    Connections {
+        target: pane.studio
+        function onProjectPathChanged() {
+            if (pane.chatProject === "" || pane.chatProject === pane.studio.projectPath || pane.engine.busy)
+                return;
+            pane.saveChat();
+            pane.engine.clear();
+            pane.chatId = "";
+            pane.chatProject = pane.studio.projectPath;
+        }
     }
 
     // the title bar
@@ -79,10 +183,17 @@ Item {
             height: parent.height
             spacing: 10
             Label95 {
+                id: historyLabel
+                height: parent.height
+                color: Theme.titleActiveText
+                text: "History"
+                MouseArea { anchors.fill: parent; anchors.margins: -3; onClicked: pane.historyMenu(historyLabel) }
+            }
+            Label95 {
                 height: parent.height
                 color: pane.engine.busy ? Theme.titleInactiveText : Theme.titleActiveText
-                text: "Clear"
-                MouseArea { anchors.fill: parent; anchors.margins: -3; enabled: !pane.engine.busy; onClicked: pane.engine.clear() }
+                text: "New"
+                MouseArea { anchors.fill: parent; anchors.margins: -3; enabled: !pane.engine.busy; onClicked: pane.newChat() }
             }
             Label95 {
                 height: parent.height

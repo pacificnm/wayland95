@@ -5185,6 +5185,44 @@ JS
 # A project in a folder that isn't a repository yet: started as one, committed,
 # published to (stand-in) GitHub, a branch made, committed, merged, pushed; and
 # Repositories, asked by the Studio, shows it.
+# --- the Assistant's chats, kept beside the project -----------------------------------
+suite_studiochats() {
+    say "studiochats: Wayland Studio's Assistant: History lists the chats kept with the project, opens one; New keeps it"
+    [ -x "$BUILD/win95studio" ] || { bad "studiochats" "not built"; return; }
+    fresh
+    start_shell || return
+    STHOME=$WORK/home-$SUITE
+    rm -rf "$STHOME"; mkdir -p "$STHOME/money/money.chats"
+    cp "$REPO/tests/studio/contacts.w95proj" "$STHOME/money/money.w95proj"
+    cat >"$STHOME/money/money.chats/2026-12-01-100000.json" <<'J'
+{"title": "add a Bills table", "provider": "ollama", "model": "qwen3:8b", "started": "2026-12-01T10:00:00", "updated": "2026-12-01T10:05:00",
+ "transcript": [{"kind": "user", "text": "add a Bills table"}, {"kind": "tool", "tool": "put_table Bills", "ok": true, "text": ""},
+                {"kind": "assistant", "text": "I added the Bills table with Payee, Amount and Due Date."}],
+ "context": {"messages": [{"role": "user", "content": "add a Bills table"}, {"role": "assistant", "content": "I added the Bills table with Payee, Amount and Due Date."}]}}
+J
+    HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        "$BUILD/win95studio" "$STHOME/money/money.w95proj" >"$WORK/$SUITE-studio.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
+    sleep 1.5
+    pointer key:ctrl+shift+a wait:1
+    away; shot pane
+    pointer click:1144,119 wait:0.6
+    away; shot history
+    [ "$(magick "$WORK/$SUITE-history.png" -crop 120x14+1027+160 -colorspace gray -threshold 40% -negate -format '%[fx:int(mean*w*h)]' info:)" -gt 60 ]
+    expect_true $? "History: the chats kept with the project (its title and when)" ""
+    pointer key:Down key:Down key:Return wait:2.5
+    away; shot opened
+    [ "$(magick "$WORK/$SUITE-opened.png" -crop 300x80+902+220 -colorspace gray -threshold 40% -negate -format '%[fx:int(mean*w*h)]' info:)" -gt 300 ] \
+        && grep -q '"updated": "2026-12-01T10:05:00"' "$STHOME/money/money.chats/2026-12-01-100000.json"
+    expect_true $? "a chat opened from History: what was said shown (and only read, it isn't marked as changed)" "$(head -c 300 "$STHOME/money/money.chats/2026-12-01-100000.json")"
+    pointer click:1182,119 wait:1
+    away; shot new
+    [ "$(magick "$WORK/$SUITE-new.png" -crop 300x80+902+220 -colorspace gray -threshold 40% -negate -format '%[fx:int(mean*w*h)]' info:)" -lt 100 ] \
+        && [ "$(ls "$STHOME/money/money.chats" | wc -l)" -eq 1 ]
+    expect_true $? "New: an empty chat, the last one kept as it was" "$(ls "$STHOME/money/money.chats")"
+}
+
 green_in() { magick "$WORK/$SUITE-$1.png" -crop "$2" -fx '(g-r>0.15&&g-b>0.15)?1:0' -format '%[fx:int(mean*w*h)]' info:; } # SHOT WxH+X+Y
 suite_studiogit() {
     say "studiogit: Wayland Studio's Source Control through Repositories (org.wayland95.Repositories): start, commit, publish, branch, merge, push"
@@ -5521,7 +5559,7 @@ suite_x11sharp() {
     unset W95INPUT_EXTENT
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

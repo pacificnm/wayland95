@@ -92,6 +92,10 @@ public:
     Q_INVOKABLE void stop();
     // forget the conversation
     Q_INVOKABLE void clear();
+    // the conversation, to keep: { transcript, context: { messages } }
+    Q_INVOKABLE QVariantMap saveState() const;
+    // a kept one back, to read and go on with (for this project)
+    Q_INVOKABLE bool restore(const QString &projectPath, const QVariantList &transcript, const QVariantMap &context);
 
     // (for tests) the tools as the model is offered them, and one call's
     // arguments as they'd be run

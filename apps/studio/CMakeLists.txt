@@ -75,6 +75,8 @@ qt_add_qml_module(win95apprt
         runtime/graphql.h
         runtime/appcalendar.cpp
         runtime/appcalendar.h
+        runtime/assistantchats.cpp
+        runtime/assistantchats.h
         runtime/applive.cpp
         runtime/applive.h
         runtime/openapi.cpp

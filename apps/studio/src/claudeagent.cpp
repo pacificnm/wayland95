@@ -22,7 +22,8 @@ const QString kPrefix = QStringLiteral("mcp__wayland-studio__");
 const QStringList kLeftOut{ QStringLiteral("new_project"), QStringLiteral("build_program"), QStringLiteral("run_app") };
 // tools that only look: run without asking
 const QStringList kReading{ QStringLiteral("studio_reference"), QStringLiteral("studio_manual"), QStringLiteral("get_project"),
-                            QStringLiteral("check_project"), QStringLiteral("show_form"), QStringLiteral("run_test") };
+                            QStringLiteral("check_project"), QStringLiteral("show_form"), QStringLiteral("run_test"),
+                            QStringLiteral("assistant_chats") };
 
 QString shortName(const QString &tool)
 {
@@ -759,6 +760,25 @@ void ClaudeAgent::clear()
     m_transcript.clear();
     m_project.clear();
     emit transcriptChanged();
+}
+
+QVariantMap ClaudeAgent::saveState() const
+{
+    return { { QStringLiteral("transcript"), m_transcript },
+             { QStringLiteral("context"), QVariantMap{ { QStringLiteral("sessionId"), m_sessionId } } } };
+}
+
+bool ClaudeAgent::restore(const QString &projectPath, const QVariantList &transcript, const QVariantMap &context)
+{
+    if (m_busy)
+        return false;
+    stopClaude();
+    m_alwaysAllowed.clear();
+    m_transcript = transcript;
+    m_sessionId = context.value(QStringLiteral("sessionId")).toString();
+    m_project = projectPath.isEmpty() ? QString() : QFileInfo(projectPath).absoluteFilePath();
+    emit transcriptChanged();
+    return true;
 }
 
 void ClaudeAgent::end(const QString &note, bool error)

@@ -96,6 +96,10 @@ public:
     Q_INVOKABLE bool send(const QString &projectPath, const QString &text);
     Q_INVOKABLE void stop();
     Q_INVOKABLE void clear();
+    // the conversation, to keep: { transcript, context: { sessionId } }
+    Q_INVOKABLE QVariantMap saveState() const;
+    // a kept one back, to read and go on with (for this project)
+    Q_INVOKABLE bool restore(const QString &projectPath, const QVariantList &transcript, const QVariantMap &context);
     // the person's answer to `permission`: always = for this tool, from now
     // on in this conversation
     Q_INVOKABLE void answer(bool allow, bool always = false);

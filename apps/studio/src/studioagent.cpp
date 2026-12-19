@@ -29,7 +29,8 @@ const int kRepeatStop = 4;       // ... and stopped
 const int kStreamRetries = 2;    // Ollama failing part way: asked again
 const int kReadsBeforeNudge = 5; // reading in a row, changing nothing: told to get on with it
 // tools that only read
-const QStringList kReading{ QStringLiteral("studio_reference"), QStringLiteral("studio_manual"), QStringLiteral("get_project") };
+const QStringList kReading{ QStringLiteral("studio_reference"), QStringLiteral("studio_manual"), QStringLiteral("get_project"),
+                            QStringLiteral("assistant_chats") };
 const int kProjectChars = 12000; // the project sent with a request, at most
 const int kKeptResults = 6;      // tool results kept whole; older ones are cut short
 const int kCutTo = 400;
@@ -443,6 +444,30 @@ void StudioAgent::clear()
     m_transcript.clear();
     m_project.clear();
     emit transcriptChanged();
+}
+
+QVariantMap StudioAgent::saveState() const
+{
+    // (pictures sent to the model left out: they'd make the file huge)
+    QJsonArray messages;
+    for (const QJsonValue &v : m_messages) {
+        QJsonObject m = v.toObject();
+        m.remove(QStringLiteral("images"));
+        messages.append(m);
+    }
+    return { { QStringLiteral("transcript"), m_transcript },
+             { QStringLiteral("context"), QVariantMap{ { QStringLiteral("messages"), messages.toVariantList() } } } };
+}
+
+bool StudioAgent::restore(const QString &projectPath, const QVariantList &transcript, const QVariantMap &context)
+{
+    if (m_busy)
+        return false;
+    m_transcript = transcript;
+    m_messages = QJsonArray::fromVariantList(context.value(QStringLiteral("messages")).toList());
+    m_project = projectPath;
+    emit transcriptChanged();
+    return true;
 }
 
 // ------------------------------------------------------------------ the loop

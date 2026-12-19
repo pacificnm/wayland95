@@ -76,8 +76,8 @@ tools = s.request("tools/list")["result"]["tools"]
 names = [t["name"] for t in tools]
 want = ["studio_reference", "studio_manual", "new_project", "get_project", "set_app", "put_table", "remove_table",
         "put_form", "remove_form", "put_element", "remove_element", "set_code", "check_project", "show_form",
-        "run_test", "build_program", "source_control", "run_app"]
-check(names == want, "tools/list has the 18 tools", names)
+        "run_test", "build_program", "assistant_chats", "source_control", "run_app"]
+check(names == want, "tools/list has the 19 tools", names)
 check(all(t["inputSchema"]["type"] == "object" and t["description"] for t in tools), "each with a description and an input schema")
 check("error" in s.request("tools/call", {"name": "nope", "arguments": {}}), "an unknown tool is a JSON-RPC error")
 check(s.request("resources/list").get("error", {}).get("code") == -32601, "a method it doesn't have: -32601")
@@ -348,6 +348,23 @@ r, t = s.call("source_control", path=gproj, action="push")
 check(r["isError"] and "isn't on GitHub yet" in t, "push with nowhere to push to: says so", t)
 r, t = s.call("source_control", path=gproj, action="rebase")
 check(r["isError"] and "action is one of" in t, "an action it hasn't: the ones it has", t)
+
+# assistant_chats: the Assistant's chats kept beside the project (app.chats/)
+r, t = s.call("assistant_chats", path=gproj)
+check(not r["isError"] and "No conversations" in t, "assistant_chats: none yet", t)
+os.makedirs(os.path.join(gitdir, "app.chats"))
+with open(os.path.join(gitdir, "app.chats", "2026-12-01-100000.json"), "w") as f:
+    json.dump({"title": "add a Bills table", "provider": "ollama", "project": "app.w95proj", "started": "2026-12-01T10:00:00",
+               "updated": "2026-12-01T10:05:00", "transcript": [
+                   {"kind": "user", "text": "add a Bills table"}, {"kind": "tool", "tool": "put_table Bills", "ok": True, "text": ""},
+                   {"kind": "assistant", "text": "Added Bills, with Payee and Amount."}]}, f)
+r, t = s.call("assistant_chats", path=gproj)
+check(not r["isError"] and t == "2026-12-01-100000  2026-12-01 10:05  add a Bills table", "assistant_chats: the list", t)
+r, t = s.call("assistant_chats", path=gproj, id="2026-12-01-100000")
+check(not r["isError"] and "**You:** add a Bills table" in t and "- ✓ put_table Bills" in t and "**Assistant:** Added Bills" in t,
+      "assistant_chats: one, as text", t)
+r, t = s.call("assistant_chats", path=gproj, id="../../etc/passwd")
+check(r["isError"], "assistant_chats: an id that isn't one is refused", t)
 
 r, t = s.call("get_project", path=os.path.join(WORK, "none.w95proj"))
 check(r["isError"] and "doesn't exist" in t, "a project that isn't there: get_project says so")

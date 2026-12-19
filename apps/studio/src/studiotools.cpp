@@ -3,6 +3,7 @@
 #include "claudeagent.h"
 
 #include "appcompiler.h"
+#include "assistantchats.h"
 
 #include <QClipboard>
 #include <QColor>
@@ -693,6 +694,12 @@ QString StudioTools::addToClaudeCode() const
         return QString(); // (added before)
     return said.isEmpty() ? QStringLiteral("claude mcp add failed.") : said;
 }
+
+QVariantList StudioTools::chats(const QString &projectPath) const { return AssistantChats::list(projectPath); }
+QVariantMap StudioTools::loadChat(const QString &projectPath, const QString &id) const { return AssistantChats::load(projectPath, id); }
+QString StudioTools::saveChat(const QString &projectPath, const QVariantMap &chat) const { return AssistantChats::save(projectPath, chat); }
+bool StudioTools::removeChat(const QString &projectPath, const QString &id) const { return AssistantChats::remove(projectPath, id); }
+QString StudioTools::chatsFolder(const QString &projectPath) const { return AssistantChats::folder(projectPath); }
 
 bool StudioTools::ensureGitignore(const QString &folder, const QStringList &lines) const
 {

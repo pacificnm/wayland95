@@ -14,6 +14,7 @@
 
 #include "crashhandler.h"
 #include "studioagent.h"
+#include "assistantchats.h"
 #include "appsecrets.h"
 #include "studiotools.h"
 #include <QFile>
@@ -21,11 +22,13 @@
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
 
-// win95studio --assistant PROJECT [--model NAME] [--think] [--steps N] [--context N] REQUEST...
+// win95studio --assistant PROJECT [--model NAME] [--think] [--steps N] [--context N] [--chat ID|new] REQUEST...
 // The Assistant without a window: each request in turn on the project, what
 // it does printed as JSON lines (the transcript's entries, pictures left
 // out) and a last line { "kind": "done", "steps": N }. For tests, and for
-// trying models against each other.
+// trying models against each other. --chat: kept with the project, as the
+// Studio keeps them (ID: that one gone on with; new: a new one), its id
+// printed last ({ "kind": "chat", "id" }).
 static int assistant(QGuiApplication &app, QStringList args)
 {
     args.removeFirst(); // (--assistant)
@@ -33,6 +36,7 @@ static int assistant(QGuiApplication &app, QStringList args)
     agent.setPersistent(false); // (the Studio's own choices stay as they are)
     QStringList requests;
     QString project;
+    QString chat;
     while (!args.isEmpty()) {
         const QString a = args.takeFirst();
         if (a == QLatin1String("--model") && !args.isEmpty())
@@ -45,6 +49,8 @@ static int assistant(QGuiApplication &app, QStringList args)
             agent.setContextLength(args.takeFirst().toInt());
         else if (a == QLatin1String("--url") && !args.isEmpty())
             agent.setOllamaUrl(args.takeFirst());
+        else if (a == QLatin1String("--chat") && !args.isEmpty())
+            chat = args.takeFirst();
         else if (project.isEmpty())
             project = QFileInfo(a).absoluteFilePath();
         else
@@ -54,7 +60,16 @@ static int assistant(QGuiApplication &app, QStringList args)
         std::cerr << "usage: win95studio --assistant PROJECT [--model NAME] [--think] [--steps N] [--context N] [--url URL] REQUEST...\n";
         return 2;
     }
-    int printed = 0;
+    QString chatId = chat == QLatin1String("new") ? QString() : chat;
+    if (!chatId.isEmpty()) {
+        const QVariantMap kept = AssistantChats::load(project, chatId);
+        if (kept.isEmpty()) {
+            std::cerr << "win95studio: there's no chat " << chatId.toStdString() << " kept with that project\n";
+            return 2;
+        }
+        agent.restore(project, kept.value(QStringLiteral("transcript")).toList(), kept.value(QStringLiteral("context")).toMap());
+    }
+    int printed = int(agent.transcript().size());
     auto print = [&] {
         const QVariantList t = agent.transcript();
         for (; printed < t.size(); ++printed) {
@@ -69,6 +84,15 @@ static int assistant(QGuiApplication &app, QStringList args)
     std::function<void()> next = [&] {
         if (requests.isEmpty()) {
             print();
+            if (!chat.isEmpty()) {
+                const QVariantMap state = agent.saveState();
+                chatId = AssistantChats::save(project, { { QStringLiteral("id"), chatId }, { QStringLiteral("provider"), QStringLiteral("ollama") },
+                                                         { QStringLiteral("model"), agent.model() },
+                                                         { QStringLiteral("transcript"), state.value(QStringLiteral("transcript")) },
+                                                         { QStringLiteral("context"), state.value(QStringLiteral("context")) } });
+                std::cout << QJsonDocument(QJsonObject{ { QStringLiteral("kind"), QStringLiteral("chat") },
+                                                        { QStringLiteral("id"), chatId } }).toJson(QJsonDocument::Compact).toStdString() << std::endl;
+            }
             std::cout << QJsonDocument(QJsonObject{ { QStringLiteral("kind"), QStringLiteral("done") },
                                                     { QStringLiteral("steps"), steps } }).toJson(QJsonDocument::Compact).toStdString() << std::endl;
             app.quit();

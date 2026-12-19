@@ -37,6 +37,7 @@
 #include "appcompiler.h"
 #include "appdatabase.h"
 #include "fieldrules.h"
+#include "assistantchats.h"
 #include "repoactions.h"
 
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin) // (elements.json is among its resources)
@@ -1411,6 +1412,37 @@ QList<Tool> tools()
                    if (!r.started || r.exitCode != 0)
                        return fail(QStringLiteral("No program was made:\n") + (r.out.isEmpty() ? r.err : r.out));
                    return text(QStringLiteral("Made %1 (%2 KB).").arg(out).arg(QFileInfo(out).size() / 1024));
+               } };
+
+    t << Tool{ QStringLiteral("assistant_chats"),
+               QStringLiteral("The Assistant's earlier conversations about this project, kept beside it (NAME.chats/): what was "
+                              "asked, answered and done before. No id: the list (newest first: id, title, when). An id: that "
+                              "conversation, as text. Read one when the user refers to an earlier chat or decision."),
+               schema({ { QStringLiteral("path"), prop("string", pathHelp) },
+                        { QStringLiteral("id"), prop("string", QStringLiteral("One conversation's id, from the list")) } },
+                      { QStringLiteral("path") }),
+               [](const QJsonObject &a) {
+                   if (str(a, "path").trimmed().isEmpty())
+                       return fail(QStringLiteral("path is needed: the .w95proj file."));
+                   const QString path = resolve(str(a, "path"));
+                   const QString id = str(a, "id").trimmed();
+                   if (id.isEmpty()) {
+                       const QVariantList list = AssistantChats::list(path);
+                       if (list.isEmpty())
+                           return text(QStringLiteral("No conversations are kept with this project yet."));
+                       QStringList lines;
+                       for (const QVariant &v : list) {
+                           const QVariantMap c = v.toMap();
+                           lines << QStringLiteral("%1  %2  %3").arg(c.value(QStringLiteral("id")).toString(),
+                                                                    c.value(QStringLiteral("updated")).toString().left(16).replace(QLatin1Char('T'), QLatin1Char(' ')),
+                                                                    c.value(QStringLiteral("title")).toString());
+                       }
+                       return text(lines.join(QLatin1Char('\n')));
+                   }
+                   const QVariantMap chat = AssistantChats::load(path, id);
+                   if (chat.isEmpty())
+                       return fail(QStringLiteral("There's no conversation %1 kept with this project (no id: the list).").arg(id));
+                   return text(AssistantChats::text(chat).left(60000));
                } };
 
     t << Tool{ QStringLiteral("source_control"),

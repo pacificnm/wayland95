@@ -45,7 +45,7 @@ whatever Claude Code would use.
 Claude may read the project, the manual, check the project, look at a
 form and run a test without asking. Before it changes anything, it
 shows you the change and waits: **Allow**, **Always Allow** (that tool,
-until you press Clear) or **Don't**. **Options > Let Claude change the
+for the rest of the chat) or **Don't**. **Options > Let Claude change the
 project without asking** turns that off. **Stop** stops it at once.
 
 | Option | |
@@ -134,8 +134,24 @@ what the Assistant does:
 | **Steps** | The most model turns one request may take (40). |
 | **Let the model think before it acts** | For models that think (Ollama says *thinking*): better plans, but slower, and on a computer without a graphics card of its own often too slow to be worth it. |
 
-**Clear** on the title bar starts the conversation again. Opening
-another project starts a new one too.
+## Chats are kept with the project
+
+Every conversation is kept beside the project, as it goes: a project
+`money.w95proj` keeps its chats in the folder `money.chats`, each one a
+`.json` file (to open again) and a `.md` file you can read anywhere, or
+keep in the project's repository with the rest of it.
+
+| On the title bar | |
+|---|---|
+| **History** | The chats kept with this project, newest first: choose one to see it again and go on with it (with Claude or Ollama, whichever it was with). **Delete This Chat** takes the one shown away; **Open the Chats Folder** shows the files. |
+| **New** | A new chat; the one before stays in History. |
+
+Opening another project starts a new chat too (the last one stays with
+its project). Pictures of forms aren't kept, only that one was shown.
+
+The Assistant can read its earlier chats itself (the **assistant_chats**
+tool), so you can say "as we decided yesterday about the Bills form..."
+and it looks it up.
 
 ## From a Terminal
 
@@ -149,12 +165,14 @@ win95studio --assistant ~/Books/books.w95proj --model qwen3:8b "Add a Notes fiel
 Each thing it does is a line of JSON; the last is
 `{"kind":"done","steps":N}`. More than one request runs them in turn, in
 one conversation. `--think`, `--steps N`, `--context N` and `--url URL`
-are the options above; they aren't kept.
+are the options above; they aren't kept. `--chat new` keeps the
+conversation with the project as the window does (its id is the last
+line), and `--chat ID` goes on with a kept one.
 
 ## Things to know
 
-- Its changes go to the project's file at once. Copy the project's
-  folder first if you want to keep a version from before.
+- Its changes go to the project's file at once. Commit first (File >
+  Source Control) if you want to keep a version from before.
 - Tests it runs (`run_test`) work on a copy of the database, as Claude's
   do.
 - The Assistant can be wrong more often than Claude. Look at what it

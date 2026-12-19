@@ -1512,6 +1512,11 @@ bool AppDatabase::isApi(const QVariantMap &table) const
     return table.value(QStringLiteral("source")).toString() == QLatin1String("api");
 }
 
+void AppDatabase::setProxy(const QString &proxy, const QString &noProxy)
+{
+    HttpCore::setProxy(proxy, noProxy);
+}
+
 void AppDatabase::setApis(const QVariantList &apis)
 {
     if (!m_api)

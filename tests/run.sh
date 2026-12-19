@@ -5068,13 +5068,13 @@ PY
     expect_true $? "its DataAccess set to Read and Change" "$(stjson Main chat1 c)"
 
     # Project > Properties... (the last): the AI Chat's key, a wrong one tested, then the right one
-    pointer click:171,66 wait:0.4 key:Up key:Return wait:0.8 click:561,451 wait:0.3 type:wrong click:669,451 wait:1.2
+    pointer click:171,66 wait:0.4 key:Up key:Return wait:0.8 click:561,466 wait:0.3 type:wrong click:669,466 wait:1.2
     away; shot key-wrong
-    pointer click:561,451 wait:0.2 key:ctrl+a type:test key:minus type:key click:669,451 wait:1.2
+    pointer click:561,466 wait:0.2 key:ctrl+a type:test key:minus type:key click:669,466 wait:1.2
     away; shot key-works
     grep '"method": "GET"' "$STHOME/requests.log" | python3 -c "import json, sys; print([json.loads(l)['key'] for l in sys.stdin])" | grep -qx "\['wrong', 'test-key'\]"
     expect_true $? "Project > Properties: Test asks Anthropic about the key (a wrong one, then the right one)" "$(cat "$STHOME/requests.log")"
-    pointer click:561,451 key:Return wait:0.6 key:ctrl+s wait:0.5
+    pointer click:561,466 key:Return wait:0.6 key:ctrl+s wait:0.5
     [ "$(python3 -c "import json; print(json.load(open('$STHOME/contacts.w95proj'))['ai'])" 2>&1)" = "{'apiKey': 'test-key'}" ]
     expect_true $? "and the key is the project's (saved in it)" "$(python3 -c "import json; print(json.load(open('$STHOME/contacts.w95proj')).get('ai'))" 2>&1)"
 

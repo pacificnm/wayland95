@@ -66,7 +66,8 @@ Window {
         var lines = [e.method + " " + e.url,
                      "Status: " + statusText(e) + (e.error ? "  (" + e.error + ")" : "") + "    " + e.ms + " ms"
                      + (e.attempts > 1 ? "    tried " + e.attempts + " times" : "")
-                     + (e.mocked ? "    answered by the test" : ""),
+                     + (e.mocked ? "    answered by the test" : "")
+                     + (e.proxy ? "    through the proxy " + e.proxy : ""),
                      "",
                      "--- Sent", headersText(e.requestHeaders || {})];
         if (e.requestBody)

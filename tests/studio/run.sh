@@ -137,6 +137,20 @@ if command -v python3 >/dev/null; then
     kill $gqlmock 2>/dev/null
     case "$out" in "ok "*) ok "a GraphQL schema read into tables that list, search, add, change and delete through its queries and mutations; Db.graphql (${out#ok } checks)" ;;
                    *) bad "GraphQL import" "$(echo "$out" | head -30; tail -5 "$WORK/http/gql.err")" ;; esac
+    # proxy.js: the proxy requests go through (an address, its password, noProxy, none, the computer's)
+    python3 "$HERE/mockproxy.py" "$WORK/http/proxyport" &
+    proxymock=$!
+    for _ in $(seq 40); do [ -s "$WORK/http/proxyport" ] && break; sleep 0.1; done
+    proxy="http://127.0.0.1:$(cat "$WORK/http/proxyport")"
+    { echo "var PROXY = \"$proxy\", ENV = \"\";"; cat "$HERE/proxy.js"; } >"$WORK/http/proxy.js"
+    { echo "var PROXY = \"$proxy\", ENV = \"env\";"; cat "$HERE/proxy.js"; } >"$WORK/http/proxy-env.js"
+    out=$(cd "$WORK/http" && env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u no_proxy -u NO_PROXY \
+          timeout 60 "$RUN" --eval "$WORK/http/proxy.js" api.w95proj 2>&1)
+    out2=$(cd "$WORK/http" && env -u https_proxy -u all_proxy -u no_proxy -u NO_PROXY http_proxy="$proxy" \
+          timeout 60 "$RUN" --eval "$WORK/http/proxy-env.js" api.w95proj 2>&1)
+    kill $proxymock 2>/dev/null
+    case "$out $out2" in "ok "*" ok "*) ok "requests through a proxy: an address, its password, noProxy, none, the computer's (http_proxy)" ;;
+                         *) bad "the proxy" "$out $out2" ;; esac
     python3 "$HERE/api-project.py" "$(cat "$WORK/http/port")" "$WORK/http/grid.w95proj" grid
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --test "$HERE/paging-grid.js" grid.w95proj 2>/dev/null)
     echo "$out" | grep -q "6 passed, 0 failed, 0 errors"

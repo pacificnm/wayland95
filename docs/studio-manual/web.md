@@ -165,6 +165,16 @@ secrets before you give the program away.
 `${env:NAME}` still works too: the value of an environment variable where
 the program runs.
 
+## Through a proxy
+
+At work the web is often reached through a proxy server. An app made in
+the Studio uses the computer's (`https_proxy`, `http_proxy` and
+`no_proxy`, as other programs do) unless **Project > Properties...**
+names one (or says `none`). The project can also list hosts that go
+straight, as `noProxy` (`"intranet.example, .local"`); the person running
+the program can set `W95APP_PROXY` to use another. The Network window
+says which proxy each request went through.
+
 ## Seeing what was sent
 
 **View > Network** in the Studio lists every request the running app

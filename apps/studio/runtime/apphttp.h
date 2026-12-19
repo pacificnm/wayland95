@@ -79,6 +79,15 @@ public:
     // what was sent to a mock: [{ source, method, path, query, body }]
     QVariantList mockCalls() const { return m_mockCalls; }
 
+    // the proxy every request of the app goes through (its APIs', App.http's, OAuth's, App.ai's):
+    // "" the computer's (https_proxy, http_proxy, all_proxy, no_proxy; else the desktop's),
+    // "none", or an address: http://host:3128, socks5://user:pass@host:1080 (${secret:...} in it
+    // fine). `noProxy`: hosts that go straight ("intranet.example, .local"; this computer always
+    // does). W95APP_PROXY, when set, is used instead of `proxy`.
+    static void setProxy(const QString &proxy, const QString &noProxy = QString());
+    // the proxy a request to `url` goes through: "" (none), or its address (no password)
+    static QString proxyFor(const QUrl &url);
+
     // a JavaScript Promise, and the functions that settle it
     static QJSValue deferred(QJSEngine *engine);
     // (the Retry-After header: seconds, or a date; -1 without one)

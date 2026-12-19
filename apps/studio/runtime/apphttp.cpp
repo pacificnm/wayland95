@@ -7,6 +7,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QNetworkProxy>
+#include <QNetworkProxyFactory>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
@@ -121,10 +123,17 @@ struct HttpCore::Pending
     qint64 started = 0;
 };
 
+namespace {
+class ProxyFactory;
+ProxyFactory *proxyFactory();
+} // namespace
+
 HttpCore::HttpCore(QObject *parent)
     : QObject(parent)
     , m_log(!qEnvironmentVariableIsEmpty("W95APP_NETLOG"))
 {
+    // (the computer's proxy, until the project says another)
+    proxyFactory();
 }
 
 HttpCore *HttpCore::instance()
@@ -360,6 +369,7 @@ void HttpCore::report(const HttpCall &callIn, const HttpResult &r)
         { QStringLiteral("attempts"), r.attempts },
         { QStringLiteral("error"), r.error },
         { QStringLiteral("mocked"), r.mocked },
+        { QStringLiteral("proxy"), r.mocked ? QString() : proxyFor(call.url) },
         { QStringLiteral("requestHeaders"), sent },
         { QStringLiteral("requestBody"), hidden(bodyText(call.body), call.secrets) },
         { QStringLiteral("responseHeaders"), got },
@@ -371,6 +381,97 @@ void HttpCore::report(const HttpCall &callIn, const HttpResult &r)
         err << "@@w95net " << QJsonDocument(QJsonObject::fromVariantMap(entry)).toJson(QJsonDocument::Compact) << '\n';
         err.flush();
     }
+}
+
+// --- the proxy -----------------------------------------------------------------
+
+namespace {
+
+QNetworkProxy proxyFromAddress(const QString &address)
+{
+    const QUrl u(address.contains(QLatin1String("://")) ? address : QStringLiteral("http://") + address);
+    if (!u.isValid() || u.host().isEmpty())
+        return QNetworkProxy(QNetworkProxy::NoProxy);
+    const bool socks = u.scheme().startsWith(QLatin1String("socks"));
+    QNetworkProxy p(socks ? QNetworkProxy::Socks5Proxy : QNetworkProxy::HttpProxy, u.host(),
+                    quint16(u.port(socks ? 1080 : 8080)), u.userName(QUrl::FullyDecoded), u.password(QUrl::FullyDecoded));
+    return p;
+}
+
+class ProxyFactory : public QNetworkProxyFactory
+{
+public:
+    QString proxy, noProxy;
+
+    // a host that goes straight: this computer, and those in no_proxy ("example.com", ".local", "*")
+    bool straight(const QString &hostIn) const
+    {
+        const QString host = hostIn.toLower();
+        if (host == QLatin1String("localhost") || host.endsWith(QLatin1String(".localhost")) || host.startsWith(QLatin1String("127."))
+            || host == QLatin1String("::1") || host == QLatin1String("[::1]"))
+            return true;
+        QString list = noProxy;
+        if (proxy.isEmpty())
+            list += QLatin1Char(',') + qEnvironmentVariable("no_proxy", qEnvironmentVariable("NO_PROXY"));
+        for (QString entry : list.split(QRegularExpression(QStringLiteral("[,\\s]+")), Qt::SkipEmptyParts)) {
+            entry = entry.toLower().section(QLatin1Char(':'), 0, 0);
+            if (entry == QLatin1String("*"))
+                return true;
+            if (entry.startsWith(QLatin1String("*.")))
+                entry = entry.mid(1);
+            if (host == entry || host.endsWith(entry.startsWith(QLatin1Char('.')) ? entry : QLatin1Char('.') + entry))
+                return true;
+        }
+        return false;
+    }
+
+    QList<QNetworkProxy> queryProxy(const QNetworkProxyQuery &query) override
+    {
+        if (straight(query.peerHostName()) || proxy == QLatin1String("none"))
+            return { QNetworkProxy(QNetworkProxy::NoProxy) };
+        if (!proxy.isEmpty())
+            return { proxyFromAddress(AppSecrets::resolve(proxy)) };
+        // the computer's: the environment's, by the address's kind, then the desktop's (libproxy)
+        const bool https = query.url().scheme() == QLatin1String("https");
+        for (const char *var : { https ? "https_proxy" : "http_proxy", https ? "HTTPS_PROXY" : "HTTP_PROXY", "all_proxy", "ALL_PROXY" }) {
+            const QString v = qEnvironmentVariable(var);
+            if (!v.isEmpty())
+                return { proxyFromAddress(v) };
+        }
+        return systemProxyForQuery(query);
+    }
+};
+
+ProxyFactory *proxyFactory()
+{
+    static ProxyFactory *factory = [] {
+        auto *f = new ProxyFactory;
+        QNetworkProxyFactory::setApplicationProxyFactory(f); // (it's Qt's now)
+        return f;
+    }();
+    return factory;
+}
+
+} // namespace
+
+void HttpCore::setProxy(const QString &proxy, const QString &noProxy)
+{
+    ProxyFactory *f = proxyFactory();
+    const QString fromEnv = qEnvironmentVariable("W95APP_PROXY");
+    f->proxy = (fromEnv.isEmpty() ? proxy : fromEnv).trimmed();
+    if (f->proxy == QLatin1String("system") || f->proxy == QLatin1String("the computer's"))
+        f->proxy.clear();
+    f->noProxy = noProxy;
+}
+
+QString HttpCore::proxyFor(const QUrl &url)
+{
+    const QList<QNetworkProxy> list = proxyFactory()->queryProxy(QNetworkProxyQuery(url));
+    if (list.isEmpty() || list.first().type() == QNetworkProxy::NoProxy || list.first().type() == QNetworkProxy::DefaultProxy)
+        return QString();
+    const QNetworkProxy &p = list.first();
+    return QStringLiteral("%1://%2:%3").arg(p.type() == QNetworkProxy::Socks5Proxy ? QStringLiteral("socks5") : QStringLiteral("http"), p.hostName())
+        .arg(p.port());
 }
 
 QJSValue HttpCore::deferred(QJSEngine *engine)

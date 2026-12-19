@@ -949,11 +949,12 @@ QList<Tool> tools()
 
     t << Tool{ QStringLiteral("set_app"),
                QStringLiteral("Change the project's app settings (name, title, version, startForm, urlScheme: its own addresses, "
-                              "myapp://..., for App.onUrl; \"\" for none) and/or its database "
+                              "myapp://..., for App.onUrl; \"\" for none; proxy: \"\" the computer's, \"none\", or "
+                              "http://host:3128 / socks5://host:1080; noProxy: hosts that go straight) and/or its database "
                               "(driver: sqlite with file; mysql or postgresql with host, port, name, user, password). Only "
                               "the keys given change."),
                schema({ { QStringLiteral("path"), prop("string", pathHelp) },
-                        { QStringLiteral("app"), prop("object", QStringLiteral("{ name, title, version, startForm, urlScheme }: any of them")) },
+                        { QStringLiteral("app"), prop("object", QStringLiteral("{ name, title, version, startForm, urlScheme, proxy, noProxy }: any of them")) },
                         { QStringLiteral("database"), prop("object", QStringLiteral("{ driver, file } or { driver, host, port, name, user, password }")) } },
                       { QStringLiteral("path") }),
                [](const QJsonObject &a) {
@@ -964,7 +965,8 @@ QList<Tool> tools()
                    QJsonObject app = l.project.value(QLatin1String("app")).toObject();
                    const QJsonObject newApp = a.value(QLatin1String("app")).toObject();
                    static const QStringList appKeys{ QStringLiteral("name"), QStringLiteral("title"), QStringLiteral("version"),
-                                                     QStringLiteral("startForm"), QStringLiteral("urlScheme") };
+                                                     QStringLiteral("startForm"), QStringLiteral("urlScheme"),
+                                                     QStringLiteral("proxy"), QStringLiteral("noProxy") };
                    for (auto it = newApp.begin(); it != newApp.end(); ++it) {
                        if (!appKeys.contains(it.key()))
                            errors << QStringLiteral("app: \"%1\" isn't an app setting (%2).").arg(it.key(), appKeys.join(QStringLiteral(", ")));
@@ -979,8 +981,10 @@ QList<Tool> tools()
                    static const QRegularExpression scheme(QStringLiteral("^([a-z][a-z0-9+.-]*)?$"));
                    if (newApp.contains(QLatin1String("urlScheme")) && !scheme.match(str(newApp, "urlScheme")).hasMatch())
                        errors << QStringLiteral("app: urlScheme is a word of small letters and digits (myapp), without ://.");
-                   if (app.value(QLatin1String("urlScheme")).toString().isEmpty())
-                       app.remove(QLatin1String("urlScheme"));
+                   for (const char *k : { "urlScheme", "proxy", "noProxy" }) {
+                       if (app.value(QLatin1String(k)).toString().isEmpty())
+                           app.remove(QLatin1String(k));
+                   }
                    static const QRegularExpression appName(QStringLiteral("^[a-z0-9][a-z0-9_-]*$"));
                    if (newApp.contains(QLatin1String("name")) && !appName.match(str(newApp, "name")).hasMatch())
                        errors << QStringLiteral("app: name is small letters, digits, - and _ (no spaces).");

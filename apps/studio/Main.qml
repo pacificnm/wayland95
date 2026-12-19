@@ -451,6 +451,7 @@ Window {
     function connectData(then) {
         ensureSaved(function () {
             closeData();
+            db.setProxy(project.app.proxy || "", project.app.noProxy || "");
             db.setApis(project.apis || []);
             db.setSchema(project.tables);
             if (!db.open(project.database, projectDir)) {
@@ -510,6 +511,7 @@ Window {
     function importTables(quiet) {
         var go = function () {
             closeData();
+            db.setProxy(project.app.proxy || "", project.app.noProxy || "");
             db.setApis(project.apis || []);
             db.setSchema(project.tables);
             if (!db.open(project.database, projectDir)) {

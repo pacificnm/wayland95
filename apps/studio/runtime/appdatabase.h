@@ -85,6 +85,8 @@ public:
     // a few seconds) and filters it here; insert() POSTs, update() PATCHes or
     // PUTs, remove() DELETEs `endpoint/id`.
     Q_INVOKABLE void setApis(const QVariantList &apis);
+    // the proxy every request goes through (the project's app.proxy, app.noProxy): see HttpCore::setProxy
+    Q_INVOKABLE static void setProxy(const QString &proxy, const QString &noProxy = QString());
     // a request of an API, for code: Db.callApi("shop", "GET", "/me") ->
     // { ok, status, data, error }
     Q_INVOKABLE QVariantMap callApi(const QString &api, const QString &method, const QString &path,

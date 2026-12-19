@@ -116,6 +116,13 @@ each person's data stays theirs, in `~/.local/share/<its name>`.
   addresses, opened anywhere on the computer, open the program and come
   to `App.onUrl` ([On the desktop](code.md#on-the-desktop-notifications-the-tray-addresses)).
   Made with **Make Installer**, the program is what opens them.
+- **Proxy**: the proxy server its requests go through (its APIs', `App.http`'s,
+  `App.ai`'s). Blank: the computer's (`https_proxy`, `http_proxy`,
+  `no_proxy`); `none`: no proxy, even if the computer has one; or an
+  address with its port, `http://proxy.example:3128` or
+  `socks5://host:1080`, with a user name and password before the host if
+  it wants one (`http://ada:${secret:proxy_password}@proxy.example:3128`).
+  Requests to this computer (`localhost`) never go through it.
 - **API key** (AI Chat): the Anthropic API key every AIChat in the app
   uses, and **Test** to try it: see [An AI Chat in Your App](ai-chat.md#the-key).
 

@@ -88,6 +88,8 @@ Item {
         appTitle.text = app.title || "";
         appVersion.text = app.version || "";
         appScheme.text = app.urlScheme || "";
+        appProxy.text = app.proxy || "";
+        projectDialog.app = app || {};
         aiKey.text = (ai && ai.apiKey) || "";
         projectDialog.testResult = "";
         startCombo.currentIndex = Math.max(0, formNames.indexOf(app.startForm));
@@ -674,8 +676,9 @@ Item {
         id: projectDialog
         title: "Project Properties"
         dialogWidth: 340
-        dialogHeight: 360
+        dialogHeight: 390
         property var callback: null
+        property var app: ({})
         property string testResult: ""
         property bool testOk: false
         function accept() {
@@ -696,13 +699,31 @@ Item {
                     function () { appScheme.forceActiveFocus(); });
                 return;
             }
+            var proxy = appProxy.text.trim();
+            if (proxy !== "" && proxy !== "none" && proxy.indexOf("${") < 0
+                && !/^(https?|socks5h?):\/\/([^@\s\/]+@)?[A-Za-z0-9.\-\[\]:]+:\d+\/?$/.test(proxy)) {
+                dialogs.messageBox.show("Project Properties",
+                    "The proxy is an address with its port: http://proxy.example:3128, or socks5://host:1080 "
+                    + "(a user name and password before the host: http://ada:${secret:proxy_password}@host:3128). "
+                    + "none: no proxy; blank: the computer's.", "warning", ["OK"],
+                    function () { appProxy.forceActiveFocus(); });
+                return;
+            }
             var cb = callback;
             callback = null;
             close();
-            var made = { name: name, title: appTitle.text.trim(), version: appVersion.text.trim(),
-                         startForm: dialogs.formNames[startCombo.currentIndex] || "" };
+            // (what else the project's app has, as it is: noProxy...)
+            var made = JSON.parse(JSON.stringify(app));
+            made.name = name;
+            made.title = appTitle.text.trim();
+            made.version = appVersion.text.trim();
+            made.startForm = dialogs.formNames[startCombo.currentIndex] || "";
+            delete made.urlScheme;
+            delete made.proxy;
             if (scheme !== "")
                 made.urlScheme = scheme;
+            if (proxy !== "")
+                made.proxy = proxy;
             if (cb)
                 cb(made,
                    aiKey.text.trim() !== "" ? { apiKey: aiKey.text.trim() } : null);
@@ -722,21 +743,27 @@ Item {
         Label95 { x: 194; y: 134; width: 126; height: 21; color: Theme.shadow; elide: Text.ElideRight
                   text: appScheme.text.trim() === "" ? "(none)  myapp: myapp://..." : "://...  for App.onUrl" }
 
+        // the proxy its requests go through (blank: the computer's)
+        Label95 { x: 12; y: 164; height: 21; text: "Proxy:" }
+        TextField95 { id: appProxy; x: 110; y: 164; width: 210; onAccepted: projectDialog.accept() }
+        Label95 { x: 110; y: 186; width: 210; height: 14; color: Theme.shadow; font.pixelSize: Theme.fontSize - 1; elide: Text.ElideRight
+                  text: "Blank: the computer's; or none, or an address" }
+
         // the AI Chat's key: the app's, never asked of the person using it
-        Rectangle { x: 12; y: 170; width: 308; height: 1; color: Theme.shadow }
-        Rectangle { x: 12; y: 171; width: 308; height: 1; color: Theme.highlight }
-        Label95 { x: 12; y: 180; height: 17; text: "AI Chat (Claude)"; font.bold: true }
-        Label95 { x: 12; y: 204; height: 21; text: "API key:" }
+        Rectangle { x: 12; y: 200; width: 308; height: 1; color: Theme.shadow }
+        Rectangle { x: 12; y: 201; width: 308; height: 1; color: Theme.highlight }
+        Label95 { x: 12; y: 210; height: 17; text: "AI Chat (Claude)"; font.bold: true }
+        Label95 { x: 12; y: 234; height: 21; text: "API key:" }
         TextField95 {
             id: aiKey
-            x: 110; y: 204; width: 150
+            x: 110; y: 234; width: 150
             // (dots, but for an environment variable's name, or while it's being typed)
             input.echoMode: activeFocus || text.indexOf("${") === 0 ? TextInput.Normal : TextInput.Password
             onAccepted: projectDialog.accept()
             onTextChanged: projectDialog.testResult = ""
         }
         Button95 {
-            x: 266; y: 204; width: 54; text: "Test"
+            x: 266; y: 234; width: 54; text: "Test"
             onClicked: {
                 projectDialog.testOk = false;
                 projectDialog.testResult = "Asking Anthropic…";
@@ -752,15 +779,15 @@ Item {
             }
         }
         Label95 {
-            x: 110; y: 230; width: 210
+            x: 110; y: 260; width: 210
             wrapMode: Text.Wrap
             color: projectDialog.testResult === "" ? Theme.shadow : projectDialog.testOk ? "#008000" : "#c00000"
             text: projectDialog.testResult !== "" ? projectDialog.testResult
                 : "For every AI Chat in the app. Blank: ANTHROPIC_API_KEY where it runs; ${secret:NAME} the keyring's "
                   + "(Project > Secrets...); ${env:NAME} another variable. A key typed here is kept in the project and inside programs made from it."
         }
-        Button95 { x: 174; y: 304; width: 70; text: "OK"; isDefault: true; onClicked: projectDialog.accept() }
-        Button95 { x: 250; y: 304; width: 70; text: "Cancel"; onClicked: projectDialog.close() }
+        Button95 { x: 174; y: 334; width: 70; text: "OK"; isDefault: true; onClicked: projectDialog.accept() }
+        Button95 { x: 250; y: 334; width: 70; text: "Cancel"; onClicked: projectDialog.close() }
     }
 
     // --- Make Installer ---------------------------------------------------------

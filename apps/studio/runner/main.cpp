@@ -274,6 +274,9 @@ QJsonObject readProject(const QString &path, QString *error)
 bool openDatabase(AppDatabase &db, const QJsonObject &compiled, const QString &dataDir, QString *error, bool always = false)
 {
     const QVariantList tables = compiled.value(QLatin1String("tables")).toVariant().toList();
+    // (its requests' proxy: Project > Properties)
+    const QJsonObject app = compiled.value(QLatin1String("app")).toObject();
+    AppDatabase::setProxy(app.value(QLatin1String("proxy")).toString(), app.value(QLatin1String("noProxy")).toString());
     db.setApis(compiled.value(QLatin1String("apis")).toVariant().toList());
     db.setSchema(tables);
     if (tables.isEmpty() && !always)

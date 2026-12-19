@@ -1,3 +1,9 @@
+wayland95 (0.21.1) trixie; urgency=medium
+
+  * Compositor: an X11 program that turns a window into a menu (ImageMagick's display does) no longer ends the desktop
+
+ -- Wayland 95 <wayland95@localhost>  Sat, 19 Dec 2026 09:02:30 -0800
+
 wayland95 (0.21.0) trixie; urgency=medium
 
   * Calendar: Start > Programs > Accessories > Calendar, or Open Calendar in the clock's pop-up; your events by day, week or month, repeating events (daily, weekly on chosen days, monthly, yearly; until a date or N times), reminders as notifications; the clock's calendar marks days with events and lists them; other programs add events over D-Bus (org.wayland95.Calendar) or with win95event, updating their own by source and key

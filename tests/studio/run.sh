@@ -193,6 +193,14 @@ else
     echo "SKIP  AI chat (no python3)"
 fi
 
+echo "== On the desktop: notifications, the tray, addresses"
+# desktop.js (--test): App.notify, App.tray, App.onUrl as a test run says them; the address it was started with
+mkdir -p "$WORK/desk" && cp "$HERE/desktop.w95proj" "$WORK/desk/"
+out=$(cd "$WORK/desk" && timeout 60 "$RUN" --test "$HERE/desktop.js" --url deskapp://start/1 desktop.w95proj 2>&1)
+echo "$out" | grep -q "9 passed, 0 failed, 0 errors" && echo "$out" | grep -q '^\[notification\] Backup done: 12 files copied.  (Open / Later)$' \
+    && echo "$out" | grep -q '^\[tray\] Desk App is running (menu: Open / - / Quit)$'
+expect_true $? "notifications and their buttons, a tray icon and its menu, the app's own addresses (in a test run)" "$(echo "$out" | grep -v '^\[pass\]' | head -20)"
+
 echo "== The code window's completion"
 # apps/studio/codeassist.js (without its .pragma line) and assist.js's checks, in the runner's engine
 { tail -n +2 "$HERE/../../apps/studio/codeassist.js"; cat "$HERE/assist.js"; } >"$WORK/assist.js"

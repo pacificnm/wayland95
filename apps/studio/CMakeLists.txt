@@ -67,6 +67,8 @@ qt_add_qml_module(win95apprt
         runtime/appsecrets.cpp
         runtime/apphttp.h
         runtime/apphttp.cpp
+        runtime/appdesktop.h
+        runtime/appdesktop.cpp
         runtime/appai.h
         runtime/appai.cpp
         runtime/openapi.h
@@ -98,6 +100,7 @@ target_link_libraries(win95apprun PRIVATE
     Qt6::Qml
     Qt6::Quick
     Qt6::Sql
+    Qt6::DBus
     win95apprtplugin
     win95uiplugin
 )

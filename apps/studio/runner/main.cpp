@@ -22,6 +22,7 @@
 #include "appdatabase.h"
 #include "appruntime.h"
 #include "appsecrets.h"
+#include "appdesktop.h"
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
@@ -236,6 +237,10 @@ const char *testPrelude = R"JS(var Test = (function () {
         // and the next file box's (a path or a list; else it's cancelled)
         answer: function (a) { App.testAnswer(a); },
         choose: function (paths) { App.testChoose(paths); },
+        // the last notification's action clicked (its text; "" the notification
+        // itself; null closed); the tray icon clicked ("click") or a menu item chosen
+        notificationAction: function (a) { App.testNotificationAction(a === undefined ? "" : a); },
+        trayChoose: function (what) { App.tray.testChoose(what === undefined ? "click" : what); },
         messages: function () { return App.testMessages(); },
         lastMessage: function () { var m = App.testMessages(); return m.length ? m[m.length - 1] : ""; }
     };
@@ -330,10 +335,19 @@ int main(int argc, char *argv[])
     QString projectPath;
     QString shotForm, shotPath;
     QString testScript, testData;
+    QString startUrl; // (a web address of the app's own: myapp://...)
     double testTimeout = 20;
     bool testStart = true;
 
     if (program) {
+        // started by its address (the .desktop file's %u)
+        static const QRegularExpression scheme(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*:"));
+        for (const QString &a : std::as_const(args)) {
+            if (scheme.match(a).hasMatch()) {
+                startUrl = a;
+                break;
+            }
+        }
         compiled = AppCompiler::unpack(payload);
         if (compiled.isEmpty()) {
             say(QStringLiteral("This program's app can't be read (the file is damaged)."));
@@ -356,6 +370,8 @@ int main(int argc, char *argv[])
                 testData = args.at(++i);
             } else if (a == QLatin1String("--timeout") && i + 1 < args.size()) {
                 testTimeout = args.at(++i).toDouble();
+            } else if (a == QLatin1String("--url") && i + 1 < args.size()) {
+                startUrl = args.at(++i);
             } else if (a == QLatin1String("--no-start")) {
                 testStart = false;
             } else if (a == QLatin1String("-o") && i + 1 < args.size()) {
@@ -367,7 +383,7 @@ int main(int argc, char *argv[])
             }
         }
         if (projectPath.isEmpty()) {
-            say(QStringLiteral("usage: win95apprun [--check | --build -o FILE | --qml | --shot -o FILE.png | --eval SCRIPT.js | --test SCRIPT.js [--data DIR] [--timeout S] [--no-start]] PROJECT.w95proj"));
+            say(QStringLiteral("usage: win95apprun [--check | --build -o FILE | --qml | --shot -o FILE.png | --eval SCRIPT.js | --test SCRIPT.js [--data DIR] [--timeout S] [--no-start]] [--url ADDRESS] PROJECT.w95proj"));
             return 2;
         }
         QString error;
@@ -496,6 +512,20 @@ int main(int argc, char *argv[])
             dataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1Char('/') + name;
     }
 
+    // a program with an address of its own is one program: another start
+    // gives the one running the address, and ends
+    AppRuntime *running = nullptr;
+    QStringList early; // (addresses sent before the app is there)
+    AppUrlService urlService([&running, &early](const QString &url) {
+        if (running)
+            running->receiveUrl(url);
+        else
+            early << url;
+    });
+    if (testScript.isEmpty() && shotPath.isEmpty() && !info.value(QLatin1String("urlScheme")).toString().isEmpty()
+        && !AppUrlService::claim(name, startUrl, &urlService))
+        return 0;
+
     // the project's key, for its AI Chats (Project > Properties)
     AiClient::setProjectKey(compiled.value(QLatin1String("ai")).toObject().value(QLatin1String("apiKey")).toString());
 
@@ -510,6 +540,13 @@ int main(int argc, char *argv[])
     AppRuntime runtime(compiled, &engine, &db);
     engine.rootContext()->setContextProperty(QStringLiteral("App"), &runtime);
     engine.rootContext()->setContextProperty(QStringLiteral("Db"), &db);
+    // the address it started with, and any sent since: for App.onUrl
+    runtime.setStartUrl(startUrl);
+    running = &runtime;
+    if (!startUrl.isEmpty())
+        runtime.receiveUrl(startUrl);
+    for (const QString &u : std::as_const(early))
+        runtime.receiveUrl(u);
     // what goes wrong in the app's code, by form, event and the event's own line
     engine.setOutputWarningsToStandardError(false);
     QObject::connect(&engine, &QQmlEngine::warnings, &runtime, [&runtime](const QList<QQmlError> &warnings) {

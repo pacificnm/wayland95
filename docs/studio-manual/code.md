@@ -96,6 +96,9 @@ The program.
 | `App.quit()` | End the program. |
 | `App.http.get(url, options)`, `post(url, body, options)`... | A request of any web address, without waiting ([Apps That Use the Web](web.md)). |
 | `App.ai.ask(prompt, { schema }, function (r) { })` | A question for Claude, without waiting; with a schema, `r.data` is the answer as an object ([Asking from code](ai-chat.md#asking-from-code-appai)). |
+| `App.notify(title, text, options, function (action) { })` | A notification in the corner of the screen ([On the desktop](#on-the-desktop-notifications-the-tray-addresses)). |
+| `App.tray.show(options, function (what) { })`, `App.tray.hide()` | An icon in the taskbar's tray. |
+| `App.onUrl(function (url) { })`, `App.url` | The program's own web addresses (`myapp://...`) opened on the computer. |
 | `App.name`, `App.title`, `App.version`, `App.formNames` | The program's own. |
 | `App.testing` | True while a test runs it (Claude's `run_test`): its message boxes and file boxes are answered by the test, and its MediaPlayers make no sound. |
 
@@ -219,6 +222,69 @@ form.msgBox("Delete this book?", "Delete", "question", ["Yes", "No"], function (
 The icon is `"info"`, `"question"`, `"warning"` or `"error"`. The code
 after `msgBox` doesn't wait for the answer: what to do with it goes in
 the function, which gets the number of the button pressed.
+
+### On the desktop: notifications, the tray, addresses
+
+**Notifications** pop up in the corner of the screen, over whatever the
+person is doing, and stay in the bell's list in the tray:
+
+```
+App.notify("Backup done", "12 files copied.", { actions: ["Open folder"] }, function (action) {
+    if (action === "Open folder")
+        App.showForm("Backups");
+});
+```
+
+Options: `actions` (buttons on it), `icon` (one of the app's pictures,
+or an icon's name), `urgent` (it stays until it's closed), `seconds`
+(how long it shows). The function gets the button's text, `""` when the
+notification itself was clicked, or `null` when it was closed without
+either. `App.notify` gives back the notification's number.
+
+**The tray**: a program that works in the background (a timer that checks
+for new orders, say) can keep an icon in the taskbar's tray, and keep
+running when its window is closed:
+
+```
+// the start form's load event
+App.tray.show({ icon: "logo.png", toolTip: "Orders: watching", menu: ["Open", "-", "Quit"] }, function (what) {
+    if (what === "click" || what === "Open")
+        App.showForm("Main");
+    else if (what === "Quit")
+        App.quit();
+});
+```
+
+`what` is `"click"` (the icon clicked), `"middle"` (its middle button) or
+a menu item's text (`"-"` is a line between them). Without a function, a
+click opens the start form and **Quit** quits. `keepRunning: false`
+ends the program with its last window as usual. `App.tray.hide()` takes
+it away; `App.tray.visible` says whether it's there.
+
+**Addresses of its own**: in **Project > Properties**, **Address**
+(`orders`) makes `orders://...` addresses the program's: a link to one
+on a web page, in an e-mail or in a document opens the program (when
+it's installed with its installer), and its code gets the address:
+
+```
+// the start form's load event
+App.onUrl(function (url) {          // orders://order/1042
+    var id = url.split("/").pop();
+    form.goTo(Number(id));
+});
+```
+
+`App.onUrl`'s function gets the address the program was started with
+(also `App.url`), and every one opened while it runs: a second start
+hands its address to the program that's running and ends, so there's
+only ever one. To try it from the Studio: `win95apprun --url
+orders://order/1042 project.w95proj`, or `App.receiveUrl(url)` in code.
+
+In a test (`run_test`), notifications and the tray icon are said in the
+test's output instead of shown: `Test.notificationAction("Open folder")`
+clicks the last notification's button (`""` the notification, `null`
+closes it), `Test.trayChoose("Quit")` chooses from the tray icon's menu
+(`"click"`, the default, clicks it).
 
 ## Examples
 

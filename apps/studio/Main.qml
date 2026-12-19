@@ -1467,7 +1467,7 @@ Window {
                 var app = project.app;
                 studio.installerOptions = { name: app.name, title: app.title || app.name, version: app.version,
                                             folder: settings.folder, description: settings.description,
-                                            publisher: settings.publisher, email: settings.email, icon: settings.icon };
+                                            publisher: settings.publisher, email: settings.email, icon: settings.icon, urlScheme: app.urlScheme || "" };
                 studio.filePurpose = "installer";
                 fileDialog.mode = "save";
                 fileDialog.filters = [{ label: "Setup packages (*.deb)", patterns: ["*.deb"] }];

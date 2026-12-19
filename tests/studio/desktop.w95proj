@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "app": {
+  "name": "deskapp",
+  "title": "Desk App",
+  "version": "1.0",
+  "startForm": "Main",
+  "urlScheme": "deskapp"
+ },
+ "database": {
+  "driver": "sqlite",
+  "file": "deskapp.db"
+ },
+ "tables": [],
+ "forms": [
+  {
+   "name": "Main",
+   "width": 300,
+   "height": 120,
+   "props": {
+    "title": "Desk App"
+   },
+   "code": {
+    "general": "property var got: []",
+    "load": "App.onUrl(function (u) { got.push(u); urlLabel.text = u; });"
+   },
+   "controls": [
+    {
+     "type": "Label",
+     "name": "urlLabel",
+     "x": 8,
+     "y": 8,
+     "width": 280,
+     "height": 17,
+     "props": {
+      "text": "-"
+     }
+    }
+   ]
+  }
+ ]
+}

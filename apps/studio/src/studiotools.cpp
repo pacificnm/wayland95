@@ -454,7 +454,11 @@ QVariantMap StudioTools::makeInstaller(const QString &projectPath, const QVarian
     desktop += "Name=" + oneLine(title).toUtf8() + '\n';
     if (!description.isEmpty())
         desktop += "Comment=" + oneLine(description.section(QLatin1Char('\n'), 0, 0)).toUtf8() + '\n';
-    desktop += "Exec=" + program.toUtf8() + '\n';
+    // (an address of its own, myapp://...: the program is what opens it)
+    const QString scheme = options.value(QStringLiteral("urlScheme")).toString().trimmed().toLower();
+    desktop += "Exec=" + program.toUtf8() + (scheme.isEmpty() ? QByteArray() : QByteArray(" %u")) + '\n';
+    if (!scheme.isEmpty())
+        desktop += "MimeType=x-scheme-handler/" + scheme.toUtf8() + ";\n";
     desktop += "Icon=" + icon.toUtf8() + '\n';
     desktop += "Terminal=false\n";
     if (!categories.isEmpty())

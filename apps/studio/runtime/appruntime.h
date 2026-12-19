@@ -26,6 +26,7 @@ class QTimer;
 //   App.secret("shop_key")                     a ${secret:...}'s value (the keyring's); setSecret, forgetSecret
 //   App.http.get(url, options).then(function (r) {})   any web address (apphttp.h)
 //   App.ai.ask(prompt, { schema }).then(function (r) {})  a question for Claude (appai.h)
+//   App.notify(title, text, options, fn), App.tray.show(options, fn), App.onUrl(fn)   (appdesktop.h)
 //   App.name, App.title, App.version, App.formNames
 //
 // Files and folders on the computer:
@@ -53,6 +54,10 @@ class AppRuntime : public QObject
     Q_PROPERTY(QJSValue http READ http CONSTANT)
     // App.ai: a question for Claude, its answer as text or fitting a schema (appai.h)
     Q_PROPERTY(QObject *ai READ ai CONSTANT)
+    // App.tray: an icon in the taskbar's tray (appdesktop.h)
+    Q_PROPERTY(QObject *tray READ tray CONSTANT)
+    // the web address of the app's own it was started with ("" if none)
+    Q_PROPERTY(QString url READ url CONSTANT)
 
 public:
     AppRuntime(const QJsonObject &compiled, QQmlEngine *engine, AppDatabase *db, QObject *parent = nullptr);
@@ -64,6 +69,10 @@ public:
     bool testing() const { return m_testing; }
     QJSValue http();
     QObject *ai();
+    QObject *tray();
+    QString url() const { return m_startUrl; }
+    // (the runner) the address it was started with; one sent later by another start
+    void setStartUrl(const QString &url) { m_startUrl = url; }
     void setTesting(bool on) { m_testing = on; }
     // (a test's) the next message box's answer (a button's index or text),
     // the next file box's (paths; [] cancels it)
@@ -84,6 +93,16 @@ public:
     Q_INVOKABLE QString secret(const QString &name) const;
     Q_INVOKABLE void setSecret(const QString &name, const QString &value, const QJSValue &callback = QJSValue());
     Q_INVOKABLE void forgetSecret(const QString &name);
+    // a notification: options { actions: ["Open"], icon, urgent, seconds };
+    // fn(action): the action's text, "" for the notification, null if closed
+    Q_INVOKABLE int notify(const QString &title, const QString &text = QString(), const QJSValue &options = QJSValue(),
+                           const QJSValue &callback = QJSValue());
+    // fn(url) for each web address of the app's own that's opened (the one it
+    // started with too); receiveUrl gives it one, as if it had been opened
+    Q_INVOKABLE void onUrl(const QJSValue &callback);
+    Q_INVOKABLE void receiveUrl(const QString &url);
+    // (a test's) the last notification's action ("" the notification, null closed)
+    Q_INVOKABLE void testNotificationAction(const QJSValue &action);
     // a file the compiler put inside the app (a sound, a video), unpacked
     // to the program's cache the first time: its file:// URL ("" if there's none)
     Q_INVOKABLE QString asset(const QString &name);
@@ -127,6 +146,11 @@ private:
 
     class AppHttp *m_http = nullptr;
     class AppAi *m_ai = nullptr;
+    class AppTray *m_tray = nullptr;
+    class AppNotifier *m_notifier = nullptr;
+    QString m_startUrl;
+    QJSValue m_urlCallback;
+    QStringList m_urls; // (before there's a function for them)
     QJsonObject m_compiled;
     QQmlEngine *m_engine;
     AppDatabase *m_db;

@@ -948,11 +948,12 @@ QList<Tool> tools()
                } };
 
     t << Tool{ QStringLiteral("set_app"),
-               QStringLiteral("Change the project's app settings (name, title, version, startForm) and/or its database "
+               QStringLiteral("Change the project's app settings (name, title, version, startForm, urlScheme: its own addresses, "
+                              "myapp://..., for App.onUrl; \"\" for none) and/or its database "
                               "(driver: sqlite with file; mysql or postgresql with host, port, name, user, password). Only "
                               "the keys given change."),
                schema({ { QStringLiteral("path"), prop("string", pathHelp) },
-                        { QStringLiteral("app"), prop("object", QStringLiteral("{ name, title, version, startForm }: any of them")) },
+                        { QStringLiteral("app"), prop("object", QStringLiteral("{ name, title, version, startForm, urlScheme }: any of them")) },
                         { QStringLiteral("database"), prop("object", QStringLiteral("{ driver, file } or { driver, host, port, name, user, password }")) } },
                       { QStringLiteral("path") }),
                [](const QJsonObject &a) {
@@ -963,7 +964,7 @@ QList<Tool> tools()
                    QJsonObject app = l.project.value(QLatin1String("app")).toObject();
                    const QJsonObject newApp = a.value(QLatin1String("app")).toObject();
                    static const QStringList appKeys{ QStringLiteral("name"), QStringLiteral("title"), QStringLiteral("version"),
-                                                     QStringLiteral("startForm") };
+                                                     QStringLiteral("startForm"), QStringLiteral("urlScheme") };
                    for (auto it = newApp.begin(); it != newApp.end(); ++it) {
                        if (!appKeys.contains(it.key()))
                            errors << QStringLiteral("app: \"%1\" isn't an app setting (%2).").arg(it.key(), appKeys.join(QStringLiteral(", ")));
@@ -975,6 +976,11 @@ QList<Tool> tools()
                    if (newApp.contains(QLatin1String("startForm"))
                        && indexNamed(l.project.value(QLatin1String("forms")).toArray(), str(newApp, "startForm")) < 0)
                        errors << QStringLiteral("app: there's no form %1 to start with.").arg(str(newApp, "startForm"));
+                   static const QRegularExpression scheme(QStringLiteral("^([a-z][a-z0-9+.-]*)?$"));
+                   if (newApp.contains(QLatin1String("urlScheme")) && !scheme.match(str(newApp, "urlScheme")).hasMatch())
+                       errors << QStringLiteral("app: urlScheme is a word of small letters and digits (myapp), without ://.");
+                   if (app.value(QLatin1String("urlScheme")).toString().isEmpty())
+                       app.remove(QLatin1String("urlScheme"));
                    static const QRegularExpression appName(QStringLiteral("^[a-z0-9][a-z0-9_-]*$"));
                    if (newApp.contains(QLatin1String("name")) && !appName.match(str(newApp, "name")).hasMatch())
                        errors << QStringLiteral("app: name is small letters, digits, - and _ (no spaces).");

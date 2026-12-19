@@ -3,6 +3,7 @@
 #include "appdatabase.h"
 #include "apphttp.h"
 #include "appai.h"
+#include "appdesktop.h"
 #include "appsecrets.h"
 #include "appmpris.h"
 
@@ -74,6 +75,84 @@ QObject *AppRuntime::ai()
     if (!m_ai)
         m_ai = new AppAi(m_engine, this);
     return m_ai;
+}
+
+QObject *AppRuntime::tray()
+{
+    if (!m_tray) {
+        m_tray = new AppTray(m_engine, name(), title(), this);
+        if (m_testing)
+            m_tray->say = [this](const QString &what) { emit testSaid(what); };
+        m_tray->fallback = [this](const QString &what) {
+            if (what == QLatin1String("click"))
+                showForm(m_compiled.value(QLatin1String("app")).toObject().value(QLatin1String("startForm")).toString());
+            else if (what.compare(QLatin1String("Quit"), Qt::CaseInsensitive) == 0 || what.compare(QLatin1String("Exit"), Qt::CaseInsensitive) == 0)
+                quit();
+        };
+    }
+    return m_tray;
+}
+
+int AppRuntime::notify(const QString &title, const QString &text, const QJSValue &options, const QJSValue &callbackIn)
+{
+    QJSValue opts = options, callback = callbackIn;
+    if (opts.isCallable()) {
+        callback = opts;
+        opts = QJSValue();
+    }
+    if (!m_notifier) {
+        m_notifier = new AppNotifier(m_engine, this->title(), this);
+        if (m_testing)
+            m_notifier->say = [this](const QString &what) { emit testSaid(what); };
+    }
+    QVariantMap o = opts.toVariant().toMap();
+    QVariantList actions;
+    const QJSValue a = opts.property(QStringLiteral("actions"));
+    for (int i = 0; i < a.property(QStringLiteral("length")).toInt(); ++i)
+        actions << a.property(i).toString();
+    o.insert(QStringLiteral("actions"), actions);
+    // its picture: one of the app's (written where the notification can read it), or an icon's name
+    QString icon = o.value(QStringLiteral("icon")).toString();
+    if (!icon.isEmpty() && !QFileInfo(icon).isAbsolute()) {
+        if (auto *images = dynamic_cast<QQuickImageProvider *>(m_engine->imageProvider(QStringLiteral("app")))) {
+            QSize size;
+            const QImage image = images->requestImage(icon, &size, QSize());
+            if (!image.isNull()) {
+                const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+                QDir().mkpath(dir);
+                const QString file = dir + QStringLiteral("/notify-") + QString(icon).replace(QLatin1Char('/'), QLatin1Char('_')) + QStringLiteral(".png");
+                if (image.save(file, "PNG"))
+                    icon = file;
+            }
+        }
+    }
+    return m_notifier->notify(title, text, o, callback, icon);
+}
+
+void AppRuntime::testNotificationAction(const QJSValue &action)
+{
+    if (m_notifier)
+        m_notifier->testAction(action.isNull() || action.isUndefined() ? QVariant() : QVariant(action.toString()));
+}
+
+void AppRuntime::onUrl(const QJSValue &callback)
+{
+    m_urlCallback = callback;
+    const QStringList waiting = m_urls;
+    m_urls.clear();
+    for (const QString &u : waiting)
+        receiveUrl(u);
+}
+
+void AppRuntime::receiveUrl(const QString &url)
+{
+    if (!m_urlCallback.isCallable()) {
+        m_urls << url;
+        return;
+    }
+    const QJSValue r = m_urlCallback.call({ QJSValue(url) });
+    if (r.isError())
+        reportCallbackError(r);
 }
 
 QJSValue AppRuntime::http()

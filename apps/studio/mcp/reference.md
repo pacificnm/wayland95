@@ -213,6 +213,13 @@ Event code is JavaScript, run with the form's elements by name and:
   "string", price: "number", tags: ["string"], kind: ["a", "b"] }`) `data`
   is the answer as an object that fits it. `App.ai.check(value, schema)`.
   Uses the project's AI key. Page `ai-chat.md`.
+- The desktop: `App.notify(title, text, { actions: ["Open"] }, fn(action))`;
+  `App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, fn(what))`
+  (what: "click" or the menu item; keeps running with no window open);
+  `App.onUrl(fn(url))` for the app's own addresses (Project > Properties >
+  Address, `app.urlScheme`: myapp://...). In run_test they're said in the
+  output; `Test.notificationAction("Open")`, `Test.trayChoose("Quit")`,
+  `App.receiveUrl(url)`. Page `code.md`.
 - Keys: write `${secret:name}` (not the key itself) in an API's sign-in,
   the AI key or the database password; the person keeps the value in
   Project > Secrets, and a made program asks for it on its first run.

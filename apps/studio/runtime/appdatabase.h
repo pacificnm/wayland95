@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QJSEngine>
+#include <QJSValue>
 #include <QObject>
 #include <QSqlDatabase>
 #include <QVariantList>
@@ -88,6 +89,15 @@ public:
     // { ok, status, data, error }
     Q_INVOKABLE QVariantMap callApi(const QString &api, const QString &method, const QString &path,
                                     const QVariant &body = QVariant(), const QVariantMap &query = QVariantMap());
+    // the same, not waiting: the answer comes to `fn` and the Promise it
+    // returns (never rejected: { ok: false, error } when it didn't work).
+    //   Db.callApiAsync("shop", "GET", "/me", function (r) { ... })
+    //   Db.callApiAsync("shop", "POST", "/orders", body, query).then(function (r) { ... })
+    Q_INVOKABLE QJSValue callApiAsync(const QString &api, const QString &method, const QString &path,
+                                      const QJSValue &a = QJSValue(), const QJSValue &b = QJSValue(),
+                                      const QJSValue &c = QJSValue());
+    // (the engine the Promises are made in: the app's)
+    void setEngine(QJSEngine *engine) { m_engine = engine; }
     // sign in now (OAuth), and forget the tokens: { ok, error }
     Q_INVOKABLE QVariantMap signIn(const QString &api);
     Q_INVOKABLE void signOut(const QString &api);
@@ -199,6 +209,7 @@ private:
     QString apiItemPath(const QVariantMap &table, const QVariant &id) const;
     QVariantList filtered(const QVariantMap &table, QVariantList rows, const QVariantMap &options);
     ApiClient *m_api = nullptr;
+    QJSEngine *m_engine = nullptr;
     struct ApiList { QVariantList rows; qint64 at = 0; };
     QHash<QString, ApiList> m_apiLists;
 };

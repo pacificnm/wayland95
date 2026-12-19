@@ -1,5 +1,6 @@
 #include "appdatabase.h"
 #include "apiclient.h"
+#include "apphttp.h"
 #include "fieldrules.h"
 #include "datetimes.h"
 
@@ -1484,6 +1485,43 @@ QVariantMap AppDatabase::callApi(const QString &api, const QString &method, cons
     if (!m_api)
         setApis({});
     return m_api->request(api, method, path, query, body);
+}
+
+QJSValue AppDatabase::callApiAsync(const QString &api, const QString &method, const QString &path,
+                                   const QJSValue &a, const QJSValue &b, const QJSValue &c)
+{
+    QJSEngine *engine = m_engine ? m_engine : qjsEngine(this);
+    if (!engine)
+        return QJSValue();
+    if (!m_api)
+        setApis({});
+    // (body, query, fn): what comes before the function
+    QJSValue fn;
+    QList<QJSValue> rest;
+    for (const QJSValue &v : { a, b, c }) {
+        if (v.isCallable()) {
+            fn = v;
+            break;
+        }
+        rest << v;
+    }
+    const QVariant body = rest.value(0).isUndefined() || rest.value(0).isNull() ? QVariant() : rest.value(0).toVariant();
+    const QVariantMap query = rest.value(1).toVariant().toMap();
+    QJSValue d = HttpCore::deferred(engine);
+    const QJSValue promise = d.property(QStringLiteral("promise"));
+    const bool writes = method.toUpper() != QLatin1String("GET") && method.toUpper() != QLatin1String("HEAD");
+    m_api->requestAsync(api, method, path, query, body, this, [this, engine, d, fn, writes](const QVariantMap &answer) mutable {
+        if (writes)
+            m_apiLists.clear();
+        const QJSValue value = engine->toScriptValue(answer);
+        if (fn.isCallable()) {
+            const QJSValue r = fn.call({ value });
+            if (r.isError())
+                reportCallbackError(r);
+        }
+        d.property(QStringLiteral("resolve")).call({ value });
+    });
+    return promise;
 }
 
 QVariantMap AppDatabase::signIn(const QString &api)

@@ -83,6 +83,24 @@ else
     echo "SKIP  web APIs (no python3 or curl)"
 fi
 
+echo "== Requests that don't wait"
+# http.js: Db.callApiAsync and App.http against a fresh mockapi.py: Promises and functions,
+# bodies (JSON, a form, text), timeouts, trying again (429's Retry-After, 503), two at once
+if command -v python3 >/dev/null; then
+    mkdir "$WORK/http"
+    python3 "$HERE/mockapi.py" "$WORK/http/port" 2>"$WORK/http/mock.err" &
+    mock=$!
+    for _ in $(seq 40); do [ -s "$WORK/http/port" ] && break; sleep 0.1; done
+    python3 "$HERE/api-project.py" "$(cat "$WORK/http/port")" "$WORK/http/api.w95proj"
+    { echo "var BASE = \"http://127.0.0.1:$(cat "$WORK/http/port")\";"; cat "$HERE/http.js"; } >"$WORK/http/http.js"
+    out=$(cd "$WORK/http" && timeout 90 "$RUN" --eval "$WORK/http/http.js" api.w95proj 2>&1)
+    kill $mock 2>/dev/null
+    case "$out" in "ok "*) ok "Db.callApiAsync and App.http answer later, the window going on meanwhile (${out#ok } checks)" ;;
+                   *) bad "requests that don't wait" "$(echo "$out" | head -20; tail -5 "$WORK/http/mock.err")" ;; esac
+else
+    echo "SKIP  requests that don't wait (no python3)"
+fi
+
 echo "== AI chat"
 # mockclaude.py: Anthropic's Messages API, streamed, from a script; aichat.w95proj's load event
 # sends one message after another to its AIChat: tools (the app's records and forms, its own),

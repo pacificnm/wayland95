@@ -63,6 +63,12 @@ public:
     // SQL as it is, on the project's database ("" or what went wrong):
     // only here, for a test to make a database the Studio didn't
     Q_INVOKABLE QString sql(const QString &statement) { return db ? db->execForTest(statement) : QStringLiteral("no database"); }
+    // a script whose answers come later (Promises, App.http): it goes on
+    // until Test.done(), or `seconds` (60)
+    bool held = false;
+    int holdSeconds = 60;
+    Q_INVOKABLE void hold(int seconds = 60) { held = true; holdSeconds = seconds; }
+    Q_INVOKABLE void done() { QCoreApplication::exit(0); }
 };
 
 void say(const QString &text)
@@ -400,6 +406,10 @@ int main(int argc, char *argv[])
             QQmlEngine engine;
             TestHelper helper;
             helper.db = &db;
+            db.setEngine(&engine);
+            AppRuntime runtime(compiled, &engine, &db);
+            engine.globalObject().setProperty(QStringLiteral("App"), engine.newQObject(&runtime));
+            QQmlEngine::setObjectOwnership(&runtime, QQmlEngine::CppOwnership);
             engine.globalObject().setProperty(QStringLiteral("Db"), engine.newQObject(&db));
             engine.globalObject().setProperty(QStringLiteral("Test"), engine.newQObject(&helper));
             QQmlEngine::setObjectOwnership(&db, QQmlEngine::CppOwnership);
@@ -408,6 +418,13 @@ int main(int argc, char *argv[])
             if (result.isError()) {
                 say(QStringLiteral("%1:%2: %3").arg(script).arg(result.property(QStringLiteral("lineNumber")).toInt()).arg(result.toString()));
                 return 1;
+            }
+            if (helper.held) {
+                QTimer::singleShot(helper.holdSeconds * 1000, &app, [&]() {
+                    say(QStringLiteral("%1: Test.done() didn't come (%2 s)").arg(script).arg(helper.holdSeconds));
+                    app.exit(1);
+                });
+                return app.exec();
             }
             return 0;
         }

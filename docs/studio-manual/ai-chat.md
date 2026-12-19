@@ -1,4 +1,4 @@
-[Contents](index.md) | Previous: [Writing Code](code.md) | Next: [Running and Making Programs](running.md)
+[Contents](index.md) | Previous: [Writing Code](code.md) | Next: [Apps That Use the Web](web.md)
 
 # An AI Chat in Your App
 
@@ -170,4 +170,4 @@ statusLabel.text = chat1.lastReply.split("\n")[0];
 - Claude can be wrong. With **ConfirmChanges** on, nothing is changed
   without the person seeing it first.
 
-[Contents](index.md) | Previous: [Writing Code](code.md) | Next: [Running and Making Programs](running.md)
+[Contents](index.md) | Previous: [Writing Code](code.md) | Next: [Apps That Use the Web](web.md)

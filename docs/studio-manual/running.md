@@ -1,4 +1,4 @@
-[Contents](index.md) | Previous: [An AI Chat in Your App](ai-chat.md) | Next: [When Something Isn't Right](troubleshooting.md)
+[Contents](index.md) | Previous: [Apps That Use the Web](web.md) | Next: [When Something Isn't Right](troubleshooting.md)
 
 # Running and Making Programs
 
@@ -100,4 +100,4 @@ each person's data stays theirs, in `~/.local/share/<its name>`.
 **Project > Database...** says where the data is kept: see [The Data
 Designer](data-designer.md).
 
-[Contents](index.md) | Previous: [An AI Chat in Your App](ai-chat.md) | Next: [When Something Isn't Right](troubleshooting.md)
+[Contents](index.md) | Previous: [Apps That Use the Web](web.md) | Next: [When Something Isn't Right](troubleshooting.md)

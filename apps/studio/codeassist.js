@@ -63,9 +63,17 @@ var APP = [
     fn("listFiles", "(folder, patterns, recursive)", "The files in a folder that match: App.listFiles(\"~/Music\", \"*.mp3 *.flac\", true), in order."),
     fn("fileInfo", "(path)", "{ exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified }"),
     fn("readTags", "(path, function (tags) { })", "A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, year, duration, coverArt, error }"),
+    prop("http", "Requests of any web address, without waiting: App.http.get(url, options).then(function (r) { })"),
     prop("testing", "True in a test run (run_test): message and file boxes are answered by the test."),
     prop("name", "The program's name."), prop("title", "The program's title."),
     prop("version", "The program's version."), prop("formNames", "Every form's name."),
+];
+var HTTP = [
+    fn("get", "(url, options, function (r) { })", "GET, without waiting: App.http.get(url, { query: { page: 2 }, headers: { ... } }).then(function (r) { }) -> { ok, status, data, text, headers, error }"),
+    fn("post", "(url, body, options, function (r) { })", "POST: an object body goes as JSON, a string as text; options.form as a web form."),
+    fn("put", "(url, body, options, function (r) { })", "PUT."), fn("patch", "(url, body, options, function (r) { })", "PATCH."),
+    fn("delete", "(url, options, function (r) { })", "DELETE."), fn("head", "(url, options, function (r) { })", "HEAD."),
+    fn("request", "({ method, url, headers, query, body, form, timeout, retries }, function (r) { })", "Any method."),
 ];
 var DB = [
     fn("select", "(table, options)", "Records: Db.select(\"Contacts\", { where: { Age: { op: \">=\", value: 18 } }, orderBy: \"Name\", limit: 10 })"),
@@ -82,6 +90,7 @@ var DB = [
     fn("fieldInfo", "(table, field)", "A field's description."),
     prop("tables", "The tables: [{ name, fields }]"), prop("lastError", "What went wrong last."),
     fn("callApi", "(api, method, path, body)", "A request of one of the project's APIs, signed in: Db.callApi(\"shop\", \"GET\", \"/me\") -> { ok, status, data, error }"),
+    fn("callApiAsync", "(api, method, path, body, query, function (r) { })", "callApi without waiting: the answer comes to the function, and the Promise it gives back (.then)."),
     fn("signIn", "(api)", "Sign in to an API now (OAuth: the browser, for the user's own)."),
     fn("signOut", "(api)", "Forget an API's sign-in (the next request signs in again)."),
 ];
@@ -366,6 +375,8 @@ function membersOf(expr, project) {
             return fieldItems(project.table);
         if (type === "form" && step === "args")
             return [];
+        if (head === "App" && step === "http")
+            return HTTP;
         if (type === "DataGrid" && step === "currentRow")
             return fieldItems(project.gridTables && project.gridTables[head] || project.table);
         if (type === "DataGrid" && step === "rows")
@@ -383,7 +394,7 @@ function membersOf(expr, project) {
 // the calls whose first argument is a table, a form, a field or an item
 function stringChoices(callee, project) {
     var parts = callee.split(".");
-    if (parts[0] === "Db" && /^(callApi|signIn|signOut)$/.test(parts[1] || ""))
+    if (parts[0] === "Db" && /^(callApi|callApiAsync|signIn|signOut)$/.test(parts[1] || ""))
         return named(project.apis).map(function (a) { a.kind = "api"; a.hint = "An API of the project."; return a; });
     if (parts[0] === "Db" && parts.length === 2)
         return named(project.tables).map(function (t) { t.kind = "table"; t.hint = "A table."; return t; });

@@ -62,6 +62,8 @@ qt_add_qml_module(win95apprt
         runtime/fieldrules.cpp
         runtime/datetimes.h
         runtime/datetimes.cpp
+        runtime/apphttp.h
+        runtime/apphttp.cpp
         runtime/apiclient.h
         runtime/apiclient.cpp
         runtime/aiclient.h

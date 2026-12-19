@@ -29,13 +29,15 @@ Studio in detail; come back to them while you build your own.
 6. [An AI Chat in Your App](ai-chat.md): Claude on a form, answering
    from your tables and working your forms; the key, asking first, and
    tools of your own.
-7. [Running and Making Programs](running.md): Start, the Output window,
+7. [Apps That Use the Web](web.md): requests that don't hold the
+   window up, any web address with `App.http`, servers that are busy.
+8. [Running and Making Programs](running.md): Start, the Output window,
    Check for Problems, Make Program, and where the data is kept.
-8. [When Something Isn't Right](troubleshooting.md): what the usual
+9. [When Something Isn't Right](troubleshooting.md): what the usual
    surprises mean, and what to do about them.
-9. [Building Apps with Claude](claude.md): Claude Code builds an app for
+10. [Building Apps with Claude](claude.md): Claude Code builds an app for
    you with the Studio's tools, and the Studio shows it as it goes.
-10. [The Assistant](assistant.md): a model on this computer, in Ollama,
+11. [The Assistant](assistant.md): a model on this computer, in Ollama,
    building the open project in the Studio's own window.
 
 ## The Book Club sample

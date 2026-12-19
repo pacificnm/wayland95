@@ -202,6 +202,11 @@ Event code is JavaScript, run with the form's elements by name and:
   `App.listFiles(folder, "*.mp3 *.flac", recursive)`, `App.fileInfo(path)`,
   `App.readTags(path, function (tags) { })` (a media file's title,
   artist, album... without playing it).
+- The web: `Db.callApi(api, method, path, body)` waits for an API's
+  answer; `Db.callApiAsync(api, method, path, body, query, fn)` and
+  `App.http.get(url, options)` / `post(url, body, options)` don't (a
+  Promise, or the function last; the answer `{ ok, status, data, error }`,
+  never a rejection). No `async`/`await`: use `.then`. Page `web.md`.
 
 `studio_manual` page `code.md` has all of it, with examples. A message
 box doesn't wait: what to do with the answer goes in its function.

@@ -94,6 +94,7 @@ The program.
 | `App.form("Name")` | An open form (`null` if it isn't open). |
 | `App.msgBox(text, title, icon, buttons, callback)` | A message box. |
 | `App.quit()` | End the program. |
+| `App.http.get(url, options)`, `post(url, body, options)`... | A request of any web address, without waiting ([Apps That Use the Web](web.md)). |
 | `App.name`, `App.title`, `App.version`, `App.formNames` | The program's own. |
 | `App.testing` | True while a test runs it (Claude's `run_test`): its message boxes and file boxes are answered by the test, and its MediaPlayers make no sound. |
 
@@ -147,7 +148,8 @@ The database. Every write goes through the table's rules.
 | `Db.defaults("Books")` | A new record of the fields' defaults. |
 | `Db.lookupChoices("Members")` | `[{ id, label }]`, as a Lookup lists them. |
 | `Db.tableInfo("Books")`, `Db.fieldInfo("Books", "Title")` | Descriptions. |
-| `Db.callApi("shop", "GET", "/me", body)` | A request of one of the project's APIs, signed in: `{ ok, status, data, error }`. |
+| `Db.callApi("shop", "GET", "/me", body)` | A request of one of the project's APIs, signed in: `{ ok, status, data, error }`. It waits for the answer. |
+| `Db.callApiAsync("shop", "GET", "/me", body, query, function (r) { })` | The same, without waiting: the answer comes to the function, and to the Promise it gives back ([Apps That Use the Web](web.md)). |
 | `Db.signIn("shop")`, `Db.signOut("shop")` | Sign in to an API now (OAuth), or forget its sign-in. |
 
 `select`'s options:
@@ -279,8 +281,25 @@ else
     statusLabel.text = "Tracking number " + r.data.tracking;
 ```
 
+The same without waiting, so the window goes on while the API thinks:
+
+```
+statusLabel.text = "Shipping...";
+Db.callApiAsync("shop", "POST", "/orders/" + form.record.id + "/ship", { carrier: "post" }, function (r) {
+    statusLabel.text = r.ok ? "Tracking number " + r.data.tracking : r.error;
+});
+```
+
 **A form that remembers**: in (General), `property int visits: 0`, and
 in load, `visits += 1;`.
+
+## The JavaScript
+
+Code is JavaScript as Qt runs it: `var`, `let` and `const`, arrow
+functions (`rows.map(r => r.Title)`), template strings, classes, `Map`
+and `Set`, and Promises (`.then`). `async` and `await` aren't there yet:
+what comes after a request that doesn't wait goes in its function, or in
+`.then`.
 
 ## When code goes wrong
 

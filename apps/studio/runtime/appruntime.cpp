@@ -1,6 +1,7 @@
 #include "appruntime.h"
 
 #include "appdatabase.h"
+#include "apphttp.h"
 #include "appmpris.h"
 
 #include <QCoreApplication>
@@ -27,6 +28,23 @@ AppRuntime::AppRuntime(const QJsonObject &compiled, QQmlEngine *engine, AppDatab
     , m_engine(engine)
     , m_db(db)
 {
+    if (m_db)
+        m_db->setEngine(engine);
+    // a mistake in a function an answer came to (App.http, Db.callApiAsync): said
+    // as one in its event would be
+    QPointer<AppRuntime> self(this);
+    setCallbackErrorReporter([self](const QJSValue &error) {
+        const QString text = error.property(QStringLiteral("fileName")).toString() + QLatin1Char(':')
+                           + error.property(QStringLiteral("lineNumber")).toString() + QStringLiteral(": ") + error.toString();
+        qWarning("%s", qPrintable(self ? self->located(text) : text));
+    });
+}
+
+QJSValue AppRuntime::http()
+{
+    if (!m_http)
+        m_http = new AppHttp(m_engine, this);
+    return m_http->object();
 }
 
 QString AppRuntime::name() const

@@ -1,4 +1,5 @@
 #include "apiclient.h"
+#include "apphttp.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -12,6 +13,7 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPointer>
 #include <QProcess>
 #include <QRandomGenerator>
 #include <QRegularExpression>
@@ -118,108 +120,154 @@ QString ApiClient::resolved(const QString &text) const
     return out;
 }
 
+// the request, ready to send (attempt 1: a fresh OAuth token); "" or why it can't be
+QString ApiClient::prepare(const QString &apiName, const QString &method, const QString &path, const QVariantMap &query,
+                           const QVariant &body, bool freshToken, HttpCall *call)
+{
+    const QVariantMap api = this->api(apiName);
+    if (api.isEmpty())
+        return QStringLiteral("There is no API named %1 in the project.").arg(apiName);
+    const QVariantMap auth = api.value(QStringLiteral("auth")).toMap();
+    const QString type = auth.value(QStringLiteral("type")).toString();
+    call->source = apiName;
+    call->method = method.toUpper();
+    // the URL: the base's, and this path
+    static const QRegularExpression whole(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*://"));
+    QString address = resolved(path);
+    if (!whole.match(address).hasMatch()) {
+        QString base = resolved(api.value(QStringLiteral("baseUrl")).toString());
+        while (base.endsWith(QLatin1Char('/')))
+            base.chop(1);
+        address = base + (address.startsWith(QLatin1Char('/')) || address.isEmpty() ? address : QLatin1Char('/') + address);
+    }
+    QUrl url(address);
+    QUrlQuery q(url);
+    for (auto it = query.cbegin(); it != query.cend(); ++it)
+        q.addQueryItem(it.key(), it.value().toString());
+    if (type == QLatin1String("apikey") && auth.value(QStringLiteral("keyIn")).toString() == QLatin1String("query")) {
+        const QString value = resolved(auth.value(QStringLiteral("keyValue")).toString());
+        q.addQueryItem(resolved(auth.value(QStringLiteral("keyName")).toString()), value);
+        call->secrets << value;
+    }
+    url.setQuery(q);
+    if (!url.isValid() || url.scheme().isEmpty())
+        return QStringLiteral("%1 isn't a web address.").arg(address);
+    call->url = url;
+    // (for a test's mocks: the path as the code gave it)
+    call->headers << qMakePair(QByteArray("X-W95-Path"), QUrl(path).path().toUtf8());
+
+    auto header = [call](const QByteArray &name, const QByteArray &value) {
+        for (auto &h : call->headers) {
+            if (h.first.compare(name, Qt::CaseInsensitive) == 0) {
+                h.second = value;
+                return;
+            }
+        }
+        call->headers << qMakePair(name, value);
+    };
+    header("Accept", "application/json");
+    for (const QVariant &h : api.value(QStringLiteral("headers")).toList()) {
+        const QString line = resolved(h.toString());
+        const int colon = line.indexOf(QLatin1Char(':'));
+        if (colon > 0)
+            header(line.left(colon).trimmed().toUtf8(), line.mid(colon + 1).trimmed().toUtf8());
+    }
+    if (type == QLatin1String("apikey") && auth.value(QStringLiteral("keyIn")).toString() != QLatin1String("query")) {
+        const QString value = resolved(auth.value(QStringLiteral("keyValue")).toString());
+        header(resolved(auth.value(QStringLiteral("keyName"), QStringLiteral("X-Api-Key")).toString()).toUtf8(), value.toUtf8());
+        call->secrets << value;
+    } else if (type == QLatin1String("basic")) {
+        const QString password = resolved(auth.value(QStringLiteral("password")).toString());
+        const QString pair = resolved(auth.value(QStringLiteral("user")).toString()) + QLatin1Char(':') + password;
+        header("Authorization", "Basic " + pair.toUtf8().toBase64());
+        call->secrets << password;
+    } else if (type == QLatin1String("bearer")) {
+        const QString token = resolved(auth.value(QStringLiteral("token")).toString());
+        header("Authorization", "Bearer " + token.toUtf8());
+        call->secrets << token;
+    } else if (type == QLatin1String("oauth2")) {
+        QString error;
+        const QVariantMap t = token(api, freshToken, &error);
+        if (!error.isEmpty())
+            return error;
+        header("Authorization", "Bearer " + t.value(QStringLiteral("access")).toString().toUtf8());
+        call->secrets << t.value(QStringLiteral("access")).toString();
+    }
+    // (a JavaScript object, from an app's code, comes as a QJSValue)
+    const QVariant sent = body.metaType() == QMetaType::fromType<QJSValue>() ? body.value<QJSValue>().toVariant() : body;
+    if (sent.isValid() && !sent.isNull()) {
+        call->body = QJsonDocument::fromVariant(sent).toJson(QJsonDocument::Compact);
+        header("Content-Type", "application/json");
+    }
+    const int timeout = api.value(QStringLiteral("timeout")).toInt();
+    if (timeout > 0)
+        call->timeoutMs = timeout * 1000;
+    if (api.contains(QStringLiteral("retries")))
+        call->retries = qMax(0, api.value(QStringLiteral("retries")).toInt());
+    return QString();
+}
+
+// the answer, as code gets it: { ok, status, data, error, headers }
+QVariantMap ApiClient::interpret(const HttpResult &r) const
+{
+    QVariantMap out = httpAnswer(r, r.url.host());
+    out.remove(QStringLiteral("text"));
+    out.remove(QStringLiteral("url"));
+    if (out.value(QStringLiteral("ok")).toBool())
+        out.insert(QStringLiteral("keyOrder"), keysInOrder(r.raw.left(65536)));
+    return out;
+}
+
+namespace {
+QVariantMap failure(const QString &error, int status = 0)
+{
+    return QVariantMap{ { QStringLiteral("ok"), false }, { QStringLiteral("status"), status }, { QStringLiteral("error"), error } };
+}
+bool oauth(const QVariantMap &api)
+{
+    return api.value(QStringLiteral("auth")).toMap().value(QStringLiteral("type")).toString() == QLatin1String("oauth2");
+}
+} // namespace
+
 QVariantMap ApiClient::request(const QString &apiName, const QString &method, const QString &path,
                                const QVariantMap &query, const QVariant &body)
 {
-    auto failed = [](const QString &error, int status = 0) {
-        return QVariantMap{ { QStringLiteral("ok"), false }, { QStringLiteral("status"), status },
-                            { QStringLiteral("error"), error } };
-    };
-    const QVariantMap api = this->api(apiName);
-    if (api.isEmpty())
-        return failed(QStringLiteral("There is no API named %1 in the project.").arg(apiName));
-    const QVariantMap auth = api.value(QStringLiteral("auth")).toMap();
-    const QString type = auth.value(QStringLiteral("type")).toString();
-
     for (int attempt = 0; attempt < 2; ++attempt) {
-        // the URL: the base's, and this path
-        static const QRegularExpression whole(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*://"));
-        QString address = resolved(path);
-        if (!whole.match(address).hasMatch()) {
-            QString base = resolved(api.value(QStringLiteral("baseUrl")).toString());
-            while (base.endsWith(QLatin1Char('/')))
-                base.chop(1);
-            address = base + (address.startsWith(QLatin1Char('/')) || address.isEmpty() ? address : QLatin1Char('/') + address);
-        }
-        QUrl url(address);
-        QUrlQuery q(url);
-        for (auto it = query.cbegin(); it != query.cend(); ++it)
-            q.addQueryItem(it.key(), it.value().toString());
-        if (type == QLatin1String("apikey") && auth.value(QStringLiteral("keyIn")).toString() == QLatin1String("query"))
-            q.addQueryItem(resolved(auth.value(QStringLiteral("keyName")).toString()), resolved(auth.value(QStringLiteral("keyValue")).toString()));
-        url.setQuery(q);
-        if (!url.isValid() || url.scheme().isEmpty())
-            return failed(QStringLiteral("%1 isn't a web address.").arg(address));
-
-        QNetworkRequest req(url);
-        req.setRawHeader("Accept", "application/json");
-        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-        for (const QVariant &h : api.value(QStringLiteral("headers")).toList()) {
-            const QString line = resolved(h.toString());
-            const int colon = line.indexOf(QLatin1Char(':'));
-            if (colon > 0)
-                req.setRawHeader(line.left(colon).trimmed().toUtf8(), line.mid(colon + 1).trimmed().toUtf8());
-        }
-        if (type == QLatin1String("apikey") && auth.value(QStringLiteral("keyIn")).toString() != QLatin1String("query")) {
-            req.setRawHeader(resolved(auth.value(QStringLiteral("keyName"), QStringLiteral("X-Api-Key")).toString()).toUtf8(),
-                             resolved(auth.value(QStringLiteral("keyValue")).toString()).toUtf8());
-        } else if (type == QLatin1String("basic")) {
-            const QString pair = resolved(auth.value(QStringLiteral("user")).toString()) + QLatin1Char(':')
-                               + resolved(auth.value(QStringLiteral("password")).toString());
-            req.setRawHeader("Authorization", "Basic " + pair.toUtf8().toBase64());
-        } else if (type == QLatin1String("bearer")) {
-            req.setRawHeader("Authorization", "Bearer " + resolved(auth.value(QStringLiteral("token")).toString()).toUtf8());
-        } else if (type == QLatin1String("oauth2")) {
-            QString error;
-            const QVariantMap t = token(api, attempt > 0, &error);
-            if (!error.isEmpty())
-                return failed(error);
-            req.setRawHeader("Authorization", "Bearer " + t.value(QStringLiteral("access")).toString().toUtf8());
-        }
-
-        QByteArray data;
-        // (a JavaScript object, from an app's code, comes as a QJSValue)
-        const QVariant sent = body.metaType() == QMetaType::fromType<QJSValue>() ? body.value<QJSValue>().toVariant() : body;
-        if (sent.isValid() && !sent.isNull()) {
-            data = QJsonDocument::fromVariant(sent).toJson(QJsonDocument::Compact);
-            req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
-        }
-        QNetworkReply *reply = m_net.sendCustomRequest(req, method.toUpper().toUtf8(), data);
-        QEventLoop loop;
-        QTimer timeout;
-        timeout.setSingleShot(true);
-        connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-        connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
-        timeout.start(30000);
-        loop.exec();
-        if (!reply->isFinished()) {
-            reply->abort();
-            reply->deleteLater();
-            return failed(QStringLiteral("%1 didn't answer (30 seconds).").arg(url.host()));
-        }
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const QByteArray raw = reply->readAll();
-        const QString netError = reply->errorString();
-        const bool networkFailed = status == 0 && reply->error() != QNetworkReply::NoError;
-        reply->deleteLater();
+        HttpCall call;
+        const QString error = prepare(apiName, method, path, query, body, attempt > 0, &call);
+        if (!error.isEmpty())
+            return failure(error);
+        const HttpResult r = HttpCore::instance()->sendAndWait(call);
         // a token that ran out: once more, with a new one
-        if (status == 401 && type == QLatin1String("oauth2") && attempt == 0)
+        if (r.status == 401 && attempt == 0 && oauth(api(apiName)) && !r.mocked)
             continue;
-        QJsonParseError parse;
-        const QJsonDocument doc = QJsonDocument::fromJson(raw, &parse);
-        const QVariant answer = parse.error == QJsonParseError::NoError ? doc.toVariant() : QVariant(QString::fromUtf8(raw));
-        if (networkFailed)
-            return failed(netError);
-        if (status < 200 || status >= 300) {
-            const QString said = messageIn(answer);
-            return QVariantMap{ { QStringLiteral("ok"), false }, { QStringLiteral("status"), status }, { QStringLiteral("data"), answer },
-                                { QStringLiteral("error"), QStringLiteral("%1 said %2%3").arg(url.host()).arg(status)
-                                                               .arg(said.isEmpty() ? QString() : QStringLiteral(": ") + said) } };
-        }
-        return { { QStringLiteral("ok"), true }, { QStringLiteral("status"), status }, { QStringLiteral("data"), answer },
-                 { QStringLiteral("keyOrder"), keysInOrder(raw.left(65536)) } };
+        return interpret(r);
     }
-    return failed(QStringLiteral("%1 didn't take the sign-in.").arg(apiName), 401);
+    return failure(QStringLiteral("%1 didn't take the sign-in.").arg(apiName), 401);
+}
+
+void ApiClient::requestAsync(const QString &apiName, const QString &method, const QString &path, const QVariantMap &query,
+                             const QVariant &body, QObject *context, std::function<void(const QVariantMap &)> done, int attempt)
+{
+    HttpCall call;
+    const QString error = prepare(apiName, method, path, query, body, attempt > 0, &call);
+    if (!error.isEmpty()) {
+        // (never at once: the answer always comes after the code that asked has gone on)
+        QTimer::singleShot(0, context, [done, error]() { done(failure(error)); });
+        return;
+    }
+    QPointer<ApiClient> self(this);
+    HttpCore::instance()->send(call, context, [=](const HttpResult &r) {
+        if (self && r.status == 401 && attempt == 0 && oauth(self->api(apiName)) && !r.mocked) {
+            self->requestAsync(apiName, method, path, query, body, context, done, 1);
+            return;
+        }
+        if (!self) {
+            done(failure(QStringLiteral("The program is closing.")));
+            return;
+        }
+        done(self->interpret(r));
+    });
 }
 
 QVariantMap ApiClient::signIn(const QString &apiName)

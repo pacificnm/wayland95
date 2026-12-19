@@ -17,6 +17,13 @@ authorize endpoints.
 
   /stats            how many tokens each grant handed out (for the tests)
 
+  App.http's (no sign-in):
+  /echo             any method: {"method", "path", "query", "headers", "body"}
+  /slow?ms=N        answers after N milliseconds
+  /busy/NAME?times=N   429 (Retry-After: 1) the first N times for NAME, then 200
+  /flaky/NAME?times=N  503 the first N times for NAME, then 200
+  /text             a text answer, not JSON
+
 products: {"data": [...], "total": n}; one is {"data": {...}}.
 """
 import base64, hashlib, json, sys, threading, time, urllib.parse
@@ -31,6 +38,7 @@ tokens = {}          # token -> expiry (epoch seconds)
 refresh = {}         # refresh token -> True
 codes = {}           # code -> code_challenge
 stats = {}
+hits = {}            # /busy/NAME, /flaky/NAME -> how many times
 
 
 def seed():
@@ -120,7 +128,31 @@ class Handler(BaseHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(url.query)
         parts = [p for p in url.path.split("/") if p]
+        if parts[:1] == ["slow"]:
+            time.sleep(int(query.get("ms", ["1000"])[0]) / 1000)
+            return self.send(200, {"slept": True})
         with lock:
+            if parts == ["echo"]:
+                n = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(n).decode() if n else ""
+                return self.send(200, {"method": method, "path": url.path, "query": {k: v[0] for k, v in query.items()},
+                                       "headers": {k.lower(): v for k, v in self.headers.items()}, "body": raw})
+            if parts == ["text"]:
+                data = b"just words"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if parts[:1] in (["busy"], ["flaky"]) and len(parts) == 2:
+                key = "/".join(parts)
+                hits[key] = hits.get(key, 0) + 1
+                if hits[key] <= int(query.get("times", ["1"])[0]):
+                    if parts[0] == "busy":
+                        return self.send(429, {"message": "slow down"}, {"Retry-After": "1"})
+                    return self.send(503, {"message": "try later"})
+                return self.send(200, {"tries": hits[key]})
             if parts == ["stats"]:
                 return self.send(200, stats)
             if parts == ["oauth", "token"] and method == "POST":
@@ -184,6 +216,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self): self.route("PUT")
     def do_PATCH(self): self.route("PATCH")
     def do_DELETE(self): self.route("DELETE")
+    def do_HEAD(self): self.route("HEAD")
 
 
 if __name__ == "__main__":

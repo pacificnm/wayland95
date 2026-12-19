@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QVariantList>
 #include <QVariantMap>
+#include <functional>
 
 // Wayland Studio's web APIs: the project's connections ("apis") and the
 // requests made through them, with their sign-in. A connection:
@@ -25,8 +26,13 @@
 // readable by them alone), refreshed when they run out, and asked for again
 // (a sign-in in the browser, for authorization_code) when they can't be.
 //
-// Requests wait for their answer (as the database's do): an app's code is
-// one line after another.
+// request() waits for its answer (as the database's do): an app's code is
+// one line after another. requestAsync() doesn't: the answer comes to a
+// function. Both go through HttpCore (retries, a test's mocks, the
+// Studio's Network window).
+struct HttpCall;
+struct HttpResult;
+
 class ApiClient : public QObject
 {
     Q_OBJECT
@@ -42,12 +48,19 @@ public:
     // URL's, or a whole URL; `query` adds to its query string.
     QVariantMap request(const QString &apiName, const QString &method, const QString &path,
                         const QVariantMap &query = QVariantMap(), const QVariant &body = QVariant());
+    // the same, not waiting: `done` gets the answer (OAuth's sign-in, when
+    // a token has to be got, still waits)
+    void requestAsync(const QString &apiName, const QString &method, const QString &path, const QVariantMap &query,
+                      const QVariant &body, QObject *context, std::function<void(const QVariantMap &)> done, int attempt = 0);
     // sign in now (OAuth: get a token): { ok, error }
     QVariantMap signIn(const QString &apiName);
     // forget the connection's tokens (the next request signs in again)
     void signOut(const QString &apiName);
 
 private:
+    QString prepare(const QString &apiName, const QString &method, const QString &path, const QVariantMap &query,
+                    const QVariant &body, bool freshToken, HttpCall *call);
+    QVariantMap interpret(const HttpResult &r) const;
     QString resolved(const QString &text) const;
     QVariantMap token(const QVariantMap &api, bool fresh, QString *error);
     QVariantMap tokenRequest(const QVariantMap &auth, const QList<QPair<QString, QString>> &form, QString *error);

@@ -23,6 +23,7 @@ class QTimer;
 //   App.msgBox("Saved.")                       App.msgBox(text, title, icon, buttons, callback)
 //   App.asset("song.mp3")                      a file put inside the program, as a file:// URL
 //   App.quit()
+//   App.http.get(url, options).then(function (r) {})   any web address (apphttp.h)
 //   App.name, App.title, App.version, App.formNames
 //
 // Files and folders on the computer:
@@ -46,6 +47,8 @@ class AppRuntime : public QObject
     // a test run (win95apprun --test): message and file boxes are answered
     // by the test, said as they come; MediaPlayers are muted
     Q_PROPERTY(bool testing READ testing CONSTANT)
+    // App.http: requests of any web address (apphttp.h)
+    Q_PROPERTY(QJSValue http READ http CONSTANT)
 
 public:
     AppRuntime(const QJsonObject &compiled, QQmlEngine *engine, AppDatabase *db, QObject *parent = nullptr);
@@ -55,6 +58,7 @@ public:
     QString version() const;
     QStringList formNames() const;
     bool testing() const { return m_testing; }
+    QJSValue http();
     void setTesting(bool on) { m_testing = on; }
     // (a test's) the next message box's answer (a button's index or text),
     // the next file box's (paths; [] cancels it)
@@ -111,6 +115,7 @@ private:
     void nextTags();
     void tagsDone(const QVariantMap &tags);
 
+    class AppHttp *m_http = nullptr;
     QJsonObject m_compiled;
     QQmlEngine *m_engine;
     AppDatabase *m_db;

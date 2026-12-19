@@ -1,24 +1,24 @@
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Sat, 19 Dec 2026 16:43:11 +0000
+Date: Sat, 19 Dec 2026 17:09:41 +0000
 Description: Wayland 95 updates
 Label: Wayland 95
 Origin: Wayland 95
 Suite: stable
 MD5Sum:
- 619c8d0fcfc8cec2d47f0ffe338d556a             1486 Release
- 7f607a1fbce0574ca5526f6338595dcc             8656 main/binary-amd64/Packages
- 83ae5ccbc2df0f3c66d245194ce22fe3             1831 main/binary-amd64/Packages.gz
+ bdcd35b069f2ec77fe0600984d3d9dd1             1486 Release
+ 4f52962939ff0c6c17609296faf6ad24             8657 main/binary-amd64/Packages
+ e84fd26cfed1292be69da6c333c812ce             1827 main/binary-amd64/Packages.gz
 SHA1:
- b634772d5170fc44facc774ce5850d0b633a616c             1486 Release
- efca1a77793dcf3dac1c22581adc00ad7f403700             8656 main/binary-amd64/Packages
- 3a8af4a53017ba7011f6b4e29307087e881cf068             1831 main/binary-amd64/Packages.gz
+ ee0ff1251e1dcb17d47199ce28f272dcacedb876             1486 Release
+ af8ed0f5726b4e43b2906ae63298ee6d81ef7c27             8657 main/binary-amd64/Packages
+ 399b349885b359948753b2432bb8651fd79df579             1827 main/binary-amd64/Packages.gz
 SHA256:
- 8420f510edcaa6d8c297025beae989bf6e00ba769e489f88ffe865badd549285             1486 Release
- bc92470568809b5da5bee864e4cbffab4ff520517cbffceef61751e74fe58e30             8656 main/binary-amd64/Packages
- ba46542206bdce0b8931f44203c51e206c1057931346a6f1de9cc3077767096e             1831 main/binary-amd64/Packages.gz
+ 7bb7c0e04009979a351dae49ec76074de5a8f7c9600475bbd719ac1362123629             1486 Release
+ 49b4c48fa1e33e6391d20a4ec8912331eced0046b58e1c9a78e070ae9dd2a3d5             8657 main/binary-amd64/Packages
+ a07f281f8f5641788d34396953d83e9f8c8458568dd7f841d288667cd82b6662             1827 main/binary-amd64/Packages.gz
 SHA512:
- 950729ffb1c0a024642e835a91516d196525936639943c5463a2602df575f59be455665dcd89af11ec808ef7aa6348ad9dfb76be13dca44e8325f98fbaeffd64             1486 Release
- 4a070884017f7308f48dbe76bf8ecc5c5b753c11bcb8c1ac0d675141a858570f4d6fa2245bfdd3cc7823ba871d66f6f7f7d7a49dec77cb5da8f4e53198184a4e             8656 main/binary-amd64/Packages
- 3d09671d1487c49de01d0148eab626b50a684c93042019173635563faf0407edb402c338c056c1b800c5eaa2a938a17140735f8c505f1f049f67d67a6c22f7ad             1831 main/binary-amd64/Packages.gz
+ 4ba967fd0db7fe8079bc82aadc78073f58b49b5d2ce36a8dabf50f400da63b6d410ee3d5fb9010eafe6ca6fc85016e0919a35f5aa61e723559affb8f40744bcb             1486 Release
+ 72e43d1d94256aa33d418c2421b61c6703c0d07a083164a8eec1e2f04ab17a36fa09807464a4c9308e9c8d581565edb63ab2b78fcdeb42806f4e1fa0314cbf80             8657 main/binary-amd64/Packages
+ 9b4ad79808f4e7001252addeed11e45d963f133d7ce772262eb770f4bcf716a6085cbcfa4d89632bf1f66c555dcc33fc8f4297b142f7c219a73c6c638fc6d4b8             1827 main/binary-amd64/Packages.gz

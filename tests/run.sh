@@ -4935,8 +4935,8 @@ SQL
     PIDS+=($!)
     for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
     sleep 1.5
-    # Project > Import Tables... (fourth from the end: then APIs, Add API Table, Properties)
-    pointer click:171,66 wait:0.4 key:Up key:Up key:Up key:Up key:Return wait:1.5
+    # Project > Import Tables... (sixth from the end: then APIs, Add API Table, Import API Description, Secrets, Properties)
+    pointer click:171,66 wait:0.4 key:Up key:Up key:Up key:Up key:Up key:Up key:Return wait:1.5
     away; shot import-dialog
     query list | grep -q "^shop.w95proj - Wayland Studio|"
     expect_true $? "Project > Import Tables: the Studio opens on the project" "$(query list | tr '\n' ' ')"
@@ -4984,19 +4984,23 @@ p["apis"].sort(key=lambda a: a["name"] != "key")
 p["app"]["name"] = "shop"
 json.dump(p, open(sys.argv[1], "w"))
 PY
+    # its keys, as if typed at the first run (so the app doesn't ask)
+    echo '{"shop": {"shop_key": "k1", "extra": "x"}}' >"$STHOME/secrets.json"
     HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        W95APP_SECRETS_FILE=$STHOME/secrets.json \
         "$BUILD/win95studio" "$STHOME/shop/shop.w95proj" >"$WORK/$SUITE-studio.log" 2>&1 &
     PIDS+=($!)
     for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
     sleep 1.5
-    # Project > APIs... (third from the end): the connections, and their sign-in
-    pointer click:171,66 wait:0.4 key:Up key:Up key:Up key:Return wait:1
+    # Project > APIs... (fifth from the end: Add API Table, Import API Description, Secrets
+    # and Properties after it): the connections, and their sign-in
+    pointer click:171,66 wait:0.4 key:Up key:Up key:Up key:Up key:Up key:Return wait:1
     away; shot apis
     query list | grep -q "^shop.w95proj - Wayland Studio|"
     expect_true $? "Project > APIs: the dialog" "$(query list | tr '\n' ' ')"
     pointer key:Escape wait:0.5
-    # Project > Add API Table... (second from the end): /key/products, Read, Add (a form for it)
-    pointer click:171,66 wait:0.4 key:Up key:Up key:Return wait:1
+    # Project > Add API Table... (fourth from the end): /key/products, Read, Add (a form for it)
+    pointer click:171,66 wait:0.4 key:Up key:Up key:Up key:Up key:Return wait:1
     pointer key:slash type:key key:slash type:products key:Return wait:1.5
     away; shot read
     pointer click:672,604 wait:1.5 key:ctrl+s wait:0.6
@@ -5064,13 +5068,13 @@ PY
     expect_true $? "its DataAccess set to Read and Change" "$(stjson Main chat1 c)"
 
     # Project > Properties... (the last): the AI Chat's key, a wrong one tested, then the right one
-    pointer click:171,66 wait:0.4 key:Up key:Return wait:0.8 click:561,436 wait:0.3 type:wrong click:669,436 wait:1.2
+    pointer click:171,66 wait:0.4 key:Up key:Return wait:0.8 click:561,451 wait:0.3 type:wrong click:669,451 wait:1.2
     away; shot key-wrong
-    pointer click:561,436 wait:0.2 key:ctrl+a type:test key:minus type:key click:669,436 wait:1.2
+    pointer click:561,451 wait:0.2 key:ctrl+a type:test key:minus type:key click:669,451 wait:1.2
     away; shot key-works
     grep '"method": "GET"' "$STHOME/requests.log" | python3 -c "import json, sys; print([json.loads(l)['key'] for l in sys.stdin])" | grep -qx "\['wrong', 'test-key'\]"
     expect_true $? "Project > Properties: Test asks Anthropic about the key (a wrong one, then the right one)" "$(cat "$STHOME/requests.log")"
-    pointer click:561,436 key:Return wait:0.6 key:ctrl+s wait:0.5
+    pointer click:561,451 key:Return wait:0.6 key:ctrl+s wait:0.5
     [ "$(python3 -c "import json; print(json.load(open('$STHOME/contacts.w95proj'))['ai'])" 2>&1)" = "{'apiKey': 'test-key'}" ]
     expect_true $? "and the key is the project's (saved in it)" "$(python3 -c "import json; print(json.load(open('$STHOME/contacts.w95proj')).get('ai'))" 2>&1)"
 

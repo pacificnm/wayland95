@@ -138,6 +138,8 @@ qt_add_qml_module(win95studio
         PropertyGrid.qml
         StudioDialogs.qml
         NetworkWindow.qml
+        SourceControl.qml
+        DiffView.qml
         netmocks.js
         Label95.qml
         AssistantPane.qml
@@ -172,7 +174,7 @@ install(TARGETS win95studio RUNTIME DESTINATION bin)
 # --- the MCP server (Claude builds apps with it) ----------------------------------
 qt_add_executable(win95studio-mcp mcp/main.cpp)
 set_target_properties(win95studio-mcp PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-target_include_directories(win95studio-mcp PRIVATE runtime)
+target_include_directories(win95studio-mcp PRIVATE runtime ${CMAKE_SOURCE_DIR}/apps/common)
 qt_add_resources(win95studio-mcp "studiomcp"
     PREFIX /studio-mcp
     BASE mcp

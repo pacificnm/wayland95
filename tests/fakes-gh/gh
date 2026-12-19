@@ -99,6 +99,23 @@ elif cmd in (["issue", "list"], ["pr", "list"]):
     slug, want = opt("-R"), opt("--state", "open")
     entries = state["issues" if cmd[0] == "issue" else "pulls"].get(slug, [])
     print(json.dumps([e for e in entries if want == "all" or e.get("state", "open") == want]))
+elif cmd == ["pr", "create"]:
+    # the repository the folder's origin is (its "GitHub" copy here), its branch pushed
+    url = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    slug = "/".join(url.rstrip("/").removesuffix(".git").split("/")[-2:])
+    find(state, slug)
+    head = opt("--head")
+    if subprocess.run(["git", "--git-dir", bare(slug), "rev-parse", "-q", "--verify", "refs/heads/" + head],
+                      stdout=subprocess.DEVNULL).returncode != 0:
+        sys.stderr.write("pull request create failed: GraphQL: Head sha can't be blank, Head ref must be a branch (createPullRequest)\n")
+        sys.exit(1)
+    pulls = state["pulls"].setdefault(slug, [])
+    number = 100 + len(pulls)
+    pulls.append({"number": number, "title": opt("--title"), "body": opt("--body", ""), "author": {"login": state["user"]},
+                  "updatedAt": "2026-11-15T12:00:00Z", "headRefName": head, "baseRefName": opt("--base", "main"),
+                  "isDraft": False, "url": "https://github.com/%s/pull/%d" % (slug, number), "state": "open"})
+    save(state)
+    print("https://github.com/%s/pull/%d" % (slug, number))
 elif cmd == ["repo", "clone"]:
     slug, dest = args[2], args[3]
     find(state, slug)

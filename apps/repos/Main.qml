@@ -36,6 +36,8 @@ Window {
         return null;
     }
     property string message: ""       // the status bar's last word
+    property string wantPath: ""      // showPath(): chosen once the list has it
+    property string chosenPath: ""    // the chosen one's clone (kept when GitHub's list comes)
     property bool loadingRemote: false
 
     // the current repository's clone
@@ -191,8 +193,25 @@ Window {
         });
         items = out;
         log("list " + out.map(function (it) { return it.display + (it.path ? "*" : ""); }).join(","));
-        if (currentId && !current)
-            currentId = "";
+        if (wantPath) {
+            var wanted = out.filter(function (it) { return it.path === wantPath; })[0];
+            if (wanted) {
+                wantPath = "";
+                choose(wanted.id);
+                tabs.currentIndex = 1;
+                return;
+            }
+        }
+        if (currentId && !current) {
+            // (a clone chosen before GitHub's list came: now under its GitHub name)
+            var again = chosenPath ? out.filter(function (it) { return it.path === chosenPath; })[0] : null;
+            if (again) {
+                currentId = again.id;
+                loadCurrent();
+            } else {
+                currentId = "";
+            }
+        }
         else if (current)
             loadCurrent();
     }
@@ -210,6 +229,7 @@ Window {
         if (id === currentId)
             return;
         currentId = id;
+        chosenPath = current ? current.path : "";
         log("chose " + id);
         status = { branch: "", upstream: "", ahead: 0, behind: 0, files: [], noCommits: false, detached: false };
         branches = [];
@@ -647,6 +667,37 @@ Window {
     }
 
     Component.onCompleted: refresh()
+
+    // another program (Wayland Studio) asks for this repository: chosen, on
+    // its Changes (added to the list if it isn't in it yet)
+    function showPath(path) {
+        path = String(path);
+        log("show " + path);
+        var it = items.filter(function (x) { return x.path === path; })[0];
+        if (it) {
+            choose(it.id);
+            tabs.currentIndex = 1;
+            return;
+        }
+        wantPath = path;
+        var extra = String(Hub.setting("extraFolders", "")).split("\n").filter(function (s) { return s.length; });
+        if (extra.indexOf(path) < 0) {
+            extra.push(path);
+            Hub.setSetting("extraFolders", extra.join("\n"));
+        }
+        scanLocal();
+    }
+    // a repository changed by another program through Repositories: shown again
+    Connections {
+        target: Actions
+        function onChanged(root) {
+            window.log("changed " + root);
+            if (window.current && window.current.path === root) {
+                window.loadStatus();
+                window.loadHistory();
+            }
+        }
+    }
 
     // ------------------------------------------------------------- menus
     function fileMenu() {

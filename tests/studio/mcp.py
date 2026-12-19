@@ -31,7 +31,10 @@ class Server:
     def __init__(self):
         self.p = subprocess.Popen([os.path.join(BUILD, "win95studio-mcp")], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=open(os.path.join(WORK, "mcp.err"), "w"),
-                                  cwd=WORK, text=True, env=dict(os.environ, WAYLAND_DISPLAY="", DISPLAY=""))
+                                  cwd=WORK, text=True, env=dict(os.environ, WAYLAND_DISPLAY="", DISPLAY="", W95_REPOS_LOCAL="1",
+                                           GIT_CONFIG_GLOBAL=os.path.join(WORK, "gitconfig"), GIT_CONFIG_NOSYSTEM="1",
+                                           GIT_AUTHOR_NAME="T", GIT_AUTHOR_EMAIL="t@example.com",
+                                           GIT_COMMITTER_NAME="T", GIT_COMMITTER_EMAIL="t@example.com"))
         self.next = 1
 
     def request(self, method, params=None):
@@ -73,8 +76,8 @@ tools = s.request("tools/list")["result"]["tools"]
 names = [t["name"] for t in tools]
 want = ["studio_reference", "studio_manual", "new_project", "get_project", "set_app", "put_table", "remove_table",
         "put_form", "remove_form", "put_element", "remove_element", "set_code", "check_project", "show_form",
-        "run_test", "build_program", "run_app"]
-check(names == want, "tools/list has the 17 tools", names)
+        "run_test", "build_program", "source_control", "run_app"]
+check(names == want, "tools/list has the 18 tools", names)
 check(all(t["inputSchema"]["type"] == "object" and t["description"] for t in tools), "each with a description and an input schema")
 check("error" in s.request("tools/call", {"name": "nope", "arguments": {}}), "an unknown tool is a JSON-RPC error")
 check(s.request("resources/list").get("error", {}).get("code") == -32601, "a method it doesn't have: -32601")
@@ -314,6 +317,37 @@ check(not r["isError"] and "menu1" not in [c["name"] for c in f["controls"]], "r
 s.call("remove_table", path=proj, name="Contacts")
 r, t = s.call("check_project", path=proj)
 check(r["isError"] and "its table Contacts isn't in the project" in t and "isn't a field" not in t, "a form whose table is gone: check_project says so", t)
+
+# source_control: the project's folder as a repository (done in the server, as with no
+# Repositories to ask: W95_REPOS_LOCAL)
+gitdir = os.path.join(WORK, "gitproj")
+os.makedirs(gitdir)
+gproj = os.path.join(gitdir, "app.w95proj")
+with open(proj) as f, open(gproj, "w") as g:
+    g.write(f.read())
+r, t = s.call("source_control", path=gproj, action="status")
+check(not r["isError"] and "isn't in a git repository yet" in t, "source_control status: not a repository yet", t)
+r, t = s.call("source_control", path=gproj, action="start")
+s.call("source_control", path=gproj, action="commit", message="the first version")
+r, t = s.call("source_control", path=gproj, action="new_branch", branch="more")
+with open(os.path.join(gitdir, "notes.md"), "w") as f:
+    f.write("hi\n")
+r, t = s.call("source_control", path=gproj, action="status")
+st = json.loads(t)
+check(not r["isError"] and st["branch"] == "more" and st["files"] == [{"kind": "new", "path": "notes.md"}],
+      "start, commit, new_branch: on the new branch, the new file to commit", t)
+r, t = s.call("source_control", path=gproj, action="diff", file="notes.md")
+check(t == "+hi\n+", "diff: a new file's lines", t)
+s.call("source_control", path=gproj, action="commit", message="notes", files=["notes.md"])
+s.call("source_control", path=gproj, action="switch_branch", branch="main")
+r, t = s.call("source_control", path=gproj, action="merge", branch="more")
+r2, t2 = s.call("source_control", path=gproj, action="history", count=5)
+check(not r["isError"] and [c["subject"] for c in json.loads(t2)["commits"]] == ["notes", "the first version"],
+      "commit (one file), switch_branch, merge, history", t + t2)
+r, t = s.call("source_control", path=gproj, action="push")
+check(r["isError"] and "isn't on GitHub yet" in t, "push with nowhere to push to: says so", t)
+r, t = s.call("source_control", path=gproj, action="rebase")
+check(r["isError"] and "action is one of" in t, "an action it hasn't: the ones it has", t)
 
 r, t = s.call("get_project", path=os.path.join(WORK, "none.w95proj"))
 check(r["isError"] and "doesn't exist" in t, "a project that isn't there: get_project says so")

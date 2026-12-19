@@ -37,6 +37,7 @@
 #include "appcompiler.h"
 #include "appdatabase.h"
 #include "fieldrules.h"
+#include "repoactions.h"
 
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin) // (elements.json is among its resources)
 
@@ -1410,6 +1411,72 @@ QList<Tool> tools()
                    if (!r.started || r.exitCode != 0)
                        return fail(QStringLiteral("No program was made:\n") + (r.out.isEmpty() ? r.err : r.out));
                    return text(QStringLiteral("Made %1 (%2 KB).").arg(out).arg(QFileInfo(out).size() / 1024));
+               } };
+
+    t << Tool{ QStringLiteral("source_control"),
+               QStringLiteral("The project's folder as a git repository, through the desktop's Repositories program: what's "
+                              "changed, commit, push, pull, branches, merge, history, a pull request, publish to GitHub. "
+                              "action: status (branch, what's changed, ahead/behind GitHub), diff (file: one file's changes; "
+                              "none: all), history (count), commit (message; files: only these, else all), push, pull, fetch, "
+                              "branches, switch_branch (branch), new_branch (branch: made and switched to; uncommitted changes "
+                              "come along), merge (branch: merged into the current one; conflicts listed if both changed the "
+                              "same lines), abort_merge, pull_request (title, body, base: pushes the branch, then asks GitHub), "
+                              "publish (name, private: a new GitHub repository, pushed), start (a new repository in the "
+                              "folder). Only push, pull, merge, publish or open a pull request when the user asked for it."),
+               schema({ { QStringLiteral("path"), prop("string", pathHelp) },
+                        { QStringLiteral("action"), prop("string", QStringLiteral("status, diff, history, commit, push, pull, fetch, branches, switch_branch, "
+                                                                                  "new_branch, merge, abort_merge, pull_request, publish or start")) },
+                        { QStringLiteral("message"), prop("string", QStringLiteral("commit: what changed, a line (then a blank line and more)")) },
+                        { QStringLiteral("files"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("array") },
+                                                                { QStringLiteral("items"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") } } },
+                                                                { QStringLiteral("description"), QStringLiteral("commit: only these files (as status names them)") } } },
+                        { QStringLiteral("file"), prop("string", QStringLiteral("diff: the file")) },
+                        { QStringLiteral("branch"), prop("string", QStringLiteral("switch_branch, new_branch, merge: the branch")) },
+                        { QStringLiteral("count"), prop("integer", QStringLiteral("history: how many (default 20)")) },
+                        { QStringLiteral("title"), prop("string", QStringLiteral("pull_request: its title")) },
+                        { QStringLiteral("body"), prop("string", QStringLiteral("pull_request: what it does, and why")) },
+                        { QStringLiteral("base"), prop("string", QStringLiteral("pull_request: the branch to merge into (default: the repository's main one)")) },
+                        { QStringLiteral("name"), prop("string", QStringLiteral("publish: the GitHub repository's name (default: the folder's)")) },
+                        { QStringLiteral("private"), prop("boolean", QStringLiteral("publish: private (default true)")) } },
+                      { QStringLiteral("path"), QStringLiteral("action") }),
+               [](const QJsonObject &a) {
+                   if (str(a, "path").trimmed().isEmpty())
+                       return fail(QStringLiteral("path is needed: the .w95proj file."));
+                   const QString folder = QFileInfo(resolve(str(a, "path"))).absolutePath();
+                   static const QHash<QString, QString> actions{
+                       { QStringLiteral("status"), QStringLiteral("status") }, { QStringLiteral("diff"), QStringLiteral("diff") },
+                       { QStringLiteral("history"), QStringLiteral("history") }, { QStringLiteral("commit"), QStringLiteral("commit") },
+                       { QStringLiteral("push"), QStringLiteral("push") }, { QStringLiteral("pull"), QStringLiteral("pull") },
+                       { QStringLiteral("fetch"), QStringLiteral("fetch") }, { QStringLiteral("branches"), QStringLiteral("branches") },
+                       { QStringLiteral("switch_branch"), QStringLiteral("switchBranch") }, { QStringLiteral("new_branch"), QStringLiteral("switchBranch") },
+                       { QStringLiteral("merge"), QStringLiteral("merge") }, { QStringLiteral("abort_merge"), QStringLiteral("abortMerge") },
+                       { QStringLiteral("pull_request"), QStringLiteral("createPullRequest") }, { QStringLiteral("publish"), QStringLiteral("publish") },
+                       { QStringLiteral("start"), QStringLiteral("init") } };
+                   const QString action = str(a, "action").trimmed();
+                   if (!actions.contains(action))
+                       return fail(QStringLiteral("action is one of: status, diff, history, commit, push, pull, fetch, branches, switch_branch, "
+                                                  "new_branch, merge, abort_merge, pull_request, publish, start."));
+                   QJsonObject args = a;
+                   args.insert(QStringLiteral("folder"), folder);
+                   args.insert(QStringLiteral("name"), action == QLatin1String("publish") ? a.value(QStringLiteral("name")) : a.value(QStringLiteral("branch")));
+                   args.insert(QStringLiteral("create"), action == QLatin1String("new_branch"));
+                   if (!a.contains(QStringLiteral("count")))
+                       args.insert(QStringLiteral("count"), 20);
+                   static RepoClient *client = new RepoClient(nullptr);
+                   QJsonObject r = client->requestAndWait(actions.value(action), args);
+                   if (!r.value(QStringLiteral("ok")).toBool()) {
+                       QString why = r.value(QStringLiteral("error")).toString();
+                       if (!r.value(QStringLiteral("conflicts")).toArray().isEmpty())
+                           why += QStringLiteral("\n(conflicts: %1)").arg(pretty(r.value(QStringLiteral("conflicts"))));
+                       return fail(why);
+                   }
+                   r.remove(QStringLiteral("ok"));
+                   r.remove(QStringLiteral("error"));
+                   if (action == QLatin1String("diff"))
+                       return text(r.value(QStringLiteral("text")).toString().left(60000));
+                   if (action == QLatin1String("status") && !r.value(QStringLiteral("repo")).toBool())
+                       return text(QStringLiteral("The project's folder (%1) isn't in a git repository yet: action start makes one.").arg(folder));
+                   return text(pretty(r));
                } };
 
     t << Tool{ QStringLiteral("run_app"),

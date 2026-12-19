@@ -84,6 +84,8 @@ public:
     Q_INVOKABLE bool claudeCodeInstalled() const;
     Q_INVOKABLE QString addToClaudeCode() const;
     Q_INVOKABLE void copyText(const QString &text) const;
+    // a new repository's .gitignore: these lines added to it (those it hasn't)
+    Q_INVOKABLE bool ensureGitignore(const QString &folder, const QStringList &lines) const;
 
     // watch the open project's file ("": none): projectFileChanged when
     // another program (win95studio-mcp, an editor) writes it

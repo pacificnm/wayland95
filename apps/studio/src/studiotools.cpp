@@ -694,6 +694,32 @@ QString StudioTools::addToClaudeCode() const
     return said.isEmpty() ? QStringLiteral("claude mcp add failed.") : said;
 }
 
+bool StudioTools::ensureGitignore(const QString &folder, const QStringList &lines) const
+{
+    QFile f(QDir(folder).filePath(QStringLiteral(".gitignore")));
+    QStringList have;
+    if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        have = QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'));
+        f.close();
+    }
+    QStringList add;
+    for (const QString &l : lines) {
+        if (!l.trimmed().isEmpty() && !have.contains(l.trimmed()) && !add.contains(l.trimmed()))
+            add << l.trimmed();
+    }
+    if (add.isEmpty())
+        return true;
+    if (!f.open(QIODevice::Append | QIODevice::Text))
+        return false;
+    QByteArray text;
+    if (!have.isEmpty() && !have.join(QLatin1Char('\n')).isEmpty() && !have.join(QLatin1Char('\n')).endsWith(QLatin1Char('\n')))
+        text += '\n';
+    if (have.join(QString()).trimmed().isEmpty())
+        text += "# made by Wayland Studio: what's made from the project, and its data\n";
+    text += add.join(QLatin1Char('\n')).toUtf8() + '\n';
+    return f.write(text) == text.size();
+}
+
 void StudioTools::copyText(const QString &text) const
 {
     if (QGuiApplication::clipboard())

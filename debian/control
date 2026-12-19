@@ -94,7 +94,9 @@ Recommends: network-manager,
             cron | cron-daemon,
             gsettings-desktop-schemas,
             dconf-gsettings-backend,
-            7zip
+            7zip,
+            git,
+            gh
 Suggests: unar
 Description: Windows 95-style Wayland desktop
  A complete desktop session in the style of Windows 95: a Wayland

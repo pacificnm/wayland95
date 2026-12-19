@@ -1595,6 +1595,9 @@ Window {
             { separator: true },
             { text: "Ma&ke Program...", action: makeProgram },
             { text: "Make &Installer...", action: makeInstaller },
+            { text: "Source &Control...", shortcut: "Ctrl+Shift+G", enabled: projectPath !== "", action: function () {
+                sourceControl.open(projectDir);
+            } },
             { separator: true },
             { text: "E&xit", action: function () { studio.close(); } },
         ];
@@ -1815,6 +1818,7 @@ Window {
     Shortcut { sequence: "Ctrl+N"; enabled: !studio.modalOpen; onActivated: studio.newProject() }
     Shortcut { sequence: "Ctrl+O"; enabled: !studio.modalOpen; onActivated: studio.showOpen() }
     Shortcut { sequence: "Ctrl+S"; enabled: !studio.modalOpen; onActivated: studio.save() }
+    Shortcut { sequence: "Ctrl+Shift+G"; enabled: !studio.modalOpen && studio.projectPath !== ""; onActivated: sourceControl.open(studio.projectDir) }
     Shortcut { sequence: "F5"; enabled: !studio.modalOpen; onActivated: studio.start() }
     Shortcut { sequence: "Ctrl+Shift+A"; enabled: !studio.modalOpen; onActivated: studio.toggleAssistant() }
     Shortcut { sequence: "F7"; enabled: !studio.modalOpen && studio.viewKind === "form"; onActivated: studio.setMode("code") }
@@ -2390,6 +2394,27 @@ Window {
 
     // View > Network: the running app's requests
     NetworkWindow { id: networkWindow; appName: studio.project.app.name || "" }
+    SourceControl {
+        id: sourceControl
+        // (the project as it is now, saved, is what's committed)
+        saveFirst: function (then) { studio.ensureSaved(then); }
+        ignoreFiles: function () { return studio.gitignoreLines(); }
+    }
+    // a new repository leaves out what's made from the project (the program,
+    // its installers) and the app's own data (its SQLite file)
+    function gitignoreLines() {
+        var out = ["*.deb"];
+        var name = project.app && project.app.name;
+        if (name)
+            out.push("/" + name);
+        var db = project.database || {};
+        if (!db.driver || db.driver === "sqlite") {
+            var file = String(db.file || "data.db").trim();
+            if (file !== ":memory:" && file.indexOf("/") !== 0 && file.indexOf("~") !== 0)
+                out.push("/" + file, "/" + file + "-journal", "/" + file + "-wal", "/" + file + "-shm");
+        }
+        return out;
+    }
 
     MessageBox95 { id: msgBox }
     Menu95 { id: popup }

@@ -5181,6 +5181,103 @@ JS
 }
 
 # --- Wayland Studio: a stock graph in the Graph Editor (Type, Data, Stock), the app's candles ---
+# --- Wayland Studio's Source Control, through Repositories' D-Bus service --------------
+# A project in a folder that isn't a repository yet: started as one, committed,
+# published to (stand-in) GitHub, a branch made, committed, merged, pushed; and
+# Repositories, asked by the Studio, shows it.
+green_in() { magick "$WORK/$SUITE-$1.png" -crop "$2" -fx '(g-r>0.15&&g-b>0.15)?1:0' -format '%[fx:int(mean*w*h)]' info:; } # SHOT WxH+X+Y
+suite_studiogit() {
+    say "studiogit: Wayland Studio's Source Control through Repositories (org.wayland95.Repositories): start, commit, publish, branch, merge, push"
+    [ -x "$BUILD/win95studio" ] && [ -x "$BUILD/win95repos" ] || { bad "studiogit" "not built"; return; }
+    fresh
+    start_shell || return
+    repos_setup
+    local proj=$RHOME/money
+    mkdir -p "$proj" && cp "$REPO/tests/studio/contacts.w95proj" "$proj/money.w95proj"
+    # Repositories as D-Bus starts it: no window until one's asked for
+    HOME=$RHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        PATH=$REPO/tests/fakes-gh:$PATH FAKE_GH=$FAKE_GH W95_REPOS_DEBUG=1 "$BUILD/win95repos" --service >"$WORK/$SUITE-repos.log" 2>&1 &
+    PIDS+=($!)
+    sleep 1
+    [ "$(windows_of win95repos)" -eq 0 ]
+    expect_true $? "Repositories as a service: no window" "$(query list | tr '\n' ' ')"
+    HOME=$RHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        PATH=$REPO/tests/fakes-gh:$PATH FAKE_GH=$FAKE_GH \
+        "$BUILD/win95studio" "$proj/money.w95proj" >"$WORK/$SUITE-studio.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
+    sleep 1.5
+    pointer key:ctrl+shift+g wait:1.5
+    away; shot start
+    query list | grep -q "^Source Control - money|win95studio|"
+    expect_true $? "File > Source Control (Ctrl+Shift+G): its window" "$(query list | tr '\n' ' ')"
+    # Start a Repository: the project's files to commit, a .gitignore leaving out its data
+    pointer click:176,186 wait:1.5
+    away; shot started
+    [ -d "$proj/.git" ] && grep -qx '/contacts.db' "$proj/.gitignore" && grep -qx '\*.deb' "$proj/.gitignore"
+    expect_true $? "Start a Repository: one, with a .gitignore leaving out the app's data and what's made from it" "$(cat "$proj/.gitignore" 2>&1)"
+    [ "$(magick "$WORK/$SUITE-started.png" -crop 200x30+110+200 -colorspace gray -threshold 40% -negate -format '%[fx:int(mean*w*h)]' info:)" -gt 40 ]
+    expect_true $? "the project's files are listed to commit" ""
+    # a file's changes; then Commit (the summary typed)
+    pointer click:200,228 wait:1
+    away; shot diff
+    [ "$(green_in diff 400x200+346+180)" -gt 200 ]
+    expect_true $? "a file's changes: a new one's lines, green" ""
+    pointer click:460,547 wait:0.3 type:"first version" wait:0.3 click:176,599 wait:2.5
+    away; shot committed
+    [ "$(git -C "$proj" log --format=%s 2>&1)" = "first version" ] && [ -z "$(git -C "$proj" status --porcelain)" ]
+    expect_true $? "Commit: everything committed, with its summary" "$(git -C "$proj" log --format=%s 2>&1; git -C "$proj" status --short)"
+    # Publish to GitHub (private): made there, and pushed
+    pointer click:511,129 wait:3
+    away; shot published
+    [ "$(git --git-dir="$FAKE_GH/remotes/tester/money.git" log --format=%s main 2>&1)" = "first version" ] \
+        && grep -q '"nameWithOwner": "tester/money"' "$FAKE_GH/state.json" && grep -q 'repo	create	money	--source	.*--private' "$FAKE_GH/log"
+    expect_true $? "Publish to GitHub: a private repository made from it, the commit pushed" "$(tail -3 "$FAKE_GH/log")"
+    # Branches: a new one (switched to), a commit on it
+    pointer click:238,155 wait:0.8 click:255,241 wait:0.2 type:bills wait:0.2 click:420,241 wait:2
+    away; shot branched
+    [ "$(git -C "$proj" branch --show-current)" = bills ]
+    expect_true $? "Branches: a new branch, switched to" "$(git -C "$proj" branch -a 2>&1)"
+    printf 'Rent: the 1st\n' >"$proj/notes.md"
+    pointer click:110,155 wait:0.3 click:445,99 wait:1.5 click:460,547 wait:0.3 type:"add notes" wait:0.3 click:176,599 wait:2.5
+    [ "$(git -C "$proj" log -1 --format=%s bills 2>&1)" = "add notes" ]
+    expect_true $? "a commit on the new branch (Refresh shows the file made outside the Studio)" "$(git -C "$proj" log --oneline --all 2>&1)"
+    # a pull request for it: the branch pushed first, then asked for
+    pointer click:293,155 wait:0.8
+    away; shot prtab
+    pointer click:488,205 wait:0.2 type:"bills from the calendar" wait:0.2 click:460,340 wait:0.2 type:"adds the notes" wait:0.2 click:172,436 wait:3
+    away; shot pr
+    git --git-dir="$FAKE_GH/remotes/tester/money.git" rev-parse -q --verify refs/heads/bills >/dev/null \
+        && grep -q 'pr	create	--title	bills from the calendar	--body	adds the notes	--head	bills' "$FAKE_GH/log"
+    expect_true $? "Pull Request: the branch pushed, the pull request made" "$(grep pr "$FAKE_GH/log")"
+    # back on main, the branch merged in, pushed
+    pointer click:238,155 wait:0.8 click:228,209 wait:2 click:422,314 wait:2.5
+    away; shot merged
+    [ "$(git -C "$proj" branch --show-current)" = main ] && [ "$(git -C "$proj" log -1 --format=%s main)" = "add notes" ]
+    expect_true $? "Branches: switched back to main; bills merged into it" "$(git -C "$proj" log --oneline --all --graph 2>&1)"
+    pointer click:390,99 wait:2.5
+    [ "$(git --git-dir="$FAKE_GH/remotes/tester/money.git" log -1 --format=%s main 2>&1)" = "add notes" ]
+    expect_true $? "Push: GitHub's main has the merge" "$(git --git-dir="$FAKE_GH/remotes/tester/money.git" log --oneline main 2>&1)"
+    # Open in Repositories: its window, on this repository
+    pointer click:540,99 wait:3
+    away; shot repos
+    query list | grep -q "^tester/money - Repositories|win95repos|"
+    expect_true $? "Open in Repositories: Repositories' window, on the project's repository" "$(query list | tr '\n' ' ')"
+    # another program merges through the service, and the two branches clash: the
+    # Studio's window (told by Repositories) shows the merge and the file to fix
+    git -C "$proj" switch -q -c other && printf 'Rent: the 2nd\n' >"$proj/notes.md" && git -C "$proj" commit -qam "2nd" \
+        && git -C "$proj" switch -q main && printf 'Rent: the 3rd\n' >"$proj/notes.md" && git -C "$proj" commit -qam "3rd"
+    out=$(DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS gdbus call --session -d org.wayland95.Repositories -o /org/wayland95/Repositories \
+              -m org.wayland95.Repositories.Merge "$proj" other 2>&1)
+    case "$out" in *conflicts*notes.md*'ok\":false'*) ok "Merge over D-Bus: stopped, notes.md to fix" ;; *) bad "Merge over D-Bus: stopped, notes.md to fix" "$out" ;; esac
+    pointer click:305,783 wait:0.8 click:110,155 wait:1.5
+    away; shot conflict
+    expect_pixel "the Studio's window shows the merge (its bar)" conflict 600 182 !c0c0c0
+    pointer click:770,190 wait:2
+    ! git -C "$proj" rev-parse -q --verify MERGE_HEAD >/dev/null && [ -z "$(git -C "$proj" status --porcelain)" ]
+    expect_true $? "Abort Merge: as it was before" "$(git -C "$proj" status 2>&1 | head -5)"
+}
+
 suite_studiostock() {
     say "studiostock: Wayland Studio: a Candlestick graph in the Graph Editor (its fields, an SMA, Volume and RSI), the app's candles, a click on one"
     [ -x "$BUILD/win95studio" ] && command -v python3 >/dev/null && command -v magick >/dev/null || { bad "studiostock" "not built, or no python3/magick"; return; }
@@ -5424,7 +5521,7 @@ suite_x11sharp() {
     unset W95INPUT_EXTENT
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

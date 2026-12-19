@@ -427,8 +427,10 @@ Description...** reads one (a file, or its web address typed as the file
 name) and sets up all of the above at once:
 
 - **The API**: its name from the description's title (`corner_shop`), its
-  address from its first server, and its sign-in (an API key in a header
-  or the query, a bearer token, a user name and password, or OAuth 2.0).
+  address, and its sign-in (an API key in a header or the query, a bearer
+  token, a user name and password, or OAuth 2.0). A description that lists
+  more than one server (production, a sandbox) asks which one the program
+  should use; **Project > APIs...** changes it later.
 - **Its keys as secrets**: the key itself is never in the project. Its
   sign-in says `${secret:corner_shop_key}`, and the program asks for the
   key the first time it runs ([Keys and passwords: secrets](web.md#keys-and-passwords-secrets)),
@@ -442,6 +444,19 @@ name) and sets up all of the above at once:
   ticked.
 - **Everything else** it does (`POST /orders/{id}/ship`) is listed in the
   Output window, for `Db.callApi` and `Db.callApiAsync`.
+
+Two common shapes of answer are understood, in a description and in
+**Add API Table**'s Read alike:
+
+- **HAL** (`{ "_embedded": { "orders": [...] }, "_links": { "next": { "href": ... } } }`):
+  the records are in `_embedded`, the pages follow `_links.next`, and the
+  links aren't fields.
+- **JSON:API** (`{ "data": [{ "type": "articles", "id": "1", "attributes": {...} }], "links": { "next": ... } }`):
+  the attributes are the fields, by their own names (`title`, not
+  `attributes_title`), the pages follow `links.next`, records are added and
+  changed as JSON:API wants them (`{ "data": { "type", "id", "attributes" } }`),
+  and the API is sent JSON:API's own media type
+  (`application/vnd.api+json`, in its headers in Project > APIs...).
 
 Check what it made, as with Add API Table: a description says what an API
 takes, not always what it sends back, and a table's **Read** shows what

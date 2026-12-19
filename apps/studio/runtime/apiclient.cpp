@@ -199,7 +199,12 @@ QString ApiClient::prepare(const QString &apiName, const QString &method, const 
     const QVariant sent = body.metaType() == QMetaType::fromType<QJSValue>() ? body.value<QJSValue>().toVariant() : body;
     if (sent.isValid() && !sent.isNull()) {
         call->body = QJsonDocument::fromVariant(sent).toJson(QJsonDocument::Compact);
-        header("Content-Type", "application/json");
+        // (the API's own, if it says one: JSON:API's application/vnd.api+json)
+        bool typed = false;
+        for (const auto &h : std::as_const(call->headers))
+            typed = typed || h.first.compare("Content-Type", Qt::CaseInsensitive) == 0;
+        if (!typed)
+            header("Content-Type", "application/json");
     }
     const int timeout = api.value(QStringLiteral("timeout")).toInt();
     if (timeout > 0)

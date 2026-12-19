@@ -127,6 +127,11 @@ if command -v python3 >/dev/null; then
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --eval "$WORK/http/openapi.js" api.w95proj 2>&1)
     case "$out" in "ok "*) ok "an OpenAPI or Swagger description, and a Postman collection, read into an API, its secrets and its tables (${out#ok } checks)" ;;
                    *) bad "OpenAPI import" "$(echo "$out" | head -30)" ;; esac
+    # imports.js: HAL and JSON:API lists, from a description and from answers; an OpenAPI's servers
+    { echo "var HERE = \"$HERE\"; var BASE = \"http://127.0.0.1:$(cat "$WORK/http/port")\";"; cat "$HERE/imports.js"; } >"$WORK/http/imports.js"
+    out=$(cd "$WORK/http" && timeout 60 "$RUN" --eval "$WORK/http/imports.js" api.w95proj 2>&1)
+    case "$out" in "ok "*) ok "HAL and JSON:API lists (pages from their links, JSON:API's writes), and an OpenAPI's servers to choose from (${out#ok } checks)" ;;
+                   *) bad "HAL and JSON:API" "$(echo "$out" | head -30)" ;; esac
     # graphql.js: a GraphQL API's schema (its language, and introspection of mockgraphql.py) read
     # into tables, and those tables used through the queries and mutations it wrote
     python3 "$HERE/mockgraphql.py" "$WORK/http/gqlport" 2>"$WORK/http/gql.err" &

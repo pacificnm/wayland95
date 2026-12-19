@@ -2421,6 +2421,10 @@ Item {
                           fields: read.fields };
             if (endpointQuery.text.trim() !== "")
                 table.query = endpointQuery.text.trim();
+            if (read.jsonApi) {
+                table.jsonApi = read.jsonApi;
+                table.itemPath = "data";
+            }
             // (pages, when the answer said how: the Data Designer's Pages has the rest)
             if (read.pagingStyle) {
                 table.pagingStyle = read.pagingStyle;
@@ -2428,7 +2432,7 @@ Item {
                     table.cursorPath = read.cursorPath;
             }
             // (a one-record answer wrapped the way the list is: { data: {...} })
-            if (table.recordsPath !== "" && table.recordsPath.indexOf(".") < 0)
+            if (table.recordsPath !== "" && table.recordsPath.indexOf(".") < 0 && !table.itemPath)
                 table.itemPath = table.recordsPath;
             var cb = callback;
             callback = null;

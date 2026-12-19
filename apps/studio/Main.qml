@@ -633,14 +633,30 @@ Window {
             if (!makeForms && chosen.length)
                 openTable(chosen[0].name);
         };
-        if (tables.length === 0) {
-            msgBox.show("Import API Description", title + " has no lists to make tables of. Add its API to the project anyway?",
-                        "question", ["Yes", "No"], function (i) { if (i === 0) bringIn([], false); });
+        var choose = function () {
+            if (tables.length === 0) {
+                msgBox.show("Import API Description", title + " has no lists to make tables of. Add its API to the project anyway?",
+                            "question", ["Yes", "No"], function (i) { if (i === 0) bringIn([], false); });
+                return;
+            }
+            dialogs.chooseImport(title, tables, r.notes, bringIn,
+                                 title + " is added as the API " + r.api.name + ", and these lists it has can be tables. Ticked ones come in;"
+                                 + " what else it does is listed in the Output window, for " + (r.graphql ? "Db.graphql." : "Db.callApi."));
+        };
+        // more than one server (production, a sandbox...): which one the app uses (Project > APIs... changes it later)
+        var servers = (r.servers || []).slice(0, 4);
+        if (servers.length > 1) {
+            msgBox.show("Import API Description", title + " is at more than one address:\n\n"
+                        + servers.map(function (s, i) { return (i + 1) + ". " + s.url + (s.description ? "  (" + s.description + ")" : ""); }).join("\n")
+                        + "\n\nWhich one should the program use? (Project > APIs... can change it later.)",
+                        "question", servers.map(function (s, i) { return "Server " + (i + 1); }), function (i) {
+                if (i >= 0 && i < servers.length)
+                    r.api.baseUrl = servers[i].url;
+                choose();
+            });
             return;
         }
-        dialogs.chooseImport(title, tables, r.notes, bringIn,
-                             title + " is added as the API " + r.api.name + ", and these lists it has can be tables. Ticked ones come in;"
-                             + " what else it does is listed in the Output window, for " + (r.graphql ? "Db.graphql." : "Db.callApi."));
+        choose();
     }
 
     // an API's endpoint, as a table (Project > Add API Table)
@@ -652,7 +668,19 @@ Window {
         }
         flush();
         dialogs.addApiTable(project.apis, project.tables.map(function (t) { return t.name.toLowerCase(); }), function (table, makeForm) {
-            studio.change(function () { project.tables.push(table); });
+            studio.change(function () {
+                project.tables.push(table);
+                // JSON:API: its own media type, both ways
+                if (table.jsonApi) {
+                    project.apis.forEach(function (a) {
+                        if (a.name !== table.api)
+                            return;
+                        var h = a.headers || [];
+                        if (!h.some(function (x) { return /^\s*content-type\s*:/i.test(x); }))
+                            a.headers = h.concat(["Accept: application/vnd.api+json", "Content-Type: application/vnd.api+json"]);
+                    });
+                }
+            });
             studio.say("Added " + table.name + " (" + table.api + " " + table.endpoint + ").");
             if (makeForm)
                 studio.addFormForTable(table.name);

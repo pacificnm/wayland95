@@ -1027,13 +1027,23 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
         if (!host.isEmpty())
             baseUrl = scheme + QStringLiteral("://") + host;
         baseUrl += doc.value(QStringLiteral("basePath")).toString();
-    } else {
-        const QVariantMap server = doc.value(QStringLiteral("servers")).toList().value(0).toMap();
-        baseUrl = server.value(QStringLiteral("url")).toString();
+    }
+    // (OpenAPI 3: each server it lists, to choose from: production, staging, a sandbox)
+    QVariantList servers;
+    for (const QVariant &s : doc.value(QStringLiteral("servers")).toList()) {
+        const QVariantMap server = s.toMap();
+        QString url = server.value(QStringLiteral("url")).toString();
         const QVariantMap vars = server.value(QStringLiteral("variables")).toMap();
         for (auto it = vars.cbegin(); it != vars.cend(); ++it)
-            baseUrl.replace(QLatin1Char('{') + it.key() + QLatin1Char('}'), it.value().toMap().value(QStringLiteral("default")).toString());
+            url.replace(QLatin1Char('{') + it.key() + QLatin1Char('}'), it.value().toMap().value(QStringLiteral("default")).toString());
+        while (url.endsWith(QLatin1Char('/')))
+            url.chop(1);
+        if (!url.isEmpty())
+            servers << QVariantMap{ { QStringLiteral("url"), url },
+                                    { QStringLiteral("description"), server.value(QStringLiteral("description")).toString() } };
     }
+    if (!swagger)
+        baseUrl = servers.value(0).toMap().value(QStringLiteral("url")).toString();
     while (baseUrl.endsWith(QLatin1Char('/')))
         baseUrl.chop(1);
     if (!baseUrl.contains(QLatin1String("://")))
@@ -1148,7 +1158,19 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
             }
             if (props.size() <= 6)
                 order += props.keys();
+            // HAL: { _embedded: { orders: [...] } }
+            const QVariantMap embedded = reader.schema(props.value(QStringLiteral("_embedded"))).value(QStringLiteral("properties")).toMap();
+            for (auto e = embedded.cbegin(); e != embedded.cend() && record.isEmpty(); ++e) {
+                const QVariantMap p = reader.schema(e.value());
+                const QVariantMap r = reader.schema(p.value(QStringLiteral("items")));
+                if (!r.value(QStringLiteral("properties")).toMap().isEmpty()) {
+                    record = r;
+                    recordsPath = QStringLiteral("_embedded.") + e.key();
+                }
+            }
             for (const QString &name : std::as_const(order)) {
+                if (!record.isEmpty())
+                    break;
                 const QVariantMap p = reader.schema(props.value(name));
                 if (p.value(QStringLiteral("type")).toString() == QLatin1String("array") || p.contains(QStringLiteral("items"))) {
                     const QVariantMap r = reader.schema(p.value(QStringLiteral("items")));
@@ -1160,10 +1182,22 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
                 }
             }
         }
-        const QVariantMap props = record.value(QStringLiteral("properties")).toMap();
+        QVariantMap props = record.value(QStringLiteral("properties")).toMap();
         if (props.isEmpty())
             continue;
         used.insert(QStringLiteral("get ") + path);
+        // JSON:API: { type, id, attributes: {...} }: the attributes are the fields (by their names)
+        QString jsonApi;
+        const QVariantMap attributes = reader.schema(props.value(QStringLiteral("attributes")));
+        if (props.contains(QStringLiteral("type")) && props.contains(QStringLiteral("id"))
+            && !attributes.value(QStringLiteral("properties")).toMap().isEmpty()) {
+            const QVariantMap typeSchema = reader.schema(props.value(QStringLiteral("type")));
+            jsonApi = typeSchema.value(QStringLiteral("enum")).toList().value(0).toString();
+            if (jsonApi.isEmpty())
+                jsonApi = typeSchema.value(QStringLiteral("example"), typeSchema.value(QStringLiteral("default"))).toString();
+            if (jsonApi.isEmpty())
+                jsonApi = path.section(QLatin1Char('/'), -1);
+        }
 
         // its key: id, or one like it
         QString key;
@@ -1209,8 +1243,25 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
             }
             fields << field;
         };
+        if (!jsonApi.isEmpty()) {
+            const QStringList attrRequired = attributes.value(QStringLiteral("required")).toStringList();
+            const QVariantMap attrs = attributes.value(QStringLiteral("properties")).toMap();
+            for (auto a = attrs.cbegin(); a != attrs.cend(); ++a) {
+                const QVariantMap s = reader.schema(a.value());
+                if (s.value(QStringLiteral("type")).toString() == QLatin1String("array") || s.contains(QStringLiteral("properties")))
+                    continue;
+                const qsizetype before = fields.size();
+                addField(a.key(), s, attrRequired.contains(a.key()));
+                if (fields.size() > before) {
+                    QVariantMap f = fields.last().toMap();
+                    f.insert(QStringLiteral("path"), QStringLiteral("attributes.") + a.key());
+                    fields.last() = f;
+                }
+            }
+            props.clear(); // (type, links, relationships: not fields)
+        }
         for (auto p = props.cbegin(); p != props.cend(); ++p) {
-            if (p.key() == key)
+            if (p.key() == key || p.key() == QLatin1String("_links"))
                 continue;
             const QVariantMap s = reader.schema(p.value());
             const QString type = s.value(QStringLiteral("type")).toString();
@@ -1247,6 +1298,12 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
                            { QStringLiteral("canDelete"), one.contains(QStringLiteral("delete")) },
                            { QStringLiteral("updateMethod"), one.contains(QStringLiteral("patch")) ? QStringLiteral("PATCH") : QStringLiteral("PUT") },
                            { QStringLiteral("fields"), fields } };
+        if (!jsonApi.isEmpty()) {
+            table.insert(QStringLiteral("jsonApi"), jsonApi);
+            table.insert(QStringLiteral("itemPath"), QStringLiteral("data"));
+            api.insert(QStringLiteral("headers"), QVariantList{ QStringLiteral("Accept: application/vnd.api+json"),
+                                                                QStringLiteral("Content-Type: application/vnd.api+json") });
+        }
         if (item.contains(QStringLiteral("post")))
             used.insert(QStringLiteral("post ") + path);
         for (const char *m : { "get", "patch", "put", "delete" }) {
@@ -1256,7 +1313,7 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
         // the one-record answer: wrapped the way the list is ({ data: {...} })?
         const QVariantMap oneAnswer = reader.answer(one.value(QStringLiteral("get")).toMap());
         const QVariantMap oneProps = oneAnswer.value(QStringLiteral("properties")).toMap();
-        if (!oneProps.isEmpty() && !oneProps.contains(key)) {
+        if (!oneProps.isEmpty() && !oneProps.contains(key) && jsonApi.isEmpty()) {
             for (auto p = oneProps.cbegin(); p != oneProps.cend(); ++p) {
                 if (reader.schema(p.value()).value(QStringLiteral("properties")).toMap().contains(key)) {
                     table.insert(QStringLiteral("itemPath"), p.key());
@@ -1278,10 +1335,32 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
         const QString page = has({ "page", "page_number", "pageNumber", "p" });
         const QString offset = has({ "offset", "skip", "start" });
         QString style;
+        // the next page's address in the answer: HAL's _links.next.href, JSON:API's links.next
+        QString nextAt;
+        {
+            const QVariantMap lp = list.value(QStringLiteral("properties")).toMap();
+            for (const char *guess : { "_links.next.href", "links.next.href", "links.next" }) {
+                const QStringList parts = QString::fromLatin1(guess).split(QLatin1Char('.'));
+                QVariantMap at = lp;
+                bool found = true;
+                for (int i = 0; i < parts.size() && found; ++i) {
+                    found = at.contains(parts.at(i));
+                    if (found && i + 1 < parts.size())
+                        at = reader.schema(at.value(parts.at(i))).value(QStringLiteral("properties")).toMap();
+                }
+                if (found) {
+                    nextAt = QString::fromLatin1(guess);
+                    break;
+                }
+            }
+        }
         if (answerHeaders.contains(QStringLiteral("Link")) || answerHeaders.contains(QStringLiteral("link"))) {
             style = QStringLiteral("link");
             if (!size.isEmpty())
                 table.insert(QStringLiteral("sizeParam"), size);
+        } else if (!nextAt.isEmpty()) {
+            style = QStringLiteral("cursor");
+            table.insert(QStringLiteral("cursorPath"), nextAt);
         } else if (!cursor.isEmpty()) {
             style = QStringLiteral("cursor");
             table.insert(QStringLiteral("cursorParam"), cursor);
@@ -1371,6 +1450,7 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
     return { { QStringLiteral("ok"), true }, { QStringLiteral("title"), title }, { QStringLiteral("postman"), postman },
              { QStringLiteral("version"), info.value(QStringLiteral("version")).toString() },
              { QStringLiteral("api"), api }, { QStringLiteral("secrets"), secrets }, { QStringLiteral("tables"), tables },
+             { QStringLiteral("servers"), servers.size() > 1 ? servers : QVariantList() },
              { QStringLiteral("other"), other }, { QStringLiteral("notes"), notes } };
 }
 

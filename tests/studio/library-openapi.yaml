@@ -1,0 +1,98 @@
+# tests/studio/imports.js: an OpenAPI 3 description with two servers, a HAL
+# list (/hal/orders) and a JSON:API one (/jsonapi/articles), as mockapi.py has them
+openapi: 3.0.3
+info:
+  title: Lending Library
+  version: "1.0"
+servers:
+  - url: https://api.library.example/
+    description: Production
+  - url: https://sandbox.library.example
+    description: Sandbox
+paths:
+  /hal/orders:
+    get:
+      responses:
+        "200":
+          description: Orders, HAL style
+          content:
+            application/hal+json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  _links:
+                    type: object
+                    properties:
+                      self: { $ref: "#/components/schemas/Link" }
+                      next: { $ref: "#/components/schemas/Link" }
+                  _embedded:
+                    type: object
+                    properties:
+                      orders:
+                        type: array
+                        items: { $ref: "#/components/schemas/Order" }
+  /jsonapi/articles:
+    get:
+      parameters:
+        - { name: "page[number]", in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: Articles, JSON:API style
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Article" }
+                  links:
+                    type: object
+                    properties:
+                      self: { type: string }
+                      next: { type: string }
+    post:
+      responses:
+        "201": { description: Added }
+  /jsonapi/articles/{id}:
+    get:
+      responses:
+        "200": { description: One }
+    patch:
+      responses:
+        "200": { description: Changed }
+    delete:
+      responses:
+        "204": { description: Gone }
+components:
+  schemas:
+    Link:
+      type: object
+      properties:
+        href: { type: string }
+    Order:
+      type: object
+      properties:
+        number: { type: integer }
+        total: { type: number }
+        status: { type: string, enum: [open, sent] }
+        _links:
+          type: object
+          properties:
+            self: { $ref: "#/components/schemas/Link" }
+    Article:
+      type: object
+      properties:
+        type: { type: string, enum: [articles] }
+        id: { type: string }
+        attributes:
+          type: object
+          required: [title]
+          properties:
+            title: { type: string, maxLength: 120 }
+            words: { type: integer }
+        links:
+          type: object
+          properties:
+            self: { type: string }

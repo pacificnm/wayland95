@@ -33,6 +33,11 @@ authorize endpoints.
   each takes q (in the name), sort (a field, -field for descending; or order=desc), color=;
   /paged/STYLE/ID is one item; /paged/count says how many requests each style had
 
+  /hal/orders?page=N     HAL: {"_embedded": {"orders": [...]}, "_links": {"next": {"href"}}}, 2 a page, 5 in all
+  /jsonapi/articles      JSON:API: {"data": [{type, id, attributes, links}], "links": {"next"}}, 2 a page
+                         (page[number]); POST, PATCH, DELETE /jsonapi/articles/ID, writes only as
+                         application/vnd.api+json (415 otherwise), {"data": {type, attributes}}
+
 products: {"data": [...], "total": n}; one is {"data": {...}}.
 """
 import base64, hashlib, json, sys, threading, time, urllib.parse
@@ -50,6 +55,9 @@ stats = {}
 hits = {}            # /busy/NAME, /flaky/NAME -> how many times
 items = [{"id": i, "name": "Item %02d" % i, "color": ["red", "green", "blue"][i % 3]} for i in range(1, 24)]
 paged = {}           # style -> requests
+orders = [{"number": n, "total": n * 10.5, "status": "open" if n % 2 else "sent"} for n in range(1, 6)]
+articles = [{"type": "articles", "id": str(n), "attributes": {"title": "Article %d" % n, "words": n * 100},
+             "links": {"self": "/jsonapi/articles/%d" % n}} for n in range(1, 4)]
 
 
 def seed():
@@ -135,6 +143,34 @@ class Handler(BaseHTTPRequestHandler):
             answer["refresh_token"] = r
         self.send(200, answer)
 
+    def jsonapi(self, method, rest, query):
+        if method in ("POST", "PATCH") and self.headers.get("Content-Type") != "application/vnd.api+json":
+            return self.send(415, {"errors": [{"title": "JSON:API's media type, please"}]})
+        if not rest:
+            if method == "POST":
+                d = self.body()["data"]
+                a = {"type": d["type"], "id": str(len(articles) + 1), "attributes": d["attributes"]}
+                articles.append(a)
+                return self.send(201, {"data": a})
+            page = int(query.get("page[number]", ["1"])[0])
+            base = "http://%s:%d/jsonapi/articles" % self.server.server_address[:2]
+            links = {"self": base}
+            if page * 2 < len(articles):
+                links["next"] = base + "?page%5Bnumber%5D=" + str(page + 1)
+            return self.send(200, {"data": articles[(page - 1) * 2:page * 2], "links": links, "meta": {"total": len(articles)}})
+        found = [a for a in articles if a["id"] == rest[0]]
+        if not found:
+            return self.send(404, {"errors": [{"title": "no such article"}]})
+        if method == "PATCH":
+            d = self.body()["data"]
+            if d.get("id") != rest[0] or d.get("type") != "articles":
+                return self.send(409, {"errors": [{"title": "id and type, please"}]})
+            found[0]["attributes"].update(d["attributes"])
+        if method == "DELETE":
+            articles.remove(found[0])
+            return self.send(204, None)
+        return self.send(200, {"data": found[0]})
+
     def paged(self, rest, query):
         q = {k: v[0] for k, v in query.items()}
         if rest == ["count"]:
@@ -188,6 +224,17 @@ class Handler(BaseHTTPRequestHandler):
                                        "headers": {k.lower(): v for k, v in self.headers.items()}, "body": raw})
             if parts[:1] == ["paged"]:
                 return self.paged(parts[1:], query)
+            if parts == ["hal", "orders"]:
+                page = int(query.get("page", ["1"])[0])
+                base = "http://%s:%d/hal/orders" % self.server.server_address[:2]
+                links = {"self": {"href": "%s?page=%d" % (base, page)}}
+                if page * 2 < len(orders):
+                    links["next"] = {"href": "%s?page=%d" % (base, page + 1)}
+                return self.send(200, {"_embedded": {"orders": [dict(o, _links={"self": {"href": "/hal/orders/%d" % o["number"]}})
+                                                                 for o in orders[(page - 1) * 2:page * 2]]},
+                                       "_links": links, "total": len(orders)})
+            if parts[:2] == ["jsonapi", "articles"]:
+                return self.jsonapi(method, parts[2:], query)
             if parts == ["text"]:
                 data = b"just words"
                 self.send_response(200)

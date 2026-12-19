@@ -218,7 +218,8 @@ Event code is JavaScript, run with the form's elements by name and:
   (`.send(obj)`, `.close()`): both connect again by themselves after a drop.
   A GraphQL API: `Db.graphql(api, "query ($id: ID!) { order(id: $id) { total } }",
   { id: 7 })` -> `{ ok, data, errors, error }`. Project > Import API
-  Description reads OpenAPI/Swagger, Postman collections and GraphQL schemas
+  Description reads OpenAPI/Swagger (HAL and JSON:API answers understood:
+  a JSON:API table has `jsonApi: "<type>"`), Postman collections and GraphQL schemas
   (an API table of a GraphQL API has `graphql: { list, get, create, update,
   delete }`, the operations it POSTs).
   In run_test, answer for an API instead of its server: `Test.mockApi(api,

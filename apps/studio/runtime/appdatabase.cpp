@@ -1656,6 +1656,12 @@ QVariantMap AppDatabase::apiBody(const QVariantMap &table, const QVariantMap &va
         if (values.contains(name) && !field.value(QStringLiteral("readOnly")).toBool())
             setAt(body, apiPathOf(field).split(QLatin1Char('.')), toApi(field.value(QStringLiteral("type")).toString(), values.value(name)));
     }
+    // JSON:API: { data: { type, attributes } } (and its id, to change one)
+    const QString jsonApi = table.value(QStringLiteral("jsonApi")).toString();
+    if (!jsonApi.isEmpty()) {
+        body.insert(QStringLiteral("type"), jsonApi);
+        return { { QStringLiteral("data"), body } };
+    }
     return body;
 }
 
@@ -2446,7 +2452,15 @@ QVariantMap AppDatabase::readEndpoint(const QString &api, const QString &path, c
     QVariant list = valueAt(data, at);
     if (at.isEmpty() && data.typeId() == QMetaType::QVariantMap) {
         const QVariantMap map = data.toMap();
+        // HAL: { _embedded: { orders: [...] }, _links: { next: { href } } }
+        const QVariantMap embedded = map.value(QStringLiteral("_embedded")).toMap();
+        for (auto it = embedded.cbegin(); it != embedded.cend() && at.isEmpty(); ++it) {
+            if (it.value().typeId() == QMetaType::QVariantList)
+                at = QStringLiteral("_embedded.") + it.key();
+        }
         for (const char *guess : { "data", "items", "results", "records", "rows", "value", "list" }) {
+            if (!at.isEmpty())
+                break;
             if (map.value(QLatin1String(guess)).typeId() == QMetaType::QVariantList) {
                 at = QLatin1String(guess);
                 break;
@@ -2500,14 +2514,22 @@ QVariantMap AppDatabase::readEndpoint(const QString &api, const QString &path, c
             break;
         }
     }
+    // JSON:API: { data: [{ type, id, attributes: {...}, relationships, links }] }: its attributes, by their names
+    const QVariantMap first = records.value(0).toMap();
+    const bool jsonApi = first.value(QStringLiteral("attributes")).typeId() == QMetaType::QVariantMap
+        && first.contains(QStringLiteral("type")) && first.contains(QStringLiteral("id"));
     QVariantList fields;
     QStringList taken;
     for (const QString &p : std::as_const(paths)) {
         if (p == key)
             continue;
+        // (the links of HAL and JSON:API, and JSON:API's type: the API's, not the record's)
+        if (p.startsWith(QLatin1String("_links")) || (jsonApi && (p == QLatin1String("type") || p.startsWith(QLatin1String("links."))
+                                                                  || p.startsWith(QLatin1String("relationships.")))))
+            continue;
         int longest = 0;
         const QString type = typeOfValues(values.value(p), &longest);
-        const QString flat = QString(p).replace(QLatin1Char('.'), QLatin1Char('_'));
+        const QString flat = jsonApi && p.startsWith(QLatin1String("attributes.")) ? p.mid(11) : QString(p).replace(QLatin1Char('.'), QLatin1Char('_'));
         const QString name = nameProblem(flat).isEmpty() && !taken.contains(flat, Qt::CaseInsensitive) && !isSystemColumn(flat.toLower())
             ? flat : codeName(flat, taken);
         taken << name;
@@ -2530,12 +2552,14 @@ QVariantMap AppDatabase::readEndpoint(const QString &api, const QString &path, c
         sample << apiRow(table, record);
     QVariantMap out{ { QStringLiteral("ok"), true }, { QStringLiteral("recordsPath"), at }, { QStringLiteral("key"), key },
                      { QStringLiteral("fields"), fields }, { QStringLiteral("sample"), sample }, { QStringLiteral("count"), records.size() } };
+    if (jsonApi)
+        out.insert(QStringLiteral("jsonApi"), first.value(QStringLiteral("type")).toString());
     // how it pages, if it says: a Link header, or the next page's cursor or address in the answer
     if (!nextLink(r.value(QStringLiteral("headers")).toMap().value(QStringLiteral("link")).toString()).isEmpty()) {
         out.insert(QStringLiteral("pagingStyle"), QStringLiteral("link"));
     } else if (data.typeId() == QMetaType::QVariantMap) {
         for (const char *guess : { "next", "next_cursor", "nextCursor", "next_page_token", "nextPageToken", "meta.next_cursor",
-                                   "meta.next", "links.next", "pagination.next", "pagination.next_cursor", "paging.next",
+                                   "meta.next", "links.next", "_links.next.href", "links.next.href", "pagination.next", "pagination.next_cursor", "paging.next",
                                    "cursor.next", "response_metadata.next_cursor" }) {
             const QVariant v = valueAt(data, QLatin1String(guess));
             if (v.typeId() == QMetaType::QString && !v.toString().isEmpty()) {
@@ -2984,10 +3008,16 @@ QVariantMap AppDatabase::update(const QString &tableName, const QVariant &id, co
             graphqlWrite(table, QStringLiteral("update"), id, apiBody(table, values), &why);
             r = { { QStringLiteral("ok"), why.isEmpty() }, { QStringLiteral("error"), why } };
         } else {
+            QVariantMap body = apiBody(table, values);
+            if (table.contains(QStringLiteral("jsonApi"))) {
+                QVariantMap data = body.value(QStringLiteral("data")).toMap();
+                data.insert(QStringLiteral("id"), id.toString());
+                body.insert(QStringLiteral("data"), data);
+            }
             r = callApi(table.value(QStringLiteral("api")).toString(), put ? QStringLiteral("PUT") : QStringLiteral("PATCH"),
-                        apiItemPath(table, id), apiBody(table, values));
+                        apiItemPath(table, id), body);
             if (queueOffline(table, r, put ? QStringLiteral("PUT") : QStringLiteral("PATCH"), apiItemPath(table, id),
-                             apiBody(table, values), id, values)) {
+                             body, id, values)) {
                 result.insert(kId, id);
                 result.insert(QStringLiteral("queued"), true);
                 emit changed(tableName);

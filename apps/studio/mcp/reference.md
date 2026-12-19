@@ -208,6 +208,11 @@ Event code is JavaScript, run with the form's elements by name and:
   `App.http.get(url, options)` / `post(url, body, options)` don't (a
   Promise, or the function last; the answer `{ ok, status, data, error }`,
   never a rejection). No `async`/`await`: use `.then`. Page `web.md`.
+  A GraphQL API: `Db.graphql(api, "query ($id: ID!) { order(id: $id) { total } }",
+  { id: 7 })` -> `{ ok, data, errors, error }`. Project > Import API
+  Description reads OpenAPI/Swagger, Postman collections and GraphQL schemas
+  (an API table of a GraphQL API has `graphql: { list, get, create, update,
+  delete }`, the operations it POSTs).
   In run_test, answer for an API instead of its server: `Test.mockApi(api,
   "GET /path/*", data, { status, headers, delay })`, `Test.mockHttp("GET
   https://...", data)`, `Test.calls()` (what was asked); no sign-in, a 501

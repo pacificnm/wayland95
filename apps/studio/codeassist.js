@@ -108,6 +108,7 @@ var DB = [
     prop("tables", "The tables: [{ name, fields }]"), prop("lastError", "What went wrong last."),
     fn("callApi", "(api, method, path, body)", "A request of one of the project's APIs, signed in: Db.callApi(\"shop\", \"GET\", \"/me\") -> { ok, status, data, error }"),
     fn("callApiAsync", "(api, method, path, body, query, function (r) { })", "callApi without waiting: the answer comes to the function, and the Promise it gives back (.then)."),
+    fn("graphql", "(api, query, variables)", "A GraphQL API's query or mutation: { ok, data, errors, error }."),
     fn("hasMore", "(table)", "An API table's last select() had a limit, and there are more after."),
     fn("signIn", "(api)", "Sign in to an API now (OAuth: the browser, for the user's own)."),
     fn("signOut", "(api)", "Forget an API's sign-in (the next request signs in again)."),
@@ -418,7 +419,7 @@ function membersOf(expr, project) {
 // the calls whose first argument is a table, a form, a field or an item
 function stringChoices(callee, project) {
     var parts = callee.split(".");
-    if (parts[0] === "Db" && /^(callApi|callApiAsync|signIn|signOut)$/.test(parts[1] || ""))
+    if (parts[0] === "Db" && /^(callApi|callApiAsync|graphql|signIn|signOut)$/.test(parts[1] || ""))
         return named(project.apis).map(function (a) { a.kind = "api"; a.hint = "An API of the project."; return a; });
     if (parts[0] === "Db" && parts.length === 2)
         return named(project.tables).map(function (t) { t.kind = "table"; t.hint = "A table."; return t; });

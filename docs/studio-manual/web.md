@@ -5,7 +5,8 @@ system, the weather. This chapter is about the code side of that:
 requests that don't hold the window up, any web address, and keeping keys
 out of the program with secrets. (A web API's endpoint can also be a table, read and
 written like any other: [Web APIs as tables](data-designer.md#web-apis-as-tables). An API that
-publishes an OpenAPI description can be set up in one go from it:
+publishes an OpenAPI description, a Postman collection or a GraphQL schema
+can be set up in one go from it:
 [From the API's description](data-designer.md#from-the-apis-description-openapi).)
 
 ## Requests that don't wait
@@ -196,5 +197,23 @@ saying so. `Test.calls()` is what was asked: `[{ source, method, path,
 query, body }]`. Give the answers before what asks for them: with
 `--no-start` (or before `Test.open`) the start form's own requests are
 answered too.
+
+## GraphQL
+
+A GraphQL API (one imported from its schema, or one added in **Project >
+APIs...** with its address) takes queries with `Db.graphql`:
+
+```
+var r = Db.graphql("shop", "query ($id: ID!) { order(id: $id) { total status } }", { id: 7 });
+if (r.ok)
+    totalLabel.text = r.data.order.total;
+else
+    App.msgBox(r.error);    // "shop said: No order 7"
+```
+
+It's a `POST` of `{ query, variables }` to the API's address and its
+GraphQL path (`/graphql` unless the import found another), signed in as
+the API's other requests are. `r.data` is the answer's `data`; errors
+the API answers with make `ok` false, with `r.errors` as it sent them.
 
 [Contents](index.md) | Previous: [An AI Chat in Your App](ai-chat.md) | Next: [Running and Making Programs](running.md)

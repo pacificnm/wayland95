@@ -622,7 +622,8 @@ Window {
                 say("    Its key is asked for when the program first runs, or now in Project > Secrets...: "
                     + r.secrets.map(function (s) { return s.name; }).join(", "));
             if (r.other.length) {
-                say("    It does these too, with Db.callApi(\"" + r.api.name + "\", ...) or Db.callApiAsync:");
+                say(r.graphql ? "    It does these too, with Db.graphql(\"" + r.api.name + "\", query, variables):"
+                              : "    It does these too, with Db.callApi(\"" + r.api.name + "\", ...) or Db.callApiAsync:");
                 r.other.slice(0, 40).forEach(function (o) { say("        " + o); });
                 if (r.other.length > 40)
                     say("        (and " + (r.other.length - 40) + " more)");
@@ -637,7 +638,7 @@ Window {
         }
         dialogs.chooseImport(title, tables, r.notes, bringIn,
                              title + " is added as the API " + r.api.name + ", and these lists it has can be tables. Ticked ones come in;"
-                             + " what else it does is listed in the Output window, for Db.callApi.");
+                             + " what else it does is listed in the Output window, for " + (r.graphql ? "Db.graphql." : "Db.callApi."));
     }
 
     // an API's endpoint, as a table (Project > Add API Table)
@@ -1638,7 +1639,7 @@ Window {
                 studio.filePurpose = "openapi";
                 fileDialog.mode = "open";
                 fileDialog.filters = [
-                    { label: "API descriptions (*.yaml *.yml *.json)", patterns: ["*.yaml", "*.yml", "*.json"] },
+                    { label: "API descriptions (*.yaml *.yml *.json *.graphql)", patterns: ["*.yaml", "*.yml", "*.json", "*.graphql", "*.gql", "*.graphqls"] },
                     { label: "All Files (*.*)", patterns: ["*"] },
                 ];
                 fileDialog.filterIndex = 0;

@@ -1,0 +1,69 @@
+# A small shop's GraphQL schema: the tests' (graphql.js); mockgraphql.py answers it.
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+"""
+A thing the shop sells.
+"""
+type Product implements Node @key(fields: "id") {
+  id: ID!
+  name: String!
+  "In euros"
+  price: Float
+  stock: Int
+  kind: Kind
+  released: Date
+  vendor: Vendor
+  tags: [String!]
+  reviews(first: Int!): [Review]
+  updatedAt: DateTime
+}
+
+interface Node { id: ID! }
+
+type Vendor { name: String email: String }
+type Review { stars: Int }
+
+enum Kind { TOOL TOY FOOD }
+
+scalar Date
+scalar DateTime
+
+type Tag { slug: ID! label: String }
+
+type PageInfo { endCursor: String hasNextPage: Boolean! }
+type ProductConnection { nodes: [Product!]! pageInfo: PageInfo! totalCount: Int }
+
+input ProductInput {
+  name: String!
+  price: Float
+  stock: Int = 0
+  kind: Kind
+  released: Date
+  vendor: VendorInput
+}
+input VendorInput { name: String, email: String }
+
+type ProductPayload { product: Product, userErrors: [String!] }
+
+type Query {
+  products(first: Int = 10, after: String, search: String): ProductConnection!
+  product(id: ID!): Product
+  tags: [Tag!]!
+  ordersFor(customer: ID!): [Product]
+  stats: Stats
+}
+
+type Stats { count: Int }
+
+type Mutation {
+  createProduct(input: ProductInput!): ProductPayload
+  updateProduct(id: ID!, input: ProductInput!): Product
+  deleteProduct(id: ID!): Boolean
+  addTag(slug: ID!, label: String): Tag
+  sendNewsletter(to: String!): Boolean
+}
+
+directive @key(fields: String!) repeatable on OBJECT | INTERFACE

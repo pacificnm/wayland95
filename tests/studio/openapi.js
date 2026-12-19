@@ -58,6 +58,30 @@ var bad = Db.readApiDescription(HERE + "/openapi.js", "");
 expect("not an API description", bad.ok, false);
 expect("not there", Db.readApiDescription(HERE + "/nothing.yaml", "").error, HERE + "/nothing.yaml can't be read.");
 
+// --- a Postman collection: its requests, and the answers saved with them
+var pm = Db.readApiDescription(HERE + "/shop-postman.json", "");
+expect("Postman: read", [pm.ok, pm.error, pm.postman, pm.title], [true, undefined, true, "Corner Shop"]);
+expect("  its address: the {{baseUrl}} its requests start with", [pm.api.name, pm.api.baseUrl], ["corner_shop", "https://shop.example/api"]);
+expect("  its sign-in: the key header, asked for (not the collection's own value)", [pm.api.auth, pm.secrets.map(function (x) { return x.name; })],
+       [{ keyIn: "header", keyName: "X-Api-Key", keyValue: "${secret:corner_shop_key}", type: "apikey" }, ["corner_shop_key"]]);
+expect("  tables: the GETs with a saved list", pm.tables.map(function (t) { return t.name; }), ["Page", "Products"]);
+var pp = named(pm.tables, "Products");
+expect("  Products: records in data, its id, its item path", [pp.endpoint, pp.recordsPath, pp.key, pp.itemPath], ["/products", "data", "id", "data"]);
+expect("  its fields from the example", pp.fields.map(function (f) { return f.name + ":" + f.type; }),
+       ["inStock:boolean", "name:text", "price:float", "released:date", "updated:datetime", "vendor_email:email", "vendor_name:text"]);
+expect("  :id and {{productId}} both its item path: add, change (PATCH), delete", [pp.canCreate, pp.canUpdate, pp.updateMethod, pp.canDelete],
+       [true, true, "PATCH", true]);
+expect("  pages by number", [pp.pagingStyle, pp.pageParam, pp.sizeParam], ["page", "page", "per_page"]);
+expect("  the rest, and another API's left out", pm.other, ["GET /customers  Customers", "POST /orders/{id}/ship  Ship an order"]);
+expect("  a GET with no example answer: said", pm.notes.filter(function (n) { return n.indexOf("GET /customers has no saved example answer") === 0; }).length, 1);
+var pg = Db.readApiDescription(HERE + "/shop-postman.json", "open");
+var page = named(pg.tables, "Page");
+delete page.detail;
+page.pageSize = "10";
+Db.setSchema([page]);
+var prow = Db.select("Page", {});
+expect("  its table, used (the project's \"open\" API): every page", [prow.length, prow[22].name, prow[3].color], [23, "Item 23", "green"]);
+
 // a table it made, against the mock API (as the project's "open" API)
 var o = Db.readApiDescription(HERE + "/shop-openapi.yaml", "open");
 var cursor = named(o.tables, "Cursor");

@@ -4,11 +4,14 @@
 #include "apphttp.h"
 
 #include <QFile>
+#include <QHash>
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QVariantList>
+#include <functional>
 
 namespace OpenApi {
 
@@ -667,6 +670,317 @@ QString firstLine(const QString &text, int most = 140)
 const QStringList kMethods{ QStringLiteral("get"), QStringLiteral("post"), QStringLiteral("put"), QStringLiteral("patch"),
                             QStringLiteral("delete"), QStringLiteral("head"), QStringLiteral("options") };
 
+// --- a Postman collection (v2.0 / v2.1), as an OpenAPI description -------------
+
+// a JSON value's schema: what a saved example answer says of the records
+QVariantMap inferSchema(const QVariant &v)
+{
+    switch (v.typeId()) {
+    case QMetaType::QVariantMap: {
+        QVariantMap props;
+        const QVariantMap m = v.toMap();
+        for (auto it = m.cbegin(); it != m.cend(); ++it)
+            props.insert(it.key(), inferSchema(it.value()));
+        return { { QStringLiteral("type"), QStringLiteral("object") }, { QStringLiteral("properties"), props } };
+    }
+    case QMetaType::QVariantList: {
+        // (the records' fields: every one's, from the first few)
+        QVariantMap items;
+        const QVariantList list = v.toList();
+        for (int i = 0; i < list.size() && i < 5; ++i) {
+            const QVariantMap s = inferSchema(list.at(i));
+            if (items.isEmpty()) {
+                items = s;
+            } else if (s.contains(QStringLiteral("properties"))) {
+                QVariantMap props = items.value(QStringLiteral("properties")).toMap();
+                const QVariantMap more = s.value(QStringLiteral("properties")).toMap();
+                for (auto it = more.cbegin(); it != more.cend(); ++it) {
+                    if (!props.contains(it.key()) || props.value(it.key()).toMap().isEmpty())
+                        props.insert(it.key(), it.value());
+                }
+                items.insert(QStringLiteral("properties"), props);
+            }
+        }
+        return { { QStringLiteral("type"), QStringLiteral("array") }, { QStringLiteral("items"), items } };
+    }
+    case QMetaType::Bool:
+        return { { QStringLiteral("type"), QStringLiteral("boolean") } };
+    case QMetaType::Int:
+    case QMetaType::LongLong:
+    case QMetaType::UInt:
+    case QMetaType::ULongLong:
+        return { { QStringLiteral("type"), QStringLiteral("integer") } };
+    case QMetaType::Double: {
+        const double d = v.toDouble();
+        return { { QStringLiteral("type"), d == double(qint64(d)) ? QStringLiteral("integer") : QStringLiteral("number") } };
+    }
+    case QMetaType::QString: {
+        const QString t = v.toString();
+        static const QRegularExpression date(QStringLiteral("^\\d{4}-\\d{2}-\\d{2}$"));
+        static const QRegularExpression dateTime(QStringLiteral("^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}"));
+        static const QRegularExpression email(QStringLiteral("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"));
+        static const QRegularExpression uri(QStringLiteral("^https?://"));
+        QVariantMap out{ { QStringLiteral("type"), QStringLiteral("string") } };
+        if (date.match(t).hasMatch())
+            out.insert(QStringLiteral("format"), QStringLiteral("date"));
+        else if (dateTime.match(t).hasMatch())
+            out.insert(QStringLiteral("format"), QStringLiteral("date-time"));
+        else if (email.match(t).hasMatch())
+            out.insert(QStringLiteral("format"), QStringLiteral("email"));
+        else if (uri.match(t).hasMatch())
+            out.insert(QStringLiteral("format"), QStringLiteral("uri"));
+        return out;
+    }
+    default:
+        return {};
+    }
+}
+
+bool isPostman(const QVariantMap &doc)
+{
+    const QVariantMap info = doc.value(QStringLiteral("info")).toMap();
+    return info.value(QStringLiteral("schema")).toString().contains(QLatin1String("getpostman.com"))
+        || info.contains(QStringLiteral("_postman_id"))
+        || (doc.value(QStringLiteral("item")).typeId() == QMetaType::QVariantList && info.contains(QStringLiteral("name")));
+}
+
+// Postman's [{ key, value }] as a map
+QVariantMap pairs(const QVariant &list)
+{
+    QVariantMap out;
+    for (const QVariant &p : list.toList()) {
+        const QVariantMap m = p.toMap();
+        if (!m.value(QStringLiteral("disabled")).toBool())
+            out.insert(m.value(QStringLiteral("key")).toString(), m.value(QStringLiteral("value")));
+    }
+    return out;
+}
+
+QVariantMap fromPostman(const QVariantMap &collection, QStringList *notes)
+{
+    const QVariantMap info = collection.value(QStringLiteral("info")).toMap();
+    const QVariantMap vars = pairs(collection.value(QStringLiteral("variable")));
+    static const QRegularExpression varRef(QStringLiteral("\\{\\{\\s*([^}\\s]+)\\s*\\}\\}"));
+    static const QRegularExpression whole(QStringLiteral("^(https?://[^/?#]+)"));
+
+    // every request, in its folders
+    struct Request { QString name, method, raw; QVariantMap request; QVariantList responses; };
+    QList<Request> requests;
+    std::function<void(const QVariantList &)> walk = [&](const QVariantList &items) {
+        for (const QVariant &iv : items) {
+            const QVariantMap item = iv.toMap();
+            if (item.contains(QStringLiteral("item"))) {
+                walk(item.value(QStringLiteral("item")).toList());
+                continue;
+            }
+            const QVariant rv = item.value(QStringLiteral("request"));
+            QVariantMap req = rv.typeId() == QMetaType::QVariantMap ? rv.toMap() : QVariantMap{ { QStringLiteral("url"), rv } };
+            const QVariant uv = req.value(QStringLiteral("url"));
+            QString raw;
+            if (uv.typeId() == QMetaType::QVariantMap) {
+                const QVariantMap u = uv.toMap();
+                raw = u.value(QStringLiteral("raw")).toString();
+                if (raw.isEmpty()) {
+                    const QVariant host = u.value(QStringLiteral("host")), path = u.value(QStringLiteral("path"));
+                    raw = (host.typeId() == QMetaType::QVariantList ? host.toStringList().join(QLatin1Char('.')) : host.toString())
+                        + QLatin1Char('/') + (path.typeId() == QMetaType::QVariantList ? path.toStringList().join(QLatin1Char('/')) : path.toString());
+                    if (!u.value(QStringLiteral("protocol")).toString().isEmpty())
+                        raw.prepend(u.value(QStringLiteral("protocol")).toString() + QStringLiteral("://"));
+                }
+            } else {
+                raw = uv.toString();
+            }
+            requests.append({ item.value(QStringLiteral("name")).toString(),
+                              req.value(QStringLiteral("method"), QStringLiteral("GET")).toString().toLower(), raw, req,
+                              item.value(QStringLiteral("response")).toList() });
+        }
+    };
+    walk(collection.value(QStringLiteral("item")).toList());
+
+    // where it is: a variable the addresses start with ({{baseUrl}}), or the address they share
+    QString baseUrl, baseVar;
+    for (const Request &r : std::as_const(requests)) {
+        const QRegularExpressionMatch m = QRegularExpression(QStringLiteral("^\\{\\{\\s*([^}\\s]+)\\s*\\}\\}")).match(r.raw);
+        if (m.hasMatch()) {
+            baseVar = m.captured(1);
+            break;
+        }
+    }
+    auto substitute = [&](QString text) {
+        // (the variables it gives a value: but never one that's a key, which is asked for instead)
+        static const QRegularExpression secretish(QStringLiteral("key|token|secret|password|auth"), QRegularExpression::CaseInsensitiveOption);
+        QRegularExpressionMatch m;
+        int from = 0;
+        while ((m = varRef.match(text, from)).hasMatch()) {
+            const QString name = m.captured(1);
+            if (vars.contains(name) && !secretish.match(name).hasMatch() && !vars.value(name).toString().isEmpty()) {
+                const QString value = vars.value(name).toString();
+                text.replace(m.capturedStart(), m.capturedLength(), value);
+                from = m.capturedStart() + value.size();
+            } else {
+                from = m.capturedEnd();
+            }
+        }
+        return text;
+    };
+    if (!baseVar.isEmpty()) {
+        baseUrl = substitute(QStringLiteral("{{%1}}").arg(baseVar));
+        if (baseUrl.startsWith(QLatin1String("{{")))
+            baseUrl = QStringLiteral("{{%1}}").arg(baseVar); // (said: it isn't a whole address)
+    } else {
+        for (const Request &r : std::as_const(requests)) {
+            const QRegularExpressionMatch m = whole.match(substitute(r.raw));
+            if (m.hasMatch()) {
+                baseUrl = m.captured(1);
+                break;
+            }
+        }
+    }
+    while (baseUrl.endsWith(QLatin1Char('/')))
+        baseUrl.chop(1);
+
+    // its requests as paths: /users/:id and /users/{{userId}} -> /users/{id}
+    QVariantMap paths;
+    QHash<QString, QString> shapes;
+    QStringList noExample;
+    for (const Request &r : std::as_const(requests)) {
+        QString rest = r.raw;
+        if (!baseVar.isEmpty() && QRegularExpression(QStringLiteral("^\\{\\{\\s*%1\\s*\\}\\}").arg(QRegularExpression::escape(baseVar))).match(rest).hasMatch()) {
+            rest = rest.mid(rest.indexOf(QLatin1String("}}")) + 2);
+        } else {
+            rest = substitute(rest);
+            if (!baseUrl.isEmpty() && rest.startsWith(baseUrl))
+                rest = rest.mid(baseUrl.size());
+            else if (whole.match(rest).hasMatch())
+                continue; // (another API's)
+        }
+        rest = rest.section(QLatin1Char('#'), 0, 0).section(QLatin1Char('?'), 0, 0);
+        QStringList parts;
+        for (QString part : rest.split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
+            if (part.startsWith(QLatin1Char(':')))
+                part = QLatin1Char('{') + part.mid(1) + QLatin1Char('}');
+            const QRegularExpressionMatch m = varRef.match(part);
+            if (m.hasMatch() && m.capturedLength() == part.size())
+                part = QLatin1Char('{') + m.captured(1) + QLatin1Char('}');
+            parts << part;
+        }
+        QString path = QLatin1Char('/') + parts.join(QLatin1Char('/'));
+        // (/products/:id and /products/{{productId}} are one path: the first's)
+        QString shape = path;
+        shape.replace(QRegularExpression(QStringLiteral("\\{[^}]*\\}")), QStringLiteral("{}"));
+        path = shapes.value(shape, path);
+        shapes.insert(shape, path);
+        QVariantMap item = paths.value(path).toMap();
+        QVariantMap op = item.value(r.method).toMap();
+        if (op.isEmpty())
+            op.insert(QStringLiteral("summary"), r.name);
+        // its query parameters
+        QVariantList params = op.value(QStringLiteral("parameters")).toList();
+        const QVariant uv = r.request.value(QStringLiteral("url"));
+        QStringList query;
+        if (uv.typeId() == QMetaType::QVariantMap) {
+            for (const QVariant &qv : uv.toMap().value(QStringLiteral("query")).toList())
+                query << qv.toMap().value(QStringLiteral("key")).toString();
+        } else {
+            for (const auto &[k, v] : QUrlQuery(QUrl(substitute(r.raw)).query()).queryItems())
+                query << k;
+        }
+        for (const QString &k : std::as_const(query)) {
+            if (!k.isEmpty())
+                params << QVariantMap{ { QStringLiteral("name"), k }, { QStringLiteral("in"), QStringLiteral("query") } };
+        }
+        op.insert(QStringLiteral("parameters"), params);
+        // its answer: a saved example's (2xx, JSON)
+        if (!op.contains(QStringLiteral("responses"))) {
+            for (const QVariant &ev : r.responses) {
+                const QVariantMap ex = ev.toMap();
+                const int code = ex.value(QStringLiteral("code"), 200).toInt();
+                QJsonParseError err;
+                const QJsonDocument body = QJsonDocument::fromJson(ex.value(QStringLiteral("body")).toString().toUtf8(), &err);
+                if (code < 200 || code >= 300 || err.error != QJsonParseError::NoError)
+                    continue;
+                QVariantMap headers;
+                for (const QVariant &hv : ex.value(QStringLiteral("header")).toList())
+                    headers.insert(hv.toMap().value(QStringLiteral("key")).toString(), QVariantMap());
+                op.insert(QStringLiteral("responses"), QVariantMap{ { QString::number(code), QVariantMap{
+                    { QStringLiteral("headers"), headers },
+                    { QStringLiteral("content"), QVariantMap{ { QStringLiteral("application/json"), QVariantMap{
+                        { QStringLiteral("schema"), inferSchema(body.toVariant()) } } } } } } } });
+                break;
+            }
+            if (!op.contains(QStringLiteral("responses")) && r.method == QLatin1String("get") && !path.endsWith(QLatin1Char('}')))
+                noExample << QStringLiteral("GET ") + path;
+        }
+        item.insert(r.method, op);
+        paths.insert(path, item);
+    }
+    noExample.removeDuplicates();
+    for (auto it = paths.cbegin(); it != paths.cend(); ++it) {
+        if (it.value().toMap().value(QStringLiteral("get")).toMap().contains(QStringLiteral("responses")))
+            noExample.removeAll(QStringLiteral("GET ") + it.key());
+    }
+    if (!noExample.isEmpty())
+        notes->append(QStringLiteral("%1 %2 no saved example answer, so %3 fields aren't known: Project > Add API Table... reads them from the API.")
+                          .arg(noExample.join(QStringLiteral(", ")), noExample.size() == 1 ? QStringLiteral("has") : QStringLiteral("have"),
+                               noExample.size() == 1 ? QStringLiteral("its") : QStringLiteral("their")));
+
+    // its sign-in: the collection's (or its first request's), or a key header its requests send
+    QVariantMap auth = collection.value(QStringLiteral("auth")).toMap();
+    for (int i = 0; auth.isEmpty() && i < requests.size(); ++i)
+        auth = requests.at(i).request.value(QStringLiteral("auth")).toMap();
+    const QString type = auth.value(QStringLiteral("type")).toString();
+    const QVariantMap a = pairs(auth.value(type));
+    QVariantMap scheme;
+    if (type == QLatin1String("apikey")) {
+        scheme = { { QStringLiteral("type"), QStringLiteral("apiKey") }, { QStringLiteral("name"), a.value(QStringLiteral("key"), QStringLiteral("X-API-Key")) },
+                   { QStringLiteral("in"), a.value(QStringLiteral("in"), QStringLiteral("header")) } };
+    } else if (type == QLatin1String("bearer")) {
+        scheme = { { QStringLiteral("type"), QStringLiteral("http") }, { QStringLiteral("scheme"), QStringLiteral("bearer") } };
+    } else if (type == QLatin1String("basic")) {
+        scheme = { { QStringLiteral("type"), QStringLiteral("http") }, { QStringLiteral("scheme"), QStringLiteral("basic") } };
+    } else if (type == QLatin1String("oauth2")) {
+        const QString grant = a.value(QStringLiteral("grant_type")).toString();
+        const QString flow = grant == QLatin1String("client_credentials") ? QStringLiteral("clientCredentials")
+                           : grant == QLatin1String("password_credentials") ? QStringLiteral("password") : QStringLiteral("authorizationCode");
+        QVariantMap scopes;
+        for (const QString &sc : a.value(QStringLiteral("scope")).toString().split(QLatin1Char(' '), Qt::SkipEmptyParts))
+            scopes.insert(sc, QString());
+        scheme = { { QStringLiteral("type"), QStringLiteral("oauth2") },
+                   { QStringLiteral("flows"), QVariantMap{ { flow, QVariantMap{
+                       { QStringLiteral("tokenUrl"), substitute(a.value(QStringLiteral("accessTokenUrl")).toString()) },
+                       { QStringLiteral("authorizationUrl"), substitute(a.value(QStringLiteral("authUrl")).toString()) },
+                       { QStringLiteral("scopes"), scopes } } } } } };
+    } else if (type.isEmpty() || type == QLatin1String("noauth")) {
+        static const QRegularExpression keyHeader(QStringLiteral("key|token"), QRegularExpression::CaseInsensitiveOption);
+        for (const Request &r : std::as_const(requests)) {
+            for (const QVariant &hv : r.request.value(QStringLiteral("header")).toList()) {
+                const QVariantMap h = hv.toMap();
+                const QString k = h.value(QStringLiteral("key")).toString();
+                if (keyHeader.match(k).hasMatch() && k.compare(QLatin1String("Authorization"), Qt::CaseInsensitive) != 0
+                    && h.value(QStringLiteral("value")).toString().contains(QLatin1String("{{"))) {
+                    scheme = { { QStringLiteral("type"), QStringLiteral("apiKey") }, { QStringLiteral("name"), k }, { QStringLiteral("in"), QStringLiteral("header") } };
+                    break;
+                }
+            }
+            if (!scheme.isEmpty())
+                break;
+        }
+    } else {
+        notes->append(QStringLiteral("Its sign-in (%1) is one to set up in Project > APIs...").arg(type));
+    }
+
+    QVariantMap doc{ { QStringLiteral("openapi"), QStringLiteral("3.0.0") },
+                     { QStringLiteral("info"), QVariantMap{ { QStringLiteral("title"), info.value(QStringLiteral("name")) },
+                                                            { QStringLiteral("version"), info.value(QStringLiteral("version")).toString() } } },
+                     { QStringLiteral("servers"), QVariantList{ QVariantMap{ { QStringLiteral("url"), baseUrl } } } },
+                     { QStringLiteral("paths"), paths } };
+    if (!scheme.isEmpty()) {
+        doc.insert(QStringLiteral("components"), QVariantMap{ { QStringLiteral("securitySchemes"), QVariantMap{ { QStringLiteral("auth"), scheme } } } });
+        doc.insert(QStringLiteral("security"), QVariantList{ QVariantMap{ { QStringLiteral("auth"), QVariantList() } } });
+    }
+    return doc;
+}
+
 } // namespace
 
 QVariantMap read(const QByteArray &text, const QString &apiNameIn)
@@ -685,10 +999,15 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
         if (!yamlError.isEmpty())
             return failed(yamlError);
     }
-    const QVariantMap doc = parsed.toMap();
+    QVariantMap doc = parsed.toMap();
+    // (a Postman collection: its requests and saved answers as a description)
+    QStringList notes;
+    const bool postman = isPostman(doc);
+    if (postman)
+        doc = fromPostman(doc, &notes);
     const bool swagger = doc.contains(QStringLiteral("swagger"));
     if (!swagger && !doc.contains(QStringLiteral("openapi")))
-        return failed(QStringLiteral("It isn't an OpenAPI or Swagger description (no \"openapi:\" or \"swagger:\" at its top)."));
+        return failed(QStringLiteral("It isn't an OpenAPI or Swagger description, or a Postman collection (no \"openapi:\" or \"swagger:\" at its top)."));
     Reader reader(doc);
     const QVariantMap info = doc.value(QStringLiteral("info")).toMap();
     const QString title = info.value(QStringLiteral("title")).toString();
@@ -698,7 +1017,6 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
         if (apiName.isEmpty() || apiName == QLatin1String("f"))
             apiName = QStringLiteral("api");
     }
-    QStringList notes;
 
     // --- where it is
     QString baseUrl;
@@ -1050,7 +1368,7 @@ QVariantMap read(const QByteArray &text, const QString &apiNameIn)
             other << m.toUpper() + QLatin1Char(' ') + it.key() + (summary.isEmpty() ? QString() : QStringLiteral("  ") + summary);
         }
     }
-    return { { QStringLiteral("ok"), true }, { QStringLiteral("title"), title },
+    return { { QStringLiteral("ok"), true }, { QStringLiteral("title"), title }, { QStringLiteral("postman"), postman },
              { QStringLiteral("version"), info.value(QStringLiteral("version")).toString() },
              { QStringLiteral("api"), api }, { QStringLiteral("secrets"), secrets }, { QStringLiteral("tables"), tables },
              { QStringLiteral("other"), other }, { QStringLiteral("notes"), notes } };

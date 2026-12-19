@@ -125,8 +125,18 @@ if command -v python3 >/dev/null; then
     # openapi.js: Project > Import API Description (OpenAPI 3 in YAML, Swagger 2 in JSON)
     { echo "var HERE = \"$HERE\";"; cat "$HERE/openapi.js"; } >"$WORK/http/openapi.js"
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --eval "$WORK/http/openapi.js" api.w95proj 2>&1)
-    case "$out" in "ok "*) ok "an OpenAPI or Swagger description read into an API, its secrets and its tables (${out#ok } checks)" ;;
+    case "$out" in "ok "*) ok "an OpenAPI or Swagger description, and a Postman collection, read into an API, its secrets and its tables (${out#ok } checks)" ;;
                    *) bad "OpenAPI import" "$(echo "$out" | head -30)" ;; esac
+    # graphql.js: a GraphQL API's schema (its language, and introspection of mockgraphql.py) read
+    # into tables, and those tables used through the queries and mutations it wrote
+    python3 "$HERE/mockgraphql.py" "$WORK/http/gqlport" 2>"$WORK/http/gql.err" &
+    gqlmock=$!
+    for _ in $(seq 40); do [ -s "$WORK/http/gqlport" ] && break; sleep 0.1; done
+    { echo "var HERE = \"$HERE\", BASE = \"http://127.0.0.1:$(cat "$WORK/http/gqlport")\";"; cat "$HERE/graphql.js"; } >"$WORK/http/graphql.js"
+    out=$(cd "$WORK/http" && timeout 60 "$RUN" --eval "$WORK/http/graphql.js" api.w95proj 2>&1)
+    kill $gqlmock 2>/dev/null
+    case "$out" in "ok "*) ok "a GraphQL schema read into tables that list, search, add, change and delete through its queries and mutations; Db.graphql (${out#ok } checks)" ;;
+                   *) bad "GraphQL import" "$(echo "$out" | head -30; tail -5 "$WORK/http/gql.err")" ;; esac
     python3 "$HERE/api-project.py" "$(cat "$WORK/http/port")" "$WORK/http/grid.w95proj" grid
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --test "$HERE/paging-grid.js" grid.w95proj 2>/dev/null)
     echo "$out" | grep -q "6 passed, 0 failed, 0 errors"

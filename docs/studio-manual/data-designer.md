@@ -448,6 +448,43 @@ takes, not always what it sends back, and a table's **Read** shows what
 really comes. The Output window says what's left to fill in (an OAuth
 Client ID, a user name).
 
+### From a Postman collection
+
+A **Postman** collection (exported as JSON, v2.0 or v2.1) is read the same
+way. Its requests are the API's paths (`{{baseUrl}}/products/:id` is
+`/products/{id}`), the variable they start with is its address, and its
+sign-in (the collection's, or a key header its requests send) becomes a
+secret: the collection's own value for it is never put in the project.
+A request's fields come from the example answers saved with it, so a
+`GET` with none can't be a table yet: the Output window lists those, and
+**Project > Add API Table...** reads them from the API itself.
+
+### From a GraphQL schema
+
+A **GraphQL** API is read from its endpoint's address (the Studio asks it
+for its schema), or a schema file (`.graphql`, `.gql`, or the
+introspection's answer saved as JSON). Each query that lists records (a
+list of them, or a connection's `nodes` or `edges`) is offered as a
+table:
+
+- its **fields** are the record type's plain ones (an enum's values as
+  choices, an object inside it as `vendor_name`), not lists;
+- its **pages** come from `first`/`after` and `pageInfo`, `limit`/`offset`
+  or `page`; a `search` argument searches;
+- the **mutations** for its type add, change and delete records
+  (`createProduct`, `updateProduct(id)`, `deleteProduct(id)`; also
+  `productCreate` and the like), its input object's fields deciding which
+  are required and which are the API's own (read-only);
+- one record by its id (`product(id)`) is how a form finds one not in the
+  pages read.
+
+Every request is a `POST` of the query and its variables to the API's
+address and its GraphQL path (`/graphql`); the queries the Studio wrote
+are kept in the table, and errors the API answers with come back as the
+error, as a REST API's do. Everything else it does is listed for
+`Db.graphql` ([Apps That Use the Web](web.md#graphql)). A schema doesn't
+say how to sign in: set that up in **Project > APIs...**.
+
 ### How it works
 
 - Reading the table gets the endpoint's list (`GET /products`), kept for

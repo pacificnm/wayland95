@@ -72,7 +72,9 @@ qt_add_qml_module(win95apprt
         runtime/appai.h
         runtime/appai.cpp
         runtime/openapi.h
+        runtime/graphql.h
         runtime/openapi.cpp
+        runtime/graphql.cpp
         runtime/apiclient.h
         runtime/apiclient.cpp
         runtime/aiclient.h

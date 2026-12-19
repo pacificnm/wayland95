@@ -89,6 +89,9 @@ public:
     // { ok, status, data, error }
     Q_INVOKABLE QVariantMap callApi(const QString &api, const QString &method, const QString &path,
                                     const QVariant &body = QVariant(), const QVariantMap &query = QVariantMap());
+    // a GraphQL API's query or mutation: Db.graphql("shop", "query($id: ID!) { order(id: $id) { total } }",
+    // { id: 7 }) -> { ok, data (the answer's data), errors, error } (POSTed to its address + its graphql path)
+    Q_INVOKABLE QVariantMap graphql(const QString &api, const QString &query, const QJSValue &variables = QJSValue());
     // the same, not waiting: the answer comes to `fn` and the Promise it
     // returns (never rejected: { ok: false, error } when it didn't work).
     //   Db.callApiAsync("shop", "GET", "/me", function (r) { ... })
@@ -219,6 +222,10 @@ private:
     QVariantMap apiRow(const QVariantMap &table, const QVariant &record) const;
     QVariantMap apiBody(const QVariantMap &table, const QVariantMap &values) const;
     QString apiItemPath(const QVariantMap &table, const QVariant &id) const;
+    // a GraphQL API's table: one of its operations (list, get, create, update, delete), the
+    // whole answer ({ data: ... }); {} and why (the API's errors) if not
+    QVariantMap graphqlOp(const QVariantMap &table, const QString &operation, const QVariantMap &variables, QString *error);
+    QVariantMap graphqlWrite(const QVariantMap &table, const QString &operation, const QVariant &id, const QVariantMap &body, QString *error);
     QVariantList filtered(const QVariantMap &table, QVariantList rows, const QVariantMap &options);
     ApiClient *m_api = nullptr;
     QJSEngine *m_engine = nullptr;

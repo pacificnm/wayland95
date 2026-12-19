@@ -1,4 +1,5 @@
 #include "appdatabase.h"
+#include "graphql.h"
 #include "openapi.h"
 #include "apiclient.h"
 #include "apphttp.h"
@@ -816,7 +817,16 @@ QVariantMap AppDatabase::get(const QString &table, const QVariant &id)
             return {};
         }
         // (not in the pages read: asked for by itself)
-        if (!pagingOf(info).isEmpty()) {
+        if (!pagingOf(info).isEmpty() && info.contains(QStringLiteral("graphql"))) {
+            const QVariantMap g = info.value(QStringLiteral("graphql")).toMap();
+            QString why;
+            const QVariantMap answer = g.contains(QStringLiteral("get"))
+                ? graphqlOp(info, QStringLiteral("get"), { { g.value(QStringLiteral("getId"), g.value(QStringLiteral("idVar"), QStringLiteral("id"))).toString(), id } }, &why)
+                : QVariantMap();
+            const QVariant record = valueAt(answer, g.value(QStringLiteral("getPath")).toString());
+            if (record.typeId() == QMetaType::QVariantMap)
+                return apiRow(info, record);
+        } else if (!pagingOf(info).isEmpty()) {
             const QVariantMap r = callApi(info.value(QStringLiteral("api")).toString(), QStringLiteral("GET"), apiItemPath(info, id));
             if (r.value(QStringLiteral("ok")).toBool()) {
                 const QVariant record = valueAt(r.value(QStringLiteral("data")), info.value(QStringLiteral("itemPath")).toString());
@@ -1510,6 +1520,40 @@ void AppDatabase::setApis(const QVariantList &apis)
     m_apiLists.clear();
 }
 
+QVariantMap AppDatabase::graphql(const QString &api, const QString &query, const QJSValue &variables)
+{
+    if (!m_api)
+        setApis({});
+    QString path = QStringLiteral("/graphql");
+    for (const QVariant &a : m_api->apis()) {
+        if (a.toMap().value(QStringLiteral("name")).toString() == api && !a.toMap().value(QStringLiteral("graphql")).toString().isEmpty())
+            path = a.toMap().value(QStringLiteral("graphql")).toString();
+    }
+    // (plain values: JSON's, nested lists and all)
+    QVariant vars;
+    QJSEngine *engine = m_engine ? m_engine : qjsEngine(this);
+    if (variables.isObject() && engine) {
+        const QJSValue json = engine->globalObject().property(QStringLiteral("JSON"));
+        vars = QJsonDocument::fromJson(json.property(QStringLiteral("stringify")).call({ variables }).toString().toUtf8()).toVariant();
+    } else if (variables.isObject()) {
+        vars = variables.toVariant();
+    }
+    QVariantMap r = m_api->request(api, QStringLiteral("POST"), path, {},
+                                   QVariantMap{ { QStringLiteral("query"), query }, { QStringLiteral("variables"), vars.isValid() ? vars : QVariantMap() } });
+    const QVariantMap answer = r.value(QStringLiteral("data")).toMap();
+    const QVariantList errors = answer.value(QStringLiteral("errors")).toList();
+    r.insert(QStringLiteral("data"), answer.value(QStringLiteral("data")));
+    r.insert(QStringLiteral("errors"), errors);
+    if (r.value(QStringLiteral("ok")).toBool() && !errors.isEmpty()) {
+        QStringList said;
+        for (const QVariant &e : errors)
+            said << e.toMap().value(QStringLiteral("message")).toString();
+        r.insert(QStringLiteral("ok"), false);
+        r.insert(QStringLiteral("error"), QStringLiteral("%1 said: %2").arg(api, said.join(QStringLiteral("; "))));
+    }
+    return r;
+}
+
 QVariantMap AppDatabase::callApi(const QString &api, const QString &method, const QString &path, const QVariant &body,
                                  const QVariantMap &query)
 {
@@ -1606,6 +1650,54 @@ QString AppDatabase::apiItemPath(const QVariantMap &table, const QVariant &id) c
     while (endpoint.endsWith(QLatin1Char('/')))
         endpoint.chop(1);
     return endpoint + QLatin1Char('/') + QString::fromLatin1(QUrl::toPercentEncoding(id.toString()));
+}
+
+// A GraphQL API's table (Import API Description, from its schema): every request is a POST of
+// { query, variables } to its endpoint. table.graphql: { list, get, create, update, delete: the
+// operations' text; getPath, createPath (where the record is in their answers: the list's is
+// the table's recordsPath); createInput, updateInput ("input": the record goes in that
+// variable; "": its fields are the variables); getId, updateId, deleteId (the id's variable) }
+QVariantMap AppDatabase::graphqlOp(const QVariantMap &table, const QString &operation, const QVariantMap &variables, QString *error)
+{
+    const QVariantMap g = table.value(QStringLiteral("graphql")).toMap();
+    const QString text = g.value(operation).toString();
+    if (text.isEmpty()) {
+        *error = QStringLiteral("%1's API has no way to do that (GraphQL: no %2).").arg(table.value(QStringLiteral("name")).toString(), operation);
+        return {};
+    }
+    const QVariantMap r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("POST"),
+                                  table.value(QStringLiteral("endpoint")).toString(),
+                                  QVariantMap{ { QStringLiteral("query"), text }, { QStringLiteral("variables"), variables } });
+    if (!r.value(QStringLiteral("ok")).toBool()) {
+        *error = r.value(QStringLiteral("error")).toString();
+        return {};
+    }
+    const QVariantMap answer = r.value(QStringLiteral("data")).toMap();
+    QStringList said;
+    for (const QVariant &e : answer.value(QStringLiteral("errors")).toList())
+        said << e.toMap().value(QStringLiteral("message")).toString();
+    if (!said.isEmpty()) {
+        *error = QStringLiteral("%1 said: %2").arg(table.value(QStringLiteral("api")).toString(), said.join(QStringLiteral("; ")));
+        return {};
+    }
+    return answer;
+}
+
+// create, update, delete: the record's fields as the API takes them (its input, or one by one)
+QVariantMap AppDatabase::graphqlWrite(const QVariantMap &table, const QString &operation, const QVariant &id, const QVariantMap &body, QString *error)
+{
+    const QVariantMap g = table.value(QStringLiteral("graphql")).toMap();
+    const QString inputVar = g.value(operation + QStringLiteral("Input"), g.value(QStringLiteral("inputVar"), QStringLiteral("input"))).toString();
+    QVariantMap vars;
+    if (operation != QLatin1String("delete")) {
+        if (inputVar.isEmpty())
+            vars = body;
+        else
+            vars.insert(inputVar, body);
+    }
+    if (id.isValid())
+        vars.insert(g.value(operation + QStringLiteral("Id"), g.value(QStringLiteral("idVar"), QStringLiteral("id"))).toString(), id);
+    return graphqlOp(table, operation, vars, error);
 }
 
 namespace {
@@ -1754,10 +1846,19 @@ QVariantMap AppDatabase::apiPage(const QVariantMap &table, const QVariantMap &qu
         return kept->page;
     if (!m_api)
         setApis({});
-    const QVariantMap r = m_api->request(table.value(QStringLiteral("api")).toString(), QStringLiteral("GET"), path, q);
-    if (!r.value(QStringLiteral("ok")).toBool()) {
-        *error = r.value(QStringLiteral("error")).toString();
-        return {};
+    const bool gql = table.contains(QStringLiteral("graphql"));
+    QVariantMap r;
+    if (gql) {
+        // (GraphQL: what would be the query's parameters are its variables)
+        r.insert(QStringLiteral("data"), graphqlOp(table, QStringLiteral("list"), q, error));
+        if (!error->isEmpty())
+            return {};
+    } else {
+        r = m_api->request(table.value(QStringLiteral("api")).toString(), QStringLiteral("GET"), path, q);
+        if (!r.value(QStringLiteral("ok")).toBool()) {
+            *error = r.value(QStringLiteral("error")).toString();
+            return {};
+        }
     }
     const QVariant data = r.value(QStringLiteral("data"));
     const QVariantList list = valueAt(data, table.value(QStringLiteral("recordsPath")).toString()).toList();
@@ -1772,6 +1873,9 @@ QVariantMap AppDatabase::apiPage(const QVariantMap &table, const QVariantMap &qu
         const QVariant c = valueAt(data, text(table, "cursorPath", "next"));
         after = c.isNull() ? QString() : c.toString();
         more = !after.isEmpty() && !list.isEmpty();
+        // (one that says whether there are: GraphQL's pageInfo.hasNextPage)
+        if (more && !text(table, "morePath").isEmpty())
+            more = valueAt(data, text(table, "morePath")).toBool();
     } else if (style == QLatin1String("link")) {
         after = nextLink(r.value(QStringLiteral("headers")).toMap().value(QStringLiteral("link")).toString());
         more = !after.isEmpty();
@@ -2361,13 +2465,23 @@ QVariantMap AppDatabase::insert(const QString &tableName, const QVariantMap &rec
         QVariantMap result = validate(tableName, record);
         if (!result.value(QStringLiteral("ok")).toBool())
             return result;
-        const QVariantMap r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("POST"),
-                                      table.value(QStringLiteral("endpoint")).toString(),
-                                      apiBody(table, result.value(QStringLiteral("values")).toMap()));
+        QVariantMap r;
+        QString itemPath = table.value(QStringLiteral("itemPath")).toString();
+        if (table.contains(QStringLiteral("graphql"))) {
+            QString why;
+            r = { { QStringLiteral("data"), graphqlWrite(table, QStringLiteral("create"), QVariant(),
+                                                          apiBody(table, result.value(QStringLiteral("values")).toMap()), &why) },
+                  { QStringLiteral("ok"), why.isEmpty() }, { QStringLiteral("error"), why } };
+            itemPath = table.value(QStringLiteral("graphql")).toMap().value(QStringLiteral("createPath")).toString();
+        } else {
+            r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("POST"),
+                        table.value(QStringLiteral("endpoint")).toString(),
+                        apiBody(table, result.value(QStringLiteral("values")).toMap()));
+        }
         forgetLists(tableName);
         if (!r.value(QStringLiteral("ok")).toBool())
             return failed(r.value(QStringLiteral("error")).toString());
-        const QVariant made = valueAt(r.value(QStringLiteral("data")), table.value(QStringLiteral("itemPath")).toString());
+        const QVariant made = valueAt(r.value(QStringLiteral("data")), itemPath);
         result.insert(kId, apiRow(table, made).value(kId));
         emit changed(tableName);
         return result;
@@ -2446,8 +2560,15 @@ QVariantMap AppDatabase::update(const QString &tableName, const QVariant &id, co
                 whole.insert(it.key(), it.value());
             values = whole;
         }
-        const QVariantMap r = callApi(table.value(QStringLiteral("api")).toString(), put ? QStringLiteral("PUT") : QStringLiteral("PATCH"),
-                                      apiItemPath(table, id), apiBody(table, values));
+        QVariantMap r;
+        if (table.contains(QStringLiteral("graphql"))) {
+            QString why;
+            graphqlWrite(table, QStringLiteral("update"), id, apiBody(table, values), &why);
+            r = { { QStringLiteral("ok"), why.isEmpty() }, { QStringLiteral("error"), why } };
+        } else {
+            r = callApi(table.value(QStringLiteral("api")).toString(), put ? QStringLiteral("PUT") : QStringLiteral("PATCH"),
+                        apiItemPath(table, id), apiBody(table, values));
+        }
         forgetLists(tableName);
         if (!r.value(QStringLiteral("ok")).toBool())
             return failed(r.value(QStringLiteral("error")).toString());
@@ -2532,7 +2653,14 @@ QVariantMap AppDatabase::remove(const QString &tableName, const QVariant &id)
     if (isApi(table)) {
         if (!table.value(QStringLiteral("canDelete"), true).toBool())
             return failed(QStringLiteral("%1's records can't be deleted here.").arg(tableName));
-        const QVariantMap r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("DELETE"), apiItemPath(table, id));
+        QVariantMap r;
+        if (table.contains(QStringLiteral("graphql"))) {
+            QString why;
+            graphqlWrite(table, QStringLiteral("delete"), id, {}, &why);
+            r = { { QStringLiteral("ok"), why.isEmpty() }, { QStringLiteral("error"), why } };
+        } else {
+            r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("DELETE"), apiItemPath(table, id));
+        }
         forgetLists(tableName);
         if (!r.value(QStringLiteral("ok")).toBool())
             return failed(r.value(QStringLiteral("error")).toString());
@@ -2571,5 +2699,15 @@ QVariantMap AppDatabase::dropTable(const QString &tableName)
 
 QVariantMap AppDatabase::readApiDescription(const QString &pathOrUrl, const QString &apiName)
 {
-    return OpenApi::load(pathOrUrl, apiName);
+    // (GraphQL: its schema; an address that isn't an OpenAPI description might be a GraphQL endpoint)
+    if (GraphQl::looksLike(pathOrUrl))
+        return GraphQl::load(pathOrUrl, apiName);
+    const QVariantMap r = OpenApi::load(pathOrUrl, apiName);
+    const QUrl url(pathOrUrl);
+    if (!r.value(QStringLiteral("ok")).toBool() && (url.scheme() == QLatin1String("http") || url.scheme() == QLatin1String("https"))) {
+        const QVariantMap g = GraphQl::load(pathOrUrl, apiName);
+        if (g.value(QStringLiteral("ok")).toBool())
+            return g;
+    }
+    return r;
 }

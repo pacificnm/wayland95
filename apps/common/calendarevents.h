@@ -124,8 +124,9 @@ class CalendarEvents : public QObject
 
 public:
     // Auto: owns org.wayland95.Calendar if nobody does (the desktop, the
-    // Calendar program); Client: never (win95event)
-    enum class Role { Auto, Client };
+    // Calendar program); Client: never (win95event); Local: its own file only,
+    // never the desktop's service (a test run's calendar)
+    enum class Role { Auto, Client, Local };
     // (no default arguments: QML would make its own rather than ask create())
     CalendarEvents(Role role, QObject *parent);
     ~CalendarEvents() override;
@@ -159,6 +160,9 @@ public:
     Q_INVOKABLE int removeFromSource(const QString &source, const QString &sourceId = {});
     // takes one day out of a repeating event (deletes a single one)
     Q_INVOKABLE bool removeOccurrence(const QString &id, const QVariant &date);
+
+    // the event a program added with this key ("" if none)
+    QString idFor(const QString &source, const QString &sourceId) const;
 
     // as JSON, for D-Bus and win95event
     QString eventJson(const QString &id) const;

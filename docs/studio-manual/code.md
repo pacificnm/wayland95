@@ -103,6 +103,7 @@ The program.
 | `App.ai.ask(prompt, { schema }, function (r) { })` | A question for Claude, without waiting; with a schema, `r.data` is the answer as an object ([Asking from code](ai-chat.md#asking-from-code-appai)). |
 | `App.notify(title, text, options, function (action) { })` | A notification in the corner of the screen ([On the desktop](#on-the-desktop-notifications-the-tray-addresses)). |
 | `App.tray.show(options, function (what) { })`, `App.tray.hide()` | An icon in the taskbar's tray. |
+| `App.calendar.add({ key, title, start, reminder, repeat })` | An event on the desktop's Calendar: a bill's due date, say ([The Calendar](#the-calendar)). |
 | `App.startAtLogin`, `App.atLogin` | Whether it starts as the person signs in (and set it); whether it was started that way ([Make Installer](running.md#make-installer)). |
 | `App.checkForUpdate(function (r) { })` | Whether there's a newer version, from the installer's **Updates from**: `{ ok, newer, version, url, notes }`. |
 | `App.onUrl(function (url) { })`, `App.url` | The program's own web addresses (`myapp://...`) opened on the computer. |
@@ -273,6 +274,40 @@ installed program's is its installer's **Icon**. Without a function, a
 click opens the start form and **Quit** quits. `keepRunning: false`
 ends the program with its last window as usual. `App.tray.hide()` takes
 it away; `App.tray.visible` says whether it's there.
+
+### The Calendar
+
+`App.calendar` puts events on the desktop's own Calendar (Start >
+Programs > Calendar): a bill's due date, an appointment, a delivery. They
+remind the person as the Calendar's own do.
+
+```
+// a bill saved: on the Calendar, a day's reminder before it's due
+App.calendar.add({ key: "bill-" + form.record.id, title: form.record.Payee + " due",
+                   start: form.record.DueDate, reminder: 1440, color: "red" });
+
+// paid: the same event, changed
+App.calendar.update("bill-" + form.record.id, { title: form.record.Payee + " (paid)", color: "green", reminder: -1 });
+```
+
+- **key** is the program's own name for the event (`"bill-7"`). Adding
+  the same key again changes that event instead of adding another, so a
+  program can simply add each bill whenever it's saved. `update`,
+  `remove` and `get` take the key (or the id `add` gave back).
+- An event: `title`, `start` (`"2027-01-01"` a whole day,
+  `"2027-01-01T09:30"` a time, or a Date), `end`, `allDay`, `notes`,
+  `location`, `link`, `color` (`red`, `green`, `blue`... or `#rrggbb`),
+  `reminder` (minutes before; `-1` none), `repeat` (`none`, `daily`,
+  `weekly`, `monthly`, `yearly`) with `interval`, `weekdays`, `until` or
+  `count`.
+- `add` and `update` answer `{ ok, id, error }`; one with no title or
+  start is refused, saying why.
+- `App.calendar.list(from, to)` is the program's events on those days,
+  one for each day it's on (`date`, `title`, `start`...); `{ all: true }`
+  for everyone's. `App.calendar.removeAll()` takes off every event the
+  program added.
+- A test run has a calendar of its own, empty when it starts: the
+  person's own Calendar is left as it is.
 
 **Addresses of its own**: in **Project > Properties**, **Address**
 (`orders`) makes `orders://...` addresses the program's: a link to one

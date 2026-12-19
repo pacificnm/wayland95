@@ -329,6 +329,9 @@ CalendarEvents *CalendarEvents::create(QQmlEngine *, QJSEngine *)
 
 QString CalendarEvents::storagePath()
 {
+    // (a test run's calendar of its own: W95_CALENDAR_FILE)
+    if (!qEnvironmentVariableIsEmpty("W95_CALENDAR_FILE"))
+        return qEnvironmentVariable("W95_CALENDAR_FILE");
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
         + QStringLiteral("/wayland95/calendar.json");
 }
@@ -665,7 +668,7 @@ bool CalendarEvents::removeOccurrenceLocal(const QString &id, const QDate &date)
 
 bool CalendarEvents::remote(const QString &method, const QList<QVariant> &args, QVariant *result)
 {
-    if (m_service)
+    if (m_service || m_role == Role::Local)
         return false;
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected() || !bus.interface() || !bus.interface()->isServiceRegistered(Service))
@@ -939,6 +942,15 @@ QVariantMap CalendarEvents::event(const QString &id) const
     m.insert(QStringLiteral("count"), e.count);
     m.insert(QStringLiteral("until"), e.until.isValid() ? e.until.toString(Qt::ISODate) : QString());
     return m;
+}
+
+QString CalendarEvents::idFor(const QString &source, const QString &sourceId) const
+{
+    for (const CalendarEvent &e : m_events) {
+        if (e.source == source && e.sourceId == sourceId)
+            return e.id;
+    }
+    return {};
 }
 
 QString CalendarEvents::eventJson(const QString &id) const

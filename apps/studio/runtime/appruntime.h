@@ -64,6 +64,8 @@ class AppRuntime : public QObject
     Q_PROPERTY(QJSValue ws READ ws CONSTANT)
     // App.ai: a question for Claude, its answer as text or fitting a schema (appai.h)
     Q_PROPERTY(QObject *ai READ ai CONSTANT)
+    // App.calendar: the desktop's Calendar (appcalendar.h)
+    Q_PROPERTY(QObject *calendar READ calendar CONSTANT)
     // App.tray: an icon in the taskbar's tray (appdesktop.h)
     Q_PROPERTY(QObject *tray READ tray CONSTANT)
     // the web address of the app's own it was started with ("" if none)
@@ -92,6 +94,7 @@ public:
     void checkForUpdatesNow();
     void setClipboard(const QString &text);
     QObject *ai();
+    QObject *calendar();
     QObject *tray();
     QString url() const { return m_startUrl; }
     // (the runner) the address it was started with; one sent later by another start
@@ -175,6 +178,7 @@ private:
     void tagsDone(const QVariantMap &tags);
 
     class AppHttp *m_http = nullptr;
+    class AppCalendar *m_calendar = nullptr;
     class AppAi *m_ai = nullptr;
     class AppTray *m_tray = nullptr;
     class AppNotifier *m_notifier = nullptr;

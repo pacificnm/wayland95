@@ -240,6 +240,12 @@ Event code is JavaScript, run with the form's elements by name and:
   record from text (`{ ok, filled, error }`; not saved); the Action
   `fillFromClipboard` does it with `App.clipboard`.
   Uses the project's AI key. Page `ai-chat.md`.
+- The desktop's Calendar: `App.calendar.add({ key, title, start
+  ("2027-01-01" or "2027-01-01T09:30" or a Date), end, allDay, notes,
+  reminder (minutes; -1 none), repeat (none/daily/weekly/monthly/yearly),
+  color })` -> `{ ok, id, error }` (the same key again changes it),
+  `update(key, changes)`, `remove(key)`, `get(key)`, `list(from, to, { all })`,
+  `removeAll()`. A test run has a calendar of its own. Page `code.md`.
 - Starting with the session: `App.startAtLogin` (get/set: an XDG autostart
   entry), `App.atLogin` (started that way); the installer's "Start when
   signing in". `App.checkForUpdate(fn)` -> `{ ok, newer, version, url, notes }`

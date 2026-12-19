@@ -2,6 +2,7 @@
 
 #include "appdatabase.h"
 #include "apphttp.h"
+#include "appcalendar.h"
 #include <QClipboard>
 #include <QFile>
 #include <QSettings>
@@ -90,6 +91,13 @@ QObject *AppRuntime::ai()
     if (!m_ai)
         m_ai = new AppAi(m_engine, this);
     return m_ai;
+}
+
+QObject *AppRuntime::calendar()
+{
+    if (!m_calendar)
+        m_calendar = new AppCalendar(m_engine, name(), m_testing, this);
+    return m_calendar;
 }
 
 QObject *AppRuntime::tray()

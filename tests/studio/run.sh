@@ -125,6 +125,12 @@ if command -v python3 >/dev/null; then
               timeout 60 "$RUN" --test "$HERE/secrets-test.js" --no-start sec.w95proj 2>&1)
     echo "$out" | grep -q "3 passed, 0 failed, 0 errors"
     expect_true $? "a test run's secrets: setSecret answered (a bad name too), kept in the run only; forgetSecret" "$(echo "$out" | grep -v '^\[pass\]')"
+    # calendar.js: App.calendar in a test run (a calendar of its own, the person's untouched)
+    out=$(cd "$WORK/http" && env -u W95_CALENDAR_FILE DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent XDG_DATA_HOME="$WORK/http/xdg" \
+              W95_SECRET_EXTRA=x W95_SECRET_SHOP_KEY=x timeout 60 "$RUN" --test "$HERE/calendar.js" --no-start sec.w95proj 2>&1)
+    echo "$out" | grep -q "12 passed, 0 failed, 0 errors" && [ ! -e "$WORK/http/xdg/wayland95/calendar.json" ]
+    expect_true $? "App.calendar: a bill's due date added (again by its key: changed), paid, listed by day, removed; in a test run's own calendar" \
+        "$(echo "$out" | grep -v '^\[pass\]')"
     # paging.js: API tables a page at a time (page numbers, offset, a cursor, a next address, Link
     # headers), and what the API is asked to search, sort and filter itself
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --eval "$HERE/paging.js" api.w95proj 2>&1)

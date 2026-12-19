@@ -69,6 +69,7 @@ var APP = [
     fn("forgetSecret", "(name)", "Take a secret out of the keyring."),
     prop("http", "Requests of any web address, without waiting: App.http.get(url, options).then(function (r) { })"),
     prop("clipboard", "The clipboard's text (and set it): App.clipboard = text"),
+    prop("calendar", "The desktop's Calendar: App.calendar.add({ key, title, start: \"2027-01-01\", reminder, repeat }) -> { ok, id, error }"),
     prop("startAtLogin", "Whether the program starts as the person signs in (and set it): App.startAtLogin = true"),
     prop("atLogin", "True when it was started as the person signed in: stay in the tray, say."),
     prop("updateUrl", "Where its newer versions are said (Make Installer's Updates from)."),
@@ -93,6 +94,14 @@ var HTTP = [
 ];
 var WS = [
     fn("connect", "(url, { headers, protocols, reconnect, onOpen, onMessage, onClose, onError })", "A WebSocket: onMessage(m) m { data, text, binary }; .send(text or an object, as JSON), .close(), .open. Connects again by itself after a drop."),
+];
+var CALENDAR = [
+    fn("add", "({ key, title, start, end, allDay, notes, reminder, repeat, color })", "An event on the desktop's Calendar: { ok, id, error }. The same key again changes that event."),
+    fn("update", "(key, { title, start, color, reminder... })", "Change one of the program's events, by its key (or id): { ok, error }"),
+    fn("remove", "(key)", "Take one of the program's events off the Calendar."),
+    fn("get", "(key)", "One of the program's events, {} if there's none."),
+    fn("list", "(from, to, { all })", "The program's events on those days, one for each day they're on (all: everyone's)."),
+    fn("removeAll", "()", "Every event the program added: how many."),
 ];
 var TRAY = [
     fn("show", "(options, function (what) { })", "Show the tray icon: options icon, toolTip, menu ([\"Open\", \"-\", \"Quit\"]), keepRunning (true). what: \"click\", \"middle\" or a menu item's text."),
@@ -420,6 +429,8 @@ function membersOf(expr, project) {
             return WS;
         if (head === "App" && step === "tray")
             return TRAY;
+        if (head === "App" && step === "calendar")
+            return CALENDAR;
         if (type === "DataGrid" && step === "currentRow")
             return fieldItems(project.gridTables && project.gridTables[head] || project.table);
         if (type === "DataGrid" && step === "rows")

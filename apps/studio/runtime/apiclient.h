@@ -22,9 +22,11 @@
 //
 // Any of these can be `${env:NAME}`: that environment variable, when the
 // app runs (a secret then isn't kept in the project, or in a program made
-// from it). OAuth's tokens are kept for the user (the app's data folder,
-// readable by them alone), refreshed when they run out, and asked for again
-// (a sign-in in the browser, for authorization_code) when they can't be.
+// from it). OAuth's tokens are kept for the user in the keyring (the secret
+// "oauth.<api>", with the address they're for; with no keyring, a file in
+// the app's data folder readable by them alone), refreshed when they run
+// out, and asked for again (a sign-in in the browser, for
+// authorization_code) when they can't be.
 //
 // request() waits for its answer (as the database's do): an app's code is
 // one line after another. requestAsync() doesn't: the answer comes to a
@@ -68,6 +70,10 @@ private:
     QString tokensFile() const;
     QVariantMap loadTokens() const;
     void saveTokens(const QVariantMap &tokens) const;
+    // the one kept for an API ("<api> <baseUrl>"), keep one, forget it
+    QVariantMap keptToken(const QString &apiName, const QString &key);
+    void keepToken(const QString &apiName, const QString &key, const QVariantMap &token);
+    void forgetToken(const QString &apiName, const QString &key);
 
     QNetworkAccessManager m_net;
     QVariantList m_apis;

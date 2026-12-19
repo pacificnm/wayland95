@@ -383,7 +383,11 @@ each one:
   again.
 
 OAuth's tokens are refreshed when they run out, and kept for the user
-in the program's data folder (readable by them alone), not in the project.
+in the computer's keyring (one for each API, `oauth.<api>`), not in the
+project: the program signs in once, and the next time it starts it's
+still signed in. With no keyring they're kept in the program's data
+folder, readable by the user alone. `Db.signOut("<api>")` forgets them
+from code.
 
 Any value can be `${secret:NAME}`: a key kept in the computer's keyring
 (**Project > Secrets...**; a program made from the project asks for it

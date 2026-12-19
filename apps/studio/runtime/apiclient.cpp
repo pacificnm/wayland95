@@ -289,9 +289,7 @@ void ApiClient::signOut(const QString &apiName)
     const QVariantMap api = this->api(apiName);
     const QString key = apiName + QLatin1Char(' ') + api.value(QStringLiteral("baseUrl")).toString();
     m_tokens.remove(key);
-    QVariantMap all = loadTokens();
-    all.remove(key);
-    saveTokens(all);
+    forgetToken(apiName, key);
 }
 
 // --- OAuth 2.0 -------------------------------------------------------------------
@@ -320,12 +318,79 @@ void ApiClient::saveTokens(const QVariantMap &tokens) const
     file.commit();
 }
 
+namespace {
+QString tokenSecret(const QString &apiName)
+{
+    return QStringLiteral("oauth.") + apiName;
+}
+} // namespace
+
+QVariantMap ApiClient::keptToken(const QString &apiName, const QString &key)
+{
+    AppSecrets *secrets = AppSecrets::instance();
+    if (secrets->keyringAvailable()) {
+        const QString name = tokenSecret(apiName);
+        if (!secrets->has(name))
+            secrets->loadAndWait({ name });
+        QVariantMap t = QJsonDocument::fromJson(secrets->value(name).toUtf8()).object().toVariantMap();
+        if (t.value(QStringLiteral("for")).toString() == key) {
+            t.remove(QStringLiteral("for"));
+            return t;
+        }
+        // (one an older version kept in the file: into the keyring with it)
+        QVariantMap all = loadTokens();
+        const QVariantMap old = all.value(key).toMap();
+        if (!old.isEmpty()) {
+            keepToken(apiName, key, old);
+            all.remove(key);
+            if (all.isEmpty())
+                QFile::remove(tokensFile());
+            else
+                saveTokens(all);
+        }
+        return old;
+    }
+    return loadTokens().value(key).toMap();
+}
+
+void ApiClient::keepToken(const QString &apiName, const QString &key, const QVariantMap &token)
+{
+    AppSecrets *secrets = AppSecrets::instance();
+    if (secrets->keyringAvailable()) {
+        QVariantMap t = token;
+        t.insert(QStringLiteral("for"), key);
+        const QString json = QString::fromUtf8(QJsonDocument(QJsonObject::fromVariantMap(t)).toJson(QJsonDocument::Compact));
+        QPointer<ApiClient> self(this);
+        secrets->store(tokenSecret(apiName), json, [self, key, token](bool ok, const QString &) {
+            // (the keyring said no: the file, as with none)
+            if (self && !ok) {
+                QVariantMap all = self->loadTokens();
+                all.insert(key, token);
+                self->saveTokens(all);
+            }
+        });
+        return;
+    }
+    QVariantMap all = loadTokens();
+    all.insert(key, token);
+    saveTokens(all);
+}
+
+void ApiClient::forgetToken(const QString &apiName, const QString &key)
+{
+    if (AppSecrets::instance()->keyringAvailable())
+        AppSecrets::instance()->remove(tokenSecret(apiName));
+    QVariantMap all = loadTokens();
+    if (all.remove(key))
+        saveTokens(all);
+}
+
 // a token the API takes: the one kept, a refreshed one, or a new one
 QVariantMap ApiClient::token(const QVariantMap &api, bool fresh, QString *error)
 {
     const QString key = api.value(QStringLiteral("name")).toString() + QLatin1Char(' ') + api.value(QStringLiteral("baseUrl")).toString();
     if (!m_tokens.contains(key)) {
-        const QVariantMap kept = loadTokens().value(key).toMap();
+        const QVariantMap kept = keptToken(api.value(QStringLiteral("name")).toString(), key);
         if (!kept.isEmpty())
             m_tokens.insert(key, kept);
     }
@@ -365,9 +430,7 @@ QVariantMap ApiClient::token(const QVariantMap &api, bool fresh, QString *error)
     if (got.value(QStringLiteral("refresh")).toString().isEmpty())
         got.insert(QStringLiteral("refresh"), t.value(QStringLiteral("refresh")));
     m_tokens.insert(key, got);
-    QVariantMap all = loadTokens();
-    all.insert(key, got);
-    saveTokens(all);
+    keepToken(api.value(QStringLiteral("name")).toString(), key, got);
     return got;
 }
 

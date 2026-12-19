@@ -75,12 +75,19 @@ if command -v python3 >/dev/null && command -v curl >/dev/null; then
     python3 "$HERE/api-project.py" "$(cat "$WORK/api/port")" "$WORK/api/api.w95proj"
     # (the authorization code's "browser": curl, following the server back to the program)
     out=$(cd "$WORK/api" && TEST_API_KEY=k1 W95_OAUTH_BROWSER="curl -s -L -o /dev/null" XDG_DATA_HOME="$WORK/api/data" \
-          timeout 90 "$RUN" --eval "$HERE/api.js" api.w95proj 2>&1)
-    kill $mock 2>/dev/null
+          W95APP_SECRETS_FILE="$WORK/api/secrets.json" timeout 90 "$RUN" --eval "$HERE/api.js" api.w95proj 2>&1)
     case "$out" in "ok "*) ok "an endpoint as a table: read, added, changed, deleted; API key, Basic, Bearer, OAuth 2.0 (3 grants, refreshed) (${out#ok } checks)" ;;
                    *) bad "web APIs as tables" "$(echo "$out" | head -20; tail -5 "$WORK/api/mock.err")" ;; esac
-    [ "$(stat -c %a "$WORK/api/data/win95apprun/api-tokens.json" 2>/dev/null || stat -c %a "$WORK"/api/data/*/api-tokens.json 2>/dev/null)" = 600 ]
-    expect_true $? "OAuth's tokens are kept for the user alone (600)" "$(ls -laR "$WORK/api/data" 2>&1 | head)"
+    # OAuth's tokens: in the keyring (here its stand-in file), one secret for each API, with the address it's for
+    [ "$(python3 -c "import json, sys; d = json.load(open(sys.argv[1]))['apitest']; print(sorted(k for k in d if k.startswith('oauth.')), all(json.loads(d[k])['for'].startswith(k[6:] + ' http') for k in d if k.startswith('oauth.')))" "$WORK/api/secrets.json" 2>&1)" = "['oauth.cc', 'oauth.code', 'oauth.pw'] True" ] \
+        && [ ! -e "$WORK/api/data/win95apprun/api-tokens.json" ]
+    expect_true $? "OAuth's tokens are kept in the keyring, not a file" "$(cat "$WORK/api/secrets.json" 2>&1 | head -c 600)"
+    # tokens.js: the next run uses them (no browser), and Db.signOut forgets one
+    out=$(cd "$WORK/api" && XDG_DATA_HOME="$WORK/api/data" W95_OAUTH_BROWSER=false \
+          W95APP_SECRETS_FILE="$WORK/api/secrets.json" timeout 60 "$RUN" --eval "$HERE/tokens.js" api.w95proj 2>&1)
+    [ "$out" = ok ] && ! grep -q '"oauth.pw"' "$WORK/api/secrets.json"
+    expect_true $? "the next run signs in with the kept token (no browser); Db.signOut forgets it" "$out $(head -c 400 "$WORK/api/secrets.json")"
+    kill $mock 2>/dev/null
 else
     echo "SKIP  web APIs (no python3 or curl)"
 fi

@@ -2,7 +2,9 @@
 // all): a test's own answers for the app's APIs and App.http
 Test.mockApi("open", "GET /paged/page", { items: [{ id: 1, name: "Tea", color: "green" }, { id: 2, name: "Coffee", color: "black" }] });
 var f = Test.open("Main");
-Test.equal(Test.element(f, "grid").rows.map(function (r) { return r.name; }), ["Tea", "Coffee"], "an API table's rows: the test's");
+Test.wait(300, function () {
+    Test.equal(Test.element(f, "grid").rows.map(function (r) { return r.name; }), ["Tea", "Coffee"], "an API table's rows: the test's");
+});
 Test.equal(Test.calls()[0].query, { page: "1", per_page: "10" }, "what it was asked, its query too");
 
 var r = Db.callApi("open", "GET", "/other");

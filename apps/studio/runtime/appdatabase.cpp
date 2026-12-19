@@ -7,6 +7,9 @@
 #include "fieldrules.h"
 #include "datetimes.h"
 
+#include <QPointer>
+#include <QTimer>
+#include <memory>
 #include <QDate>
 #include <QDateTime>
 #include <QDir>
@@ -1813,7 +1816,8 @@ QVariantMap AppDatabase::apiQuery(const QVariantMap &table, const QVariantMap &o
 
 // a page of the endpoint's records: `page` counts from 0; `next` is the
 // cursor or address the one before gave. { rows, more, next }
-QVariantMap AppDatabase::apiPage(const QVariantMap &table, const QVariantMap &query, int page, const QString &next, QString *error)
+// the request for a page: its query, its path, and the page itself if it was read a moment ago
+AppDatabase::ApiPageCall AppDatabase::apiPageCall(const QVariantMap &table, const QVariantMap &query, int page, const QString &next)
 {
     const QString style = pagingOf(table);
     QVariantMap q = query;
@@ -1845,26 +1849,83 @@ QVariantMap AppDatabase::apiPage(const QVariantMap &table, const QVariantMap &qu
         parts << it.key() + QLatin1Char('=') + it.value().toString();
     const QString key = table.value(QStringLiteral("name")).toString() + QLatin1Char(' ') + path + QLatin1Char('?')
                       + parts.join(QLatin1Char('&'));
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    ApiPageCall call{ key, path, q, table.contains(QStringLiteral("graphql")), {}, false };
     const auto kept = m_apiLists.constFind(key);
-    if (kept != m_apiLists.cend() && now - kept->at < 3000)
-        return kept->page;
+    if (kept != m_apiLists.cend() && QDateTime::currentMSecsSinceEpoch() - kept->at < 3000) {
+        call.cached = kept->page;
+        call.hit = true;
+    }
     if (!m_api)
         setApis({});
-    const bool gql = table.contains(QStringLiteral("graphql"));
+    return call;
+}
+
+QVariantMap AppDatabase::apiPage(const QVariantMap &table, const QVariantMap &query, int page, const QString &next, QString *error)
+{
+    const ApiPageCall call = apiPageCall(table, query, page, next);
+    if (call.hit)
+        return call.cached;
     QVariantMap r;
-    if (gql) {
+    if (call.gql) {
         // (GraphQL: what would be the query's parameters are its variables)
-        r.insert(QStringLiteral("data"), graphqlOp(table, QStringLiteral("list"), q, error));
+        r.insert(QStringLiteral("data"), graphqlOp(table, QStringLiteral("list"), call.query, error));
         if (!error->isEmpty())
             return {};
     } else {
-        r = m_api->request(table.value(QStringLiteral("api")).toString(), QStringLiteral("GET"), path, q);
+        r = m_api->request(table.value(QStringLiteral("api")).toString(), QStringLiteral("GET"), call.path, call.query);
         if (!r.value(QStringLiteral("ok")).toBool()) {
             *error = r.value(QStringLiteral("error")).toString();
             return {};
         }
     }
+    return apiPageDone(table, call, r);
+}
+
+// the same, not waiting: done(page, error)
+void AppDatabase::apiPageAsync(const QVariantMap &table, const QVariantMap &query, int page, const QString &next,
+                               std::function<void(const QVariantMap &, const QString &)> done)
+{
+    const ApiPageCall call = apiPageCall(table, query, page, next);
+    if (call.hit) {
+        QTimer::singleShot(0, this, [done, call]() { done(call.cached, QString()); });
+        return;
+    }
+    const QString api = table.value(QStringLiteral("api")).toString();
+    QPointer<AppDatabase> self(this);
+    auto answered = [self, table, call, done](const QVariantMap &answer) {
+        if (!self)
+            return;
+        QVariantMap r = answer;
+        if (!r.value(QStringLiteral("ok")).toBool()) {
+            done({}, r.value(QStringLiteral("error")).toString());
+            return;
+        }
+        if (call.gql) {
+            QStringList said;
+            for (const QVariant &e : r.value(QStringLiteral("data")).toMap().value(QStringLiteral("errors")).toList())
+                said << e.toMap().value(QStringLiteral("message")).toString();
+            if (!said.isEmpty()) {
+                done({}, QStringLiteral("%1 said: %2").arg(table.value(QStringLiteral("api")).toString(), said.join(QStringLiteral("; "))));
+                return;
+            }
+        }
+        done(self->apiPageDone(table, call, r), QString());
+    };
+    if (call.gql)
+        m_api->requestAsync(api, QStringLiteral("POST"), table.value(QStringLiteral("endpoint")).toString(), {},
+                            QVariantMap{ { QStringLiteral("query"), table.value(QStringLiteral("graphql")).toMap().value(QStringLiteral("list")) },
+                                         { QStringLiteral("variables"), call.query } }, this, answered);
+    else
+        m_api->requestAsync(api, QStringLiteral("GET"), call.path, call.query, QVariant(), this, answered);
+}
+
+// a page's answer as its rows, and whether there are more (kept a few seconds)
+QVariantMap AppDatabase::apiPageDone(const QVariantMap &table, const ApiPageCall &call, const QVariantMap &r)
+{
+    const QString style = pagingOf(table);
+    const int size = qMax(1, number(table, "pageSize", 50));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const QString key = call.key;
     const QVariant data = r.value(QStringLiteral("data"));
     const QVariantList list = valueAt(data, table.value(QStringLiteral("recordsPath")).toString()).toList();
     QVariantList rows;
@@ -1935,6 +1996,108 @@ QVariantList AppDatabase::apiRows(const QVariantMap &table, QString *error, cons
     if (more)
         *more = after;
     return matching;
+}
+
+// the same, not waiting: done(rows, more, error)
+void AppDatabase::apiRowsAsync(const QVariantMap &table, const QVariantMap &options,
+                               std::function<void(const QVariantList &, bool, const QString &)> done)
+{
+    struct State
+    {
+        QVariantMap query, left;
+        QString style, next;
+        int maxPages = 1, offset = 0, limit = 0, wanted = -1, page = 0;
+        QVariantList all;
+        bool after = false;
+        std::function<void()> step;
+    };
+    auto s = std::make_shared<State>();
+    s->query = apiQuery(table, options, &s->left);
+    s->style = pagingOf(table);
+    s->maxPages = s->style.isEmpty() ? 1 : qMax(1, number(table, "maxPages", 10));
+    s->offset = qMax(0, options.value(QStringLiteral("offset")).toInt());
+    s->limit = options.value(QStringLiteral("limit")).toInt();
+    const bool sortHere = !s->left.value(QStringLiteral("orderBy")).toString().isEmpty();
+    s->wanted = s->limit > 0 && !sortHere ? s->offset + s->limit : -1;
+    QPointer<AppDatabase> self(this);
+    auto finish = [self, s, table, done]() {
+        QVariantList matching = self->filtered(table, s->all, s->left);
+        bool after = s->after;
+        if (s->offset > 0)
+            matching = matching.mid(s->offset);
+        if (s->limit > 0) {
+            if (matching.size() > s->limit)
+                after = true;
+            matching = matching.mid(0, s->limit);
+        }
+        s->step = nullptr; // (the cycle undone)
+        done(matching, after, QString());
+    };
+    s->step = [self, s, table, done, finish]() {
+        if (!self)
+            return;
+        self->apiPageAsync(table, s->query, s->page, s->next, [self, s, table, done, finish](const QVariantMap &p, const QString &error) {
+            if (!self)
+                return;
+            if (!error.isEmpty()) {
+                s->step = nullptr;
+                done({}, false, error);
+                return;
+            }
+            s->all += p.value(QStringLiteral("rows")).toList();
+            s->after = p.value(QStringLiteral("more")).toBool();
+            s->next = p.value(QStringLiteral("next")).toString();
+            ++s->page;
+            bool enough = !s->after || s->page >= s->maxPages;
+            if (!enough && s->wanted > 0) {
+                QVariantMap check = s->left;
+                check.remove(QStringLiteral("orderBy"));
+                enough = self->filtered(table, s->all, check).size() > s->wanted;
+            }
+            if (enough)
+                finish();
+            else
+                s->step();
+        });
+    };
+    s->step();
+}
+
+QJSValue AppDatabase::selectAsync(const QString &tableName, const QVariantMap &options, const QJSValue &fn)
+{
+    QJSEngine *engine = m_engine ? m_engine : qjsEngine(this);
+    if (!engine)
+        return QJSValue();
+    QJSValue d = HttpCore::deferred(engine);
+    const QJSValue promise = d.property(QStringLiteral("promise"));
+    QPointer<AppDatabase> self(this);
+    auto answer = [self, engine, d, fn, tableName](const QVariantList &rows, bool more, const QString &error) mutable {
+        if (!self)
+            return;
+        if (error.isEmpty())
+            self->m_more.insert(tableName, more);
+        else
+            self->fail(error);
+        const QJSValue value = engine->toScriptValue(QVariantMap{
+            { QStringLiteral("ok"), error.isEmpty() }, { QStringLiteral("rows"), rows },
+            { QStringLiteral("more"), more }, { QStringLiteral("error"), error } });
+        if (fn.isCallable()) {
+            const QJSValue r = fn.call({ value });
+            if (r.isError())
+                reportCallbackError(r);
+        }
+        d.property(QStringLiteral("resolve")).call({ value });
+    };
+    const QVariantMap table = tableInfo(tableName);
+    if (!table.isEmpty() && isApi(table)) {
+        apiRowsAsync(table, options, answer);
+    } else {
+        // (the database's: at once, but answered after the code that asked goes on, as an API's is)
+        const QVariantList rows = select(tableName, options);
+        const QString error = rows.isEmpty() ? m_error : QString();
+        QTimer::singleShot(0, this, [answer, rows, error]() mutable { answer(rows, false, error); });
+    }
+    return promise;
 }
 
 // where, search, orderBy, descending, limit, offset: as select() does them in SQL

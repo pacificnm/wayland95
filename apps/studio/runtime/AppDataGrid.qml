@@ -9,7 +9,8 @@ import Win95Ui
 // the form's bound elements, and the grid follows the form's record.
 //
 // In code: grid.currentId, grid.currentRow (the record), grid.rows,
-// grid.refresh(), grid.search = "text".
+// grid.refresh(), grid.search = "text", grid.loading (an API's table: its
+// rows on their way; the window goes on meanwhile), grid.loaded() when they come.
 AppElement {
     id: grid
 
@@ -20,6 +21,7 @@ AppElement {
     property bool followForm: true
     signal rowSelected()
     signal rowActivated()
+    signal loaded()
 
     // the Studio's canvas has no database: it hands over the headings
     // ([{ name, label, width }], width 0: a share of what's left)
@@ -102,21 +104,44 @@ AppElement {
     readonly property int pageSize: Math.max(1, parseInt(info.pageSize, 10) || 50)
     property int shownRows: 0
     property bool hasMore: false
+    // an API's table: asked for without waiting; the newest asking's answer is the one shown
+    property bool loading: false
+    property string loadError: ""
+    property int asking: 0
     function refresh() {
         if (!db || source === "") {
             rows = [];
             currentIndex = -1;
             hasMore = false;
+            loading = false;
             return;
         }
         var keep = currentId;
         var options = { search: search, orderBy: orderBy };
         if (paged)
             options.limit = Math.max(shownRows, pageSize);
+        if (info && info.source === "api") {
+            var ticket = ++asking;
+            loading = true;
+            loadError = "";
+            db.selectAsync(source, options, function (r) {
+                if (ticket !== grid.asking)
+                    return;
+                grid.loading = false;
+                grid.loadError = r.ok ? "" : r.error;
+                grid.rows = r.ok ? r.rows : [];
+                grid.hasMore = grid.paged && r.more;
+                grid.currentIndex = grid.indexOfId(keep);
+                grid.follow();
+                grid.loaded();
+            });
+            return;
+        }
         rows = db.select(source, options);
         hasMore = paged && db.hasMore(source);
         currentIndex = indexOfId(keep);
         follow();
+        loaded();
     }
     // the next page, after the rows there are
     function loadMore() {
@@ -233,14 +258,16 @@ AppElement {
             // More...: the API's next page
             footer: Item {
                 width: view.width
-                height: grid.hasMore ? grid.rowHeight + 4 : 0
-                visible: grid.hasMore
+                height: grid.hasMore || grid.loading || grid.loadError !== "" ? grid.rowHeight + 4 : 0
+                visible: height > 0
                 Text {
                     id: moreText
                     x: 5
+                    width: view.width - 10
+                    elide: Text.ElideRight
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "More..."
-                    color: "#0000c0"
+                    text: grid.loading ? "Loading…" : grid.loadError !== "" ? grid.loadError : "More..."
+                    color: grid.loading ? Theme.shadow : grid.loadError !== "" ? "#c00000" : "#0000c0"
                     font.family: grid.family
                     font.pixelSize: grid.pixelSize
                     font.underline: moreArea.containsMouse
@@ -250,7 +277,7 @@ AppElement {
                     anchors.fill: moreText
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    enabled: !grid.designMode
+                    enabled: !grid.designMode && !grid.loading && grid.hasMore
                     onClicked: grid.loadMore()
                 }
             }

@@ -108,6 +108,7 @@ var DB = [
     prop("tables", "The tables: [{ name, fields }]"), prop("lastError", "What went wrong last."),
     fn("callApi", "(api, method, path, body)", "A request of one of the project's APIs, signed in: Db.callApi(\"shop\", \"GET\", \"/me\") -> { ok, status, data, error }"),
     fn("callApiAsync", "(api, method, path, body, query, function (r) { })", "callApi without waiting: the answer comes to the function, and the Promise it gives back (.then)."),
+    fn("selectAsync", "(table, { where, search, orderBy, limit }, function (r) { })", "select without waiting: { ok, rows, more, error } to the function and the Promise it gives back."),
     fn("graphql", "(api, query, variables)", "A GraphQL API's query or mutation: { ok, data, errors, error }."),
     fn("hasMore", "(table)", "An API table's last select() had a limit, and there are more after."),
     fn("signIn", "(api)", "Sign in to an API now (OAuth: the browser, for the user's own)."),

@@ -499,8 +499,11 @@ say how to sign in: set that up in **Project > APIs...**.
   as the error, with what it said: `api.example.com said 422: price
   can't be negative`.
 - A Lookup can be of an API's table: its list is that table's records.
-- Requests wait for their answer, as the database's do (a program's
-  window waits with them). Code that shouldn't wait has
+- A **DataGrid** of an API's table doesn't wait: it shows **Loading…**
+  while the pages come (and what went wrong there, if it did), and the
+  window goes on meanwhile; `grid.loading` says so, and its `loaded`
+  event comes when they're there. Code's `Db.select` waits for the answer,
+  as the database's does; `Db.selectAsync` doesn't, nor does
   `Db.callApiAsync` ([Apps That Use the Web](web.md)).
 - A busy API (429 or 503) is asked again by itself, after as long as it
   says.

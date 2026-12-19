@@ -7,6 +7,7 @@
 #include <QSqlDatabase>
 #include <QVariantList>
 #include <QVariantMap>
+#include <functional>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 // Wayland Studio's ORM: the tables an app's project describes (Data
@@ -133,6 +134,10 @@ public:
     // { where: { Field: value }, search: "text", orderBy: "Field",
     //   descending: bool, limit: n, offset: n }
     Q_INVOKABLE QVariantList select(const QString &table, const QVariantMap &options = QVariantMap());
+    // the same, not waiting (an API's table: its pages come while the window goes on):
+    // Db.selectAsync("Products", { search: "tea" }, function (r) { }) and the Promise it gives
+    // back -> { ok, rows, more, error } (never a rejection)
+    Q_INVOKABLE QJSValue selectAsync(const QString &table, const QVariantMap &options = QVariantMap(), const QJSValue &fn = QJSValue());
     Q_INVOKABLE QVariantMap get(const QString &table, const QVariant &id);
     Q_INVOKABLE int count(const QString &table, const QVariantMap &where = QVariantMap());
     // an API table's last select() had a limit, and there are more after
@@ -221,6 +226,13 @@ private:
     void forgetLists(const QString &tableName);
     QVariantMap apiQuery(const QVariantMap &table, const QVariantMap &options, QVariantMap *left) const;
     QVariantMap apiPage(const QVariantMap &table, const QVariantMap &query, int page, const QString &next, QString *error);
+    struct ApiPageCall { QString key, path; QVariantMap query; bool gql = false; QVariantMap cached; bool hit = false; };
+    ApiPageCall apiPageCall(const QVariantMap &table, const QVariantMap &query, int page, const QString &next);
+    QVariantMap apiPageDone(const QVariantMap &table, const ApiPageCall &call, const QVariantMap &answer);
+    void apiPageAsync(const QVariantMap &table, const QVariantMap &query, int page, const QString &next,
+                      std::function<void(const QVariantMap &, const QString &)> done);
+    void apiRowsAsync(const QVariantMap &table, const QVariantMap &options,
+                      std::function<void(const QVariantList &, bool, const QString &)> done);
     QVariantMap apiRow(const QVariantMap &table, const QVariant &record) const;
     QVariantMap apiBody(const QVariantMap &table, const QVariantMap &values) const;
     QString apiItemPath(const QVariantMap &table, const QVariant &id) const;

@@ -246,6 +246,12 @@ Event code is JavaScript, run with the form's elements by name and:
   color })` -> `{ ok, id, error }` (the same key again changes it),
   `update(key, changes)`, `remove(key)`, `get(key)`, `list(from, to, { all })`,
   `removeAll()`. A test run has a calendar of its own. Page `code.md`.
+- The app's help (the help_pages tool writes it, NAME.help/ beside the
+  project): F1 shows index.md; a menu item's or tool button's action
+  `showHelp` (the first page);
+  `App.showHelp("paying-a-bill")` -> false if there's no such page;
+  `App.hasHelp`, `App.helpPages()` -> `[{ file, title }]`. In a test run
+  `App.testHelpShown()` lists what it showed. Page `help-pages.md`.
 - Starting with the session: `App.startAtLogin` (get/set: an XDG autostart
   entry), `App.atLogin` (started that way); the installer's "Start when
   signing in". `App.checkForUpdate(fn)` -> `{ ok, newer, version, url, notes }`

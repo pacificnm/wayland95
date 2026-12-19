@@ -11,6 +11,8 @@
 #include "appdesktop.h"
 #include "appsecrets.h"
 #include "appmpris.h"
+#include "helppages.h"
+#include <QProcess>
 
 #include <QCoreApplication>
 #include <QJsonArray>
@@ -506,6 +508,66 @@ QObject *AppRuntime::openForm(const QString &name, const QVariantMap &args)
     if (auto *window = qobject_cast<QQuickWindow *>(form))
         window->requestActivate();
     return form;
+}
+
+bool AppRuntime::hasHelp() const
+{
+    return !m_compiled.value(QLatin1String("help")).toObject().value(QLatin1String("pages")).toObject().isEmpty();
+}
+
+QVariantList AppRuntime::helpPages() const
+{
+    const QJsonObject pages = m_compiled.value(QLatin1String("help")).toObject().value(QLatin1String("pages")).toObject();
+    QStringList names = pages.keys();
+    if (names.removeAll(QStringLiteral("index.md")))
+        names.prepend(QStringLiteral("index.md"));
+    QVariantList out;
+    for (const QString &n : names)
+        out << QVariantMap{ { QStringLiteral("file"), n }, { QStringLiteral("title"), HelpPages::titleOf(pages.value(n).toString(), n) } };
+    return out;
+}
+
+bool AppRuntime::showHelp(const QString &pageIn)
+{
+    const QJsonObject help = m_compiled.value(QLatin1String("help")).toObject();
+    const QJsonObject pages = help.value(QLatin1String("pages")).toObject();
+    if (pages.isEmpty()) {
+        qWarning("App.showHelp: this app has no help pages (the Studio's Project window > Help)");
+        return false;
+    }
+    QString page = pageIn.trimmed().isEmpty() ? QString() : HelpPages::fileName(pageIn);
+    if (page.isEmpty())
+        page = pages.contains(QLatin1String("index.md")) ? QStringLiteral("index.md") : pages.keys().first();
+    if (!pages.contains(page)) {
+        qWarning("App.showHelp: there's no help page %s", qPrintable(page));
+        return false;
+    }
+    if (m_testing) {
+        m_helpShown << page;
+        return true;
+    }
+    // the pages as files, for the Reader (written again each time: a newer program's are newer)
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/help");
+    QDir(dir).removeRecursively();
+    QDir().mkpath(dir);
+    auto put = [&](const QString &name, const QByteArray &data) {
+        QSaveFile f(QDir(dir).filePath(QFileInfo(name).fileName()));
+        return f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit();
+    };
+    for (auto it = pages.begin(); it != pages.end(); ++it)
+        put(it.key(), it.value().toString().toUtf8());
+    const QJsonObject files = help.value(QLatin1String("files")).toObject();
+    for (auto it = files.begin(); it != files.end(); ++it)
+        put(it.key(), QByteArray::fromBase64(it.value().toString().toLatin1()));
+    QString reader = QCoreApplication::applicationDirPath() + QStringLiteral("/win95markdown");
+    if (!QFileInfo(reader).isExecutable())
+        reader = QStandardPaths::findExecutable(QStringLiteral("win95markdown"));
+    if (reader.isEmpty()) {
+        msgBox(QStringLiteral("The help is read in the Markdown Editor (win95markdown), which isn't installed."), title() + QStringLiteral(" Help"));
+        return false;
+    }
+    return QProcess::startDetached(reader, { QStringLiteral("--reader"), QDir(dir).filePath(page),
+                                             QStringLiteral("--title"), title() + QStringLiteral(" Help") });
 }
 
 QString AppRuntime::asset(const QString &name)

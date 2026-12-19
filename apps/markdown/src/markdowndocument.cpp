@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QFontDatabase>
 #include <QImageReader>
 #include <QRegularExpression>
@@ -866,8 +867,43 @@ QVariantMap MarkdownDocument::load(const QString &path)
     text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
     setBaseDir(info.absolutePath());
     setMarkdown(text);
+    watch(info.absoluteFilePath(), bytes);
     result[QStringLiteral("ok")] = true;
     return result;
+}
+
+void MarkdownDocument::watch(const QString &path, const QByteArray &bytes)
+{
+    if (!m_watcher) {
+        m_watcher = new QFileSystemWatcher(this);
+        // (a program that saves by renaming a new file over it ends the watch: started again)
+        auto changed = [this](const QString &) {
+            QTimer::singleShot(150, this, [this] {
+                if (m_watched.isEmpty())
+                    return;
+                if (QFileInfo::exists(m_watched) && !m_watcher->files().contains(m_watched))
+                    m_watcher->addPath(m_watched);
+                QFile f(m_watched);
+                if (!f.open(QIODevice::ReadOnly))
+                    return;
+                const QByteArray now = f.readAll();
+                if (now == m_diskBytes)
+                    return;
+                m_diskBytes = now;
+                emit changedOnDisk(m_watched);
+            });
+        };
+        connect(m_watcher, &QFileSystemWatcher::fileChanged, this, changed);
+        connect(m_watcher, &QFileSystemWatcher::directoryChanged, this, changed);
+    }
+    if (!m_watched.isEmpty() && m_watched != path) {
+        m_watcher->removePath(m_watched);
+        m_watcher->removePath(QFileInfo(m_watched).absolutePath());
+    }
+    m_watched = path;
+    m_diskBytes = bytes;
+    m_watcher->addPath(path);
+    m_watcher->addPath(QFileInfo(path).absolutePath());
 }
 
 QString MarkdownDocument::save(const QString &path)
@@ -883,6 +919,7 @@ QString MarkdownDocument::save(const QString &path)
         return QStringLiteral("Cannot save the %1 file.\n\n%2").arg(name, file.errorString());
     m_loadedText = text;
     setBaseDir(QFileInfo(path).absolutePath());
+    watch(QFileInfo(path).absoluteFilePath(), text.toUtf8());
     setModified(false);
     if (m_hasHtml != containsHtml(text)) { // (what was saved from the page has none)
         m_hasHtml = !m_hasHtml;
@@ -902,6 +939,7 @@ QString MarkdownDocument::saveText(const QString &path, const QString &text)
         return QStringLiteral("Cannot save the %1 file.\n\n%2").arg(name, file.errorString());
     setBaseDir(QFileInfo(path).absolutePath());
     setMarkdown(text);
+    watch(QFileInfo(path).absoluteFilePath(), text.toUtf8());
     return {};
 }
 

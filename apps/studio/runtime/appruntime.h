@@ -40,6 +40,9 @@ class QTimer;
 //   App.fileInfo(path)                                 { exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified }
 //   App.readTags(path, function (tags) {})            a sound's or video's own title, artist,
 //                                                     album, cover art... (without playing it)
+//   App.showHelp()  App.showHelp("paying-a-bill")      the app's help (Project window > Help)
+//                                                     in the Markdown Reader; false if it has none
+//   App.hasHelp  App.helpPages()                       whether it has help; [{ file, title }]
 class AppRuntime : public QObject
 {
     Q_OBJECT
@@ -70,6 +73,8 @@ class AppRuntime : public QObject
     Q_PROPERTY(QObject *tray READ tray CONSTANT)
     // the web address of the app's own it was started with ("" if none)
     Q_PROPERTY(QString url READ url CONSTANT)
+    // it has help pages (the project's NAME.help/), for App.showHelp() and F1
+    Q_PROPERTY(bool hasHelp READ hasHelp CONSTANT)
 
 public:
     AppRuntime(const QJsonObject &compiled, QQmlEngine *engine, AppDatabase *db, QObject *parent = nullptr);
@@ -97,6 +102,12 @@ public:
     QObject *calendar();
     QObject *tray();
     QString url() const { return m_startUrl; }
+    bool hasHelp() const;
+    // its help in the Markdown Reader: a page ("" the first, index.md); false if there's none
+    Q_INVOKABLE bool showHelp(const QString &page = QString());
+    Q_INVOKABLE QVariantList helpPages() const;
+    // (a test's) the pages showHelp showed
+    Q_INVOKABLE QStringList testHelpShown() const { return m_helpShown; }
     // (the runner) the address it was started with; one sent later by another start
     void setStartUrl(const QString &url) { m_startUrl = url; }
     void setTesting(bool on) { m_testing = on; }
@@ -193,6 +204,7 @@ private:
     QPointer<QQmlComponent> m_fileWindow;
     bool m_testing = false;
     QQueue<QVariant> m_answers, m_chosen;
+    QStringList m_helpShown;
     QStringList m_messages;
     // readTags: what's waiting, and the player that reads one at a time
     struct TagRequest { QString path; QJSValue callback; };

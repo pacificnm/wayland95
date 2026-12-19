@@ -92,6 +92,15 @@ public:
     Q_INVOKABLE QString saveChat(const QString &projectPath, const QVariantMap &chat) const;
     Q_INVOKABLE bool removeChat(const QString &projectPath, const QString &id) const;
     Q_INVOKABLE QString chatsFolder(const QString &projectPath) const;
+    // the app's help pages, kept beside the project (helppages.h)
+    Q_INVOKABLE QVariantList helpPages(const QString &projectPath) const;
+    Q_INVOKABLE QString helpFolder(const QString &projectPath) const;
+    Q_INVOKABLE QString helpFileName(const QString &title) const;
+    Q_INVOKABLE QString readHelpPage(const QString &projectPath, const QString &page) const;
+    Q_INVOKABLE QString writeHelpPage(const QString &projectPath, const QString &page, const QString &markdown) const;
+    Q_INVOKABLE bool removeHelpPage(const QString &projectPath, const QString &page) const;
+    // a file in the Markdown Editor (reader: only to read, as the app shows it); "" or why not
+    Q_INVOKABLE QString openMarkdown(const QString &file, bool reader = false, const QString &title = QString()) const;
 
     // watch the open project's file ("": none): projectFileChanged when
     // another program (win95studio-mcp, an editor) writes it

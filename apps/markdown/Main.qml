@@ -19,7 +19,8 @@ Window {
     minimumHeight: 240
     visible: true
     color: Theme.face
-    title: (documentPath ? Win95Fs.fileName(documentPath) : "Untitled") + (readerOnly ? " - Markdown Reader" : " - Markdown Editor")
+    title: readerOnly && readerTitle !== "" ? readerTitle
+           : (documentPath ? Win95Fs.fileName(documentPath) : "Untitled") + (readerOnly ? " - Markdown Reader" : " - Markdown Editor")
 
     // --reader: only to read (it never edits, and can't be switched to)
     readonly property bool readerOnly: initialReader
@@ -1151,6 +1152,35 @@ Window {
             else
                 editor.select(s, e);
         }
+        // another program changed the file (Wayland Studio, its Assistant): read
+        // again where you were, or, with changes of your own here, asked first
+        onChangedOnDisk: (path) => {
+            if (path !== window.documentPath)
+                return;
+            if (!window.modified) {
+                window.readAgain();
+                return;
+            }
+            msgBox.show("Markdown Editor", Win95Fs.fileName(path) + " was changed by another program.\n\n"
+                        + "Read it again? (Your changes here are lost.)", "warning", ["Yes", "No"], function (i) {
+                if (i === 0)
+                    window.readAgain();
+                else
+                    window.focusEditor();
+            });
+        }
+    }
+    function readAgain() {
+        var y = flick.contentY, at = editor.cursorPosition;
+        var r = md.load(documentPath);
+        if (!r.ok)
+            return;
+        if (sourceMode)
+            fillSource();
+        editor.cursorPosition = Math.min(at, editor.length);
+        flick.contentY = Math.min(y, Math.max(0, flick.contentHeight - flick.height));
+        countWords();
+        log("read again " + r.path);
     }
 
     Timer {

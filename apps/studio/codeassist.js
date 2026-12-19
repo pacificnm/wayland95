@@ -57,6 +57,8 @@ var APP = [
     fn("form", "(name)", "An open form, or null."),
     fn("msgBox", "(text, title, icon, buttons, callback)", "A message box (icon: info, question, warning, error)."),
     fn("quit", "()", "End the program."),
+    fn("showHelp", "(page)", "The app's help in the Markdown Reader (F1 does it too): App.showHelp() the first page, App.showHelp(\"paying-a-bill\") another. False if it has none."),
+    fn("helpPages", "()", "The help's pages: [{ file, title }]."),
     fn("chooseFile", "(options, function (path) { })", "The Open box: App.chooseFile({ title: \"Open\", folder: \"~/Music\", filters: [\"Music (*.mp3 *.flac)\"] }, function (path) { }). \"\" if it was cancelled."),
     fn("chooseFiles", "(options, function (paths) { })", "The Open box, several files at once (Ctrl and Shift): a list, [] if it was cancelled."),
     fn("chooseFolder", "(options, function (path) { })", "Select Folder: App.chooseFolder({ folder: \"~/Music\" }, function (path) { })."),
@@ -80,6 +82,7 @@ var APP = [
     prop("tray", "An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: [\"Open\", \"-\", \"Quit\"] }, function (what) { }); App.tray.hide()"),
     fn("onUrl", "(function (url) { })", "The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too."),
     prop("url", "The address of its own it was started with (\"\" if none)."),
+    prop("hasHelp", "True if it has help pages (the Project window's Help)."),
     prop("testing", "True in a test run (run_test): message and file boxes are answered by the test."),
     prop("name", "The program's name."), prop("title", "The program's title."),
     prop("version", "The program's version."), prop("formNames", "Every form's name."),
@@ -457,7 +460,7 @@ function stringChoices(callee, project) {
     if ((parts[0] === "form" || parts[0] === "this") && /^(setField|fieldInfo)$/.test(parts[1] || ""))
         return named((project.fields || {})[project.table]).map(function (f) { f.kind = "field"; f.hint = "A field of " + project.table + "."; return f; });
     if (parts[0] === "form" && parts[1] === "runAction")
-        return named(["openForm", "closeForm", "newRecord", "save", "deleteRecord", "first", "previous", "next", "last", "quit", "fillFromClipboard"]);
+        return named(["openForm", "closeForm", "newRecord", "save", "deleteRecord", "first", "previous", "next", "last", "quit", "fillFromClipboard", "showHelp"]);
     var type = elementType(parts[0], project);
     if ((type === "Menu" || type === "ToolBar") && /^(setEnabled|setChecked|setText|itemNamed)$/.test(parts[1] || "")) {
         var items = (project.items || {})[parts[0]] || [];

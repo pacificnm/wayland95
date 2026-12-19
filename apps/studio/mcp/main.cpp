@@ -38,6 +38,7 @@
 #include "appdatabase.h"
 #include "fieldrules.h"
 #include "assistantchats.h"
+#include "helppages.h"
 #include "repoactions.h"
 
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin) // (elements.json is among its resources)
@@ -530,7 +531,7 @@ QStringList crossChecks(const QJsonObject &project)
     static const QStringList actions{ QStringLiteral("openForm"), QStringLiteral("closeForm"), QStringLiteral("quit"),
                                       QStringLiteral("newRecord"), QStringLiteral("save"), QStringLiteral("deleteRecord"),
                                       QStringLiteral("first"), QStringLiteral("previous"), QStringLiteral("next"),
-                                      QStringLiteral("last") };
+                                      QStringLiteral("last"), QStringLiteral("fillFromClipboard"), QStringLiteral("showHelp") };
     for (const QJsonValue &fv : forms) {
         const QJsonObject form = fv.toObject();
         const QString fname = str(form, "name");
@@ -600,7 +601,7 @@ QStringList crossChecks(const QJsonObject &project)
 QString problemsText(const QJsonObject &project, const QString &path)
 {
     QStringList problems;
-    AppCompiler::compile(project, QFileInfo(path).absolutePath(), &problems);
+    AppCompiler::compile(project, QFileInfo(path).absolutePath(), &problems, HelpPages::folder(path));
     problems += crossChecks(project);
     if (problems.isEmpty())
         return QStringLiteral("The compiler finds nothing wrong (check_project also compiles the code).");
@@ -1412,6 +1413,69 @@ QList<Tool> tools()
                    if (!r.started || r.exitCode != 0)
                        return fail(QStringLiteral("No program was made:\n") + (r.out.isEmpty() ? r.err : r.out));
                    return text(QStringLiteral("Made %1 (%2 KB).").arg(out).arg(QFileInfo(out).size() / 1024));
+               } };
+
+    t << Tool{ QStringLiteral("help_pages"),
+               QStringLiteral("The app's help: pages of Markdown kept beside the project (NAME.help/), put in the program, shown "
+                              "in the Markdown Reader with F1, a menu item's showHelp action, or App.showHelp(\"page\"). index.md "
+                              "is the first page: start it with a heading (the app's name) and link the others, [Paying a "
+                              "bill](paying-a-bill.md). Write for the person using the app: what each form is for and how to do "
+                              "things in it, in the words on its buttons and menus. Pictures: ![](shot.png), the file in the same "
+                              "folder. action: list (the pages and their titles), get (one page), put (write a page: page and "
+                              "markdown), remove (a page)."),
+               schema({ { QStringLiteral("path"), prop("string", pathHelp) },
+                        { QStringLiteral("action"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") },
+                                                                 { QStringLiteral("enum"), QJsonArray{ QStringLiteral("list"), QStringLiteral("get"),
+                                                                                                       QStringLiteral("put"), QStringLiteral("remove") } } } },
+                        { QStringLiteral("page"), prop("string", QStringLiteral("The page's file, \"index.md\" or \"paying-a-bill.md\" (a title is made into one)")) },
+                        { QStringLiteral("markdown"), prop("string", QStringLiteral("For put: the page, in Markdown")) } },
+                      { QStringLiteral("path"), QStringLiteral("action") }),
+               [](const QJsonObject &a) {
+                   if (str(a, "path").trimmed().isEmpty())
+                       return fail(QStringLiteral("path is needed: the .w95proj file."));
+                   const QString path = resolve(str(a, "path"));
+                   if (!QFileInfo::exists(path))
+                       return fail(QStringLiteral("%1 isn't there.").arg(path));
+                   const QString action = str(a, "action");
+                   const QString page = HelpPages::fileName(str(a, "page"));
+                   if (action == QLatin1String("list")) {
+                       const QVariantList pages = HelpPages::list(path);
+                       if (pages.isEmpty())
+                           return text(QStringLiteral("The app has no help pages yet (put index.md first)."));
+                       QStringList lines;
+                       for (const QVariant &v : pages)
+                           lines << QStringLiteral("%1  %2").arg(v.toMap().value(QStringLiteral("file")).toString(),
+                                                                v.toMap().value(QStringLiteral("title")).toString());
+                       return text(lines.join(QLatin1Char('\n')));
+                   }
+                   if (page.isEmpty())
+                       return fail(QStringLiteral("page is needed: \"index.md\", or another page's file."));
+                   if (action == QLatin1String("get")) {
+                       if (!HelpPages::pages(path).contains(page))
+                           return fail(QStringLiteral("There's no page %1 (action list: the pages).").arg(page));
+                       return text(HelpPages::read(path, page));
+                   }
+                   if (action == QLatin1String("put")) {
+                       const QString md = str(a, "markdown");
+                       if (md.trimmed().isEmpty())
+                           return fail(QStringLiteral("markdown is needed: the page."));
+                       const bool isNew = !HelpPages::pages(path).contains(page);
+                       if (const QString why = HelpPages::write(path, page, md); !why.isEmpty())
+                           return fail(why);
+                       QString out = QStringLiteral("%1 %2 (%3).").arg(isNew ? QStringLiteral("Made") : QStringLiteral("Wrote"), page,
+                                                                     HelpPages::titleOf(md, page));
+                       if (const QStringList broken = HelpPages::brokenLinks(path, md); !broken.isEmpty())
+                           out += QStringLiteral(" Its links to pages or pictures that aren't there yet: %1.").arg(broken.join(QStringLiteral(", ")));
+                       if (page != QLatin1String("index.md") && !HelpPages::pages(path).contains(QStringLiteral("index.md")))
+                           out += QStringLiteral(" There's no index.md yet: F1 shows the first page, index.md.");
+                       return text(out);
+                   }
+                   if (action == QLatin1String("remove")) {
+                       if (!HelpPages::remove(path, page))
+                           return fail(QStringLiteral("There's no page %1.").arg(page));
+                       return text(QStringLiteral("Removed %1.").arg(page));
+                   }
+                   return fail(QStringLiteral("action is list, get, put or remove."));
                } };
 
     t << Tool{ QStringLiteral("assistant_chats"),

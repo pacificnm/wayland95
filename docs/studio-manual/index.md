@@ -41,6 +41,8 @@ Studio in detail; come back to them while you build your own.
    building the open project in the Studio's own window.
 12. [Keeping Versions: Source Control](source-control.md): the project in a
    git repository: commit, branches, merging, GitHub, pull requests.
+13. [Help for Your App](help-pages.md): pages written in the Markdown
+   Editor (or by the Assistant), shown with F1 and Help > Contents.
 
 ## The Book Club sample
 

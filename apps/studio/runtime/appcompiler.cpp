@@ -1,5 +1,6 @@
 #include <QHash>
 #include "appcompiler.h"
+#include "helppages.h"
 
 #include <QDir>
 #include <QFile>
@@ -464,7 +465,7 @@ QString formQml(const QJsonObject &form, const QJsonObject &project, const QStri
     return out.text;
 }
 
-QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStringList *problems)
+QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStringList *problems, const QString &helpFolder)
 {
     QJsonObject forms, lines, assets;
     QJsonArray order;
@@ -511,7 +512,8 @@ QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStri
              { QStringLiteral("forms"), forms },
              { QStringLiteral("order"), order },
              { QStringLiteral("lines"), lines },
-             { QStringLiteral("assets"), assets } };
+             { QStringLiteral("assets"), assets },
+             { QStringLiteral("help"), helpFolder.isEmpty() ? QJsonObject() : HelpPages::bundle(helpFolder, problems) } };
 }
 
 QByteArray pack(const QJsonObject &compiled)

@@ -172,6 +172,7 @@
             { "text": "&File", "name": "fileMenu", "items": [
               { "text": "E&xit", "name": "fileExit", "action": "quit" } ] },
             { "text": "&Help", "name": "helpMenu", "items": [
+              { "text": "&Contents", "name": "helpContents", "action": "showHelp" },
               { "text": "&About", "name": "helpAbout" } ] }
           ] }
       ],

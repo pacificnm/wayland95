@@ -170,6 +170,9 @@ signals:
     void hasHtmlChanged();
     // the window should put its cursor/selection here
     void selectRequested(int start, int end);
+    // the file that was opened or saved was changed by another program (the
+    // Studio, its Assistant): the window reads it again, or asks
+    void changedOnDisk(const QString &path);
 
 private:
     QTextDocument *doc() const;
@@ -200,6 +203,10 @@ private:
     bool m_inTable = false;
     bool m_hasHtml = false;
     QString m_loadedText; // the Markdown the page was last read from or saved as
+    void watch(const QString &path, const QByteArray &bytes);
+    class QFileSystemWatcher *m_watcher = nullptr;
+    QString m_watched;
+    QByteArray m_diskBytes; // what the file had when it was read or written
 
     // formats toggled with nothing selected, for what's typed next at
     // m_pendingPos: per Flag, -1 unchanged, 0 off, 1 on

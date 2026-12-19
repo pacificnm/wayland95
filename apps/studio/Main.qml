@@ -1383,6 +1383,63 @@ Window {
         });
         viewName = value;
     }
+    // ------------------------------------------------ the app's help
+    // pages of Markdown beside the project (money.help/), written in the
+    // Markdown Editor (or by the Assistant), shown by the app with F1
+    property var helpList: []
+    function refreshHelp() {
+        var now = projectPath !== "" ? StudioTools.helpPages(projectPath) : [];
+        if (JSON.stringify(now) !== JSON.stringify(helpList))
+            helpList = now;
+    }
+    onProjectPathChanged: refreshHelp()
+    // (the Markdown Editor and the Assistant write them: looked at again now and then)
+    Timer { interval: 2000; repeat: true; running: studio.active && studio.projectPath !== ""; onTriggered: studio.refreshHelp() }
+    function helpTitle() { return (project.app.title || project.app.name || "App") + " Help"; }
+    function openHelpPage(file, reader) {
+        var problem = StudioTools.openMarkdown(StudioTools.helpFolder(projectPath) + "/" + file, !!reader, reader ? helpTitle() : "");
+        if (problem !== "")
+            msgBox.show("Help", problem, "warning", ["OK"], null);
+    }
+    function addHelpPage() {
+        ensureSaved(function () {
+            var have = StudioTools.helpPages(projectPath);
+            var title = project.app.title || project.app.name || "the app";
+            if (!have.length) {
+                // the first: index.md, what F1 shows
+                StudioTools.writeHelpPage(projectPath, "index.md", "# " + helpTitle() + "\n\nWhat " + title
+                                          + " is for, and how to use it.\n\n## Contents\n\n");
+                refreshHelp();
+                openHelpPage("index.md", false);
+                return;
+            }
+            dialogs.askText("Add Help Page", "The page's title:", "", function (pageTitle) {
+                var file = StudioTools.helpFileName(pageTitle);
+                if (file === "")
+                    return;
+                if (have.some(function (h) { return h.file === file; })) {
+                    openHelpPage(file, false);
+                    return;
+                }
+                StudioTools.writeHelpPage(projectPath, file, "# " + pageTitle + "\n\n");
+                // (a link to it on the first page, under Contents)
+                var index = StudioTools.readHelpPage(projectPath, "index.md");
+                if (index !== "" && index.indexOf("(" + file + ")") < 0)
+                    StudioTools.writeHelpPage(projectPath, "index.md", index.replace(/\s*$/, "\n") + "- [" + pageTitle + "](" + file + ")\n");
+                refreshHelp();
+                openHelpPage(file, false);
+            });
+        });
+    }
+    function removeHelpPage(file) {
+        msgBox.show("Wayland Studio", "Remove the help page " + file + "? Its file is deleted.", "question", ["Yes", "No"], function (i) {
+            if (i !== 0)
+                return;
+            StudioTools.removeHelpPage(studio.projectPath, file);
+            studio.refreshHelp();
+        });
+    }
+
     function removeCurrent() {
         var kind = viewKind, name = viewName;
         if (kind === "")
@@ -1647,6 +1704,7 @@ Window {
         return [
             { text: "Add &Form", action: addForm },
             { text: "Add &Table", action: addTable },
+            { text: "Add &Help Page...", action: addHelpPage },
             { text: "Add Form for " + (viewKind === "table" ? viewName : "a Table"), enabled: viewKind === "table", action: addFormForTable },
             { text: "&Remove " + (viewKind !== "" ? viewName : ""), enabled: viewKind !== "", action: removeCurrent },
             { separator: true },
@@ -2045,6 +2103,8 @@ Window {
             });
             out.push({ kind: "head", label: "Tables" });
             studio.project.tables.forEach(function (t) { out.push({ kind: "table", name: t.name, note: t.source === "api" ? "  (" + t.api + " API)" : "" }); });
+            out.push({ kind: "head", label: "Help", help: true });
+            studio.helpList.forEach(function (h) { out.push({ kind: "help", name: h.file, note: "", label: h.title }); });
             return out;
         }
 
@@ -2087,14 +2147,38 @@ Window {
                     elide: Text.ElideRight
                     font.bold: entry.head
                     color: entry.current ? Theme.selectionText : Theme.text
-                    text: entry.head ? entry.modelData.label : entry.modelData.name + entry.modelData.note
+                    text: entry.head ? entry.modelData.label
+                          : entry.modelData.kind === "help" ? entry.modelData.label + (entry.modelData.name === "index.md" ? "  (F1)" : "")
+                          : entry.modelData.name + entry.modelData.note
                 }
                 MouseArea {
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onPressed: (event) => {
+                        var p0 = mapToItem(popup, event.x, event.y);
+                        if (entry.modelData.help && event.button === Qt.RightButton) {
+                            popup.popup(p0.x, p0.y, [
+                                { text: "Add &Help Page...", action: studio.addHelpPage },
+                                { text: "&Show the Help", enabled: studio.helpList.length > 0, action: function () { studio.openHelpPage(studio.helpList[0].file, true); } },
+                                { text: "Open the Help &Folder", enabled: studio.helpList.length > 0, action: function () {
+                                    Qt.openUrlExternally("file://" + StudioTools.helpFolder(studio.projectPath));
+                                } },
+                            ]);
+                            return;
+                        }
                         if (entry.head)
                             return;
+                        if (entry.modelData.kind === "help") {
+                            var file = entry.modelData.file || entry.modelData.name;
+                            if (event.button === Qt.RightButton)
+                                popup.popup(p0.x, p0.y, [
+                                    { text: "&Edit", action: function () { studio.openHelpPage(file, false); } },
+                                    { text: "&Show as the App Does", action: function () { studio.openHelpPage(file, true); } },
+                                    { separator: true },
+                                    { text: "&Remove", action: function () { studio.removeHelpPage(file); } },
+                                ]);
+                            return;
+                        }
                         if (!entry.current) {
                             if (entry.modelData.kind === "form")
                                 studio.openForm(entry.modelData.name, "object");
@@ -2124,6 +2208,8 @@ Window {
                     onDoubleClicked: {
                         if (entry.modelData.kind === "form")
                             studio.setMode("code");
+                        else if (entry.modelData.kind === "help")
+                            studio.openHelpPage(entry.modelData.name, false);
                     }
                 }
             }

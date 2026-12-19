@@ -753,6 +753,43 @@ echo "$out" | grep -qF "Main, menu1: File > Orders... opens Nowhere, which isn't
     && echo "$out" | grep -qF "Main, toolBar1: Orders opens a form, but which isn't chosen"
 expect_true $? "an item that opens a form that isn't there is a problem the compiler names" "$out"
 
+# an app's help: pages beside the project (help.help/), in a test run and in a program
+mkdir -p "$WORK/help/help.help"
+python3 - "$WORK/help/help.w95proj" <<'PY'
+import json, sys
+menus = [{"text": "&File", "name": "fileMenu", "items": [{"text": "E&xit", "name": "fileExit", "action": "quit"}]},
+         {"text": "&Help", "name": "helpMenu", "items": [{"text": "&Contents", "name": "helpContents", "action": "showHelp"}]}]
+p = {"format": 1, "app": {"name": "helptest", "title": "Help Test", "version": "1.0", "startForm": "Main"},
+     "database": {"driver": "sqlite", "file": "help.db"}, "tables": [],
+     "forms": [{"name": "Main", "width": 400, "height": 200, "props": {"title": "Help Test"},
+                "code": {"load": "if (!App.testing) { console.log('T help', App.hasHelp, App.helpPages().length, App.showHelp('paying-a-bill')); App.quit(); }"},
+                "controls": [{"type": "Menu", "name": "menu1", "x": 0, "y": 0, "width": 400, "height": 20, "props": {"menus": menus}}]}]}
+json.dump(p, open(sys.argv[1], "w"))
+PY
+printf '# Help Test Help\n\n- [Paying a Bill](paying-a-bill.md)\n' >"$WORK/help/help.help/index.md"
+printf '# Paying a Bill\n\n![](shot.png)\n' >"$WORK/help/help.help/paying-a-bill.md"
+printf 'PNGDATA' >"$WORK/help/help.help/shot.png"
+echo 'not help' >"$WORK/help/help.help/notes.txt"
+out=$(cd "$WORK/help" && timeout 60 "$RUN" --test "$HERE/help-test.js" help.w95proj 2>&1)
+echo "$out" | grep -q "5 passed, 0 failed, 0 errors"
+expect_true $? "App.showHelp in a test run: its pages and their titles, Help > Contents (Action: showHelp), a page by title" "$(echo "$out" | grep -v '^\[pass\]')"
+mkdir "$WORK/help/prog"
+"$RUN" --build "$WORK/help/help.w95proj" -o "$WORK/help/prog/helptest" >"$WORK/help/build.out" 2>&1
+# (the Markdown Reader beside the program: a stand-in that says what it was given)
+cat >"$WORK/help/prog/win95markdown" <<SH
+#!/bin/sh
+{ echo "\$@"; ls "\$(dirname "\$2")"; cat "\$2"; } >"$WORK/help/reader.out"
+SH
+chmod +x "$WORK/help/prog/win95markdown"
+( cd / && W95APP_DATA_DIR="$WORK/help/data" XDG_CACHE_HOME="$WORK/help/cache" timeout 30 "$WORK/help/prog/helptest" >"$WORK/help/run.out" 2>&1 )
+for _ in $(seq 20); do [ -s "$WORK/help/reader.out" ] && break; sleep 0.1; done
+grep -q '^qml: T help true 2 true' "$WORK/help/run.out" \
+    && grep -qF -- "--reader $WORK/help/cache/" "$WORK/help/reader.out" && grep -qF "paying-a-bill.md --title Help Test Help" "$WORK/help/reader.out" \
+    && grep -qx "shot.png" "$WORK/help/reader.out" && grep -qx "index.md" "$WORK/help/reader.out" && ! grep -q notes.txt "$WORK/help/reader.out" \
+    && grep -qx "# Paying a Bill" "$WORK/help/reader.out"
+expect_true $? "a program carries its help (pages and pictures, nothing else) and shows it in the Markdown Reader, titled for the app" \
+    "$(cat "$WORK/help/build.out" "$WORK/help/run.out" "$WORK/help/reader.out" 2>&1)"
+
 echo "== A program"
 mkdir "$WORK/program"
 "$RUN" --build "$HERE/selftest.w95proj" -o "$WORK/program/selftest" >"$WORK/program/build.out" 2>&1

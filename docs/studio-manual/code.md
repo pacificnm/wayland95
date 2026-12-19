@@ -94,6 +94,7 @@ The program.
 | `App.form("Name")` | An open form (`null` if it isn't open). |
 | `App.msgBox(text, title, icon, buttons, callback)` | A message box. |
 | `App.quit()` | End the program. |
+| `App.showHelp(page)` | The app's help in the Markdown Reader (F1 does it too): no page, the first; `"paying-a-bill"` another. `false` if it has none. `App.hasHelp`, `App.helpPages()`: whether it has help, and its pages. See [Help for Your App](help-pages.md). |
 | `App.http.get(url, options)`, `post(url, body, options)`... | A request of any web address, without waiting ([Apps That Use the Web](web.md)). |
 | `App.http.events(url, options, function (e) { })` | Server-sent events, each as it comes ([Live updates](web.md#live-updates)). |
 | `App.ws.connect(url, options)` | A WebSocket: `onMessage`, `send`, `close` ([Live updates](web.md#live-updates)). |

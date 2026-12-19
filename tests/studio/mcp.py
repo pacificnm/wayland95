@@ -76,8 +76,8 @@ tools = s.request("tools/list")["result"]["tools"]
 names = [t["name"] for t in tools]
 want = ["studio_reference", "studio_manual", "new_project", "get_project", "set_app", "put_table", "remove_table",
         "put_form", "remove_form", "put_element", "remove_element", "set_code", "check_project", "show_form",
-        "run_test", "build_program", "assistant_chats", "source_control", "run_app"]
-check(names == want, "tools/list has the 19 tools", names)
+        "run_test", "build_program", "help_pages", "assistant_chats", "source_control", "run_app"]
+check(names == want, "tools/list has the 20 tools", names)
 check(all(t["inputSchema"]["type"] == "object" and t["description"] for t in tools), "each with a description and an input schema")
 check("error" in s.request("tools/call", {"name": "nope", "arguments": {}}), "an unknown tool is a JSON-RPC error")
 check(s.request("resources/list").get("error", {}).get("code") == -32601, "a method it doesn't have: -32601")
@@ -348,6 +348,24 @@ r, t = s.call("source_control", path=gproj, action="push")
 check(r["isError"] and "isn't on GitHub yet" in t, "push with nowhere to push to: says so", t)
 r, t = s.call("source_control", path=gproj, action="rebase")
 check(r["isError"] and "action is one of" in t, "an action it hasn't: the ones it has", t)
+
+# help_pages: the app's help, kept beside the project (app.help/)
+r, t = s.call("help_pages", path=gproj, action="list")
+check(not r["isError"] and "no help pages yet" in t, "help_pages: none yet", t)
+r, t = s.call("help_pages", path=gproj, action="put", page="Paying a Bill", markdown="# Paying a Bill\n\nSee [the start](index.md) and ![](shot.png).")
+check(not r["isError"] and t.startswith("Made paying-a-bill.md (Paying a Bill).") and "aren't there yet: index.md, shot.png" in t
+      and "There's no index.md yet" in t and os.path.isfile(os.path.join(gitdir, "app.help", "paying-a-bill.md")),
+      "help_pages put: a title made into its file; links that aren't there yet named; no index.md said", t)
+r, t = s.call("help_pages", path=gproj, action="put", page="index.md", markdown="# App Help\n\n- [Paying a Bill](paying-a-bill.md)")
+check(not r["isError"] and t == "Made index.md (App Help).", "help_pages put: index.md, its links all there", t)
+r, t = s.call("help_pages", path=gproj, action="list")
+check(t == "index.md  App Help\npaying-a-bill.md  Paying a Bill", "help_pages list: index.md first, with titles", t)
+r, t = s.call("help_pages", path=gproj, action="get", page="paying-a-bill.md")
+check(not r["isError"] and t.startswith("# Paying a Bill"), "help_pages get", t)
+r, t = s.call("help_pages", path=gproj, action="get", page="../app.w95proj")
+check(r["isError"], "help_pages: a page outside the help folder isn't read", t)
+r, t = s.call("help_pages", path=gproj, action="remove", page="paying-a-bill.md")
+check(not r["isError"] and not os.path.exists(os.path.join(gitdir, "app.help", "paying-a-bill.md")), "help_pages remove", t)
 
 # assistant_chats: the Assistant's chats kept beside the project (app.chats/)
 r, t = s.call("assistant_chats", path=gproj)

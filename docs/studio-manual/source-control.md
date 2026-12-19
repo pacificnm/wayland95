@@ -109,3 +109,5 @@ Every answer has `ok` and `error`. From a shell:
 gdbus call --session -d org.wayland95.Repositories -o /org/wayland95/Repositories \
     -m org.wayland95.Repositories.Status ~/money
 ```
+
+[Contents](index.md) | Previous: [The Assistant](assistant.md) | Next: [Help for Your App](help-pages.md)

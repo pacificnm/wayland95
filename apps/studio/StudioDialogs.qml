@@ -24,7 +24,7 @@ Item {
     readonly property bool open: colorDialog.visible || listDialog.visible || textDialog.visible || iconDialog.visible
                                  || databaseDialog.visible || projectDialog.visible || menuEditor.visible || importDialog.visible
                                  || apiDialog.visible || endpointDialog.visible || graphEditor.visible
-                                 || installerDialog.visible || secretsDialog.visible
+                                 || installerDialog.visible || secretsDialog.visible || askDialog.visible
 
     // a picture file: the Studio's window has the file dialog
     signal pictureWanted(var callback)
@@ -60,6 +60,16 @@ Item {
         listDialog.show();
         listView.positionViewAtIndex(Math.max(0, listDialog.index), ListView.Center);
         listView.forceActiveFocus();
+    }
+    // one line of text: callback(text), not called if it's cancelled
+    function askText(title, label, text, callback) {
+        askDialog.title = title;
+        askDialog.label = label;
+        askDialog.callback = callback;
+        askField.text = text || "";
+        askDialog.show();
+        askField.forceActiveFocus();
+        askField.input.selectAll();
     }
     function editText(title, text, callback) {
         textDialog.title = title;
@@ -559,6 +569,27 @@ Item {
         ScrollBar95 { id: textBar; flickable: textFlick; x: 362 - width; y: 12; height: 208 }
         Button95 { x: 218; y: 232; width: 70; text: "OK"; onClicked: textDialog.accept() }
         Button95 { x: 294; y: 232; width: 70; text: "Cancel"; onClicked: textDialog.close() }
+    }
+
+    Dialog95 {
+        id: askDialog
+        dialogWidth: 340
+        dialogHeight: 112
+        property string label: ""
+        property var callback: null
+        function accept() {
+            var cb = callback, t = askField.text.trim();
+            if (t === "")
+                return;
+            callback = null;
+            close();
+            if (cb)
+                cb(t);
+        }
+        Label95 { x: 12; y: 14; width: 316; text: askDialog.label }
+        TextField95 { id: askField; x: 12; y: 34; width: 316; onAccepted: askDialog.accept() }
+        Button95 { x: 182; y: 70; width: 70; text: "OK"; onClicked: askDialog.accept() }
+        Button95 { x: 258; y: 70; width: 70; text: "Cancel"; onClicked: askDialog.close() }
     }
 
     // --- Database --------------------------------------------------------------
@@ -1437,6 +1468,7 @@ Item {
             { value: "next", label: "Next record" },
             { value: "last", label: "Last record" },
             { value: "fillFromClipboard", label: "Fill from the clipboard, with Claude" },
+            { value: "showHelp", label: "Show the help (F1)" },
             { value: "quit", label: "Quit the program" },
         ]
         function actionIndex(value) {

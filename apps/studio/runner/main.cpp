@@ -19,6 +19,7 @@
 
 #include "aiclient.h"
 #include "appcompiler.h"
+#include "helppages.h"
 #include "appdatabase.h"
 #include "appruntime.h"
 #include "appsecrets.h"
@@ -417,7 +418,7 @@ int main(int argc, char *argv[])
         }
 
         QStringList problems;
-        compiled = AppCompiler::compile(project, projectDir, &problems);
+        compiled = AppCompiler::compile(project, projectDir, &problems, HelpPages::folder(projectPath));
         if (mode == QLatin1String("check") || mode == QLatin1String("build")) {
             // the forms' code too: each one has to compile as QML
             QQmlEngine engine;

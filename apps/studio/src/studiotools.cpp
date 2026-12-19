@@ -4,6 +4,7 @@
 
 #include "appcompiler.h"
 #include "assistantchats.h"
+#include "helppages.h"
 
 #include <QClipboard>
 #include <QColor>
@@ -700,6 +701,34 @@ QVariantMap StudioTools::loadChat(const QString &projectPath, const QString &id)
 QString StudioTools::saveChat(const QString &projectPath, const QVariantMap &chat) const { return AssistantChats::save(projectPath, chat); }
 bool StudioTools::removeChat(const QString &projectPath, const QString &id) const { return AssistantChats::remove(projectPath, id); }
 QString StudioTools::chatsFolder(const QString &projectPath) const { return AssistantChats::folder(projectPath); }
+
+QVariantList StudioTools::helpPages(const QString &projectPath) const { return HelpPages::list(projectPath); }
+QString StudioTools::helpFolder(const QString &projectPath) const { return HelpPages::folder(projectPath); }
+QString StudioTools::helpFileName(const QString &title) const { return HelpPages::fileName(title); }
+QString StudioTools::readHelpPage(const QString &projectPath, const QString &page) const { return HelpPages::read(projectPath, page); }
+QString StudioTools::writeHelpPage(const QString &projectPath, const QString &page, const QString &markdown) const
+{
+    return HelpPages::write(projectPath, page, markdown);
+}
+bool StudioTools::removeHelpPage(const QString &projectPath, const QString &page) const { return HelpPages::remove(projectPath, page); }
+
+QString StudioTools::openMarkdown(const QString &file, bool reader, const QString &title) const
+{
+    QString editor = QCoreApplication::applicationDirPath() + QStringLiteral("/win95markdown");
+    if (!QFileInfo(editor).isExecutable())
+        editor = QStandardPaths::findExecutable(QStringLiteral("win95markdown"));
+    if (editor.isEmpty())
+        return QStringLiteral("Help pages are written in the Markdown Editor (win95markdown), which isn't installed.");
+    QStringList args;
+    if (reader)
+        args << QStringLiteral("--reader");
+    args << file;
+    if (!title.isEmpty())
+        args << QStringLiteral("--title") << title;
+    if (!QProcess::startDetached(editor, args))
+        return QStringLiteral("The Markdown Editor didn't start.");
+    return QString();
+}
 
 bool StudioTools::ensureGitignore(const QString &folder, const QStringList &lines) const
 {

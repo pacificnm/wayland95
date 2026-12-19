@@ -24,6 +24,7 @@ import Win95Ui
 //   form.close()
 //   form.elements()  form.element("textBox1")   the elements, by Name
 //   form.runAction("openForm", "Orders")   what a menu item's or tool
+//   form.runAction("showHelp", "paying-a-bill")  (no page: the first)
 //                             button's Action does (see runAction)
 //   form.fillFromText(text, function (r) {})   Claude reads the text (an email,
 //                             a signature, notes) and fills the record's fields
@@ -259,6 +260,7 @@ Window {
             break;
         case "closeForm": close(); break;
         case "quit": app.quit(); break;
+        case "showHelp": app.showHelp(target ? String(target) : ""); break;
         case "newRecord": newRecord(); break;
         case "save": save(); break;
         case "deleteRecord":
@@ -378,4 +380,6 @@ Window {
     }
 
     Menu95 { id: popupMenu }
+    // F1: the app's help (the project's help pages), when it has some
+    Shortcut { sequence: "F1"; enabled: !!form.app && form.app.hasHelp; onActivated: form.app.showHelp("") }
 }

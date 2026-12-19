@@ -4522,11 +4522,11 @@ amy" ]
     # the Menu Editor (Menus, F4): Help > About opens the About form
     pointer click:960,380 wait:0.3 key:F4 wait:0.8
     away; shot menu-editor
-    pointer click:370,413 wait:0.3 click:487,274 wait:0.4 key:Down key:Down key:Return wait:0.3
+    pointer click:370,431 wait:0.3 click:487,274 wait:0.4 key:Down key:Down key:Return wait:0.3
     pointer click:687,274 wait:0.4 key:Down key:Down key:Return wait:0.3
     away; shot menu-edited
     pointer click:658,592 wait:0.5 key:ctrl+s wait:0.5
-    [ "$(stjson Main menu1 'sorted(c["props"]["menus"][1]["items"][0].items())')" = "[('action', 'openForm'), ('form', 'About'), ('name', 'helpAbout'), ('text', '&About')]" ]
+    [ "$(stjson Main menu1 'sorted(c["props"]["menus"][1]["items"][1].items())')" = "[('action', 'openForm'), ('form', 'About'), ('name', 'helpAbout'), ('text', '&About')]" ]
     expect_true $? "Menu Editor: About's Action is Open a form, its Form About" "$(stjson Main menu1 'c["props"]["menus"]')"
     # and in the program: Help > About opens it; File > Exit ends it
     pointer key:F5
@@ -4534,7 +4534,7 @@ amy" ]
     sleep 1
     pointer click:$(stapp 42 10) wait:0.5
     away; shot menu-running
-    pointer click:$(stapp 56 31) wait:1
+    pointer click:$(stapp 56 49) wait:1
     [ "$(windows_of contacts)" -ge 2 ]; expect_true $? "in the program, Help > About opens the About form" "$(query list | tr '\n' ' ')$(tail -3 "$WORK/$SUITE-studio.log")"
     away; shot menu-about
     query activate Contacts; sleep 0.4
@@ -5185,6 +5185,43 @@ JS
 # A project in a folder that isn't a repository yet: started as one, committed,
 # published to (stand-in) GitHub, a branch made, committed, merged, pushed; and
 # Repositories, asked by the Studio, shows it.
+# --- an app's help, written in the Markdown Editor ----------------------------------
+suite_studiohelp() {
+    say "studiohelp: Wayland Studio: Project > Add Help Page makes the help's first page and opens it in the Markdown Editor; another, linked from it; the Project window lists them"
+    [ -x "$BUILD/win95studio" ] && [ -x "$BUILD/win95markdown" ] || { bad "studiohelp" "not built"; return; }
+    fresh
+    start_shell || return
+    STHOME=$WORK/home-$SUITE
+    rm -rf "$STHOME"; mkdir -p "$STHOME/money"
+    cp "$REPO/tests/studio/contacts.w95proj" "$STHOME/money/money.w95proj"
+    HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        W95_MARKDOWN_DEBUG=1 "$BUILD/win95studio" "$STHOME/money/money.w95proj" >"$WORK/$SUITE-studio.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
+    sleep 1.5
+    H=$STHOME/money/money.help
+    # Project > Add Help Page (the third item)
+    pointer click:171,66 wait:0.4 key:Down key:Down key:Down key:Return wait:2
+    for _ in $(seq 20); do [ "$(windows_of win95markdown)" -ge 1 ] && break; sleep 0.25; done
+    away; shot first
+    grep -qx "# Contacts Help" "$H/index.md" 2>/dev/null && [ "$(windows_of win95markdown)" -ge 1 ]
+    expect_true $? "the first page: index.md, headed with the app's title, open in the Markdown Editor" "$(cat "$H/index.md" 2>&1)"
+    # back to the Studio (its taskbar button), another page, by its title
+    pointer click:150,783 wait:0.6 click:171,66 wait:0.4 key:Down key:Down key:Down key:Return wait:0.8
+    away; shot ask
+    pointer type:paying\ a\ bill key:Return wait:2
+    for _ in $(seq 20); do [ "$(windows_of win95markdown)" -ge 2 ] && break; sleep 0.25; done
+    [ -f "$H/paying-a-bill.md" ] && grep -qx "# paying a bill" "$H/paying-a-bill.md" && grep -qF -- "- [paying a bill](paying-a-bill.md)" "$H/index.md" \
+        && [ "$(windows_of win95markdown)" -ge 2 ]
+    expect_true $? "another page, by its title: its file, a link to it on the first page, open in the Markdown Editor" "$(ls "$H" 2>&1; cat "$H/index.md" 2>&1)"
+    grep -q "read again $H/index.md" "$WORK/$SUITE-studio.log"
+    expect_true $? "the first page, open in the Markdown Editor, read again with its new link (it had no changes of its own)" "$(grep -v '^qml: checkbox\|^qml: linkat' "$WORK/$SUITE-studio.log" | tail -5)"
+    pointer click:150,783 wait:2.5
+    away; shot tree
+    [ "$(magick "$WORK/$SUITE-tree.png" -crop 240x60+634+240 -colorspace gray -threshold 40% -negate -format '%[fx:int(mean*w*h)]' info:)" -gt 150 ]
+    expect_true $? "the Project window lists the help's pages under Help" ""
+}
+
 # --- the Assistant's chats, kept beside the project -----------------------------------
 suite_studiochats() {
     say "studiochats: Wayland Studio's Assistant: History lists the chats kept with the project, opens one; New keeps it"
@@ -5559,7 +5596,7 @@ suite_x11sharp() {
     unset W95INPUT_EXTENT
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studiohelp monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

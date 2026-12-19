@@ -35,7 +35,9 @@ QString nameProblem(const QString &name, bool element);
 
 // `problems` gets what would stop it running ("Form1, button1: ..."); the
 // result is still as complete as could be made
-QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStringList *problems);
+// helpFolder: the project's help pages (helppages.h), put in as "help"
+QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStringList *problems,
+                    const QString &helpFolder = QString());
 
 // one form's QML (what View > QML Source shows)
 QString formQml(const QJsonObject &form, const QJsonObject &project, const QString &projectDir,

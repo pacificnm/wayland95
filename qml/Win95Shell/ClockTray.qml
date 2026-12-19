@@ -2,31 +2,48 @@ import QtQuick
 import Win95Ui as Ui
 import Win95Shell
 
-// The taskbar clock. Hover for the date; click for a month calendar;
-// double-click for Control Panel > Date/Time.
+// The taskbar clock. Hover for the date; click for a month calendar with
+// the chosen day's events (the desktop calendar: CalendarEvents); Open
+// Calendar (or double-clicking a day) opens the whole Calendar program;
+// double-click the clock for Control Panel > Date/Time.
 TrayIcon {
     id: clockTray
 
     property date now: new Date()
-    // the month the calendar shows (the first of it)
-    property int viewYear: now.getFullYear()
-    property int viewMonth: now.getMonth()
+    // the day whose events the pop-up lists
+    property date chosenDay: new Date()
     readonly property string timeFormat: Ui.Wayland95Settings.clock24Hour ? "HH:mm" : "h:mm ap"
 
-    function showMonth(year, month) {
-        var d = new Date(year, month, 1);
-        viewYear = d.getFullYear();
-        viewMonth = d.getMonth();
-    }
     function goToday() {
         now = new Date();
-        showMonth(now.getFullYear(), now.getMonth());
+        chosenDay = now;
+        month.showDate(now);
+    }
+    function iso(d) { return Qt.formatDate(d, "yyyy-MM-dd"); }
+    // the Calendar program, on a day (day view) or as it opens
+    function openCalendar(day) {
+        clockTray.closePopup();
+        Launcher.launch("win95calendar", day ? ["--date", iso(day), "--view", "day"] : ["--date", iso(chosenDay)]);
+    }
+    // the chosen day's events
+    readonly property var dayEvents: {
+        Ui.CalendarEvents.revision; // (again on a change)
+        return popupOpen ? (Ui.CalendarEvents.byDay(iso(chosenDay), iso(chosenDay))[iso(chosenDay)] || []) : [];
+    }
+    readonly property int listRows: 4
+    readonly property var palette: ({
+        blue: "#000080", green: "#008000", red: "#c00000", orange: "#c06000",
+        purple: "#800080", teal: "#008080", gray: "#808080"
+    })
+    function colorOf(o) {
+        var c = o.color || "";
+        return c.charAt(0) === "#" ? c : (palette[c] || (o.source ? palette.teal : palette.blue));
     }
 
     width: timeMetrics.advanceWidth + 12
     toolTip: Qt.formatDate(now, "dddd, MMMM d, yyyy")
-    popupWidth: 236
-    popupHeight: 300
+    popupWidth: 280
+    popupHeight: 380
 
     TextMetrics {
         id: timeMetrics
@@ -85,108 +102,103 @@ TrayIcon {
         font.pixelSize: 20
     }
 
-    // month navigation
-    Item {
-        id: nav
+    // the month (◄ ► to go back and forth); a dot under days with events;
+    // click a day for its events below, double-click to open it in Calendar
+    Ui.MiniCalendar95 {
+        id: month
         x: 10
         y: 62
         width: parent.width - 20
-        height: 22
-        Ui.Button95 {
-            width: 24
-            height: 22
-            text: "◄"
-            onClicked: clockTray.showMonth(clockTray.viewYear, clockTray.viewMonth - 1)
-        }
-        Text {
-            anchors.centerIn: parent
-            text: Qt.formatDate(new Date(clockTray.viewYear, clockTray.viewMonth, 1), "MMMM yyyy")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSize
-            font.bold: true
-        }
-        Ui.Button95 {
-            anchors.right: parent.right
-            width: 24
-            height: 22
-            text: "►"
-            onClicked: clockTray.showMonth(clockTray.viewYear, clockTray.viewMonth + 1)
-        }
+        today: clockTray.now
+        selectedDate: clockTray.chosenDay
+        onDayClicked: (d) => { clockTray.chosenDay = d; }
+        onDayDoubleClicked: (d) => clockTray.openCalendar(d)
     }
 
-    // the month: a white sunken box with day names and 6 weeks of days
-    Ui.Bevel {
-        id: monthBox
+    // the chosen day's events
+    Text {
+        id: listTitle
         x: 10
-        y: nav.y + nav.height + 6
+        y: month.y + month.height + 8
+        text: clockTray.chosenDay.toDateString() === clockTray.now.toDateString() ? "Today"
+              : Qt.formatDate(clockTray.chosenDay, "dddd, MMMM d")
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSize
+        font.bold: true
+    }
+    Column {
+        x: 10
+        y: listTitle.y + listTitle.height + 3
         width: parent.width - 20
-        height: 7 * 20 + 6
-        style: "sunken"
-        face: Ui.Theme.window
-
-        // 0 = Sunday; Control Panel > Regional Settings > Date chooses
-        readonly property int firstDay: {
-            var r = Ui.Wayland95Settings.region;
-            if (r.firstDayOfWeek >= 0)
-                return r.firstDayOfWeek % 7;
-            return Qt.locale(r.date || r.time || r.region || Qt.locale().name).firstDayOfWeek % 7;
+        Text {
+            visible: clockTray.dayEvents.length === 0
+            height: 16
+            text: "No events."
+            color: Theme.shadow
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
         }
-        readonly property real cellWidth: (width - 4) / 7
-
-        Row {
-            x: 2
-            y: 3
-            Repeater {
-                model: 7
+        Repeater {
+            model: clockTray.dayEvents.slice(0, clockTray.dayEvents.length > clockTray.listRows
+                                             ? clockTray.listRows - 1 : clockTray.listRows)
+            delegate: Item {
+                id: row
+                required property var modelData
+                width: parent.width
+                height: 16
+                Rectangle {
+                    anchors.fill: parent
+                    color: rowMouse.containsMouse ? Ui.Theme.selection : "transparent"
+                }
+                Rectangle {
+                    x: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 7
+                    height: 7
+                    color: clockTray.colorOf(row.modelData)
+                }
                 Text {
-                    required property int index
-                    width: monthBox.cellWidth
-                    horizontalAlignment: Text.AlignHCenter
-                    // Sunday 2000-01-02, plus the weekday offset
-                    text: Qt.locale().dayName((monthBox.firstDay + index) % 7, Locale.ShortFormat).substring(0, 2)
+                    id: rowTime
+                    x: 14
+                    width: 62
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.modelData.allDay || row.modelData.startsBefore ? "All day"
+                          : Qt.formatTime(row.modelData.start, Ui.Wayland95Settings.clock24Hour ? "HH:mm" : "h:mm ap")
+                    color: rowMouse.containsMouse ? Theme.selectionText : Theme.shadow
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
-                    font.bold: true
+                }
+                Text {
+                    x: rowTime.x + rowTime.width
+                    width: parent.width - x - 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
+                    text: row.modelData.title
+                    color: rowMouse.containsMouse ? Theme.selectionText : Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                }
+                MouseArea {
+                    id: rowMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: clockTray.openCalendar(clockTray.chosenDay)
                 }
             }
         }
-        Rectangle { x: 4; y: 19; width: parent.width - 8; height: 1; color: Theme.shadow }
-
-        Grid {
-            x: 2
-            y: 22
-            columns: 7
-            Repeater {
-                model: 42
-                Item {
-                    id: cell
-                    required property int index
-                    readonly property date day: {
-                        var first = new Date(clockTray.viewYear, clockTray.viewMonth, 1);
-                        var offset = (first.getDay() - monthBox.firstDay + 7) % 7;
-                        return new Date(clockTray.viewYear, clockTray.viewMonth, 1 - offset + index);
-                    }
-                    readonly property bool inMonth: day.getMonth() === clockTray.viewMonth
-                    readonly property bool isToday: day.getFullYear() === clockTray.now.getFullYear()
-                                                    && day.getMonth() === clockTray.now.getMonth()
-                                                    && day.getDate() === clockTray.now.getDate()
-                    width: monthBox.cellWidth
-                    height: 20
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 24
-                        height: 17
-                        visible: cell.isToday
-                        color: Ui.Theme.selection
-                    }
-                    Text {
-                        anchors.centerIn: parent
-                        text: cell.day.getDate()
-                        color: cell.isToday ? Theme.selectionText : cell.inMonth ? Theme.text : Theme.shadow
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSize
-                    }
-                }
+        Text {
+            visible: clockTray.dayEvents.length > clockTray.listRows
+            height: 16
+            text: "and " + (clockTray.dayEvents.length - clockTray.listRows + 1) + " more..."
+            color: Theme.text
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            font.underline: moreMouse.containsMouse
+            MouseArea {
+                id: moreMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: clockTray.openCalendar(clockTray.chosenDay)
             }
         }
     }
@@ -202,7 +214,11 @@ TrayIcon {
             onClicked: clockTray.goToday()
         }
         Ui.Button95 {
-            text: "<u>D</u>ate/Time Settings..."
+            text: "<u>O</u>pen Calendar"
+            onClicked: clockTray.openCalendar(null)
+        }
+        Ui.Button95 {
+            text: "<u>D</u>ate/Time..."
             onClicked: {
                 clockTray.closePopup();
                 Launcher.launch("win95control", ["--applet", "datetime"]);

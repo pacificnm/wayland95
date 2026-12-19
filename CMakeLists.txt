@@ -220,6 +220,7 @@ add_subdirectory(apps/repos)    # win95repos
 add_subdirectory(apps/markdown) # win95markdown
 add_subdirectory(apps/photos)   # win95photos (Photo Gallery)
 add_subdirectory(apps/calc)     # win95calc
+add_subdirectory(apps/calendar) # win95calendar (Calendar), win95event (its events from the command line)
 add_subdirectory(apps/email)    # win95email
 add_subdirectory(apps/web)      # win95web
 add_subdirectory(apps/athenaeum) # win95athenaeum (Athenaeum: offline Wikipedia, KAthenaeum)

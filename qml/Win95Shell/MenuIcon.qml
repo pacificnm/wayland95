@@ -325,6 +325,16 @@ Canvas {
                 for (var cx = 0; cx < 3; ++cx)
                     frame(8 + cx * 6, 13 + cy * 4, 4, 3, cx === 2 ? "#c00000" : "#ffffff");
             break;
+        case "calendar":
+            // a desk calendar: red binding along the top, a page of days
+            frame(4, 5, 24, 24, "#ffffff");
+            rect(5, 6, 22, 6, "#c00000");
+            rect(9, 3, 2, 5, "#808080");
+            rect(21, 3, 2, 5, "#808080");
+            for (var gy = 0; gy < 3; ++gy)
+                for (var gx = 0; gx < 4; ++gx)
+                    rect(7 + gx * 5, 15 + gy * 4, 3, 2, (gx === 2 && gy === 1) ? "#c00000" : "#000080");
+            break;
         case "markdown":
             // a page with a big M and a down arrow (the Markdown mark), a
             // pen across its corner

@@ -485,7 +485,41 @@ QtObject {
         onAskRequested: { taskbar.closePopups(); shutDownDialog.open(); }
     }
 
+    // --- calendar reminders ----------------------------------------------
+    // (the desktop owns the calendar: other programs' events come here,
+    // and their reminders are notifications; clicking one opens that day)
+    property var calendarNotifications: ({})
+    property Connections calendarReminders: Connections {
+        target: Ui.CalendarEvents
+        function onReminderDue(o) {
+            var when = o.allDay ? "Today" : Qt.formatTime(o.start, Ui.Wayland95Settings.clock24Hour ? "HH:mm" : "h:mm ap");
+            if (o.allDay && o.start.toDateString() !== new Date().toDateString())
+                when = Qt.formatDate(o.start, "dddd, MMMM d");
+            else if (!o.allDay && o.start.toDateString() !== new Date().toDateString())
+                when = Qt.formatDate(o.start, "dddd, MMMM d") + ", " + when;
+            var body = when + (o.location ? " - " + o.location : "") + (o.source ? "\n(from " + o.source + ")" : "");
+            var id = Notifications.notifyWithActions("Calendar", o.title, body, ["default", "Open"], 1, 0);
+            var notes = shell.calendarNotifications;
+            notes[id] = o.date;
+            shell.calendarNotifications = notes;
+        }
+    }
+    property Connections calendarActions: Connections {
+        target: Notifications
+        function onActionInvoked(id, key) {
+            var date = shell.calendarNotifications[id];
+            if (date === undefined)
+                return;
+            delete shell.calendarNotifications[id];
+            Launcher.launch("win95calendar", ["--date", date, "--view", "day"]);
+        }
+    }
+
     // the "Start Wayland 95" sound
     // (not when the compositor started us again: nothing was started)
-    Component.onCompleted: if (!ShellSession.restarted) Ui.Wayland95Settings.playSound("startup")
+    Component.onCompleted: {
+        if (!ShellSession.restarted)
+            Ui.Wayland95Settings.playSound("startup");
+        Ui.CalendarEvents.remindersEnabled = true;
+    }
 }

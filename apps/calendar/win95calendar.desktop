@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+GenericName=Calendar
+Comment=Your events by day, week or month (Wayland 95)
+Exec=win95calendar
+Icon=x-office-calendar
+Terminal=false
+Categories=Office;Calendar;
+StartupWMClass=win95calendar
+NoDisplay=true
+X-Wayland95-Icon=calendar

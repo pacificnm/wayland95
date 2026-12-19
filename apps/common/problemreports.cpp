@@ -63,6 +63,8 @@ QString ProblemReports::displayName(const QString &program)
         { QStringLiteral("win95photos"), QStringLiteral("Photo Gallery") },
         { QStringLiteral("win95archive"), QStringLiteral("Archive Manager") },
         { QStringLiteral("win95calc"), QStringLiteral("Calculator") },
+        { QStringLiteral("win95calendar"), QStringLiteral("Calendar") },
+        { QStringLiteral("win95event"), QStringLiteral("win95event") },
         { QStringLiteral("win95email"), QStringLiteral("Email") },
         { QStringLiteral("win95web"), QStringLiteral("Web Browser") },
         { QStringLiteral("win95studio"), QStringLiteral("Wayland Studio") },

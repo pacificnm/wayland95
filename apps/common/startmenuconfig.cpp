@@ -33,6 +33,7 @@ const Own ownList[] = {
     { "Accessories", "Archive Manager", "archive", "win95archive" },
     { "Accessories", "Athenaeum", "athenaeum", "win95athenaeum" },
     { "Accessories", "Calculator", "calc", "win95calc" },
+    { "Accessories", "Calendar", "calendar", "win95calendar" },
     { "Accessories", "Markdown Editor", "markdown", "win95markdown" },
     { "Accessories", "Notepad", "notepad", "win95notepad" },
     { "Accessories", "Photo Gallery", "photos", "win95photos" },

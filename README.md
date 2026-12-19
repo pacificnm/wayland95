@@ -144,7 +144,7 @@ submenus:
   `.desktop` files in `~/.local/share/applications`, Flatpak's exports and
   `XDG_DATA_DIRS`, and the menu updates by itself when programs are
   installed or removed. Wayland 95's own apps go in the same folders
-  (Archive Manager, Athenaeum, Calculator, Notepad, the Markdown Editor and Photo Gallery in Accessories, System Monitor in System Tools, Volume Control
+  (Archive Manager, Athenaeum, Calculator, Calendar, Notepad, the Markdown Editor and Photo Gallery in Accessories, System Monitor in System Tools, Volume Control
   in Multimedia), and File Manager and Terminal sit at the bottom.
   Programs that run in a terminal (htop, vim...) open in Wayland 95's
   Terminal (`win95terminal -e ...`). A folder too long for the screen
@@ -729,6 +729,24 @@ up next to the shell first, then on `$PATH`.
   exact. Every key works from the keyboard (Help > Keyboard), Ctrl+C and
   Ctrl+V copy and paste (a pasted sum is typed in), and View > Digit
   Grouping puts commas in. Usage: `win95calc [--scientific]`.
+- **Calendar** (`win95calendar`, [apps/calendar/](apps/calendar/)): Start >
+  Programs > Accessories > Calendar, or Open Calendar in the clock's pop-up.
+  Your events by **Day**, **Week** or **Month** (View, Ctrl+1/2/3; ◄ ► or
+  PgUp/PgDown go back and forth, Ctrl+T to today), a month to jump about in
+  and what's coming up in the next two weeks down the side. New Event
+  (Ctrl+N), or double-clicking a day or an hour, adds one: a title, where,
+  when (or all day, over several days too), a reminder, a color and notes.
+  **Repeat** makes it daily, weekly on chosen days, monthly (the same day
+  of the month; months without it are skipped) or yearly, every N, forever,
+  until a date or for N times. Click an event to change it (a repeating
+  one's changes apply to every time) or delete it (just that day, or all of
+  them). Reminders show as notifications (they stay until closed;
+  clicking one opens that day). Usage: `win95calendar [--date yyyy-MM-dd]
+  [--view day|week|month] [--new]`. Events are kept in
+  `~/.local/share/wayland95/calendar.json`
+  ([apps/common/calendarevents.h](apps/common/calendarevents.h)); times are
+  wall-clock times, so a 9:00 meeting stays at 9:00 when the time zone or
+  daylight saving time changes.
 - **Markdown Editor** (`win95markdown`, [apps/markdown/](apps/markdown/)):
   Start > Programs > Accessories > Markdown Editor, or double-click a `.md`
   file in the file manager. A WordPad-style window for Markdown files: the
@@ -1046,14 +1064,47 @@ up next to the shell first, then on `$PATH`.
   - **Nested inside another desktop** that has its own notification
     service (Plasma, GNOME), programs' notifications go there. Wayland 95's
     own notifications still show in its pop-ups.
+- **Calendar events from other programs:** the way programs send
+  notifications, they can put events on the desktop calendar (a billing
+  system's due dates, a to-do list's deadlines): `org.wayland95.Calendar`
+  on the session bus (path `/org/wayland95/Calendar`, owned by the
+  desktop; [apps/common/calendarevents.h](apps/common/calendarevents.h)),
+  or the `win95event` command. An event a program adds names the program
+  (`source`) and the program's own key for it (`sourceId`): sending the
+  same source and key again updates that event rather than adding another,
+  so a program can simply send its dates again whenever they change. The
+  Calendar shows who added each one.
+
+  ```sh
+  win95event add "Invoice #1042 due" --start 2027-02-01 --source billing --source-id inv-1042 --reminder 1440
+  win95event add "Rent" --start 2027-01-01 --repeat monthly --color green
+  win95event add "Standup" --start 2027-01-04T09:30 --end 2027-01-04T09:45 --on mon,tue,wed,thu,fri
+  win95event remove --source billing --source-id inv-1042   # or all of billing's
+  win95event list --from 2027-01-01 --to 2027-01-31 [--json]
+  gdbus call --session -d org.wayland95.Calendar -o /org/wayland95/Calendar \
+      -m org.wayland95.Calendar.AddEvent "{'title': <'Pay rent'>, 'start': <'2027-01-01'>, 'repeat': <'monthly'>}"
+  ```
+
+  D-Bus methods: `AddEvent(a{sv}) -> s id`, `UpdateEvent(s id, a{sv}) ->
+  b`, `RemoveEvent(s id) -> b`, `RemoveEvents(s source, s sourceId) -> u`,
+  `RemoveOccurrence(s id, s date) -> b`, `GetEvent(s id) -> s json`,
+  `ListEvents(s from, s to) -> s json`, and the signal `EventsChanged()`.
+  An event's keys: `title`, `start` and `end` (`yyyy-MM-dd` for whole days,
+  `yyyy-MM-ddTHH:mm` for a time, or seconds since 1970), `allDay`,
+  `notes`, `location`, `link` (the Calendar's Open button opens it),
+  `color`, `reminder` (minutes before; -1 none), `repeat` (none, daily,
+  weekly, monthly, yearly), `interval`, `weekdays` (1 Monday .. 7 Sunday),
+  `until`, `count`, `source` and `sourceId`. When the desktop isn't
+  running, `win95event` writes the calendar's file itself.
 - **Notification area** (the sunken box at the taskbar's right end): the
   clock, Wayland 95's own indicators, and other programs' tray icons.
   Control Panel > Taskbar chooses which show. Each indicator only appears
   when there's something behind it (no battery icon on a desktop, for
   example). Hover over an icon for a tooltip.
   - **Clock:** hover for the date. Click for a month calendar with the full
-    date, the time with seconds, ◄ ► to browse months, and Today. Its
-    Date/Time Settings... button, or double-clicking the clock, opens
+    date and time: a dot marks the days with events, and clicking a day lists
+    its events. Open Calendar (or double-clicking a day) opens the Calendar
+    program; the Date/Time... button, or double-clicking the clock, opens
     Control Panel > Date/Time ([ClockTray.qml](qml/Win95Shell/ClockTray.qml)).
   - **Notifications:** a speech balloon, with a red count of notifications
     you missed. Click for the recent ones (newest first), **Clear All**, and

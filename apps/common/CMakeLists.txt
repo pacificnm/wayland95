@@ -41,6 +41,7 @@ qt_add_qml_module(win95ui
         Slider95.qml
         VSlider95.qml
         SpinBox95.qml
+        MiniCalendar95.qml
         ProgressBar95.qml
         SizeGrip95.qml
         ScreenSaverView.qml
@@ -88,6 +89,8 @@ qt_add_qml_module(win95ui
         secrets.cpp
         networkfolders.h
         networkfolders.cpp
+        calendarevents.h
+        calendarevents.cpp
 )
 
 target_link_libraries(win95ui PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)

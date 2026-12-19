@@ -52,6 +52,12 @@ class AppRuntime : public QObject
     Q_PROPERTY(bool testing READ testing CONSTANT)
     // App.http: requests of any web address (apphttp.h)
     Q_PROPERTY(QJSValue http READ http CONSTANT)
+    // App.atLogin: started as the computer's user signed in (its installer's Start
+    // When Signing In, or App.startAtLogin); App.startAtLogin: whether it is (and set it)
+    Q_PROPERTY(bool atLogin READ atLogin CONSTANT)
+    Q_PROPERTY(bool startAtLogin READ startAtLogin WRITE setStartAtLogin)
+    // App.updateUrl: where its newer versions are said (the installer's Updates From)
+    Q_PROPERTY(QString updateUrl READ updateUrl CONSTANT)
     // App.clipboard: the clipboard's text (and set it)
     Q_PROPERTY(QString clipboard READ clipboard WRITE setClipboard)
     // App.ws: WebSockets (applive.h)
@@ -74,6 +80,16 @@ public:
     QJSValue http();
     QJSValue ws();
     QString clipboard() const;
+    bool atLogin() const;
+    bool startAtLogin() const;
+    void setStartAtLogin(bool on);
+    QString updateUrl() const;
+    // App.checkForUpdate(function (r) { }) (and a Promise): the JSON at updateUrl,
+    // { "version": "1.3", "url": "https://.../app_1.3.deb", "notes": "..." }, against
+    // App.version -> { ok, newer, version, current, url, notes, error }
+    Q_INVOKABLE QJSValue checkForUpdate(const QJSValue &a = QJSValue(), const QJSValue &b = QJSValue());
+    // (once a day, a while after it starts: a notification when there's a newer one)
+    void checkForUpdatesNow();
     void setClipboard(const QString &text);
     QObject *ai();
     QObject *tray();

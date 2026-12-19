@@ -240,6 +240,11 @@ Event code is JavaScript, run with the form's elements by name and:
   record from text (`{ ok, filled, error }`; not saved); the Action
   `fillFromClipboard` does it with `App.clipboard`.
   Uses the project's AI key. Page `ai-chat.md`.
+- Starting with the session: `App.startAtLogin` (get/set: an XDG autostart
+  entry), `App.atLogin` (started that way); the installer's "Start when
+  signing in". `App.checkForUpdate(fn)` -> `{ ok, newer, version, url, notes }`
+  from the installer's "Updates from" (`App.updateUrl`; JSON `{ version, url, notes }`),
+  also checked once a day by an installed program, with a notification.
 - The desktop: `App.notify(title, text, { actions: ["Open"] }, fn(action))`;
   `App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, fn(what))`
   (what: "click" or the menu item; keeps running with no window open);

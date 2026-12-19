@@ -3,6 +3,8 @@
 #include "appdatabase.h"
 #include "apphttp.h"
 #include <QClipboard>
+#include <QFile>
+#include <QSettings>
 #include <QGuiApplication>
 #include "appai.h"
 #include "appdesktop.h"
@@ -195,6 +197,171 @@ QJSValue AppRuntime::http()
     if (!m_http)
         m_http = new AppHttp(m_engine, this);
     return m_http->object();
+}
+
+// --- starting with the session, and newer versions ------------------------------
+
+bool AppRuntime::atLogin() const
+{
+    return QCoreApplication::arguments().contains(QStringLiteral("--at-login"));
+}
+
+namespace {
+QString userAutostart(const QString &name)
+{
+    return qEnvironmentVariable("XDG_CONFIG_HOME", QDir::homePath() + QStringLiteral("/.config")) + QStringLiteral("/autostart/")
+         + name + QStringLiteral(".desktop");
+}
+
+QString systemAutostart(const QString &name)
+{
+    const QString dirs = qEnvironmentVariable("XDG_CONFIG_DIRS", QStringLiteral("/etc/xdg"));
+    for (const QString &d : dirs.split(QLatin1Char(':'), Qt::SkipEmptyParts)) {
+        const QString f = d + QStringLiteral("/autostart/") + name + QStringLiteral(".desktop");
+        if (QFile::exists(f))
+            return f;
+    }
+    return {};
+}
+
+// a desktop entry that's there and not turned off
+bool entryOn(const QString &path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return false;
+    const QString text = QString::fromUtf8(f.readAll());
+    return !text.contains(QRegularExpression(QStringLiteral("^Hidden\\s*=\\s*true"), QRegularExpression::MultilineOption))
+        && !text.contains(QRegularExpression(QStringLiteral("^X-GNOME-Autostart-enabled\\s*=\\s*false"), QRegularExpression::MultilineOption));
+}
+
+// a newer version? (by its numbers: 1.10 is after 1.9)
+int compareVersions(const QString &a, const QString &b)
+{
+    const QStringList x = a.split(QRegularExpression(QStringLiteral("[^0-9]+")), Qt::SkipEmptyParts);
+    const QStringList y = b.split(QRegularExpression(QStringLiteral("[^0-9]+")), Qt::SkipEmptyParts);
+    for (int i = 0; i < qMax(x.size(), y.size()); ++i) {
+        const qlonglong p = x.value(i).toLongLong(), q = y.value(i).toLongLong();
+        if (p != q)
+            return p < q ? -1 : 1;
+    }
+    return 0;
+}
+
+// what the installer said about the program ({ updateUrl }), beside it
+QVariantMap installed()
+{
+    QFile f(QCoreApplication::applicationDirPath() + QStringLiteral("/installed.json"));
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).toVariant().toMap();
+}
+} // namespace
+
+bool AppRuntime::startAtLogin() const
+{
+    const QString user = userAutostart(name());
+    if (QFile::exists(user))
+        return entryOn(user);
+    const QString system = systemAutostart(name());
+    return !system.isEmpty() && entryOn(system);
+}
+
+void AppRuntime::setStartAtLogin(bool on)
+{
+    const QString user = userAutostart(name());
+    if (!on && systemAutostart(name()).isEmpty()) {
+        QFile::remove(user);
+        return;
+    }
+    // (on: an entry of the user's; off, over the installer's: the user's saying so)
+    QDir().mkpath(QFileInfo(user).absolutePath());
+    QFile f(user);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return;
+    QByteArray entry = "[Desktop Entry]\nType=Application\nName=" + title().toUtf8() + '\n';
+    entry += "Exec=" + QCoreApplication::applicationFilePath().toUtf8() + " --at-login\n";
+    entry += "X-GNOME-Autostart-enabled=" + QByteArray(on ? "true" : "false") + '\n';
+    if (!on)
+        entry += "Hidden=true\n";
+    f.write(entry);
+}
+
+QString AppRuntime::updateUrl() const
+{
+    const QString own = installed().value(QStringLiteral("updateUrl")).toString();
+    if (!own.isEmpty())
+        return own;
+    return m_compiled.value(QLatin1String("app")).toObject().value(QLatin1String("updateUrl")).toString();
+}
+
+QJSValue AppRuntime::checkForUpdate(const QJSValue &a, const QJSValue &b)
+{
+    // (url, fn), (fn) or ()
+    const QString url = a.isString() ? a.toString() : updateUrl();
+    const QJSValue fn = a.isCallable() ? a : b;
+    QJSValue d = HttpCore::deferred(m_engine);
+    const QJSValue promise = d.property(QStringLiteral("promise"));
+    const QString current = version();
+    auto settle = [this, d, fn](const QVariantMap &r) mutable {
+        const QJSValue value = m_engine->toScriptValue(r);
+        if (fn.isCallable()) {
+            const QJSValue e = QJSValue(fn).call({ value });
+            if (e.isError())
+                reportCallbackError(e);
+        }
+        d.property(QStringLiteral("resolve")).call({ value });
+    };
+    if (url.isEmpty()) {
+        QTimer::singleShot(0, this, [settle, current]() mutable {
+            settle({ { QStringLiteral("ok"), false }, { QStringLiteral("newer"), false }, { QStringLiteral("current"), current },
+                     { QStringLiteral("error"), QStringLiteral("The program doesn't say where its updates are.") } });
+        });
+        return promise;
+    }
+    HttpCall call;
+    call.source = QStringLiteral("http");
+    call.method = QStringLiteral("GET");
+    call.url = QUrl(url);
+    call.headers << qMakePair(QByteArray("Accept"), QByteArray("application/json"));
+    HttpCore::instance()->send(call, this, [settle, current, url](const HttpResult &result) mutable {
+        const QVariantMap answer = httpAnswer(result, QUrl(url).host());
+        if (!answer.value(QStringLiteral("ok")).toBool()) {
+            settle({ { QStringLiteral("ok"), false }, { QStringLiteral("newer"), false }, { QStringLiteral("current"), current },
+                     { QStringLiteral("error"), answer.value(QStringLiteral("error")) } });
+            return;
+        }
+        const QVariantMap data = answer.value(QStringLiteral("data")).toMap();
+        const QString latest = data.value(QStringLiteral("version")).toString();
+        if (latest.isEmpty()) {
+            settle({ { QStringLiteral("ok"), false }, { QStringLiteral("newer"), false }, { QStringLiteral("current"), current },
+                     { QStringLiteral("error"), QStringLiteral("%1 doesn't say a version.").arg(url) } });
+            return;
+        }
+        settle({ { QStringLiteral("ok"), true }, { QStringLiteral("newer"), compareVersions(latest, current) > 0 },
+                 { QStringLiteral("version"), latest }, { QStringLiteral("current"), current },
+                 { QStringLiteral("url"), data.value(QStringLiteral("url")).toString() },
+                 { QStringLiteral("notes"), data.value(QStringLiteral("notes")).toString() }, { QStringLiteral("error"), QString() } });
+    });
+    return promise;
+}
+
+void AppRuntime::checkForUpdatesNow()
+{
+    if (m_testing || updateUrl().isEmpty())
+        return;
+    QSettings settings;
+    const QDateTime last = settings.value(QStringLiteral("updates/lastCheck")).toDateTime();
+    if (last.isValid() && last.secsTo(QDateTime::currentDateTime()) < 24 * 3600)
+        return;
+    settings.setValue(QStringLiteral("updates/lastCheck"), QDateTime::currentDateTime());
+    QJSValue tell = m_engine->evaluate(QStringLiteral(
+        "(function (app) { return function (r) {"
+        " if (!r.ok || !r.newer) return;"
+        " app.notify(app.title + ' ' + r.version + ' is out', (r.notes || 'A newer version than this one (' + r.current + ').'),"
+        "   { actions: r.url ? ['Download'] : [] }, function (what) { if (what === 'Download' || what === '') Qt.openUrlExternally(r.url); });"
+        "}; })"));
+    checkForUpdate(tell.call({ m_engine->toScriptValue(this) }));
 }
 
 QString AppRuntime::clipboard() const
@@ -761,6 +928,8 @@ bool AppRuntime::start(QString *error)
         *error = c && c->isError() ? located(c->errorString()) : QStringLiteral("The form %1 didn't open.").arg(first);
         return false;
     }
+    // (a newer version? looked for a little after it starts, once a day)
+    QTimer::singleShot(8000, this, &AppRuntime::checkForUpdatesNow);
     return true;
 }
 

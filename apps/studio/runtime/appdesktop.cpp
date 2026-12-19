@@ -301,6 +301,9 @@ void AppTray::show(const QJSValue &options, const QJSValue &callback)
             m_image = QImage(icon);
         if (m_image.isNull())
             m_iconName = icon;
+    } else if (QFile::exists(QCoreApplication::applicationDirPath() + QStringLiteral("/icon.png"))) {
+        // (none said: the program's own, as its installer put it beside it)
+        m_image = QImage(QCoreApplication::applicationDirPath() + QStringLiteral("/icon.png"));
     }
     const bool was = m_visible;
     m_visible = true;

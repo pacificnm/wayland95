@@ -383,6 +383,8 @@ int main(int argc, char *argv[])
                 startUrl = args.at(++i);
             } else if (a == QLatin1String("--no-start")) {
                 testStart = false;
+            } else if (a == QLatin1String("--at-login")) {
+                // (App.atLogin: as the session's autostart starts it)
             } else if (a == QLatin1String("-o") && i + 1 < args.size()) {
                 outPath = args.at(++i);
             } else if (projectPath.isEmpty()) {

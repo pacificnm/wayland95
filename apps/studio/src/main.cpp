@@ -15,6 +15,8 @@
 #include "crashhandler.h"
 #include "studioagent.h"
 #include "appsecrets.h"
+#include "studiotools.h"
+#include <QFile>
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
@@ -110,6 +112,48 @@ static int assistant(QGuiApplication &app, QStringList args)
     return app.exec();
 }
 
+// win95studio --make-installer PROJECT -o FILE.deb: File > Make Installer, with the
+// settings it was last given (the project's "installer"), for a script or a build
+static int makeInstaller(const QStringList &args)
+{
+    QString project, out;
+    for (int i = 2; i < args.size(); ++i) {
+        if (args.at(i) == QLatin1String("-o") && i + 1 < args.size())
+            out = args.at(++i);
+        else
+            project = args.at(i);
+    }
+    if (project.isEmpty() || out.isEmpty()) {
+        std::cerr << "usage: win95studio --make-installer PROJECT.w95proj -o FILE.deb\n";
+        return 2;
+    }
+    QFile f(project);
+    if (!f.open(QIODevice::ReadOnly)) {
+        std::cerr << "Can't read " << project.toStdString() << "\n";
+        return 1;
+    }
+    const QVariantMap p = QJsonDocument::fromJson(f.readAll()).toVariant().toMap();
+    const QVariantMap app = p.value(QStringLiteral("app")).toMap();
+    QVariantMap options = p.value(QStringLiteral("installer")).toMap();
+    StudioTools tools;
+    if (!options.contains(QStringLiteral("publisher")))
+        options.insert(QStringLiteral("publisher"), tools.installerDefaults().value(QStringLiteral("publisher")));
+    if (!options.contains(QStringLiteral("folder")))
+        options.insert(QStringLiteral("folder"), QStringLiteral("Accessories"));
+    options.insert(QStringLiteral("name"), app.value(QStringLiteral("name")));
+    options.insert(QStringLiteral("title"), app.value(QStringLiteral("title"), app.value(QStringLiteral("name"))));
+    options.insert(QStringLiteral("version"), app.value(QStringLiteral("version")));
+    options.insert(QStringLiteral("urlScheme"), app.value(QStringLiteral("urlScheme")));
+    const QVariantMap made = tools.makeInstaller(QFileInfo(project).absoluteFilePath(), options, QFileInfo(out).absoluteFilePath());
+    if (!made.value(QStringLiteral("ok")).toBool()) {
+        for (const QString &problem : made.value(QStringLiteral("problems")).toStringList())
+            std::cerr << problem.toStdString() << "\n";
+        return 1;
+    }
+    std::cout << made.value(QStringLiteral("path")).toString().toStdString() << "\n";
+    return 0;
+}
+
 // usage: win95studio [PROJECT.w95proj]
 int main(int argc, char *argv[])
 {
@@ -125,6 +169,8 @@ int main(int argc, char *argv[])
         rest.removeFirst();
         return assistant(app, rest);
     }
+    if (args.size() > 1 && args.at(1) == QLatin1String("--make-installer"))
+        return makeInstaller(args);
     const QString initialProject = args.size() > 1 ? QFileInfo(args.at(1)).absoluteFilePath() : QString();
 
     QQmlApplicationEngine engine;

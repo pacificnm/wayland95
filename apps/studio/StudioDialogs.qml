@@ -111,6 +111,8 @@ Item {
         installerPublisher.text = settings.publisher || StudioTools.installerDefaults().publisher || "";
         installerEmail.text = settings.email || "";
         installerDialog.icon = settings.icon || "";
+        installerLogin.checked = settings.startAtLogin === true;
+        installerUpdates.text = settings.updateUrl || "";
         installerDialog.show();
         installerDescription.forceActiveFocus();
     }
@@ -795,19 +797,20 @@ Item {
         id: installerDialog
         title: "Make Installer"
         dialogWidth: 380
-        dialogHeight: 318
+        dialogHeight: 388
         property var callback: null
         property var app: ({})
         property var folders: []
         property string icon: ""
         function settings() {
             return { folder: folders[folderCombo.currentIndex] || "Accessories", description: installerDescription.text.trim(),
-                     publisher: installerPublisher.text.trim(), email: installerEmail.text.trim(), icon: icon };
+                     publisher: installerPublisher.text.trim(), email: installerEmail.text.trim(), icon: icon,
+                     startAtLogin: installerLogin.checked, updateUrl: installerUpdates.text.trim() };
         }
         function accept() {
             var s = settings();
             var problem = StudioTools.installerProblem({ name: app.name, version: app.version, folder: s.folder,
-                                                         publisher: s.publisher, email: s.email });
+                                                         publisher: s.publisher, email: s.email, updateUrl: s.updateUrl });
             if (problem !== "") {
                 dialogs.messageBox.show("Make Installer", problem, "warning", ["OK"], null);
                 return;
@@ -870,10 +873,20 @@ Item {
             x: 160; y: 226; width: 208
             color: Theme.shadow
             font.pixelSize: Theme.fontSize - 1
-            text: "A picture (PNG...), made square."
+            text: "A picture (PNG...), made square; its tray icon too."
         }
-        Button95 { x: 214; y: 262; width: 74; text: "Make..."; isDefault: true; onClicked: installerDialog.accept() }
-        Button95 { x: 294; y: 262; width: 74; text: "Cancel"; onClicked: installerDialog.close() }
+        CheckBox95 { id: installerLogin; x: 110; y: 252; width: 258; text: "Start when signing in" }
+        Label95 { x: 12; y: 282; height: 21; text: "Updates from:" }
+        TextField95 { id: installerUpdates; x: 110; y: 282; width: 258; onAccepted: installerDialog.accept() }
+        Label95 {
+            x: 110; y: 306; width: 258
+            color: Theme.shadow
+            font.pixelSize: Theme.fontSize - 1
+            elide: Text.ElideRight
+            text: "Optional: where { \"version\": ... } says the newest."
+        }
+        Button95 { x: 214; y: 334; width: 74; text: "Make..."; isDefault: true; onClicked: installerDialog.accept() }
+        Button95 { x: 294; y: 334; width: 74; text: "Cancel"; onClicked: installerDialog.close() }
     }
 
     // --- Graph Editor: a Graph's type, how it looks, and what it shows --------

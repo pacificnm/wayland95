@@ -369,6 +369,9 @@ QString StudioTools::packageName(const QString &programName) const
 
 QString StudioTools::installerProblem(const QVariantMap &options) const
 {
+    const QString updates = options.value(QStringLiteral("updateUrl")).toString().trimmed();
+    if (!updates.isEmpty() && !updates.startsWith(QLatin1String("https://")) && !updates.startsWith(QLatin1String("http://")))
+        return QStringLiteral("Updates From is a web address (https://...), where a little JSON says the newest version.");
     const QString name = options.value(QStringLiteral("name")).toString();
     const QString pkg = packageName(name);
     if (!QRegularExpression(QStringLiteral("^[a-z0-9][a-z0-9+.-]+$")).match(pkg).hasMatch())
@@ -445,6 +448,12 @@ QVariantMap StudioTools::makeInstaller(const QString &projectPath, const QVarian
             if (!square.save(path, "PNG"))
                 return failed({ QStringLiteral("Can't write the icon %1.").arg(path) });
             QFile::setPermissions(path, FileMode);
+            // (beside the program too: its tray icon, when App.tray.show says none)
+            if (size == 64) {
+                if (!square.save(root + libDir + QStringLiteral("/icon.png"), "PNG"))
+                    return failed({ QStringLiteral("Can't write the icon beside the program.") });
+                QFile::setPermissions(root + libDir + QStringLiteral("/icon.png"), FileMode);
+            }
         }
         icon = pkg;
     }
@@ -467,6 +476,25 @@ QVariantMap StudioTools::makeInstaller(const QString &projectPath, const QVarian
     desktop += "StartupWMClass=" + name.toUtf8() + '\n';
     if (!writeText(root + QStringLiteral("/usr/share/applications/") + name + QStringLiteral(".desktop"), desktop, FileMode, &error))
         return failed({ error });
+
+    // started as anyone signs in (each person can turn it off: App.startAtLogin, or
+    // Control Panel > Startup)
+    if (options.value(QStringLiteral("startAtLogin")).toBool()) {
+        QByteArray autostart = "[Desktop Entry]\nType=Application\n";
+        autostart += "Name=" + oneLine(title).toUtf8() + '\n';
+        autostart += "Exec=" + program.toUtf8() + " --at-login\n";
+        autostart += "Icon=" + icon.toUtf8() + "\nTerminal=false\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n";
+        if (!writeText(root + QStringLiteral("/etc/xdg/autostart/") + name + QStringLiteral(".desktop"), autostart, FileMode, &error))
+            return failed({ error });
+    }
+    // what the program reads about itself: where its newer versions are said
+    const QString updates = options.value(QStringLiteral("updateUrl")).toString().trimmed();
+    if (!updates.isEmpty()) {
+        const QByteArray about = QJsonDocument(QJsonObject{ { QStringLiteral("updateUrl"), updates },
+                                                            { QStringLiteral("package"), pkg } }).toJson();
+        if (!writeText(root + libDir + QStringLiteral("/installed.json"), about, FileMode, &error))
+            return failed({ error });
+    }
 
     // the package's own description
     const qint64 installedSize = settle(root);

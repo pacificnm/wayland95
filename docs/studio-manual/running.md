@@ -93,7 +93,21 @@ stay. Nothing is ever deleted, or changed to another type.
 - **Publisher** and **Email**: who it's from (your name or your
   company's).
 - **Icon**: a picture of yours, made square, for the Start menu and the
-  taskbar. None: the plain program icon.
+  taskbar, and its tray icon when `App.tray.show` doesn't say one. None:
+  the plain program icon.
+- **Start when signing in**: the program starts as anyone signs in to the
+  computer (for one that works in the tray). Each person can turn that
+  off for themselves, in **Control Panel > Startup**, or the program can
+  with `App.startAtLogin = false` (a setting of its own, say).
+  `App.atLogin` is true when it was started that way: a program can stay
+  in the tray then instead of opening its window.
+- **Updates from**: a web address (optional) where a little JSON says
+  the newest version, `{ "version": "1.3", "url": "https://.../bookclub_1.3_amd64.deb",
+  "notes": "What's new" }`. A little after it starts, at most once a day,
+  the installed program looks there, and when that version is newer than
+  its own, a notification says so, its **Download** opening the address.
+  `App.checkForUpdate(function (r) { })` does the same from code: `{ ok,
+  newer, version, current, url, notes, error }`.
 
 **Make...** asks where to save it, named for the program, its version
 and the computer it's for (`bookclub_1.0_amd64.deb`). The project keeps
@@ -106,6 +120,9 @@ Programs** in the Control Panel takes it off again. Make a new installer
 when the program changes, with a higher **Version** (Project >
 Properties): installing it replaces the old one. As with Make Program,
 each person's data stays theirs, in `~/.local/share/<its name>`.
+
+From a script or a build, `win95studio --make-installer bookclub.w95proj -o
+bookclub.deb` makes the same package with the settings the project kept.
 
 ## The project's settings
 

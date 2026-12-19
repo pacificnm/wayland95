@@ -23,6 +23,7 @@ authorize endpoints.
   /busy/NAME?times=N   429 (Retry-After: 1) the first N times for NAME, then 200
   /flaky/NAME?times=N  503 the first N times for NAME, then 200
   /text             a text answer, not JSON
+  /latest?version=V  {"version": V, "url": ".../app_V.deb", "notes": "..."} (an app's update check)
 
   Paging (no sign-in): 23 items {id, name: "Item 01"..., color: red/green/blue}, a page at a time:
   /paged/page?page=1&per_page=10      {"items": [...]}
@@ -235,6 +236,9 @@ class Handler(BaseHTTPRequestHandler):
                                        "_links": links, "total": len(orders)})
             if parts[:2] == ["jsonapi", "articles"]:
                 return self.jsonapi(method, parts[2:], query)
+            if parts == ["latest"]:
+                v = query.get("version", ["1.0"])[0]
+                return self.send(200, {"version": v, "url": "https://example.com/app_%s.deb" % v, "notes": "Faster and kinder."})
             if parts == ["text"]:
                 data = b"just words"
                 self.send_response(200)

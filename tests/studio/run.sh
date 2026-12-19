@@ -16,6 +16,7 @@ set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 BUILD=${BUILD:-$HERE/../../build}
 RUN=$BUILD/win95apprun
+STUDIO=$BUILD/win95studio
 [ -x "$RUN" ] || { echo "Missing $RUN: build first" >&2; exit 2; }
 export QT_QPA_PLATFORM=offscreen
 # (nothing the tests run shows on the desktop's sound menu)
@@ -179,6 +180,55 @@ if command -v python3 >/dev/null; then
     kill $mock 2>/dev/null
 else
     echo "SKIP  requests that don't wait (no python3)"
+fi
+
+echo "== Starting at login, updates, the installer"
+# updates.js: App.startAtLogin / atLogin (autostart entries in folders of its own) and
+# App.checkForUpdate; then win95studio --make-installer: its autostart entry, update address
+# and tray icon in the package
+if command -v python3 >/dev/null; then
+    mkdir -p "$WORK/upd/home" "$WORK/upd/sys/autostart"
+    python3 "$HERE/mockapi.py" "$WORK/upd/port" 2>/dev/null &
+    mock=$!
+    for _ in $(seq 40); do [ -s "$WORK/upd/port" ] && break; sleep 0.1; done
+    base="http://127.0.0.1:$(cat "$WORK/upd/port")"
+    python3 - "$WORK/upd/upd.w95proj" "$base" "$HERE" <<'PY'
+import json, shutil, sys
+out, base, here = sys.argv[1:4]
+json.dump({"format": 1, "app": {"name": "updtest", "title": "Update Test", "version": "1.9", "startForm": "Main",
+                                "updateUrl": base + "/latest?version=2.0"},
+           "database": {"driver": "sqlite", "file": "upd.db"}, "tables": [],
+           "forms": [{"name": "Main", "width": 200, "height": 100, "props": {"title": "Main"}, "controls": []}],
+           "installer": {"folder": "Accessories", "publisher": "Test Person", "startAtLogin": True,
+                         "updateUrl": "https://example.com/updtest/latest.json", "icon": "icon.png"}}, open(out, "w"))
+PY
+    cp "$HERE/../../docs/studio-manual/images/tray-menu.png" "$WORK/upd/icon.png" 2>/dev/null
+    runupd() {  # runupd AT_LOGIN [--at-login]
+        { echo "var BASE = \"$base\"; var CONFIG = \"$WORK/upd/home\"; var SYSTEM = \"$WORK/upd/sys\"; var AT_LOGIN = $1;"
+          cat "$HERE/updates.js"; } >"$WORK/upd/updates.js"
+        (cd "$WORK/upd" && XDG_CONFIG_HOME="$WORK/upd/home" XDG_CONFIG_DIRS="$WORK/upd/sys" \
+             timeout 60 "$RUN" --eval "$WORK/upd/updates.js" ${2:-} upd.w95proj 2>&1)
+    }
+    out1=$(runupd false)
+    out2=$(runupd true --at-login)
+    # an installer's entry for everyone: on; turned off by this user only
+    printf '[Desktop Entry]\nType=Application\nName=Update Test\nExec=/usr/lib/updtest/updtest --at-login\n' >"$WORK/upd/sys/autostart/updtest.desktop"
+    printf 'Test.out([App.startAtLogin, (App.startAtLogin = false, App.startAtLogin), App.fileInfo("%s").exists].join(" "))\n' \
+        "$WORK/upd/home/autostart/updtest.desktop" >"$WORK/upd/sys.js"
+    out3=$(cd "$WORK/upd" && XDG_CONFIG_HOME="$WORK/upd/home" XDG_CONFIG_DIRS="$WORK/upd/sys" timeout 60 "$RUN" --eval "$WORK/upd/sys.js" upd.w95proj 2>&1)
+    kill $mock 2>/dev/null
+    case "$out1$out2" in "ok "*"ok "*) [ "$out3" = "true false true" ] && grep -q '^Hidden=true' "$WORK/upd/home/autostart/updtest.desktop" ;; *) false ;; esac
+    expect_true $? "App.startAtLogin (its own entry; the installer's turned off for this user), App.atLogin, App.checkForUpdate" \
+        "$(printf '%s\n%s\n%s\n' "$out1" "$out2" "$out3")"
+    if command -v dpkg-deb >/dev/null; then
+        made=$(cd "$WORK/upd" && timeout 120 "$STUDIO" --make-installer upd.w95proj -o "$WORK/upd/updtest.deb" 2>&1)
+        mkdir -p "$WORK/upd/x" && dpkg-deb -x "$WORK/upd/updtest.deb" "$WORK/upd/x" 2>/dev/null
+        grep -q '^Exec=/usr/lib/updtest/updtest --at-login$' "$WORK/upd/x/etc/xdg/autostart/updtest.desktop" 2>/dev/null \
+            && grep -q '"updateUrl": "https://example.com/updtest/latest.json"' "$WORK/upd/x/usr/lib/updtest/installed.json" 2>/dev/null \
+            && [ -s "$WORK/upd/x/usr/lib/updtest/icon.png" ] && [ -x "$WORK/upd/x/usr/lib/updtest/updtest" ]
+        expect_true $? "win95studio --make-installer: the program, its autostart entry, where its updates are, its tray icon" \
+            "$made $(cd "$WORK/upd/x" 2>/dev/null && find . -type f | head -20)"
+    fi
 fi
 
 echo "== Offline"

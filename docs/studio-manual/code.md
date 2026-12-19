@@ -103,6 +103,8 @@ The program.
 | `App.ai.ask(prompt, { schema }, function (r) { })` | A question for Claude, without waiting; with a schema, `r.data` is the answer as an object ([Asking from code](ai-chat.md#asking-from-code-appai)). |
 | `App.notify(title, text, options, function (action) { })` | A notification in the corner of the screen ([On the desktop](#on-the-desktop-notifications-the-tray-addresses)). |
 | `App.tray.show(options, function (what) { })`, `App.tray.hide()` | An icon in the taskbar's tray. |
+| `App.startAtLogin`, `App.atLogin` | Whether it starts as the person signs in (and set it); whether it was started that way ([Make Installer](running.md#make-installer)). |
+| `App.checkForUpdate(function (r) { })` | Whether there's a newer version, from the installer's **Updates from**: `{ ok, newer, version, url, notes }`. |
 | `App.onUrl(function (url) { })`, `App.url` | The program's own web addresses (`myapp://...`) opened on the computer. |
 | `App.name`, `App.title`, `App.version`, `App.formNames` | The program's own. |
 | `App.testing` | True while a test runs it (Claude's `run_test`): its message boxes and file boxes are answered by the test, and its MediaPlayers make no sound. |
@@ -266,7 +268,8 @@ App.tray.show({ icon: "logo.png", toolTip: "Orders: watching", menu: ["Open", "-
 ![A program's tray icon, and its menu](images/tray-menu.png)
 
 `what` is `"click"` (the icon clicked), `"middle"` (its middle button) or
-a menu item's text (`"-"` is a line between them). Without a function, a
+a menu item's text (`"-"` is a line between them). With no `icon`, an
+installed program's is its installer's **Icon**. Without a function, a
 click opens the start form and **Quit** quits. `keepRunning: false`
 ends the program with its last window as usual. `App.tray.hide()` takes
 it away; `App.tray.visible` says whether it's there.

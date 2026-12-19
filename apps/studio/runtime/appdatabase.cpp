@@ -674,13 +674,26 @@ QVariantList AppDatabase::select(const QString &tableName, const QVariantMap &op
         return rows;
     }
     if (isApi(table)) {
+        // (a where on a field that isn't there: said, as SQL's would be)
+        const QVariantMap where = options.value(QStringLiteral("where")).toMap();
+        for (auto it = where.cbegin(); it != where.cend(); ++it) {
+            bool known = it.key() == kId;
+            for (const QVariant &f : table.value(QStringLiteral("fields")).toList())
+                known = known || f.toMap().value(QStringLiteral("name")).toString() == it.key();
+            if (!known) {
+                fail(QStringLiteral("%1 has no field named %2.").arg(tableName, it.key()));
+                return rows;
+            }
+        }
         QString error;
-        const QVariantList all = apiRows(table, &error);
+        bool more = false;
+        const QVariantList found = apiRows(table, &error, options, &more);
         if (!error.isEmpty()) {
             fail(error);
             return rows;
         }
-        return filtered(table, all, options);
+        m_more.insert(tableName, more);
+        return found;
     }
     if (!isOpen()) {
         fail(QStringLiteral("The database isn't open."));
@@ -781,6 +794,10 @@ QVariantList AppDatabase::select(const QString &tableName, const QVariantMap &op
     return rows;
 }
 
+namespace {
+QVariant valueAt(const QVariant &data, const QString &path);
+}
+
 QVariantMap AppDatabase::get(const QString &table, const QVariant &id)
 {
     if (keyName(tableInfo(table)).isEmpty() || isEmpty(id))
@@ -793,8 +810,19 @@ QVariantMap AppDatabase::get(const QString &table, const QVariant &id)
             if (r.toMap().value(kId).toString() == id.toString())
                 return r.toMap();
         }
-        if (!error.isEmpty())
+        if (!error.isEmpty()) {
             fail(error);
+            return {};
+        }
+        // (not in the pages read: asked for by itself)
+        if (!pagingOf(info).isEmpty()) {
+            const QVariantMap r = callApi(info.value(QStringLiteral("api")).toString(), QStringLiteral("GET"), apiItemPath(info, id));
+            if (r.value(QStringLiteral("ok")).toBool()) {
+                const QVariant record = valueAt(r.value(QStringLiteral("data")), info.value(QStringLiteral("itemPath")).toString());
+                if (record.typeId() == QMetaType::QVariantMap)
+                    return apiRow(info, record);
+            }
+        }
         return {};
     }
     const QVariantList rows = select(table, { { QStringLiteral("where"), QVariantMap{ { kId, id } } },
@@ -1579,32 +1607,224 @@ QString AppDatabase::apiItemPath(const QVariantMap &table, const QVariant &id) c
     return endpoint + QLatin1Char('/') + QString::fromLatin1(QUrl::toPercentEncoding(id.toString()));
 }
 
-// the endpoint's records (kept for 3 seconds; a write forgets them)
-QVariantList AppDatabase::apiRows(const QVariantMap &table, QString *error)
+namespace {
+
+// Link: <https://api.example.com/items?page=2>; rel="next", <...>; rel="last"
+QString nextLink(const QString &header)
 {
-    const QString name = table.value(QStringLiteral("name")).toString();
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const auto kept = m_apiLists.constFind(name);
-    if (kept != m_apiLists.cend() && now - kept->at < 3000)
-        return kept->rows;
-    if (!m_api)
-        setApis({});
-    QVariantMap query;
+    static const QRegularExpression part(QStringLiteral("<([^>]*)>\\s*;([^,]*)"));
+    auto it = part.globalMatch(header);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        static const QRegularExpression rel(QStringLiteral("rel\\s*=\\s*\"?([^\";]*)\"?"));
+        const QStringList rels = rel.match(m.captured(2)).captured(1).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        if (rels.contains(QLatin1String("next"), Qt::CaseInsensitive))
+            return m.captured(1);
+    }
+    return QString();
+}
+
+QString text(const QVariantMap &table, const char *key, const char *fallback = "")
+{
+    const QString v = table.value(QLatin1String(key)).toString().trimmed();
+    return v.isEmpty() ? QLatin1String(fallback) : v;
+}
+
+int number(const QVariantMap &table, const char *key, int fallback)
+{
+    bool ok = false;
+    const int v = table.value(QLatin1String(key)).toString().trimmed().toInt(&ok);
+    return ok ? v : fallback;
+}
+
+} // namespace
+
+// a write: the table's pages read before are old now
+void AppDatabase::forgetLists(const QString &tableName)
+{
+    for (auto it = m_apiLists.begin(); it != m_apiLists.end();) {
+        if (it.key().startsWith(tableName + QLatin1Char(' ')))
+            it = m_apiLists.erase(it);
+        else
+            ++it;
+    }
+}
+
+QString AppDatabase::pagingOf(const QVariantMap &table) const
+{
+    const QString style = table.value(QStringLiteral("pagingStyle")).toString();
+    static const QStringList known{ QStringLiteral("page"), QStringLiteral("offset"), QStringLiteral("cursor"), QStringLiteral("link") };
+    return known.contains(style) ? style : QString();
+}
+
+// what of select()'s options the API is asked to do itself (query parameters),
+// and what's left for filtered() to do here
+QVariantMap AppDatabase::apiQuery(const QVariantMap &table, const QVariantMap &options, QVariantMap *left) const
+{
+    QVariantMap q;
     const QUrlQuery extra(table.value(QStringLiteral("query")).toString());
     for (const auto &[k, v] : extra.queryItems(QUrl::FullyDecoded))
-        query.insert(k, v);
-    const QVariantMap r = m_api->request(table.value(QStringLiteral("api")).toString(), QStringLiteral("GET"),
-                                         table.value(QStringLiteral("endpoint")).toString(), query);
+        q.insert(k, v);
+    *left = options;
+    left->remove(QStringLiteral("limit"));
+    left->remove(QStringLiteral("offset"));
+    auto apiName = [&](const QString &name) {
+        for (const QVariant &f : table.value(QStringLiteral("fields")).toList()) {
+            const QVariantMap field = f.toMap();
+            if (field.value(QStringLiteral("name")).toString() == name)
+                return apiPathOf(field);
+        }
+        return name == kId ? keyName(table) : QString();
+    };
+    const QString search = options.value(QStringLiteral("search")).toString().trimmed();
+    const QString searchParam = text(table, "searchParam");
+    if (!search.isEmpty() && !searchParam.isEmpty()) {
+        q.insert(searchParam, search);
+        left->remove(QStringLiteral("search"));
+    }
+    const QString orderBy = options.value(QStringLiteral("orderBy")).toString();
+    const QString sortParam = text(table, "sortParam");
+    if (!orderBy.isEmpty() && !sortParam.isEmpty() && !apiName(orderBy).isEmpty()) {
+        const QString name = apiName(orderBy);
+        const bool down = options.value(QStringLiteral("descending")).toBool();
+        const QString style = text(table, "sortStyle", "order");
+        if (style == QLatin1String("minus")) {
+            q.insert(sortParam, down ? QLatin1Char('-') + name : name);
+        } else if (style == QLatin1String("suffix")) {
+            q.insert(sortParam, name + (down ? QStringLiteral(":desc") : QStringLiteral(":asc")));
+        } else {
+            q.insert(sortParam, name);
+            q.insert(text(table, "orderParam", "order"), down ? QStringLiteral("desc") : QStringLiteral("asc"));
+        }
+        left->remove(QStringLiteral("orderBy"));
+        left->remove(QStringLiteral("descending"));
+    }
+    // a field equal to a value: ?field=value (checked here again too: harmless if the API did)
+    if (table.value(QStringLiteral("filterParams")).toBool()) {
+        const QVariantMap where = options.value(QStringLiteral("where")).toMap();
+        for (auto it = where.cbegin(); it != where.cend(); ++it) {
+            const QVariant v = it.value();
+            if (v.typeId() == QMetaType::QVariantMap || !v.isValid() || v.isNull() || apiName(it.key()).isEmpty())
+                continue;
+            q.insert(apiName(it.key()), v.typeId() == QMetaType::Bool ? QString(v.toBool() ? QStringLiteral("true") : QStringLiteral("false"))
+                                                                   : v.toString());
+        }
+    }
+    return q;
+}
+
+// a page of the endpoint's records: `page` counts from 0; `next` is the
+// cursor or address the one before gave. { rows, more, next }
+QVariantMap AppDatabase::apiPage(const QVariantMap &table, const QVariantMap &query, int page, const QString &next, QString *error)
+{
+    const QString style = pagingOf(table);
+    QVariantMap q = query;
+    QString path = table.value(QStringLiteral("endpoint")).toString();
+    const int size = qMax(1, number(table, "pageSize", 50));
+    if (style == QLatin1String("page")) {
+        q.insert(text(table, "pageParam", "page"), number(table, "firstPage", 1) + page);
+        if (!text(table, "sizeParam").isEmpty())
+            q.insert(text(table, "sizeParam"), size);
+    } else if (style == QLatin1String("offset")) {
+        q.insert(text(table, "offsetParam", "offset"), page * size);
+        q.insert(text(table, "limitParam", "limit"), size);
+    } else if (style == QLatin1String("cursor") || style == QLatin1String("link")) {
+        if (!text(table, "sizeParam").isEmpty())
+            q.insert(text(table, "sizeParam"), size);
+        if (page > 0) {
+            static const QRegularExpression whole(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*://"));
+            if (whole.match(next).hasMatch()) {
+                // (a whole address: it has its query in it already)
+                path = next;
+                q.clear();
+            } else {
+                q.insert(text(table, "cursorParam", "cursor"), next);
+            }
+        }
+    }
+    QStringList parts;
+    for (auto it = q.cbegin(); it != q.cend(); ++it)
+        parts << it.key() + QLatin1Char('=') + it.value().toString();
+    const QString key = table.value(QStringLiteral("name")).toString() + QLatin1Char(' ') + path + QLatin1Char('?')
+                      + parts.join(QLatin1Char('&'));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const auto kept = m_apiLists.constFind(key);
+    if (kept != m_apiLists.cend() && now - kept->at < 3000)
+        return kept->page;
+    if (!m_api)
+        setApis({});
+    const QVariantMap r = m_api->request(table.value(QStringLiteral("api")).toString(), QStringLiteral("GET"), path, q);
     if (!r.value(QStringLiteral("ok")).toBool()) {
         *error = r.value(QStringLiteral("error")).toString();
         return {};
     }
-    const QVariant list = valueAt(r.value(QStringLiteral("data")), table.value(QStringLiteral("recordsPath")).toString());
+    const QVariant data = r.value(QStringLiteral("data"));
+    const QVariantList list = valueAt(data, table.value(QStringLiteral("recordsPath")).toString()).toList();
     QVariantList rows;
-    for (const QVariant &record : list.toList())
+    for (const QVariant &record : list)
         rows << apiRow(table, record);
-    m_apiLists.insert(name, { rows, now });
-    return rows;
+    bool more = false;
+    QString after;
+    if (style == QLatin1String("page") || style == QLatin1String("offset")) {
+        more = list.size() >= size;
+    } else if (style == QLatin1String("cursor")) {
+        const QVariant c = valueAt(data, text(table, "cursorPath", "next"));
+        after = c.isNull() ? QString() : c.toString();
+        more = !after.isEmpty() && !list.isEmpty();
+    } else if (style == QLatin1String("link")) {
+        after = nextLink(r.value(QStringLiteral("headers")).toMap().value(QStringLiteral("link")).toString());
+        more = !after.isEmpty();
+    }
+    const QVariantMap out{ { QStringLiteral("rows"), rows }, { QStringLiteral("more"), more }, { QStringLiteral("next"), after } };
+    m_apiLists.insert(key, { out, now });
+    return out;
+}
+
+// the endpoint's records: the API asked to search, sort and filter what it
+// can, then page by page (none: its one list) until there are enough of
+// them (`options` limit and offset), or none left, or maxPages; what's left
+// to do done here (filtered). `more`: there are more after these.
+QVariantList AppDatabase::apiRows(const QVariantMap &table, QString *error, const QVariantMap &options, bool *more)
+{
+    QVariantMap left;
+    const QVariantMap query = apiQuery(table, options, &left);
+    const QString style = pagingOf(table);
+    const int maxPages = qMax(1, number(table, "maxPages", 10));
+    const int offset = qMax(0, options.value(QStringLiteral("offset")).toInt());
+    const int limit = options.value(QStringLiteral("limit")).toInt();
+    // (sorted here: every page first)
+    const bool sortHere = !left.value(QStringLiteral("orderBy")).toString().isEmpty();
+    const int wanted = limit > 0 && !sortHere ? offset + limit : -1;
+    QVariantList all, matching;
+    bool after = false;
+    QString next;
+    for (int page = 0; page < (style.isEmpty() ? 1 : maxPages); ++page) {
+        const QVariantMap p = apiPage(table, query, page, next, error);
+        if (!error->isEmpty())
+            return {};
+        all += p.value(QStringLiteral("rows")).toList();
+        after = p.value(QStringLiteral("more")).toBool();
+        next = p.value(QStringLiteral("next")).toString();
+        if (!after)
+            break;
+        if (wanted > 0) {
+            QVariantMap check = left;
+            check.remove(QStringLiteral("orderBy"));
+            if (filtered(table, all, check).size() > wanted)
+                break;
+        }
+    }
+    matching = filtered(table, all, left);
+    if (offset > 0)
+        matching = matching.mid(offset);
+    if (limit > 0) {
+        if (matching.size() > limit)
+            after = true;
+        matching = matching.mid(0, limit);
+    }
+    if (more)
+        *more = after;
+    return matching;
 }
 
 // where, search, orderBy, descending, limit, offset: as select() does them in SQL
@@ -1793,8 +2013,24 @@ QVariantMap AppDatabase::readEndpoint(const QString &api, const QString &path, c
     QVariantList sample;
     for (const QVariant &record : records.mid(0, 5))
         sample << apiRow(table, record);
-    return { { QStringLiteral("ok"), true }, { QStringLiteral("recordsPath"), at }, { QStringLiteral("key"), key },
-             { QStringLiteral("fields"), fields }, { QStringLiteral("sample"), sample }, { QStringLiteral("count"), records.size() } };
+    QVariantMap out{ { QStringLiteral("ok"), true }, { QStringLiteral("recordsPath"), at }, { QStringLiteral("key"), key },
+                     { QStringLiteral("fields"), fields }, { QStringLiteral("sample"), sample }, { QStringLiteral("count"), records.size() } };
+    // how it pages, if it says: a Link header, or the next page's cursor or address in the answer
+    if (!nextLink(r.value(QStringLiteral("headers")).toMap().value(QStringLiteral("link")).toString()).isEmpty()) {
+        out.insert(QStringLiteral("pagingStyle"), QStringLiteral("link"));
+    } else if (data.typeId() == QMetaType::QVariantMap) {
+        for (const char *guess : { "next", "next_cursor", "nextCursor", "next_page_token", "nextPageToken", "meta.next_cursor",
+                                   "meta.next", "links.next", "pagination.next", "pagination.next_cursor", "paging.next",
+                                   "cursor.next", "response_metadata.next_cursor" }) {
+            const QVariant v = valueAt(data, QLatin1String(guess));
+            if (v.typeId() == QMetaType::QString && !v.toString().isEmpty()) {
+                out.insert(QStringLiteral("pagingStyle"), QStringLiteral("cursor"));
+                out.insert(QStringLiteral("cursorPath"), QLatin1String(guess));
+                break;
+            }
+        }
+    }
+    return out;
 }
 
 // --- validation --------------------------------------------------------------
@@ -2127,7 +2363,7 @@ QVariantMap AppDatabase::insert(const QString &tableName, const QVariantMap &rec
         const QVariantMap r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("POST"),
                                       table.value(QStringLiteral("endpoint")).toString(),
                                       apiBody(table, result.value(QStringLiteral("values")).toMap()));
-        m_apiLists.remove(tableName);
+        forgetLists(tableName);
         if (!r.value(QStringLiteral("ok")).toBool())
             return failed(r.value(QStringLiteral("error")).toString());
         const QVariant made = valueAt(r.value(QStringLiteral("data")), table.value(QStringLiteral("itemPath")).toString());
@@ -2211,7 +2447,7 @@ QVariantMap AppDatabase::update(const QString &tableName, const QVariant &id, co
         }
         const QVariantMap r = callApi(table.value(QStringLiteral("api")).toString(), put ? QStringLiteral("PUT") : QStringLiteral("PATCH"),
                                       apiItemPath(table, id), apiBody(table, values));
-        m_apiLists.remove(tableName);
+        forgetLists(tableName);
         if (!r.value(QStringLiteral("ok")).toBool())
             return failed(r.value(QStringLiteral("error")).toString());
         result.insert(kId, id);
@@ -2296,7 +2532,7 @@ QVariantMap AppDatabase::remove(const QString &tableName, const QVariant &id)
         if (!table.value(QStringLiteral("canDelete"), true).toBool())
             return failed(QStringLiteral("%1's records can't be deleted here.").arg(tableName));
         const QVariantMap r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("DELETE"), apiItemPath(table, id));
-        m_apiLists.remove(tableName);
+        forgetLists(tableName);
         if (!r.value(QStringLiteral("ok")).toBool())
             return failed(r.value(QStringLiteral("error")).toString());
         emit changed(tableName);

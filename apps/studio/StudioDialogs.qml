@@ -2371,6 +2371,12 @@ Item {
                           fields: read.fields };
             if (endpointQuery.text.trim() !== "")
                 table.query = endpointQuery.text.trim();
+            // (pages, when the answer said how: the Data Designer's Pages has the rest)
+            if (read.pagingStyle) {
+                table.pagingStyle = read.pagingStyle;
+                if (read.cursorPath)
+                    table.cursorPath = read.cursorPath;
+            }
             // (a one-record answer wrapped the way the list is: { data: {...} })
             if (table.recordsPath !== "" && table.recordsPath.indexOf(".") < 0)
                 table.itemPath = table.recordsPath;

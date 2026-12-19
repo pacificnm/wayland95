@@ -24,6 +24,15 @@ authorize endpoints.
   /flaky/NAME?times=N  503 the first N times for NAME, then 200
   /text             a text answer, not JSON
 
+  Paging (no sign-in): 23 items {id, name: "Item 01"..., color: red/green/blue}, a page at a time:
+  /paged/page?page=1&per_page=10      {"items": [...]}
+  /paged/offset?offset=0&limit=10     {"items": [...]}
+  /paged/cursor?cursor=X&limit=10     {"items": [...], "meta": {"next": "X" or null}}
+  /paged/link?page=1&per_page=10      a list; Link: <whole address of the next page>; rel="next"
+  /paged/nexturl?page=1               {"results": [...], "next": "whole address" or null} (10 a page)
+  each takes q (in the name), sort (a field, -field for descending; or order=desc), color=;
+  /paged/STYLE/ID is one item; /paged/count says how many requests each style had
+
 products: {"data": [...], "total": n}; one is {"data": {...}}.
 """
 import base64, hashlib, json, sys, threading, time, urllib.parse
@@ -39,6 +48,8 @@ refresh = {}         # refresh token -> True
 codes = {}           # code -> code_challenge
 stats = {}
 hits = {}            # /busy/NAME, /flaky/NAME -> how many times
+items = [{"id": i, "name": "Item %02d" % i, "color": ["red", "green", "blue"][i % 3]} for i in range(1, 24)]
+paged = {}           # style -> requests
 
 
 def seed():
@@ -124,6 +135,44 @@ class Handler(BaseHTTPRequestHandler):
             answer["refresh_token"] = r
         self.send(200, answer)
 
+    def paged(self, rest, query):
+        q = {k: v[0] for k, v in query.items()}
+        if rest == ["count"]:
+            return self.send(200, paged)
+        style = rest[0] if rest else ""
+        if len(rest) == 2:
+            found = [i for i in items if str(i["id"]) == rest[1]]
+            return self.send(200, {"item": found[0]}) if found else self.send(404, {"message": "no such item"})
+        paged[style] = paged.get(style, 0) + 1
+        chosen = [i for i in items if q.get("q", "").lower() in i["name"].lower()
+                  and (not q.get("color") or i["color"] == q["color"])]
+        sort = q.get("sort", "")
+        if sort:
+            down = sort.startswith("-") or q.get("order") == "desc"
+            chosen.sort(key=lambda i: i[sort.lstrip("-")], reverse=down)
+        base = "http://%s:%d/paged/%s" % (self.server.server_address[0], self.server.server_address[1], style)
+        def link(**extra):
+            return base + "?" + urllib.parse.urlencode(dict(q, **extra))
+        if style == "page" or style == "link":
+            page, size = int(q.get("page", "1")), int(q.get("per_page", "10"))
+            part = chosen[(page - 1) * size:page * size]
+            if style == "page":
+                return self.send(200, {"items": part})
+            more = page * size < len(chosen)
+            return self.send(200, part, {"Link": '<%s>; rel="next", <%s>; rel="first"' % (link(page=page + 1), link(page=1))} if more else {})
+        if style == "offset":
+            off, size = int(q.get("offset", "0")), int(q.get("limit", "10"))
+            return self.send(200, {"items": chosen[off:off + size]})
+        if style == "cursor":
+            off, size = int(q.get("cursor", "c0")[1:]), int(q.get("limit", "10"))
+            more = off + size < len(chosen)
+            return self.send(200, {"items": chosen[off:off + size], "meta": {"next": "c%d" % (off + size) if more else None}})
+        if style == "nexturl":
+            page = int(q.get("page", "1"))
+            part = chosen[(page - 1) * 10:page * 10]
+            return self.send(200, {"results": part, "next": link(page=page + 1) if page * 10 < len(chosen) else None})
+        return self.send(404, {"message": "no such paging"})
+
     def route(self, method):
         url = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(url.query)
@@ -137,6 +186,8 @@ class Handler(BaseHTTPRequestHandler):
                 raw = self.rfile.read(n).decode() if n else ""
                 return self.send(200, {"method": method, "path": url.path, "query": {k: v[0] for k, v in query.items()},
                                        "headers": {k.lower(): v for k, v in self.headers.items()}, "body": raw})
+            if parts[:1] == ["paged"]:
+                return self.paged(parts[1:], query)
             if parts == ["text"]:
                 data = b"just words"
                 self.send_response(200)

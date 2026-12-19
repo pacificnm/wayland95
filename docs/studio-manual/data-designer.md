@@ -418,7 +418,8 @@ updated time: shown, never sent; Read picks them out by their names).
 
 - Reading the table gets the endpoint's list (`GET /products`), kept for
   three seconds so a form moving through it doesn't ask each time;
-  `where`, `search`, `orderBy` and `limit` are done on the list.
+  `where`, `search`, `orderBy` and `limit` are done on the list, unless
+  the API is asked to do them (below).
 - Adding a record is `POST /products` with it as JSON (its fields at
   their JSON paths), changing one `PATCH` (what changed) or `PUT` (the
   whole record) `/products/id`, deleting one `DELETE /products/id`.
@@ -428,9 +429,51 @@ updated time: shown, never sent; Read picks them out by their names).
   can't be negative`.
 - A Lookup can be of an API's table: its list is that table's records.
 - Requests wait for their answer, as the database's do (a program's
-  window waits with them).
-- One list, as the API gives it: an API that pages its lists shows the
-  first page; its **Query** can ask for more (`per_page=100`).
+  window waits with them). Code that shouldn't wait has
+  `Db.callApiAsync` ([Apps That Use the Web](web.md)).
+- A busy API (429 or 503) is asked again by itself, after as long as it
+  says.
+
+### Long lists: pages
+
+Most APIs give a long list a page at a time. The table's **Pages** says
+how this one does it, and the rows under it what it calls things:
+
+| Pages | The API is asked for | The rows |
+|---|---|---|
+| **None** | Its one list (the first page only, if it pages) | |
+| **Page numbers** | `?page=2&per_page=50` | **Page With** (`page`), **First Page** (`1`, or `0`) |
+| **Offset and limit** | `?offset=50&limit=50` | **Offset With**, **Limit With** |
+| **A cursor or next address in the answer** | `?cursor=abc...`, or the address it gave | **Next At**: where it is in the answer (`meta.next_cursor`, `next`); **Cursor With**: the parameter it goes back in |
+| **A Link header** | The address its `Link: <...>; rel="next"` header gives | |
+
+and for all of them **Size With** (the parameter that says how many to a
+page: `per_page`, `limit`), **Page Size** (`50`) and **Most Pages**
+(reading the whole list stops after so many: `10`). **Read** in Add API
+Table sets **Pages** by itself when the answer says how it pages (a Link
+header, or `next`, `next_cursor`, `links.next`... in it).
+
+A DataGrid of the table shows a page, then **More...** at its end for the
+next one (and the Down key on its last row). In code, `Db.select` with a
+`limit` asks for only the pages it takes, and `Db.hasMore("Items")` says
+whether there were more after them; without a `limit` it reads every page
+(up to **Most Pages**).
+
+### Searching and sorting by the API
+
+Searching and sorting a long list here means reading all of it first. An
+API that can do it itself is asked to, with:
+
+- **Search With**: the query parameter a search goes in (`q`): a grid's
+  `search`, `Db.select`'s `search`.
+- **Sort With**: the parameter the field to sort by goes in (`sort`), and
+  **Descending As**: how it's told to sort down: another parameter
+  (**Order With**: `order=desc`), `-name`, or `name:desc`.
+- **Filter By API**: a `where` on a field equal to a value goes to the API
+  as `?field=value` too (it's checked here again as well).
+
+Anything else (`{ op: ">", value: 3 }`, a search with no **Search
+With**) is done here, on the pages read.
 
 ## Where the data is kept
 

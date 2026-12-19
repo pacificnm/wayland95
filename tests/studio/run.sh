@@ -110,6 +110,15 @@ if command -v python3 >/dev/null; then
     expect_true $? "requests are logged for the Network window with their secrets hidden" "$(head -c 600 "$WORK/http/net.log")"
     grep -q '"shop_key": "k1"' "$WORK/secrets.json" && ! grep -q token2 "$WORK/secrets.json"
     expect_true $? "setSecret kept it, forgetSecret took it away again" "$(cat "$WORK/secrets.json")"
+    # paging.js: API tables a page at a time (page numbers, offset, a cursor, a next address, Link
+    # headers), and what the API is asked to search, sort and filter itself
+    out=$(cd "$WORK/http" && timeout 60 "$RUN" --eval "$HERE/paging.js" api.w95proj 2>&1)
+    case "$out" in "ok "*) ok "API tables a page at a time, five ways; searched, sorted and filtered by the API (${out#ok } checks)" ;;
+                   *) bad "API tables a page at a time" "$(echo "$out" | head -20; tail -5 "$WORK/http/mock.err")" ;; esac
+    python3 "$HERE/api-project.py" "$(cat "$WORK/http/port")" "$WORK/http/grid.w95proj" grid
+    out=$(cd "$WORK/http" && timeout 60 "$RUN" --test "$HERE/paging-grid.js" grid.w95proj 2>/dev/null)
+    echo "$out" | grep -q "6 passed, 0 failed, 0 errors"
+    expect_true $? "a DataGrid of it: a page, More... for the next, a search from the first page again" "$(echo "$out" | grep -v '^\[pass\]')"
     kill $mock 2>/dev/null
 else
     echo "SKIP  requests that don't wait (no python3)"

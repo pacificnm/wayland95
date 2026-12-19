@@ -93,10 +93,62 @@ FocusScope {
             { name: "key", label: "Id", type: "string", value: t.key || "", hint: "The field of its records that tells them apart (record.id): id, uuid, data.id." },
             { name: "updateMethod", label: "Change With", type: "enum", values: ["PATCH", "PUT"], value: t.updateMethod || "PATCH",
               hint: "PATCH sends what changed; PUT sends the whole record." },
+            { name: "pagingStyle", label: "Pages", type: "choice", value: t.pagingStyle || "", values: pagingStyles,
+              hint: "How the API gives a long list a page at a time. None: the one list it answers." },
+        ].concat(pagingRows(t)).concat([
+            { name: "searchParam", label: "Search With", type: "string", value: t.searchParam || "",
+              hint: "The API searches: what's searched for (a grid's search, select's search) goes in this query parameter: q. Blank: searched here." },
+            { name: "sortParam", label: "Sort With", type: "string", value: t.sortParam || "",
+              hint: "The API sorts: the field goes in this query parameter: sort. Blank: sorted here (every page read first)." },
+            { name: "sortStyle", label: "Descending As", type: "choice", value: t.sortStyle || "order", hidden: !t.sortParam,
+              values: [{ value: "order", label: "order=desc" }, { value: "minus", label: "-name" }, { value: "suffix", label: "name:desc" }],
+              hint: "How the API is told to sort down: another parameter (Order With), a - before the field, or :desc after it." },
+            { name: "orderParam", label: "Order With", type: "string", value: t.orderParam || "", placeholder: "order",
+              hidden: !t.sortParam || (t.sortStyle || "order") !== "order", hint: "The parameter that's asc or desc." },
+            { name: "filterParams", label: "Filter By API", type: "bool", value: t.filterParams === true,
+              hint: "A where on a field (equal to a value) goes to the API as ?field=value too." },
             { name: "canCreate", label: "Can Add", type: "bool", value: t.canCreate !== false, hint: "Records can be added (POST)." },
             { name: "canUpdate", label: "Can Change", type: "bool", value: t.canUpdate !== false, hint: "Records can be changed (PATCH or PUT)." },
             { name: "canDelete", label: "Can Delete", type: "bool", value: t.canDelete !== false, hint: "Records can be deleted (DELETE)." },
-        ];
+        ]).filter(function (r) { return !r.hidden; });
+    }
+    readonly property var pagingStyles: [
+        { value: "", label: "None" }, { value: "page", label: "Page numbers (?page=2)" },
+        { value: "offset", label: "Offset and limit (?offset=50)" },
+        { value: "cursor", label: "A cursor or next address in the answer" },
+        { value: "link", label: "A Link header (rel=\"next\")" }]
+    // what a style of pages needs to know
+    function pagingRows(t) {
+        var style = t.pagingStyle || "";
+        if (style === "")
+            return [];
+        var rows = [];
+        if (style === "page") {
+            rows.push({ name: "pageParam", label: "Page With", type: "string", value: t.pageParam || "", placeholder: "page",
+                        hint: "The query parameter that says which page: page." });
+            rows.push({ name: "firstPage", label: "First Page", type: "string", value: t.firstPage || "", placeholder: "1",
+                        hint: "The first page's number: 1, or 0 for some APIs." });
+        }
+        if (style === "offset") {
+            rows.push({ name: "offsetParam", label: "Offset With", type: "string", value: t.offsetParam || "", placeholder: "offset",
+                        hint: "The query parameter that says how many to skip: offset, skip, start." });
+            rows.push({ name: "limitParam", label: "Limit With", type: "string", value: t.limitParam || "", placeholder: "limit",
+                        hint: "The query parameter that says how many: limit." });
+        }
+        if (style === "cursor") {
+            rows.push({ name: "cursorPath", label: "Next At", type: "string", value: t.cursorPath || "", placeholder: "next",
+                        hint: "Where the next page's cursor is in the answer: meta.next_cursor. A whole address there (\"next\": \"https://...\") is asked for as it is." });
+            rows.push({ name: "cursorParam", label: "Cursor With", type: "string", value: t.cursorParam || "", placeholder: "cursor",
+                        hint: "The query parameter the cursor goes back in: cursor, starting_after." });
+        }
+        if (style !== "offset")
+            rows.push({ name: "sizeParam", label: "Size With", type: "string", value: t.sizeParam || "",
+                        hint: "The query parameter that says how many to a page: per_page, limit. Blank: the API's own number." });
+        rows.push({ name: "pageSize", label: "Page Size", type: "string", value: t.pageSize || "", placeholder: "50",
+                    hint: "How many to a page: a DataGrid shows this many, and More... for the next ones." });
+        rows.push({ name: "maxPages", label: "Most Pages", type: "string", value: t.maxPages || "", placeholder: "10",
+                    hint: "Reading the whole list stops after this many pages (and sorting here, Lookups and count() read the whole list)." });
+        return rows;
     }
 
     readonly property var propertyRows: {

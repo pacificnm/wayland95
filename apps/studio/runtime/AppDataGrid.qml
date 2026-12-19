@@ -97,16 +97,33 @@ AppElement {
     readonly property var currentRow: currentIndex >= 0 && currentIndex < rows.length ? rows[currentIndex] : null
     readonly property var currentId: currentRow ? currentRow.id : null
 
+    // an API's table read a page at a time: so many rows, and More... for the next page
+    readonly property bool paged: db !== null && source !== "" && db.pages(source)
+    readonly property int pageSize: Math.max(1, parseInt(info.pageSize, 10) || 50)
+    property int shownRows: 0
+    property bool hasMore: false
     function refresh() {
         if (!db || source === "") {
             rows = [];
             currentIndex = -1;
+            hasMore = false;
             return;
         }
         var keep = currentId;
-        rows = db.select(source, { search: search, orderBy: orderBy });
+        var options = { search: search, orderBy: orderBy };
+        if (paged)
+            options.limit = Math.max(shownRows, pageSize);
+        rows = db.select(source, options);
+        hasMore = paged && db.hasMore(source);
         currentIndex = indexOfId(keep);
         follow();
+    }
+    // the next page, after the rows there are
+    function loadMore() {
+        if (!hasMore)
+            return;
+        shownRows = Math.max(shownRows, pageSize) + pageSize;
+        refresh();
     }
     function indexOfId(id) {
         if (id === null || id === undefined)
@@ -141,9 +158,9 @@ AppElement {
             rowActivated();
     }
 
-    onSourceChanged: refresh()
-    onSearchChanged: refresh()
-    onOrderByChanged: refresh()
+    onSourceChanged: { shownRows = 0; refresh(); }
+    onSearchChanged: { shownRows = 0; refresh(); }
+    onOrderByChanged: { shownRows = 0; refresh(); }
     onDbChanged: refresh()
     Component.onCompleted: refresh()
     Connections {
@@ -213,6 +230,30 @@ AppElement {
             contentWidth: Math.max(width, grid.rowsWidth)
             interactive: !grid.designMode
             model: grid.rows
+            // More...: the API's next page
+            footer: Item {
+                width: view.width
+                height: grid.hasMore ? grid.rowHeight + 4 : 0
+                visible: grid.hasMore
+                Text {
+                    id: moreText
+                    x: 5
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "More..."
+                    color: "#0000c0"
+                    font.family: grid.family
+                    font.pixelSize: grid.pixelSize
+                    font.underline: moreArea.containsMouse
+                }
+                MouseArea {
+                    id: moreArea
+                    anchors.fill: moreText
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    enabled: !grid.designMode
+                    onClicked: grid.loadMore()
+                }
+            }
             delegate: Rectangle {
                 id: row
                 required property var modelData
@@ -285,7 +326,10 @@ AppElement {
     }
 
     Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_Down)
+        if (event.key === Qt.Key_Down && currentIndex === rows.length - 1 && hasMore) {
+            loadMore();
+            select(Math.min(rows.length - 1, currentIndex + 1), false);
+        } else if (event.key === Qt.Key_Down)
             select(Math.min(rows.length - 1, currentIndex + 1), false);
         else if (event.key === Qt.Key_Up)
             select(Math.max(0, currentIndex - 1), false);

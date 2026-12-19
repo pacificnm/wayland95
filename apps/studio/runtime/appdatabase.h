@@ -127,6 +127,11 @@ public:
     Q_INVOKABLE QVariantList select(const QString &table, const QVariantMap &options = QVariantMap());
     Q_INVOKABLE QVariantMap get(const QString &table, const QVariant &id);
     Q_INVOKABLE int count(const QString &table, const QVariantMap &where = QVariantMap());
+    // an API table's last select() had a limit, and there are more after
+    // what it gave (a DataGrid's "More...")
+    Q_INVOKABLE bool hasMore(const QString &table) const { return m_more.value(table); }
+    // whether a table is an API's that's read a page at a time
+    Q_INVOKABLE bool pages(const QString &table) const { return !pagingOf(tableInfo(table)).isEmpty(); }
     // [{ id, label }] for a Lookup's list: the table's first text field
     Q_INVOKABLE QVariantList lookupChoices(const QString &table);
     Q_INVOKABLE QString lookupLabel(const QString &table, const QVariant &id);
@@ -203,13 +208,18 @@ private:
     QJSEngine *m_rules = nullptr; // fields' own rules (expressions)
     // API tables: theirs, and their lists for a few seconds
     bool isApi(const QVariantMap &table) const;
-    QVariantList apiRows(const QVariantMap &table, QString *error);
+    QVariantList apiRows(const QVariantMap &table, QString *error, const QVariantMap &options = QVariantMap(), bool *more = nullptr);
+    QString pagingOf(const QVariantMap &table) const;
+    void forgetLists(const QString &tableName);
+    QVariantMap apiQuery(const QVariantMap &table, const QVariantMap &options, QVariantMap *left) const;
+    QVariantMap apiPage(const QVariantMap &table, const QVariantMap &query, int page, const QString &next, QString *error);
     QVariantMap apiRow(const QVariantMap &table, const QVariant &record) const;
     QVariantMap apiBody(const QVariantMap &table, const QVariantMap &values) const;
     QString apiItemPath(const QVariantMap &table, const QVariant &id) const;
     QVariantList filtered(const QVariantMap &table, QVariantList rows, const QVariantMap &options);
     ApiClient *m_api = nullptr;
     QJSEngine *m_engine = nullptr;
-    struct ApiList { QVariantList rows; qint64 at = 0; };
-    QHash<QString, ApiList> m_apiLists;
+    struct ApiList { QVariantMap page; qint64 at = 0; };
+    QHash<QString, ApiList> m_apiLists; // "Table path?query" -> a page of it
+    QHash<QString, bool> m_more;         // a table's last select() left some out
 };

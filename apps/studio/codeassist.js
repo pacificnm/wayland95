@@ -94,6 +94,7 @@ var DB = [
     prop("tables", "The tables: [{ name, fields }]"), prop("lastError", "What went wrong last."),
     fn("callApi", "(api, method, path, body)", "A request of one of the project's APIs, signed in: Db.callApi(\"shop\", \"GET\", \"/me\") -> { ok, status, data, error }"),
     fn("callApiAsync", "(api, method, path, body, query, function (r) { })", "callApi without waiting: the answer comes to the function, and the Promise it gives back (.then)."),
+    fn("hasMore", "(table)", "An API table's last select() had a limit, and there are more after."),
     fn("signIn", "(api)", "Sign in to an API now (OAuth: the browser, for the user's own)."),
     fn("signOut", "(api)", "Forget an API's sign-in (the next request signs in again)."),
 ];
@@ -169,7 +170,9 @@ var TYPES = {
     DataGrid: [prop("rows", "The records it lists."), prop("currentIndex", "The row chosen (-1 none)."),
                prop("currentRow", "The record chosen (null if none)."), prop("currentId", "Its id."),
                fn("refresh", "()", "Read the records again."), fn("select", "(index, activate)", "Choose a row."),
-               fn("indexOfId", "(id)", "The row of a record.")],
+               fn("indexOfId", "(id)", "The row of a record."),
+               prop("hasMore", "An API's table read a page at a time: there are more after the rows it shows."),
+               fn("loadMore", "()", "The next page of an API's table (what More... at its end does).")],
     DateTimePicker: [prop("value", "The date or time as it's kept: \"2030-01-01\", \"14:30:00\", \"2030-01-01T14:30:00\" (\"\": none). Can be set to \"today+7\"."),
                      prop("text", "What it shows, in its DateFormat and TimeFormat."),
                      prop("date", "The value as a JavaScript Date (null for none)."),

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """api.w95proj for mockapi.py at PORT (tests/studio/run.sh): a connection
-for each kind of sign-in.   api-project.py PORT OUT.w95proj"""
+for each kind of sign-in.   api-project.py PORT OUT.w95proj [grid]
+(grid: and a form with a DataGrid of a table read a page at a time)"""
 import json, sys
 base = "http://127.0.0.1:%s" % sys.argv[1]
 def api(name, auth):
@@ -20,7 +21,15 @@ apis = [
     api("code", dict(oauth, grant="authorization_code")),
     api("badoauth", dict(oauth, grant="client_credentials", clientSecret="wrong")),
 ]
-json.dump({"format": 1, "app": {"name": "apitest", "startForm": ""}, "database": {"driver": "sqlite", "file": "apitest.db"},
-           "apis": apis, "tables": [], "forms": [],
+# a form with a DataGrid of a table read a page at a time (paging-grid.js)
+items = {"name": "Items", "source": "api", "api": "open", "endpoint": "/paged/page", "recordsPath": "items", "itemPath": "item",
+         "key": "id", "keyAuto": True, "stamps": False, "canCreate": False, "canUpdate": False, "canDelete": False,
+         "pagingStyle": "page", "pageParam": "page", "sizeParam": "per_page", "pageSize": "10", "searchParam": "q",
+         "fields": [{"name": "name", "type": "text"}, {"name": "color", "type": "text"}]}
+grid_form = {"name": "Main", "width": 320, "height": 300, "props": {"title": "Items", "table": "Items"},
+             "controls": [{"type": "DataGrid", "name": "grid", "x": 8, "y": 8, "width": 300, "height": 280,
+                           "props": {"columns": ["name", "color"]}}]}
+json.dump({"format": 1, "app": {"name": "apitest", "startForm": "Main" if len(sys.argv) > 3 else ""}, "database": {"driver": "sqlite", "file": "apitest.db"},
+           "apis": apis, "tables": [items] if len(sys.argv) > 3 else [], "forms": [grid_form] if len(sys.argv) > 3 else [],
            "secrets": [{"name": "shop_key", "label": "Shop API key", "help": "From the shop's Settings > API"},
                        {"name": "extra", "label": "Something else"}]}, open(sys.argv[2], "w"), indent=1)

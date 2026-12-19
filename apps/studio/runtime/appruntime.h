@@ -52,6 +52,8 @@ class AppRuntime : public QObject
     Q_PROPERTY(bool testing READ testing CONSTANT)
     // App.http: requests of any web address (apphttp.h)
     Q_PROPERTY(QJSValue http READ http CONSTANT)
+    // App.ws: WebSockets (applive.h)
+    Q_PROPERTY(QJSValue ws READ ws CONSTANT)
     // App.ai: a question for Claude, its answer as text or fitting a schema (appai.h)
     Q_PROPERTY(QObject *ai READ ai CONSTANT)
     // App.tray: an icon in the taskbar's tray (appdesktop.h)
@@ -68,6 +70,7 @@ public:
     QStringList formNames() const;
     bool testing() const { return m_testing; }
     QJSValue http();
+    QJSValue ws();
     QObject *ai();
     QObject *tray();
     QString url() const { return m_startUrl; }

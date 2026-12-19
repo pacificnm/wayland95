@@ -175,6 +175,48 @@ straight, as `noProxy` (`"intranet.example, .local"`); the person running
 the program can set `W95APP_PROXY` to use another. The Network window
 says which proxy each request went through.
 
+## Live updates
+
+Some servers tell the app when something happens, instead of the app
+asking again and again. There are two ways they do it.
+
+**Server-sent events** (an address that answers `text/event-stream`):
+
+```js
+var feed = App.http.events("https://shop.example/orders/stream", {
+    headers: { Authorization: "Bearer " + App.secret("shop_token") }
+}, function (e) {
+    ordersGrid.refresh();          // e.event, e.data (JSON when it is), e.text, e.id
+});
+feed.on("price", function (e) { priceLabel.text = e.data; });  // one kind only
+```
+
+Each event comes to the function as it arrives; `feed.on("kind", fn)`
+takes the ones of that kind (the server's `event:` line) instead.
+`onOpen` and `onError` in the options say when it connects and what went
+wrong. When the connection drops it connects again by itself (after the
+server's `retry:`, 3 seconds otherwise), saying the last event it had so
+the server can carry on from there. A refusal (401, 404) or the server's
+204, or `feed.close()`, ends it.
+
+**WebSockets** (`ws://` and `wss://` addresses), both ways:
+
+```js
+var chat = App.ws.connect("wss://chat.example/socket", {
+    protocols: ["v1"],
+    onOpen: function () { chat.send({ join: "general" }); },
+    onMessage: function (m) { log.text += m.data.text + "\n"; },  // m.data: JSON when it is
+    onClose: function (code, reason) { },
+    onError: function (text) { status.text = text; }
+});
+chat.send("plain text");    // or an object, sent as JSON; false if it isn't open
+chat.close();
+```
+
+A WebSocket that drops connects again by itself (1 second, then 2, 4...
+up to 30), unless `reconnect: false`, or it was closed with `close()`, or
+the server closed it as it ended. `chat.open` says whether it is open.
+
 ## Seeing what was sent
 
 **View > Network** in the Studio lists every request the running app

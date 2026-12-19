@@ -133,10 +133,16 @@ public:
     QJSValue object();
 
     Q_INVOKABLE QJSValue request(const QJSValue &options, const QJSValue &callback = QJSValue());
+    // App.http.events(url, options, fn): server-sent events; App.ws.connect(url, options) (applive.h)
+    Q_INVOKABLE QJSValue events(const QString &url, const QJSValue &options, const QJSValue &fn = QJSValue());
+    Q_INVOKABLE QJSValue socket(const QString &url, const QJSValue &options);
+    // App.ws as code sees it
+    QJSValue wsObject();
 
 private:
     QJSEngine *m_engine;
-    QJSValue m_object;
+    QJSValue m_object, m_ws;
+    class QNetworkAccessManager *m_streams = nullptr;
 };
 
 // the answer as code gets it (App.http's, and Db.callApiAsync's)

@@ -195,6 +195,13 @@ QJSValue AppRuntime::http()
     return m_http->object();
 }
 
+QJSValue AppRuntime::ws()
+{
+    if (!m_http)
+        m_http = new AppHttp(m_engine, this);
+    return m_http->wsObject();
+}
+
 QString AppRuntime::name() const
 {
     return m_compiled.value(QLatin1String("app")).toObject().value(QLatin1String("name")).toString();

@@ -176,6 +176,21 @@ else
     echo "SKIP  requests that don't wait (no python3)"
 fi
 
+echo "== Live connections"
+# live.js: App.http.events (server-sent events) and App.ws.connect against mocklive.py
+if command -v python3 >/dev/null; then
+    mkdir -p "$WORK/live"
+    python3 "$HERE/mocklive.py" "$WORK/live/port" 2>"$WORK/live/mock.err" &
+    mock=$!
+    for _ in $(seq 40); do [ -s "$WORK/live/port" ] && break; sleep 0.1; done
+    python3 "$HERE/api-project.py" "$(cat "$WORK/live/port")" "$WORK/live/live.w95proj" grid
+    { echo "var BASE = \"http://127.0.0.1:$(cat "$WORK/live/port")\";"; cat "$HERE/live.js"; } >"$WORK/live/live.js"
+    out=$(cd "$WORK/live" && W95_SECRET_EXTRA=x timeout 60 "$RUN" --test "$WORK/live/live.js" --no-start live.w95proj 2>/dev/null)
+    echo "$out" | grep -q "14 passed, 0 failed, 0 errors"
+    expect_true $? "server-sent events and WebSockets: JSON both ways, a kind of event of its own, connected again after a drop" "$(echo "$out" | grep -v '^\[pass\]'; tail -5 "$WORK/live/mock.err")"
+    kill $mock 2>/dev/null
+fi
+
 echo "== AI chat"
 # mockclaude.py: Anthropic's Messages API, streamed, from a script; aichat.w95proj's load event
 # sends one message after another to its AIChat: tools (the app's records and forms, its own),

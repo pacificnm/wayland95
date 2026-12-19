@@ -1,5 +1,6 @@
 #include "apphttp.h"
 #include "appsecrets.h"
+#include "applive.h"
 
 #include <QDateTime>
 #include <QEventLoop>
@@ -7,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QNetworkProxyFactory>
 #include <QNetworkReply>
@@ -577,11 +579,38 @@ QJSValue AppHttp::object()
     return {
         get: without("GET"), head: without("HEAD"), "delete": without("DELETE"),
         post: withBody("POST"), put: withBody("PUT"), patch: withBody("PATCH"),
-        request: function (options) { return core.request(plain(arguments, 0), fnIn(arguments)); }
+        request: function (options) { return core.request(plain(arguments, 0), fnIn(arguments)); },
+        events: function (url, options) { return core.events(url, plain(arguments, 1), fnIn(arguments)); }
     };
 }))JS"));
     m_object = make.call({ m_engine->newQObject(this) });
     return m_object;
+}
+
+QJSValue AppHttp::events(const QString &url, const QJSValue &options, const QJSValue &fn)
+{
+    if (!m_streams)
+        m_streams = new QNetworkAccessManager(this);
+    auto *stream = new AppEventStream(m_engine, m_streams, QUrl(url), headersOf(options), options, fn, this);
+    QJSEngine::setObjectOwnership(stream, QJSEngine::CppOwnership);
+    return m_engine->newQObject(stream);
+}
+
+QJSValue AppHttp::socket(const QString &url, const QJSValue &options)
+{
+    auto *s = new AppSocket(m_engine, QUrl(url), headersOf(options), options, this);
+    QJSEngine::setObjectOwnership(s, QJSEngine::CppOwnership);
+    return m_engine->newQObject(s);
+}
+
+QJSValue AppHttp::wsObject()
+{
+    if (m_ws.isUndefined())
+        m_ws = m_engine->evaluate(QStringLiteral(
+            "(function (core) { return { connect: function (url, options) {"
+            " return core.socket(url, (options && typeof options === 'object') ? options : {}); } }; })"))
+                   .call({ m_engine->newQObject(this) });
+    return m_ws;
 }
 
 QJSValue AppHttp::request(const QJSValue &options, const QJSValue &callback)

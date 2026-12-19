@@ -208,6 +208,10 @@ Event code is JavaScript, run with the form's elements by name and:
   `App.http.get(url, options)` / `post(url, body, options)` don't (a
   Promise, or the function last; the answer `{ ok, status, data, error }`,
   never a rejection). No `async`/`await`: use `.then`. Page `web.md`.
+  Live: `App.http.events(url, { headers }, function (e) { e.event, e.data })`
+  (server-sent events; `.on("kind", fn)`, `.close()`) and
+  `App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose })`
+  (`.send(obj)`, `.close()`): both connect again by themselves after a drop.
   A GraphQL API: `Db.graphql(api, "query ($id: ID!) { order(id: $id) { total } }",
   { id: 7 })` -> `{ ok, data, errors, error }`. Project > Import API
   Description reads OpenAPI/Swagger, Postman collections and GraphQL schemas

@@ -95,6 +95,8 @@ The program.
 | `App.msgBox(text, title, icon, buttons, callback)` | A message box. |
 | `App.quit()` | End the program. |
 | `App.http.get(url, options)`, `post(url, body, options)`... | A request of any web address, without waiting ([Apps That Use the Web](web.md)). |
+| `App.http.events(url, options, function (e) { })` | Server-sent events, each as it comes ([Live updates](web.md#live-updates)). |
+| `App.ws.connect(url, options)` | A WebSocket: `onMessage`, `send`, `close` ([Live updates](web.md#live-updates)). |
 | `App.ai.ask(prompt, { schema }, function (r) { })` | A question for Claude, without waiting; with a schema, `r.data` is the answer as an object ([Asking from code](ai-chat.md#asking-from-code-appai)). |
 | `App.notify(title, text, options, function (action) { })` | A notification in the corner of the screen ([On the desktop](#on-the-desktop-notifications-the-tray-addresses)). |
 | `App.tray.show(options, function (what) { })`, `App.tray.hide()` | An icon in the taskbar's tray. |

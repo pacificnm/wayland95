@@ -67,6 +67,7 @@ var APP = [
     fn("setSecret", "(name, value, function (ok, error) { })", "Keep a value in the keyring, for this program."),
     fn("forgetSecret", "(name)", "Take a secret out of the keyring."),
     prop("http", "Requests of any web address, without waiting: App.http.get(url, options).then(function (r) { })"),
+    prop("ws", "WebSockets: var ws = App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose }); ws.send({ ... })"),
     prop("ai", "Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: \"string\" } }).then(function (r) { r.data })"),
     fn("notify", "(title, text, options, function (action) { })", "A notification in the corner: options actions ([\"Open\"]), icon, urgent, seconds. The function gets the button's text, \"\" for the notification, null if closed."),
     prop("tray", "An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: [\"Open\", \"-\", \"Quit\"] }, function (what) { }); App.tray.hide()"),
@@ -82,6 +83,10 @@ var HTTP = [
     fn("put", "(url, body, options, function (r) { })", "PUT."), fn("patch", "(url, body, options, function (r) { })", "PATCH."),
     fn("delete", "(url, options, function (r) { })", "DELETE."), fn("head", "(url, options, function (r) { })", "HEAD."),
     fn("request", "({ method, url, headers, query, body, form, timeout, retries }, function (r) { })", "Any method."),
+    fn("events", "(url, { headers, onOpen, onError }, function (e) { })", "Server-sent events, as they come: e { event, data, text, id }; .on(\"kind\", fn), .close(). Connects again by itself."),
+];
+var WS = [
+    fn("connect", "(url, { headers, protocols, reconnect, onOpen, onMessage, onClose, onError })", "A WebSocket: onMessage(m) m { data, text, binary }; .send(text or an object, as JSON), .close(), .open. Connects again by itself after a drop."),
 ];
 var TRAY = [
     fn("show", "(options, function (what) { })", "Show the tray icon: options icon, toolTip, menu ([\"Open\", \"-\", \"Quit\"]), keepRunning (true). what: \"click\", \"middle\" or a menu item's text."),
@@ -401,6 +406,8 @@ function membersOf(expr, project) {
             return HTTP;
         if (head === "App" && step === "ai")
             return AI;
+        if (head === "App" && step === "ws")
+            return WS;
         if (head === "App" && step === "tray")
             return TRAY;
         if (type === "DataGrid" && step === "currentRow")

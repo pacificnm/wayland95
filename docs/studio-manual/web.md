@@ -157,6 +157,10 @@ where nobody is there to type it.
 | `App.setSecret("token", value, function (ok, error) { })` | Keep one in the keyring: a token the app got for itself, say. |
 | `App.forgetSecret("token")` | Take it out again. |
 
+In a test run (`run_test`), a secret the app keeps or forgets stays in that
+run: the keyring is read but never written, so a test can't replace your
+real keys, and `setSecret`'s function is answered at once.
+
 A secret's value never shows in what the Studio shows of the app's
 requests: it's `••••••` there. **Run > Check for Problems** says which
 keys and passwords are written in the project, so you can make them

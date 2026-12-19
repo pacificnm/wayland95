@@ -259,6 +259,10 @@ void AppSecrets::store(const QString &name, const QString &value, std::function<
         QTimer::singleShot(0, this, [done]() { done(true, QString()); });
         return;
     }
+    if (m_inMemory) {
+        QTimer::singleShot(0, this, [done]() { done(true, QString()); });
+        return;
+    }
     if (!Secrets::available()) {
         QTimer::singleShot(0, this, [done]() {
             done(false, QStringLiteral("There's no keyring on this computer, so it can't be kept: it's used until the program ends."));
@@ -279,6 +283,8 @@ void AppSecrets::remove(const QString &name)
         writeFile(all);
         return;
     }
+    if (m_inMemory)
+        return;
     Secrets::remove(attributes(m_app, name));
 }
 

@@ -118,6 +118,13 @@ if command -v python3 >/dev/null; then
     expect_true $? "requests are logged for the Network window with their secrets hidden" "$(head -c 600 "$WORK/http/net.log")"
     grep -q '"shop_key": "k1"' "$WORK/secrets.json" && ! grep -q token2 "$WORK/secrets.json"
     expect_true $? "setSecret kept it, forgetSecret took it away again" "$(cat "$WORK/secrets.json")"
+    # secrets-test.js: a test run with no secrets file and no keyring to reach (D-Bus pointed
+    # nowhere): setSecret still answered, kept in the run only; forgetSecret
+    python3 "$HERE/api-project.py" 1 "$WORK/http/sec.w95proj" grid
+    out=$(cd "$WORK/http" && env -u W95APP_SECRETS_FILE DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent W95_SECRET_EXTRA=x W95_SECRET_SHOP_KEY=x \
+              timeout 60 "$RUN" --test "$HERE/secrets-test.js" --no-start sec.w95proj 2>&1)
+    echo "$out" | grep -q "3 passed, 0 failed, 0 errors"
+    expect_true $? "a test run's secrets: setSecret answered (a bad name too), kept in the run only; forgetSecret" "$(echo "$out" | grep -v '^\[pass\]')"
     # paging.js: API tables a page at a time (page numbers, offset, a cursor, a next address, Link
     # headers), and what the API is asked to search, sort and filter itself
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --eval "$HERE/paging.js" api.w95proj 2>&1)

@@ -131,6 +131,8 @@ QList<QDBusObjectPath> paths(const QVariant &v)
 // the items for an account, unlocked (the keyring asked for if need be)
 void find(const StringMap &attributes, const std::function<void(const QList<QDBusObjectPath> &items)> &done)
 {
+    // (remove() comes here with no session opened first: the attributes' type, known to D-Bus)
+    registerTypes();
     call(ServicePath, ServiceIface, QStringLiteral("SearchItems"), {QVariant::fromValue(attributes)},
          [done](const QDBusMessage &reply) {
         if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().size() < 2) {

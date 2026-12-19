@@ -55,12 +55,22 @@ QString AppRuntime::secret(const QString &name) const
 
 void AppRuntime::setSecret(const QString &name, const QString &value, const QJSValue &callback)
 {
-    if (!AppSecrets::validName(name)) {
-        qWarning("App.setSecret: \"%s\" isn't a secret's name (letters, digits, _ - and .)", qPrintable(name));
-        return;
-    }
     QJSValue cb = callback;
     QPointer<QQmlEngine> engine(m_engine);
+    if (!AppSecrets::validName(name)) {
+        const QString why = QStringLiteral("\"%1\" isn't a secret's name (letters, digits, _ - and .)").arg(name);
+        if (!cb.isCallable())
+            qWarning("App.setSecret: %s", qPrintable(why));
+        // (the function is still answered: not kept, and why)
+        QTimer::singleShot(0, this, [cb, engine, why]() mutable {
+            if (!cb.isCallable() || !engine)
+                return;
+            const QJSValue r = cb.call({ QJSValue(false), QJSValue(why) });
+            if (r.isError())
+                reportCallbackError(r);
+        });
+        return;
+    }
     AppSecrets::instance()->store(name, value, [cb, engine](bool ok, const QString &error) mutable {
         if (!cb.isCallable() || !engine)
             return;

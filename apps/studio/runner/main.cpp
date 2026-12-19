@@ -574,6 +574,9 @@ int main(int argc, char *argv[])
             return 2;
         }
         runtime.setTesting(true);
+        // (a test's secrets: kept and forgotten in the run, the person's keyring left as it is)
+        if (qEnvironmentVariableIsEmpty("W95APP_SECRETS_FILE"))
+            AppSecrets::instance()->setInMemory(true);
         TestDriver driver;
         driver.clock.start();
         // everything the app says, in order: console.log, warnings, mistakes in its code

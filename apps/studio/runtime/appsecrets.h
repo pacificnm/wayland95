@@ -56,6 +56,10 @@ public:
     Q_INVOKABLE QString value(const QString &name) const { return m_values.value(name); }
     // for this run only (not kept)
     Q_INVOKABLE void set(const QString &name, const QString &value);
+    // a test run: what it keeps and forgets stays in the run (read from the keyring, never
+    // written to it), each callback answered at once
+    void setInMemory(bool on) { m_inMemory = on; }
+    bool inMemory() const { return m_inMemory; }
     // every value known: hidden wherever requests are shown
     QStringList values() const { return m_values.values(); }
 
@@ -80,6 +84,7 @@ private:
     explicit AppSecrets(QObject *parent = nullptr);
     QString fromEnvironment(const QString &name, bool *found) const;
     QString m_app;
+    bool m_inMemory = false;
     QHash<QString, QString> m_values;
 };
 

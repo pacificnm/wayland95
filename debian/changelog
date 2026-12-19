@@ -1,3 +1,9 @@
+wayland95 (0.22.0) trixie; urgency=medium
+
+  * Wayland Studio: API tables load in the background and work offline, Copy as Test Mocks, live updates (server-sent events, WebSockets), HAL and JSON:API imports, forms filled by Claude from text, App.ai.stream, installers that start at login and check for updates
+
+ -- Wayland 95 <wayland95@localhost>  Sat, 19 Dec 2026 12:14:25 -0800
+
 wayland95 (0.21.1) trixie; urgency=medium
 
   * Compositor: an X11 program that turns a window into a menu (ImageMagick's display does) no longer ends the desktop

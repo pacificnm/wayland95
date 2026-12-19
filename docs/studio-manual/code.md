@@ -95,6 +95,7 @@ The program.
 | `App.msgBox(text, title, icon, buttons, callback)` | A message box. |
 | `App.quit()` | End the program. |
 | `App.http.get(url, options)`, `post(url, body, options)`... | A request of any web address, without waiting ([Apps That Use the Web](web.md)). |
+| `App.ai.ask(prompt, { schema }, function (r) { })` | A question for Claude, without waiting; with a schema, `r.data` is the answer as an object ([Asking from code](ai-chat.md#asking-from-code-appai)). |
 | `App.name`, `App.title`, `App.version`, `App.formNames` | The program's own. |
 | `App.testing` | True while a test runs it (Claude's `run_test`): its message boxes and file boxes are answered by the test, and its MediaPlayers make no sound. |
 

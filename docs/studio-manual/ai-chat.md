@@ -159,9 +159,61 @@ internet, a refusal: `chat1.errorString`).
 statusLabel.text = chat1.lastReply.split("\n")[0];
 ```
 
+## Asking from code: App.ai
+
+Claude can help without a chat on the form: `App.ai.ask` sends one
+question and gives its answer to a function (and to the Promise it gives
+back), with the same key as the chats.
+
+```
+// clicked: a summary of the notes, in the label below them
+App.ai.ask("Sum this up in one sentence: " + notesBox.text, { maxTokens: 200 }).then(function (r) {
+    summaryLabel.text = r.ok ? r.text : r.error;
+});
+```
+
+The answer is `{ ok, text, error, stopReason, usage }`. It never fails
+with an exception: `ok` is false and `error` says why (no key, no
+internet, an answer cut off at `maxTokens`, a question Claude won't
+answer). Options: `system` (instructions, as the chat's), `maxTokens`
+(4096), `temperature`, `model` (`claude-opus-5-5`).
+
+### Answers as data
+
+With a `schema`, Claude answers in the shape you give, and `r.data` is
+that answer as an object, ready for `Db.insert` or a form:
+
+```
+// clicked: the pasted e-mail, read into a new order
+App.ai.ask("Read the order in this e-mail:\n\n" + mailBox.text, {
+    schema: { customer: "string", email: "email", items: [{ product: "string", count: "integer" }],
+              urgent: "boolean", delivery: ["post", "courier", "collect"] }
+}).then(function (r) {
+    if (!r.ok) { App.msgBox(r.error); return; }
+    customerBox.text = r.data.customer;
+    itemsGrid.rows = r.data.items;
+});
+```
+
+The short way of writing one: each field's type (`"string"`, `"number"`,
+`"integer"`, `"boolean"`, `"date"`, `"email"`, and a `?` after it for one
+that can be empty: `"string?"`), a list of a thing in `[ ]`
+(`["string"]`, `[{ ... }]`), a list of words for one of them (`["post",
+"courier"]`), and `{ }` for a thing inside. Every field is in the answer.
+A full [JSON schema](https://json-schema.org) works too (`type`,
+`properties`, `required`, `enum`, `minimum`, `maxLength`, `pattern`...).
+
+Anthropic makes the answer fit the schema as Claude writes it, and the
+program checks it again when it comes (limits like `minimum` included).
+One that doesn't fit is asked for once more, with what was wrong; if
+that doesn't fit either, `ok` is false. `App.ai.check(value, schema)`
+does the same check on any value: `{ ok, errors: ["price: should be at
+least 0"] }`.
+
 ## Good to know
 
-- **What's sent to Anthropic**: the conversation, your Instructions, the
+- **What's sent to Anthropic**: with `App.ai.ask`, the question and its
+  schema. With a chat: the conversation, your Instructions, the
   names of your tables, fields and forms, and whatever Claude reads with
   its tools (the records it looks up). Keep that in mind for private data.
 - **When something goes wrong**, the chat says so in red: a key that

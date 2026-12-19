@@ -2,6 +2,7 @@
 
 #include "appdatabase.h"
 #include "apphttp.h"
+#include "appai.h"
 #include "appsecrets.h"
 #include "appmpris.h"
 
@@ -66,6 +67,13 @@ void AppRuntime::setSecret(const QString &name, const QString &value, const QJSV
 void AppRuntime::forgetSecret(const QString &name)
 {
     AppSecrets::instance()->remove(name);
+}
+
+QObject *AppRuntime::ai()
+{
+    if (!m_ai)
+        m_ai = new AppAi(m_engine, this);
+    return m_ai;
 }
 
 QJSValue AppRuntime::http()

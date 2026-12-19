@@ -67,6 +67,7 @@ var APP = [
     fn("setSecret", "(name, value, function (ok, error) { })", "Keep a value in the keyring, for this program."),
     fn("forgetSecret", "(name)", "Take a secret out of the keyring."),
     prop("http", "Requests of any web address, without waiting: App.http.get(url, options).then(function (r) { })"),
+    prop("ai", "Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: \"string\" } }).then(function (r) { r.data })"),
     prop("testing", "True in a test run (run_test): message and file boxes are answered by the test."),
     prop("name", "The program's name."), prop("title", "The program's title."),
     prop("version", "The program's version."), prop("formNames", "Every form's name."),
@@ -77,6 +78,10 @@ var HTTP = [
     fn("put", "(url, body, options, function (r) { })", "PUT."), fn("patch", "(url, body, options, function (r) { })", "PATCH."),
     fn("delete", "(url, options, function (r) { })", "DELETE."), fn("head", "(url, options, function (r) { })", "HEAD."),
     fn("request", "({ method, url, headers, query, body, form, timeout, retries }, function (r) { })", "Any method."),
+];
+var AI = [
+    fn("ask", "(prompt, options, function (r) { })", "A question for Claude, without waiting: options system, model, maxTokens, temperature, schema (the answer's shape: { name: \"string\", price: \"number\", tags: [\"string\"] } or a JSON schema) -> { ok, text, data, error, stopReason, usage }"),
+    fn("check", "(value, schema)", "Whether a value fits a schema: { ok, errors }"),
 ];
 var DB = [
     fn("select", "(table, options)", "Records: Db.select(\"Contacts\", { where: { Age: { op: \">=\", value: 18 } }, orderBy: \"Name\", limit: 10 })"),
@@ -383,6 +388,8 @@ function membersOf(expr, project) {
             return [];
         if (head === "App" && step === "http")
             return HTTP;
+        if (head === "App" && step === "ai")
+            return AI;
         if (type === "DataGrid" && step === "currentRow")
             return fieldItems(project.gridTables && project.gridTables[head] || project.table);
         if (type === "DataGrid" && step === "rows")

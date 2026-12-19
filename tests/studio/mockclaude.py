@@ -18,6 +18,11 @@ script, chosen by what the person typed last:
   broken           an error event part way through the stream
   noschema         find_records with a number where the table's name goes
 
+and for App.ai.ask, by the first message's first word: askplain, askjson (the
+schema's property names back in "name"), askfence (JSON in a ``` fence),
+askretry (wrong, then right, with what it was told), askwrong (always wrong),
+askrefuse, asklong.
+
 and, for the manual's pictures (the Book Club sample):
 
   which            find_records Books -> the books not finished yet, as a Markdown list
@@ -166,6 +171,30 @@ class Handler(BaseHTTPRequestHandler):
 
         def summary():
             return "Results: " + json.dumps([{"is_error": r.get("is_error", False), "content": r["content"][:300]} for r in results])
+
+        # App.ai.ask (tests/studio/ai.js): by the first message's first word
+        opening = msgs[0]["content"] if msgs and isinstance(msgs[0]["content"], str) else ""
+        ask = opening.split()[0].lower() if opening.split() else ""
+        fmt = (body.get("output_config") or {}).get("format") or {}
+        if ask == "askplain":
+            return self.stream([{"type": "text", "text": "Plain answer to: %s (%s, %s)" % (
+                opening, body.get("system", "-"), body.get("max_tokens"))}], "end_turn")
+        if ask == "askjson":
+            props = sorted(fmt.get("schema", {}).get("properties", {}))
+            return self.stream([{"type": "text", "text": json.dumps({"name": "Tea " + ",".join(props), "price": 2.5,
+                                                                     "tags": ["hot"], "kind": "drink"})}], "end_turn")
+        if ask == "askfence":
+            return self.stream([{"type": "text", "text": '```json\n{"name": "Cake"}\n```'}], "end_turn")
+        if ask == "askretry":
+            if len(msgs) == 1:
+                return self.stream([{"type": "text", "text": '{"name": "Tea", "price": "cheap"}'}], "end_turn")
+            return self.stream([{"type": "text", "text": json.dumps({"name": msgs[-1]["content"], "price": 3})}], "end_turn")
+        if ask == "askwrong":
+            return self.stream([{"type": "text", "text": '{"name": 7}'}], "end_turn")
+        if ask == "askrefuse":
+            return self.stream([{"type": "text", "text": ""}], "refusal")
+        if ask == "asklong":
+            return self.stream([{"type": "text", "text": "Cut"}], "max_tokens")
 
         if word == "busy" and count == 1:
             return self.error(529, "overloaded_error", "Overloaded")

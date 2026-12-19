@@ -207,6 +207,12 @@ Event code is JavaScript, run with the form's elements by name and:
   `App.http.get(url, options)` / `post(url, body, options)` don't (a
   Promise, or the function last; the answer `{ ok, status, data, error }`,
   never a rejection). No `async`/`await`: use `.then`. Page `web.md`.
+- Claude from code, without an AIChat: `App.ai.ask(prompt, { system,
+  maxTokens, schema }, fn)` (a Promise too) answers `{ ok, text, data,
+  error }`; with `schema` (a JSON schema, or the short way `{ name:
+  "string", price: "number", tags: ["string"], kind: ["a", "b"] }`) `data`
+  is the answer as an object that fits it. `App.ai.check(value, schema)`.
+  Uses the project's AI key. Page `ai-chat.md`.
 - Keys: write `${secret:name}` (not the key itself) in an API's sign-in,
   the AI key or the database password; the person keeps the value in
   Project > Secrets, and a made program asks for it on its first run.

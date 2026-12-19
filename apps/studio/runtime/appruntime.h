@@ -25,6 +25,7 @@ class QTimer;
 //   App.quit()
 //   App.secret("shop_key")                     a ${secret:...}'s value (the keyring's); setSecret, forgetSecret
 //   App.http.get(url, options).then(function (r) {})   any web address (apphttp.h)
+//   App.ai.ask(prompt, { schema }).then(function (r) {})  a question for Claude (appai.h)
 //   App.name, App.title, App.version, App.formNames
 //
 // Files and folders on the computer:
@@ -50,6 +51,8 @@ class AppRuntime : public QObject
     Q_PROPERTY(bool testing READ testing CONSTANT)
     // App.http: requests of any web address (apphttp.h)
     Q_PROPERTY(QJSValue http READ http CONSTANT)
+    // App.ai: a question for Claude, its answer as text or fitting a schema (appai.h)
+    Q_PROPERTY(QObject *ai READ ai CONSTANT)
 
 public:
     AppRuntime(const QJsonObject &compiled, QQmlEngine *engine, AppDatabase *db, QObject *parent = nullptr);
@@ -60,6 +63,7 @@ public:
     QStringList formNames() const;
     bool testing() const { return m_testing; }
     QJSValue http();
+    QObject *ai();
     void setTesting(bool on) { m_testing = on; }
     // (a test's) the next message box's answer (a button's index or text),
     // the next file box's (paths; [] cancels it)
@@ -122,6 +126,7 @@ private:
     void tagsDone(const QVariantMap &tags);
 
     class AppHttp *m_http = nullptr;
+    class AppAi *m_ai = nullptr;
     QJsonObject m_compiled;
     QQmlEngine *m_engine;
     AppDatabase *m_db;

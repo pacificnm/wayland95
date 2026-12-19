@@ -180,6 +180,15 @@ PY
             expect_true $? "no key at all: the chat says where it's set, and sends nothing (it never asks for one)" "$(cat "$WORK/chat/$kind.out") ($sent sent)"
         fi
     done
+    # ai.js: App.ai.ask (text, answers fitting a schema, asked again when they don't), App.ai.check
+    python3 "$HERE/mockclaude.py" "$WORK/chat/port3" "$WORK/chat/ask.log" 2>>"$WORK/chat/mock.err" &
+    mock=$!
+    for _ in $(seq 40); do [ -s "$WORK/chat/port3" ] && break; sleep 0.1; done
+    out=$(cd "$WORK/chat" && env ANTHROPIC_BASE_URL="http://127.0.0.1:$(cat port3)" ANTHROPIC_API_KEY=test-key \
+              timeout 60 "$RUN" --eval "$HERE/ai.js" aichat.w95proj 2>&1)
+    kill $mock 2>/dev/null
+    case "$out" in "ok "*) ok "App.ai.ask: an answer as text, or as data fitting a schema (asked again once when it doesn't); App.ai.check (${out#ok } checks)" ;;
+                   *) bad "App.ai.ask" "$(echo "$out" | head -20)" ;; esac
 else
     echo "SKIP  AI chat (no python3)"
 fi

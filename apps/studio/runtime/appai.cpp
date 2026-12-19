@@ -331,7 +331,20 @@ QVariantMap AppAi::check(const QJSValue &value, const QJSValue &schema) const
     return { { QStringLiteral("ok"), errors.isEmpty() }, { QStringLiteral("errors"), errors } };
 }
 
-QJSValue AppAi::ask(const QJSValue &prompt, const QJSValue &optionsIn, const QJSValue &callbackIn)
+QJSValue AppAi::ask(const QJSValue &prompt, const QJSValue &options, const QJSValue &callback)
+{
+    return asking(prompt, options, callback, QJSValue());
+}
+
+QJSValue AppAi::stream(const QJSValue &prompt, const QJSValue &options, const QJSValue &onText, const QJSValue &callback)
+{
+    // (stream(prompt, onText) too)
+    if (options.isCallable())
+        return asking(prompt, QJSValue(), onText, options);
+    return asking(prompt, options, callback, onText);
+}
+
+QJSValue AppAi::asking(const QJSValue &prompt, const QJSValue &optionsIn, const QJSValue &callbackIn, const QJSValue &onText)
 {
     QJSValue options = optionsIn, callback = callbackIn;
     if (options.isCallable()) {
@@ -379,6 +392,20 @@ QJSValue AppAi::ask(const QJSValue &prompt, const QJSValue &optionsIn, const QJS
 
     auto *client = new AiClient(this);
     auto run = std::make_shared<std::function<void()>>();
+    if (onText.isCallable()) {
+        auto soFar = std::make_shared<QString>();
+        // (asked again, its answer not fitting: from the start)
+        connect(client, &AiClient::blockStarted, this, [soFar](int index, const QVariantMap &) {
+            if (index == 0)
+                soFar->clear();
+        });
+        connect(client, &AiClient::textDelta, this, [onText, soFar](int, const QString &piece) {
+            *soFar += piece;
+            const QJSValue r = QJSValue(onText).call({ QJSValue(piece), QJSValue(*soFar) });
+            if (r.isError())
+                reportCallbackError(r);
+        });
+    }
     connect(client, &AiClient::failed, this, [client, settle](const QString &message, int, const QString &) mutable {
         client->deleteLater();
         settle({ { QStringLiteral("ok"), false }, { QStringLiteral("error"), message } });

@@ -210,6 +210,37 @@ that doesn't fit either, `ok` is false. `App.ai.check(value, schema)`
 does the same check on any value: `{ ok, errors: ["price: should be at
 least 0"] }`.
 
+### As it's written
+
+`App.ai.stream` is `ask` with the text coming as Claude writes it, for a
+longer answer that shouldn't keep the person waiting on an empty box:
+
+```js
+App.ai.stream("Write a friendly reminder to " + nameBox.text + " about the overdue book.", {},
+    function (piece, soFar) { noteBox.text = soFar; })
+    .then(function (r) { sendButton.enabled = r.ok; });
+```
+
+The function gets each piece and everything so far; the Promise (or a
+function after it) gets the whole answer, as `ask`'s.
+
+### Filling a form from text
+
+A form with a table can let Claude fill its record from text someone
+pastes: an e-mail, a signature, a web page, notes.
+
+- Give a menu item or a tool button the Action **Fill from the
+  clipboard, with Claude**: it reads what was copied and fills the
+  record's fields from it.
+- Or, in code: `form.fillFromText(text, function (r) { })` (and a
+  Promise), with `r` `{ ok, filled: ["Name", "Email"], error }`.
+
+Each field is asked for as what it is (a number, a date, one of a Choice
+field's choices, one of a Lookup's records by its label), and empty when
+the text doesn't say it: those fields are left as they were. The record
+isn't saved: the person checks it, and saves it as usual. `App.clipboard`
+is the clipboard's text in code (and sets it).
+
 ## Good to know
 
 - **What's sent to Anthropic**: with `App.ai.ask`, the question and its

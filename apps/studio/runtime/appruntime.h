@@ -52,6 +52,8 @@ class AppRuntime : public QObject
     Q_PROPERTY(bool testing READ testing CONSTANT)
     // App.http: requests of any web address (apphttp.h)
     Q_PROPERTY(QJSValue http READ http CONSTANT)
+    // App.clipboard: the clipboard's text (and set it)
+    Q_PROPERTY(QString clipboard READ clipboard WRITE setClipboard)
     // App.ws: WebSockets (applive.h)
     Q_PROPERTY(QJSValue ws READ ws CONSTANT)
     // App.ai: a question for Claude, its answer as text or fitting a schema (appai.h)
@@ -71,6 +73,8 @@ public:
     bool testing() const { return m_testing; }
     QJSValue http();
     QJSValue ws();
+    QString clipboard() const;
+    void setClipboard(const QString &text);
     QObject *ai();
     QObject *tray();
     QString url() const { return m_startUrl; }

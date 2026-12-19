@@ -25,6 +25,9 @@ import Win95Ui
 //   form.elements()  form.element("textBox1")   the elements, by Name
 //   form.runAction("openForm", "Orders")   what a menu item's or tool
 //                             button's Action does (see runAction)
+//   form.fillFromText(text, function (r) {})   Claude reads the text (an email,
+//                             a signature, notes) and fills the record's fields
+//                             from it: { ok, filled: ["Name", ...], error }; not saved
 Window {
     id: form
 
@@ -81,6 +84,71 @@ Window {
             delete e[name];
             errors = e;
         }
+    }
+
+    // what Claude is asked for: each field the record has, empty (null) when the text doesn't say
+    function fillSchema() {
+        var props = {}, names = [], fields = db.tableInfo(table).fields || [];
+        for (var i = 0; i < fields.length; ++i) {
+            var f = fields[i], s;
+            if (f.readOnly)
+                continue;
+            var what = f.label && f.label !== f.name ? f.label : f.name;
+            switch (f.type) {
+            case "integer": s = { type: ["integer", "null"] }; break;
+            case "decimal": case "float": case "currency": s = { type: ["number", "null"] }; break;
+            case "boolean": s = { type: ["boolean", "null"] }; break;
+            case "date": s = { type: ["string", "null"], description: what + " (YYYY-MM-DD)" }; break;
+            case "datetime": s = { type: ["string", "null"], description: what + " (YYYY-MM-DD HH:MM)" }; break;
+            case "time": s = { type: ["string", "null"], description: what + " (HH:MM)" }; break;
+            case "choice": s = { type: ["string", "null"], "enum": (f.choices || []).concat([null]) }; break;
+            case "lookup":
+                // (by its label: the id is found here)
+                var labels = db.lookupChoices(f.lookupTable).map(function (c) { return c.label; });
+                if (!labels.length || labels.length > 200)
+                    continue;
+                s = { type: ["string", "null"], "enum": labels.concat([null]) };
+                break;
+            case "picture": case "file": continue;
+            default: s = { type: ["string", "null"] };
+            }
+            if (!s.description && what !== f.name)
+                s.description = what;
+            props[f.name] = s;
+            names.push(f.name);
+        }
+        return { type: "object", properties: props, required: names, additionalProperties: false };
+    }
+    function fillFromText(text, fn) {
+        var done = function (r) { if (typeof fn === "function") fn(r); return r; };
+        if (!db || table === "" || !app.ai)
+            return Promise.resolve(done({ ok: false, filled: [], error: "The form has no table to fill." }));
+        if (String(text || "").trim() === "")
+            return Promise.resolve(done({ ok: false, filled: [], error: "There's no text to read." }));
+        var schema = fillSchema();
+        return app.ai.ask("Fill in a record of " + (db.tableInfo(table).label || table) + " from this text. A field the text doesn't say is null:"
+                          + " don't guess.\n\n" + text, {
+            system: "You read text (an email, a signature, notes, a web page) and pull out the fields of one record, as they are written there.",
+            schema: schema
+        }).then(function (r) {
+            if (!r.ok)
+                return done({ ok: false, filled: [], error: r.error });
+            var filled = [], fields = db.tableInfo(table).fields || [];
+            for (var i = 0; i < fields.length; ++i) {
+                var f = fields[i], v = r.data[f.name];
+                if (v === null || v === undefined || !(f.name in schema.properties))
+                    continue;
+                if (f.type === "lookup") {
+                    var hit = db.lookupChoices(f.lookupTable).filter(function (c) { return c.label === v; })[0];
+                    if (!hit)
+                        continue;
+                    v = hit.id;
+                }
+                setField(f.name, v);
+                filled.push(f.name);
+            }
+            return done({ ok: true, filled: filled, error: "" });
+        });
     }
 
     function newRecord() {
@@ -181,7 +249,8 @@ Window {
     // A menu item's or a tool button's Action: "openForm" (`target` is the
     // form: shown, or brought to the front if it's open), "closeForm",
     // "newRecord", "save", "deleteRecord" (asks first), "first",
-    // "previous", "next", "last", "quit"; "" does nothing (its code runs).
+    // "previous", "next", "last", "quit", "fillFromClipboard" (Claude fills
+    // the record from the copied text: fillFromText); "" does nothing (its code runs).
     function runAction(action, target) {
         switch (action || "") {
         case "openForm":
@@ -202,6 +271,14 @@ Window {
         case "previous": previous(); break;
         case "next": next(); break;
         case "last": last(); break;
+        case "fillFromClipboard":
+            fillFromText(app.clipboard, function (r) {
+                if (!r.ok)
+                    msgBox(r.error, title, "warning", ["OK"], null);
+                else if (!r.filled.length)
+                    msgBox("Claude found nothing for this record in what was copied.", title, "info", ["OK"], null);
+            });
+            break;
         }
     }
 

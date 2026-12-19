@@ -1423,6 +1423,7 @@ Item {
             { value: "previous", label: "Previous record" },
             { value: "next", label: "Next record" },
             { value: "last", label: "Last record" },
+            { value: "fillFromClipboard", label: "Fill from the clipboard, with Claude" },
             { value: "quit", label: "Quit the program" },
         ]
         function actionIndex(value) {

@@ -97,6 +97,9 @@ The program.
 | `App.http.get(url, options)`, `post(url, body, options)`... | A request of any web address, without waiting ([Apps That Use the Web](web.md)). |
 | `App.http.events(url, options, function (e) { })` | Server-sent events, each as it comes ([Live updates](web.md#live-updates)). |
 | `App.ws.connect(url, options)` | A WebSocket: `onMessage`, `send`, `close` ([Live updates](web.md#live-updates)). |
+| `App.ai.stream(prompt, options, function (piece, soFar) { })` | `ask`, its text coming as it's written ([As it's written](ai-chat.md#as-its-written)). |
+| `form.fillFromText(text, function (r) { })` | Claude fills the record's fields from text ([Filling a form from text](ai-chat.md#filling-a-form-from-text)). |
+| `App.clipboard` | The clipboard's text (and set it). |
 | `App.ai.ask(prompt, { schema }, function (r) { })` | A question for Claude, without waiting; with a schema, `r.data` is the answer as an object ([Asking from code](ai-chat.md#asking-from-code-appai)). |
 | `App.notify(title, text, options, function (action) { })` | A notification in the corner of the screen ([On the desktop](#on-the-desktop-notifications-the-tray-addresses)). |
 | `App.tray.show(options, function (what) { })`, `App.tray.hide()` | An icon in the taskbar's tray. |

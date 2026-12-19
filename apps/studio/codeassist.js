@@ -47,6 +47,7 @@ var FORM = [
     fn("fieldInfo", "(name)", "A field's description: { name, type, label, required, ... }"),
     fn("msgBox", "(text, title, icon, buttons, callback)",
        "A message box: form.msgBox(\"Sure?\", \"Delete\", \"question\", [\"Yes\", \"No\"], function (answer) { ... })"),
+    fn("fillFromText", "(text, function (r) { })", "Claude fills the record's fields from text (an e-mail, a signature): { ok, filled, error }; not saved."),
     fn("runAction", "(action, form)", "What a menu item's Action does: \"openForm\", \"save\", \"quit\"..."),
     fn("close", "()", "Close the form."),
 ];
@@ -67,6 +68,7 @@ var APP = [
     fn("setSecret", "(name, value, function (ok, error) { })", "Keep a value in the keyring, for this program."),
     fn("forgetSecret", "(name)", "Take a secret out of the keyring."),
     prop("http", "Requests of any web address, without waiting: App.http.get(url, options).then(function (r) { })"),
+    prop("clipboard", "The clipboard's text (and set it): App.clipboard = text"),
     prop("ws", "WebSockets: var ws = App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose }); ws.send({ ... })"),
     prop("ai", "Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: \"string\" } }).then(function (r) { r.data })"),
     fn("notify", "(title, text, options, function (action) { })", "A notification in the corner: options actions ([\"Open\"]), icon, urgent, seconds. The function gets the button's text, \"\" for the notification, null if closed."),
@@ -95,6 +97,7 @@ var TRAY = [
 ];
 var AI = [
     fn("ask", "(prompt, options, function (r) { })", "A question for Claude, without waiting: options system, model, maxTokens, temperature, schema (the answer's shape: { name: \"string\", price: \"number\", tags: [\"string\"] } or a JSON schema) -> { ok, text, data, error, stopReason, usage }"),
+    fn("stream", "(prompt, options, function (piece, soFar) { })", "ask, its text coming as it's written; then the whole answer: .then(function (r) { })"),
     fn("check", "(value, schema)", "Whether a value fits a schema: { ok, errors }"),
 ];
 var DB = [
@@ -439,7 +442,7 @@ function stringChoices(callee, project) {
     if ((parts[0] === "form" || parts[0] === "this") && /^(setField|fieldInfo)$/.test(parts[1] || ""))
         return named((project.fields || {})[project.table]).map(function (f) { f.kind = "field"; f.hint = "A field of " + project.table + "."; return f; });
     if (parts[0] === "form" && parts[1] === "runAction")
-        return named(["openForm", "closeForm", "newRecord", "save", "deleteRecord", "first", "previous", "next", "last", "quit"]);
+        return named(["openForm", "closeForm", "newRecord", "save", "deleteRecord", "first", "previous", "next", "last", "quit", "fillFromClipboard"]);
     var type = elementType(parts[0], project);
     if ((type === "Menu" || type === "ToolBar") && /^(setEnabled|setChecked|setText|itemNamed)$/.test(parts[1] || "")) {
         var items = (project.items || {})[parts[0]] || [];

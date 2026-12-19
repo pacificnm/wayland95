@@ -235,6 +235,10 @@ Event code is JavaScript, run with the form's elements by name and:
   error }`; with `schema` (a JSON schema, or the short way `{ name:
   "string", price: "number", tags: ["string"], kind: ["a", "b"] }`) `data`
   is the answer as an object that fits it. `App.ai.check(value, schema)`.
+  `App.ai.stream(prompt, options, function (piece, soFar) { })` the same,
+  its text as it comes. `form.fillFromText(text, fn)` fills the form's
+  record from text (`{ ok, filled, error }`; not saved); the Action
+  `fillFromClipboard` does it with `App.clipboard`.
   Uses the project's AI key. Page `ai-chat.md`.
 - The desktop: `App.notify(title, text, { actions: ["Open"] }, fn(action))`;
   `App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, fn(what))`

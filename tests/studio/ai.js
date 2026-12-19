@@ -24,7 +24,7 @@ expect("check: integers, limits, patterns, null", App.ai.check({ n: 2.5, s: "ABC
 expect("check: in its limits", App.ai.check({ n: 5, s: "ab" }, full).ok, true);
 expect("check: below", App.ai.check({ n: 0 }, full).errors, ["n: should be at least 1"]);
 
-var pending = 7;
+var pending = 10;
 function finished() { if (--pending === 0) { Test.out(problems ? problems + " problems" : "ok " + checks); Test.done(); } }
 
 App.ai.ask("askplain what is two", { system: "Be brief.", maxTokens: 100 }).then(function (r) {
@@ -56,6 +56,27 @@ App.ai.ask([{ role: "user", content: "askrefuse please" }]).then(function (r) {
 });
 App.ai.ask("asklong", { maxTokens: 5 }).then(function (r) {
     expect("cut off", [r.ok, r.error, r.text], [false, "The answer was cut off: it was longer than maxTokens (5).", "Cut"]);
+    finished();
+});
+// App.ai.stream: the text as it comes, then the whole answer
+var pieces = [], last = "";
+App.ai.stream("askstream", {}, function (piece, soFar) { pieces.push(piece); last = soFar; }).then(function (r) {
+    expect("stream: in pieces, each with what came so far", [pieces.length > 2, pieces.join(""), last], [true, "One two three four five six.", "One two three four five six."]);
+    expect("stream: the answer as ask's", [r.ok, r.text], [true, "One two three four five six."]);
+    finished();
+});
+// form.fillFromText: Claude reads text into the record's fields (null: left as they are)
+var form = App.openForm("Main");
+form.newRecord();
+form.setField("City", "Paris");
+form.fillFromText("From: Ada Lovelace <ada@example.com>\nSent from my phone", function (r) {
+    expect("fill: what was filled", [r.ok, r.filled, r.error], [true, ["Name"], ""]);
+    expect("fill: in the record, not saved; what the text didn't say left as it was",
+           [form.record.Name, form.record.City, form.dirty], ["Ada Lovelace", "Paris", true]);
+    finished();
+});
+form.fillFromText("   ").then(function (r) {
+    expect("fill: no text", [r.ok, r.error], [false, "There's no text to read."]);
     finished();
 });
 Test.hold(30);

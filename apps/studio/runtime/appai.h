@@ -37,6 +37,11 @@ public:
     explicit AppAi(QJSEngine *engine, QObject *parent = nullptr);
 
     Q_INVOKABLE QJSValue ask(const QJSValue &prompt, const QJSValue &options = QJSValue(), const QJSValue &callback = QJSValue());
+    // the same, its text coming as it's written: onText(piece, soFar)
+    //   App.ai.stream("Write a short note to " + name, {}, function (piece, soFar) { note.text = soFar; })
+    //       .then(function (r) { ... })
+    Q_INVOKABLE QJSValue stream(const QJSValue &prompt, const QJSValue &options, const QJSValue &onText,
+                                const QJSValue &callback = QJSValue());
     Q_INVOKABLE QVariantMap check(const QJSValue &value, const QJSValue &schema) const;
 
     // (for tests and the Studio) the short way as a JSON schema; what's sent to
@@ -47,6 +52,7 @@ public:
     static QStringList validate(const QVariant &value, const QVariantMap &schema);
 
 private:
+    QJSValue asking(const QJSValue &prompt, const QJSValue &options, const QJSValue &callback, const QJSValue &onText);
     QVariant plain(const QJSValue &value) const;
     QJSEngine *m_engine;
 };

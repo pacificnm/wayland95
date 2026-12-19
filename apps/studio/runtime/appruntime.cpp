@@ -2,6 +2,8 @@
 
 #include "appdatabase.h"
 #include "apphttp.h"
+#include <QClipboard>
+#include <QGuiApplication>
 #include "appai.h"
 #include "appdesktop.h"
 #include "appsecrets.h"
@@ -193,6 +195,17 @@ QJSValue AppRuntime::http()
     if (!m_http)
         m_http = new AppHttp(m_engine, this);
     return m_http->object();
+}
+
+QString AppRuntime::clipboard() const
+{
+    return QGuiApplication::clipboard() ? QGuiApplication::clipboard()->text() : QString();
+}
+
+void AppRuntime::setClipboard(const QString &text)
+{
+    if (QGuiApplication::clipboard())
+        QGuiApplication::clipboard()->setText(text);
 }
 
 QJSValue AppRuntime::ws()

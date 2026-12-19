@@ -282,8 +282,10 @@ PY
     out=$(cd "$WORK/chat" && env ANTHROPIC_BASE_URL="http://127.0.0.1:$(cat port3)" ANTHROPIC_API_KEY=test-key \
               timeout 60 "$RUN" --eval "$HERE/ai.js" aichat.w95proj 2>&1)
     kill $mock 2>/dev/null
-    case "$out" in "ok "*) ok "App.ai.ask: an answer as text, or as data fitting a schema (asked again once when it doesn't); App.ai.check (${out#ok } checks)" ;;
-                   *) bad "App.ai.ask" "$(echo "$out" | head -20)" ;; esac
+    # (the form opened for fillFromText runs the chat's own script too: its lines aren't these)
+    res=$(echo "$out" | grep -E '^(ok [0-9]+|[0-9]+ problems)$' | tail -1)
+    case "$res" in "ok "*) ok "App.ai.ask: an answer as text, or as data fitting a schema (asked again once when it doesn't); App.ai.check; App.ai.stream; a form filled from text (${res#ok } checks)" ;;
+                   *) bad "App.ai.ask" "$(echo "$out" | grep -v '^qml: T' | head -20)" ;; esac
 else
     echo "SKIP  AI chat (no python3)"
 fi

@@ -21,7 +21,9 @@ script, chosen by what the person typed last:
 and for App.ai.ask, by the first message's first word: askplain, askjson (the
 schema's property names back in "name"), askfence (JSON in a ``` fence),
 askretry (wrong, then right, with what it was told), askwrong (always wrong),
-askrefuse, asklong.
+askrefuse, asklong, askstream ("One two three four five six." in pieces); and a
+form filled from text ("Fill in a record of ...": Name "Ada Lovelace" if the text
+has Ada, everything else null).
 
 and, for the manual's pictures (the Book Club sample):
 
@@ -195,6 +197,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.stream([{"type": "text", "text": ""}], "refusal")
         if ask == "asklong":
             return self.stream([{"type": "text", "text": "Cut"}], "max_tokens")
+        if ask == "askstream":
+            return self.stream([{"type": "text", "text": "One two three four five six."}], "end_turn")
+        # a form filled from text (form.fillFromText): every field, null when the text doesn't say
+        if opening.startswith("Fill in a record of "):
+            props = fmt.get("schema", {}).get("properties", {})
+            if not all(isinstance(p.get("type"), list) and "null" in p["type"] for p in props.values()):
+                return self.stream([{"type": "text", "text": '{"Name": 7}'}], "end_turn")
+            known = {"Name": "Ada Lovelace" if "Ada" in opening else None, "City": None}
+            return self.stream([{"type": "text", "text": json.dumps({k: known.get(k) for k in props})}], "end_turn")
 
         if word == "busy" and count == 1:
             return self.error(529, "overloaded_error", "Overloaded")

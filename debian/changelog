@@ -1,3 +1,9 @@
+wayland95 (0.21.0) trixie; urgency=medium
+
+  * Calendar: Start > Programs > Accessories > Calendar, or Open Calendar in the clock's pop-up; your events by day, week or month, repeating events (daily, weekly on chosen days, monthly, yearly; until a date or N times), reminders as notifications; the clock's calendar marks days with events and lists them; other programs add events over D-Bus (org.wayland95.Calendar) or with win95event, updating their own by source and key
+
+ -- Wayland 95 <wayland95@localhost>  Sat, 19 Dec 2026 08:27:36 -0800
+
 wayland95 (0.20.0) trixie; urgency=medium
 
   * Photo Gallery: copy and paste pictures (Edit > Copy, Edit > Paste); a clipboard icon in the notification area that keeps what you copied (text and pictures), puts an earlier one back, and clears it (Control Panel > Taskbar: Show Clipboard); the compositor writes a backtrace and the last Wayland requests to the log when it crashes

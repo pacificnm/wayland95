@@ -506,6 +506,8 @@ QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStri
              { QStringLiteral("apis"), project.value(QLatin1String("apis")) },
              // (Project > Properties: the AI Chat's Anthropic API key)
              { QStringLiteral("ai"), project.value(QLatin1String("ai")) },
+             // (Project > Secrets: what each ${secret:NAME} is, for the first run's questions; never their values)
+             { QStringLiteral("secrets"), project.value(QLatin1String("secrets")) },
              { QStringLiteral("forms"), forms },
              { QStringLiteral("order"), order },
              { QStringLiteral("lines"), lines },

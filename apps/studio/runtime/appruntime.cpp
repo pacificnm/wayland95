@@ -2,6 +2,7 @@
 
 #include "appdatabase.h"
 #include "apphttp.h"
+#include "appsecrets.h"
 #include "appmpris.h"
 
 #include <QCoreApplication>
@@ -38,6 +39,33 @@ AppRuntime::AppRuntime(const QJsonObject &compiled, QQmlEngine *engine, AppDatab
                            + error.property(QStringLiteral("lineNumber")).toString() + QStringLiteral(": ") + error.toString();
         qWarning("%s", qPrintable(self ? self->located(text) : text));
     });
+}
+
+QString AppRuntime::secret(const QString &name) const
+{
+    return AppSecrets::instance()->value(name);
+}
+
+void AppRuntime::setSecret(const QString &name, const QString &value, const QJSValue &callback)
+{
+    if (!AppSecrets::validName(name)) {
+        qWarning("App.setSecret: \"%s\" isn't a secret's name (letters, digits, _ - and .)", qPrintable(name));
+        return;
+    }
+    QJSValue cb = callback;
+    QPointer<QQmlEngine> engine(m_engine);
+    AppSecrets::instance()->store(name, value, [cb, engine](bool ok, const QString &error) mutable {
+        if (!cb.isCallable() || !engine)
+            return;
+        const QJSValue r = cb.call({ QJSValue(ok), QJSValue(error) });
+        if (r.isError())
+            reportCallbackError(r);
+    });
+}
+
+void AppRuntime::forgetSecret(const QString &name)
+{
+    AppSecrets::instance()->remove(name);
 }
 
 QJSValue AppRuntime::http()

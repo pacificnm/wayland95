@@ -47,7 +47,8 @@ the conversation, **FontName**...).
 
 The key is the project's, not the chat's: **Project > Properties...**,
 **AI Chat (Claude)**, **API key**. Every chat in the app uses it, and the
-person using the app is never asked for one.
+person using the app is never asked for one (unless it's a
+`${secret:...}`, below).
 
 ![Project Properties: the API key, and Test](images/ai-chat-key.png)
 
@@ -57,12 +58,17 @@ works.* in green, or what's wrong in red. What you can put there:
 - **The key itself** (`sk-ant-...`). It's kept in the project file and put
   inside programs made from it, so anyone with the project or the program
   has it: fine for your own programs, not for ones you give away.
+- **`${secret:NAME}`**: the key is kept in the computer's keyring
+  (**Project > Secrets...**), and a program made from the project asks
+  the person using it for theirs the first time it runs: the way to give
+  a program away without your key in it
+  ([secrets](web.md#keys-and-passwords-secrets)).
 - **`${env:NAME}`**: the key is read from that environment variable where
   the program runs (each computer sets its own), and isn't in the project.
 - **Nothing**: the same, with `ANTHROPIC_API_KEY`.
 
-The field shows dots, except while you type in it and for an
-`${env:...}` name.
+The field shows dots, except while you type in it and for a
+`${secret:...}` or `${env:...}` name.
 
 With no key, the chat says so in red when the app starts (and again if
 someone sends a message), naming Project > Properties; nothing is sent.

@@ -1,4 +1,5 @@
 #include "apphttp.h"
+#include "appsecrets.h"
 
 #include <QDateTime>
 #include <QEventLoop>
@@ -324,10 +325,13 @@ bool HttpCore::answerFromMock(std::shared_ptr<Pending> p)
     return true;
 }
 
-void HttpCore::report(const HttpCall &call, const HttpResult &r)
+void HttpCore::report(const HttpCall &callIn, const HttpResult &r)
 {
     if (!m_log && !receivers(SIGNAL(finished(QVariantMap))))
         return;
+    // (and every ${secret:...} the app has)
+    HttpCall call = callIn;
+    call.secrets += AppSecrets::instance()->values();
     QVariantMap sent, got;
     for (const auto &[k, v] : call.headers) {
         if (k.startsWith("X-W95-"))

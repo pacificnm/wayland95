@@ -21,6 +21,7 @@
 #include "appcompiler.h"
 #include "appdatabase.h"
 #include "appruntime.h"
+#include "appsecrets.h"
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
@@ -278,6 +279,30 @@ bool openDatabase(AppDatabase &db, const QJsonObject &compiled, const QString &d
     return true;
 }
 
+// the ${secret:...} the app uses, read from the keyring before anything signs
+// in or opens the database; the ones it hasn't got are asked for (`ask`: a
+// run someone sees) or said (a test's). false: they cancelled
+bool loadSecrets(const QJsonObject &compiled, const QString &appName, QQmlEngine *ask, const QString &title, bool quiet = false)
+{
+    AppSecrets *secrets = AppSecrets::instance();
+    secrets->setApp(appName);
+    const QVariantMap c = compiled.toVariantMap();
+    const QStringList names = AppSecrets::namesUsed(c);
+    if (names.isEmpty())
+        return true;
+    const QStringList missing = secrets->loadAndWait(names);
+    if (missing.isEmpty())
+        return true;
+    if (!ask) {
+        if (quiet)
+            return true;
+        for (const QString &n : missing)
+            say(QStringLiteral("The secret %1 isn't set (Project > Secrets..., or W95_SECRET_%2).").arg(n, n.toUpper()));
+        return true;
+    }
+    return askForSecrets(ask, title, missing, c.value(QStringLiteral("secrets")).toList());
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -393,6 +418,8 @@ int main(int argc, char *argv[])
             return 0;
         }
         if (mode == QLatin1String("eval")) {
+            const QString appName = compiled.value(QLatin1String("app")).toObject().value(QLatin1String("name")).toString();
+            loadSecrets(compiled, appName.isEmpty() ? QFileInfo(projectPath).baseName() : appName, nullptr, QString(), true);
             AppDatabase db;
             if (!openDatabase(db, compiled, dataDir, &error, true)) {
                 say(error);
@@ -475,6 +502,10 @@ int main(int argc, char *argv[])
     QQmlEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qt/qml")); // Qt 6.4 doesn't search it by default
     engine.addImageProvider(QStringLiteral("app"), new AppImages(compiled.value(QLatin1String("assets")).toObject()));
+    // its keys (${secret:...}): from the keyring, or asked for the first time it runs
+    if (!loadSecrets(compiled, name, testScript.isEmpty() && shotPath.isEmpty() ? &engine : nullptr,
+                     info.value(QLatin1String("title")).toString().isEmpty() ? name : info.value(QLatin1String("title")).toString()))
+        return 0;
     AppDatabase db;
     AppRuntime runtime(compiled, &engine, &db);
     engine.rootContext()->setContextProperty(QStringLiteral("App"), &runtime);

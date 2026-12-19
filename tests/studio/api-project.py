@@ -12,6 +12,7 @@ apis = [
     api("qkey", {"type": "apikey", "keyName": "api_key", "keyValue": "k1", "keyIn": "query"}),
     api("envkey", {"type": "apikey", "keyName": "X-Api-Key", "keyValue": "${env:TEST_API_KEY}"}),
     api("wrong", {"type": "apikey", "keyName": "X-Api-Key", "keyValue": "nope"}),
+    api("secretkey", {"type": "apikey", "keyName": "X-Api-Key", "keyValue": "${secret:shop_key}"}),
     api("basic", {"type": "basic", "user": "user", "password": "pw"}),
     api("bearer", {"type": "bearer", "token": "tok1"}),
     api("cc", dict(oauth, grant="client_credentials", clientSecret="s3cret")),
@@ -20,4 +21,6 @@ apis = [
     api("badoauth", dict(oauth, grant="client_credentials", clientSecret="wrong")),
 ]
 json.dump({"format": 1, "app": {"name": "apitest", "startForm": ""}, "database": {"driver": "sqlite", "file": "apitest.db"},
-           "apis": apis, "tables": [], "forms": []}, open(sys.argv[2], "w"), indent=1)
+           "apis": apis, "tables": [], "forms": [],
+           "secrets": [{"name": "shop_key", "label": "Shop API key", "help": "From the shop's Settings > API"},
+                       {"name": "extra", "label": "Something else"}]}, open(sys.argv[2], "w"), indent=1)

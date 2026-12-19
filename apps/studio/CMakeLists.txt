@@ -41,6 +41,7 @@ set(win95app_qml
     AppVisualizer.qml
     AppEqualizer.qml
     AppFileWindow.qml
+    AppSecretsPrompt.qml
 )
 set(win95app_qml_paths "")
 foreach(f ${win95app_qml})
@@ -62,6 +63,8 @@ qt_add_qml_module(win95apprt
         runtime/fieldrules.cpp
         runtime/datetimes.h
         runtime/datetimes.cpp
+        runtime/appsecrets.h
+        runtime/appsecrets.cpp
         runtime/apphttp.h
         runtime/apphttp.cpp
         runtime/apiclient.h
@@ -78,7 +81,7 @@ qt_add_qml_module(win95apprt
         runtime/appmpris.cpp
 )
 find_package(Qt6 REQUIRED COMPONENTS Network Multimedia DBus)
-target_link_libraries(win95apprt PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Sql Qt6::Network Qt6::Multimedia Qt6::DBus)
+target_link_libraries(win95apprt PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Sql Qt6::Network Qt6::Multimedia Qt6::DBus win95ui)
 target_include_directories(win95apprt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/runtime)
 
 # --- the runner ---------------------------------------------------------------

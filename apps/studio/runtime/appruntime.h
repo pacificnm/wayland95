@@ -23,6 +23,7 @@ class QTimer;
 //   App.msgBox("Saved.")                       App.msgBox(text, title, icon, buttons, callback)
 //   App.asset("song.mp3")                      a file put inside the program, as a file:// URL
 //   App.quit()
+//   App.secret("shop_key")                     a ${secret:...}'s value (the keyring's); setSecret, forgetSecret
 //   App.http.get(url, options).then(function (r) {})   any web address (apphttp.h)
 //   App.name, App.title, App.version, App.formNames
 //
@@ -74,6 +75,11 @@ public:
                             const QStringList &buttons = { QStringLiteral("OK") },
                             const QJSValue &callback = QJSValue(), QObject *owner = nullptr);
     Q_INVOKABLE void quit();
+    // ${secret:NAME}'s value ("" if it isn't set); keep one in the keyring
+    // (fn(ok, error)); forget one (the next run asks again)
+    Q_INVOKABLE QString secret(const QString &name) const;
+    Q_INVOKABLE void setSecret(const QString &name, const QString &value, const QJSValue &callback = QJSValue());
+    Q_INVOKABLE void forgetSecret(const QString &name);
     // a file the compiler put inside the app (a sound, a video), unpacked
     // to the program's cache the first time: its file:// URL ("" if there's none)
     Q_INVOKABLE QString asset(const QString &name);

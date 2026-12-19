@@ -1,3 +1,60 @@
+## Keys and passwords: secrets
+
+An API key written in **Project > APIs...** is kept in the project, and
+inside every program made from it: give the program to someone and you've
+given them your key. A **secret** is kept in the computer's keyring
+instead (Wayland 95's own, or any other that speaks the Secret Service:
+GNOME's keyring, KWallet, KeePassXC), and the project has only its name.
+
+**Project > Secrets...** lists them:
+
+- **Add**, and give it a **Name**: `shop_key`. Then write
+  `${secret:shop_key}` wherever the key goes: an API's sign-in (its key,
+  password, token or client secret) or headers, the AI Chat's API key in
+  **Project > Properties**, the database's password.
+- **Asked as** and **Help**: what a program made from the project says
+  when it asks for it (below): `Shop API key`, `From the shop's Settings >
+  API page`.
+- **On this computer**: type the key in **Value** and press **Keep**. It's
+  kept in your keyring, for this project's program, and a ✓ shows by its
+  name. **Forget** takes it out again.
+
+The ones the project uses are in the list already, as soon as they're
+written anywhere. Running the project from the Studio (**Start**), and the
+Studio's own **Test** buttons, use the values kept on this computer.
+
+### The first time a program runs
+
+A program made from the project has the secrets' names, never their
+values. The first time it runs on a computer whose keyring doesn't have
+them, it asks, before its first form opens:
+
+![A program asking for its key](images/secrets-prompt.png)
+
+With **Keep in the keyring** ticked, it's kept, and never asked for
+again. **Cancel** doesn't start the program. On a computer with no
+keyring at all, it asks each time.
+
+An environment variable `W95_SECRET_` and the name in capitals
+(`W95_SECRET_SHOP_KEY`) comes before the keyring: handy on a computer
+where nobody is there to type it.
+
+### Secrets in code
+
+| | |
+|---|---|
+| `App.secret("shop_key")` | Its value (`""` if it isn't set). |
+| `App.setSecret("token", value, function (ok, error) { })` | Keep one in the keyring: a token the app got for itself, say. |
+| `App.forgetSecret("token")` | Take it out again. |
+
+A secret's value never shows in what the Studio shows of the app's
+requests: it's `••••••` there. **Run > Check for Problems** says which
+keys and passwords are written in the project, so you can make them
+secrets before you give the program away.
+
+`${env:NAME}` still works too: the value of an environment variable where
+the program runs.
+
 [Contents](index.md) | Previous: [An AI Chat in Your App](ai-chat.md) | Next: [Running and Making Programs](running.md)
 
 # Apps That Use the Web
@@ -5,7 +62,7 @@
 An app can be a window on a web service: a shop's orders, a ticket
 system, the weather. This chapter is about the code side of that:
 requests that don't hold the window up, any web address, and keeping keys
-out of the program. (A web API's endpoint can also be a table, read and
+out of the program with secrets. (A web API's endpoint can also be a table, read and
 written like any other: [Web APIs as tables](data-designer.md#web-apis-as-tables).)
 
 ## Requests that don't wait
@@ -106,5 +163,62 @@ That's twice more by default. `retries: 0` doesn't try again, `retries:
 5` five times (and then a POST is tried again for any of those reasons
 too). For an API in **Project > APIs...**, its `retries` and `timeout`
 (in seconds) are the same for all its requests.
+
+## Keys and passwords: secrets
+
+An API key written in **Project > APIs...** is kept in the project, and
+inside every program made from it: give the program to someone and you've
+given them your key. A **secret** is kept in the computer's keyring
+instead (Wayland 95's own, or any other that speaks the Secret Service:
+GNOME's keyring, KWallet, KeePassXC), and the project has only its name.
+
+**Project > Secrets...** lists them:
+
+- **Add**, and give it a **Name**: `shop_key`. Then write
+  `${secret:shop_key}` wherever the key goes: an API's sign-in (its key,
+  password, token or client secret) or headers, the AI Chat's API key in
+  **Project > Properties**, the database's password.
+- **Asked as** and **Help**: what a program made from the project says
+  when it asks for it (below): `Shop API key`, `From the shop's Settings >
+  API page`.
+- **On this computer**: type the key in **Value** and press **Keep**. It's
+  kept in your keyring, for this project's program, and a ✓ shows by its
+  name. **Forget** takes it out again.
+
+The ones the project uses are in the list already, as soon as they're
+written anywhere. Running the project from the Studio (**Start**), and the
+Studio's own **Test** buttons, use the values kept on this computer.
+
+### The first time a program runs
+
+A program made from the project has the secrets' names, never their
+values. The first time it runs on a computer whose keyring doesn't have
+them, it asks, before its first form opens:
+
+![A program asking for its key](images/secrets-prompt.png)
+
+With **Keep in the keyring** ticked, it's kept, and never asked for
+again. **Cancel** doesn't start the program. On a computer with no
+keyring at all, it asks each time.
+
+An environment variable `W95_SECRET_` and the name in capitals
+(`W95_SECRET_SHOP_KEY`) comes before the keyring: handy on a computer
+where nobody is there to type it.
+
+### Secrets in code
+
+| | |
+|---|---|
+| `App.secret("shop_key")` | Its value (`""` if it isn't set). |
+| `App.setSecret("token", value, function (ok, error) { })` | Keep one in the keyring: a token the app got for itself, say. |
+| `App.forgetSecret("token")` | Take it out again. |
+
+A secret's value never shows in what the Studio shows of the app's
+requests: it's `••••••` there. **Run > Check for Problems** says which
+keys and passwords are written in the project, so you can make them
+secrets before you give the program away.
+
+`${env:NAME}` still works too: the value of an environment variable where
+the program runs.
 
 [Contents](index.md) | Previous: [An AI Chat in Your App](ai-chat.md) | Next: [Running and Making Programs](running.md)

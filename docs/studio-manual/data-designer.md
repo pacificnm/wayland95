@@ -385,9 +385,12 @@ each one:
 OAuth's tokens are refreshed when they run out, and kept for the user
 in the program's data folder (readable by them alone), not in the project.
 
-Any value can be `${env:NAME}`: that environment variable, when the app
-runs. A secret written that way isn't kept in the project, or in a
-program made from it; one typed in is, as a database's password is.
+Any value can be `${secret:NAME}`: a key kept in the computer's keyring
+(**Project > Secrets...**; a program made from the project asks for it
+the first time it runs), or `${env:NAME}`: that environment variable,
+when the app runs. Either way it isn't kept in the project, or in a
+program made from it; one typed in is, as a database's password is. All
+about it: [Keys and passwords: secrets](web.md#keys-and-passwords-secrets).
 
 ### Adding an endpoint as a table
 

@@ -1,4 +1,5 @@
 #include "aiclient.h"
+#include "appsecrets.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -64,12 +65,7 @@ void AiClient::setApiKey(const QString &key)
 
 QString AiClient::resolved(const QString &text)
 {
-    static const QRegularExpression env(QStringLiteral("\\$\\{env:([A-Za-z_][A-Za-z0-9_]*)\\}"));
-    QString out = text;
-    QRegularExpressionMatch m;
-    while ((m = env.match(out)).hasMatch())
-        out.replace(m.capturedStart(), m.capturedLength(), qEnvironmentVariable(m.captured(1).toLatin1().constData()));
-    return out.trimmed();
+    return AppSecrets::resolve(text).trimmed();
 }
 
 namespace {

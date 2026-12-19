@@ -1,6 +1,7 @@
 #include "appdatabase.h"
 #include "apiclient.h"
 #include "apphttp.h"
+#include "appsecrets.h"
 #include "fieldrules.h"
 #include "datetimes.h"
 
@@ -201,17 +202,18 @@ bool AppDatabase::open(const QVariantMap &config, const QString &baseDir)
     } else {
         // no host: the server on this computer, through its socket (how
         // Control Panel > Services sets up accounts: you log on as yourself)
-        const QString host = config.value(QStringLiteral("host")).toString().trimmed();
+        const QString host = AppSecrets::resolve(config.value(QStringLiteral("host")).toString()).trimmed();
         if (!host.isEmpty())
             m_db.setHostName(host);
         const int port = config.value(QStringLiteral("port")).toInt();
         if (port > 0)
             m_db.setPort(port);
-        m_db.setDatabaseName(config.value(QStringLiteral("name")).toString().trimmed());
-        const QString user = config.value(QStringLiteral("user")).toString().trimmed();
+        m_db.setDatabaseName(AppSecrets::resolve(config.value(QStringLiteral("name")).toString()).trimmed());
+        const QString user = AppSecrets::resolve(config.value(QStringLiteral("user")).toString()).trimmed();
         if (!user.isEmpty())
             m_db.setUserName(user);
-        const QString password = config.value(QStringLiteral("password")).toString();
+        // (${env:NAME}, ${secret:NAME}: not written in the project)
+        const QString password = AppSecrets::resolve(config.value(QStringLiteral("password")).toString());
         if (!password.isEmpty())
             m_db.setPassword(password);
         if (m_dialect == Mysql)

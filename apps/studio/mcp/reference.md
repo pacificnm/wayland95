@@ -207,6 +207,10 @@ Event code is JavaScript, run with the form's elements by name and:
   `App.http.get(url, options)` / `post(url, body, options)` don't (a
   Promise, or the function last; the answer `{ ok, status, data, error }`,
   never a rejection). No `async`/`await`: use `.then`. Page `web.md`.
+- Keys: write `${secret:name}` (not the key itself) in an API's sign-in,
+  the AI key or the database password; the person keeps the value in
+  Project > Secrets, and a made program asks for it on its first run.
+  `App.secret("name")` in code.
 
 `studio_manual` page `code.md` has all of it, with examples. A message
 box doesn't wait: what to do with the answer goes in its function.

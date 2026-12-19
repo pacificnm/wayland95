@@ -24,7 +24,7 @@ Item {
     readonly property bool open: colorDialog.visible || listDialog.visible || textDialog.visible || iconDialog.visible
                                  || databaseDialog.visible || projectDialog.visible || menuEditor.visible || importDialog.visible
                                  || apiDialog.visible || endpointDialog.visible || graphEditor.visible
-                                 || installerDialog.visible
+                                 || installerDialog.visible || secretsDialog.visible
 
     // a picture file: the Studio's window has the file dialog
     signal pictureWanted(var callback)
@@ -178,6 +178,27 @@ Item {
         apiDialog.result = "";
         apiDialog.select(apiDialog.apis.length ? 0 : -1);
         apiDialog.show();
+    }
+    // Project > Secrets: what each ${secret:NAME} is (`secrets`: [{ name, label, help }]),
+    // the ones the project uses (`used`), and their values on this computer
+    // (the keyring's, kept at once). callback(secrets)
+    function editSecrets(appName, secrets, used, callback) {
+        AppSecrets.setApp(appName);
+        var list = JSON.parse(JSON.stringify(secrets || []));
+        var names = list.map(function (x) { return x.name; });
+        (used || []).forEach(function (n) {
+            if (names.indexOf(n) < 0)
+                list.push({ name: n, label: "", help: "" });
+        });
+        secretsDialog.appName = appName;
+        secretsDialog.secrets = list;
+        secretsDialog.used = used || [];
+        secretsDialog.present = ({});
+        secretsDialog.callback = callback;
+        secretsDialog.result = "";
+        secretsDialog.select(list.length ? 0 : -1);
+        secretsDialog.show();
+        secretsDialog.refresh();
     }
     // an endpoint of one of them, as a table: callback(table, makeForm)
     function addApiTable(apis, taken, callback) {
@@ -624,7 +645,7 @@ Item {
             Label95 { y: 56; height: 21; text: "User:" }
             TextField95 { id: dbUser; x: 76; y: 56; width: 180 }
             Label95 { y: 84; height: 21; text: "Password:" }
-            TextField95 { id: dbPassword; x: 76; y: 84; width: 180; input.echoMode: TextInput.Password }
+            TextField95 { id: dbPassword; x: 76; y: 84; width: 180; input.echoMode: text.indexOf("${") === 0 ? TextInput.Normal : TextInput.Password }
             Label95 {
                 x: 0; y: 112; width: 372
                 wrapMode: Text.Wrap
@@ -690,7 +711,7 @@ Item {
             id: aiKey
             x: 110; y: 174; width: 150
             // (dots, but for an environment variable's name, or while it's being typed)
-            input.echoMode: activeFocus || text.indexOf("${env:") === 0 ? TextInput.Normal : TextInput.Password
+            input.echoMode: activeFocus || text.indexOf("${") === 0 ? TextInput.Normal : TextInput.Password
             onAccepted: projectDialog.accept()
             onTextChanged: projectDialog.testResult = ""
         }
@@ -715,8 +736,8 @@ Item {
             wrapMode: Text.Wrap
             color: projectDialog.testResult === "" ? Theme.shadow : projectDialog.testOk ? "#008000" : "#c00000"
             text: projectDialog.testResult !== "" ? projectDialog.testResult
-                : "For every AI Chat in the app. Blank: ANTHROPIC_API_KEY where it runs; ${env:NAME} another variable. "
-                  + "A key typed here is kept in the project and inside programs made from it."
+                : "For every AI Chat in the app. Blank: ANTHROPIC_API_KEY where it runs; ${secret:NAME} the keyring's "
+                  + "(Project > Secrets...); ${env:NAME} another variable. A key typed here is kept in the project and inside programs made from it."
         }
         Button95 { x: 174; y: 274; width: 70; text: "OK"; isDefault: true; onClicked: projectDialog.accept() }
         Button95 { x: 250; y: 274; width: 70; text: "Cancel"; onClicked: projectDialog.close() }
@@ -2070,7 +2091,7 @@ Item {
                         TextField95 {
                             id: authField
                             x: 104; width: 312
-                            input.echoMode: authRow.modelData.secret && !authField.activeFocus && authField.text.indexOf("${env:") !== 0
+                            input.echoMode: authRow.modelData.secret && !authField.activeFocus && authField.text.indexOf("${") !== 0
                                             ? TextInput.Password : TextInput.Normal
                             Component.onCompleted: text = apiDialog.value(authRow.modelData.key)
                             onTextChanged: apiDialog.setValue(authRow.modelData.key, text)
@@ -2099,11 +2120,203 @@ Item {
                 verticalAlignment: Text.AlignTop
                 color: apiDialog.result === "" ? Theme.shadow : apiDialog.resultOk ? "#006000" : "#c00000"
                 text: apiDialog.result !== "" ? apiDialog.result
-                    : "Any of these can be ${env:NAME}: that environment variable when the app runs (then the secret isn't kept in the project, or in programs made from it)."
+                    : "Any of these can be ${secret:NAME} (kept in the keyring: Project > Secrets...) or ${env:NAME} (an environment variable): then the key isn't in the project, or in programs made from it."
             }
         }
         Button95 { x: 434; y: 412; width: 70; text: "OK"; onClicked: apiDialog.accept() }
         Button95 { x: 518; y: 412; width: 70; text: "Cancel"; onClicked: apiDialog.close() }
+    }
+
+    // --- Secrets: ${secret:NAME}, kept in the keyring ------------------------------
+    Dialog95 {
+        id: secretsDialog
+        title: "Secrets"
+        dialogWidth: 560
+        dialogHeight: 420
+        property string appName: ""
+        property var secrets: []
+        property var used: []
+        property var present: ({})
+        property int current: -1
+        property var callback: null
+        property string result: ""
+        property bool resultOk: false
+        property bool loading: false
+        readonly property var here: current >= 0 && current < secrets.length ? secrets[current] : null
+        function refresh() {
+            AppSecrets.check(secrets.map(function (x) { return x.name; }).filter(function (n) { return AppSecrets.validName(n); }));
+        }
+        Connections {
+            target: AppSecrets
+            enabled: secretsDialog.visible
+            function onChecked(present) { secretsDialog.present = present; }
+            function onKept(name, ok, error) {
+                secretsDialog.resultOk = ok;
+                secretsDialog.result = ok ? name + " is kept in the keyring." : error;
+                secretValue.text = "";
+                secretsDialog.refresh();
+            }
+        }
+        function select(i) {
+            current = i;
+            loading = true;
+            secretName.text = here ? here.name : "";
+            secretLabel.text = here ? here.label || "" : "";
+            secretHelp.text = here ? here.help || "" : "";
+            secretValue.text = "";
+            loading = false;
+            result = "";
+        }
+        function setValue(key, v) {
+            if (loading || !here)
+                return;
+            var list = secrets.slice(), x = JSON.parse(JSON.stringify(list[current]));
+            x[key] = v;
+            list[current] = x;
+            secrets = list;
+        }
+        function add() {
+            var names = secrets.map(function (x) { return x.name; }), n = "api_key";
+            for (var i = 2; names.indexOf(n) >= 0; ++i)
+                n = "api_key" + i;
+            secrets = secrets.concat([{ name: n, label: "", help: "" }]);
+            select(secrets.length - 1);
+            secretName.input.forceActiveFocus();
+            secretName.input.selectAll();
+        }
+        function removeCurrent() {
+            if (!here)
+                return;
+            var list = secrets.slice();
+            list.splice(current, 1);
+            secrets = list;
+            select(Math.min(current, list.length - 1));
+        }
+        function keep() {
+            if (!here || secretValue.text === "")
+                return;
+            if (!AppSecrets.validName(here.name)) {
+                dialogs.messageBox.show(title, "\"" + here.name + "\" can't be a secret's name: letters, digits, _ - and ., starting with a letter.", "warning", ["OK"], null);
+                return;
+            }
+            result = "Keeping it…";
+            resultOk = true;
+            AppSecrets.keep(here.name, secretValue.text);
+        }
+        function forget() {
+            if (!here)
+                return;
+            AppSecrets.forget(here.name);
+            resultOk = true;
+            result = here.name + " is forgotten on this computer.";
+            refresh();
+        }
+        function accept() {
+            var names = {}, problem = "";
+            secrets.forEach(function (x) {
+                if (!AppSecrets.validName(x.name || ""))
+                    problem = "\"" + (x.name || "") + "\" can't be a secret's name: letters, digits, _ - and ., starting with a letter.";
+                else if (names[x.name])
+                    problem = "Two secrets are named " + x.name + ".";
+                names[x.name] = true;
+            });
+            if (problem !== "") {
+                dialogs.messageBox.show(title, problem, "warning", ["OK"], null);
+                return;
+            }
+            var cb = callback;
+            callback = null;
+            close();
+            if (cb)
+                cb(secrets);
+        }
+
+        Label95 { x: 12; y: 10; text: "Secrets:" }
+        Bevel { x: 10; y: 28; width: 150; height: 300; style: "sunken"; face: Theme.window }
+        ListView {
+            x: 12; y: 30; width: 146; height: 296
+            clip: true
+            model: secretsDialog.secrets
+            delegate: Rectangle {
+                id: secretRow
+                required property var modelData
+                required property int index
+                width: 146
+                height: 18
+                color: index === secretsDialog.current ? Theme.selection : "transparent"
+                Label95 {
+                    x: 4; width: 120
+                    height: parent.height
+                    elide: Text.ElideRight
+                    text: secretRow.modelData.name
+                    color: secretRow.index === secretsDialog.current ? Theme.selectionText : Theme.text
+                }
+                // (✓ set on this computer)
+                Label95 {
+                    x: 128
+                    height: parent.height
+                    text: secretsDialog.present[secretRow.modelData.name] ? "✓" : ""
+                    color: secretRow.index === secretsDialog.current ? Theme.selectionText : "#006000"
+                }
+                MouseArea { anchors.fill: parent; onClicked: secretsDialog.select(secretRow.index) }
+            }
+        }
+        Button95 { x: 10; y: 334; width: 72; text: "Add"; onClicked: secretsDialog.add() }
+        Button95 { x: 88; y: 334; width: 72; text: "Remove"; enabled: secretsDialog.here !== null; onClicked: secretsDialog.removeCurrent() }
+
+        Item {
+            x: 172; y: 10; width: 376; height: 360
+            enabled: secretsDialog.here !== null
+            Label95 { y: 2; height: 21; text: "Name:" }
+            TextField95 { id: secretName; x: 96; width: 180; onTextChanged: secretsDialog.setValue("name", text.trim()) }
+            Label95 {
+                y: 26; x: 96; width: 280
+                color: Theme.shadow
+                elide: Text.ElideRight
+                text: secretsDialog.here ? "${secret:" + secretsDialog.here.name + "}" + (secretsDialog.used.indexOf(secretsDialog.here.name) >= 0 ? ": in use" : "") : ""
+            }
+            Label95 { y: 50; height: 21; text: "Asked as:" }
+            TextField95 { id: secretLabel; x: 96; y: 50; width: 280; onTextChanged: secretsDialog.setValue("label", text.trim()) }
+            Label95 { y: 78; height: 21; text: "Help:" }
+            TextField95 { id: secretHelp; x: 96; y: 78; width: 280; onTextChanged: secretsDialog.setValue("help", text.trim()) }
+            Label95 {
+                y: 104; x: 96; width: 280
+                wrapMode: Text.Wrap
+                color: Theme.shadow
+                text: "What a program made from the project asks, the first time it runs without it: \"Shop API key\", and where to get one."
+            }
+
+            Rectangle { y: 150; width: 376; height: 1; color: Theme.shadow }
+            Rectangle { y: 151; width: 376; height: 1; color: Theme.highlight }
+            Label95 { y: 160; height: 17; text: "On this computer"; font.bold: true }
+            Label95 {
+                y: 182; width: 376
+                text: !secretsDialog.here ? "" : !AppSecrets.keyringAvailable ? "There's no keyring on this computer (Secret Service): set W95_SECRET_"
+                      + secretsDialog.here.name.toUpperCase() + " where the app runs instead."
+                      : secretsDialog.present[secretsDialog.here.name] ? "It's kept in the keyring. Type another to replace it."
+                      : "It isn't set. Type it here to keep it in the keyring."
+                wrapMode: Text.Wrap
+            }
+            Label95 { y: 222; height: 21; text: "Value:" }
+            TextField95 { id: secretValue; x: 96; y: 222; width: 180; input.echoMode: TextInput.Password; onAccepted: secretsDialog.keep() }
+            Button95 { x: 282; y: 221; width: 94; text: "Keep"; enabled: secretValue.text !== ""; onClicked: secretsDialog.keep() }
+            Button95 {
+                x: 282; y: 249; width: 94; text: "Forget"
+                enabled: !!secretsDialog.here && !!secretsDialog.present[secretsDialog.here.name]
+                onClicked: secretsDialog.forget()
+            }
+            Label95 {
+                y: 280; width: 376; height: 76
+                wrapMode: Text.Wrap
+                verticalAlignment: Text.AlignTop
+                color: secretsDialog.result === "" ? Theme.shadow : secretsDialog.resultOk ? "#006000" : "#c00000"
+                text: secretsDialog.result !== "" ? secretsDialog.result
+                    : "Write ${secret:name} where a key goes: an API's sign-in or headers, the AI Chat's key, the database's password; "
+                      + "App.secret(\"name\") in code. It's kept in the keyring, never in the project or a program made from it."
+            }
+        }
+        Button95 { x: 394; y: 370; width: 70; text: "OK"; isDefault: true; onClicked: secretsDialog.accept() }
+        Button95 { x: 478; y: 370; width: 70; text: "Cancel"; onClicked: secretsDialog.close() }
     }
 
     // --- Add API Table: an endpoint, read, as a table ----------------------------

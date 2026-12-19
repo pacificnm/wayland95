@@ -33,6 +33,11 @@ two elements with one name, a picture that can't be read, an item that
 opens a form that isn't there, code that doesn't make sense as
 JavaScript. Start and Make Program check the same things first.
 
+It also says which keys and passwords are written in the project (an
+API's key, the AI Chat's, the database's password): they'd be inside any
+program made from it. They don't stop it running; making them
+[secrets](web.md#keys-and-passwords-secrets) keeps them out.
+
 ## Make Program
 
 **Make Program** (the tool bar, or **File > Make Program...**) asks where

@@ -21,6 +21,8 @@ export QT_QPA_PLATFORM=offscreen
 # (nothing the tests run shows on the desktop's sound menu)
 export W95APP_NO_MPRIS=1
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/wayland95-studio.XXXXXX")
+# ${secret:...} from a file of the tests' own, never the desktop's keyring
+export W95APP_SECRETS_FILE=$WORK/secrets.json
 pass=0 fail=0
 ok() { echo "PASS  $1"; pass=$((pass + 1)); }
 bad() { echo "FAIL  $1"; [ -n "${2:-}" ] && echo "$2" | sed 's/^/      /'; fail=$((fail + 1)); }
@@ -94,9 +96,21 @@ if command -v python3 >/dev/null; then
     python3 "$HERE/api-project.py" "$(cat "$WORK/http/port")" "$WORK/http/api.w95proj"
     { echo "var BASE = \"http://127.0.0.1:$(cat "$WORK/http/port")\";"; cat "$HERE/http.js"; } >"$WORK/http/http.js"
     out=$(cd "$WORK/http" && timeout 90 "$RUN" --eval "$WORK/http/http.js" api.w95proj 2>&1)
-    kill $mock 2>/dev/null
     case "$out" in "ok "*) ok "Db.callApiAsync and App.http answer later, the window going on meanwhile (${out#ok } checks)" ;;
                    *) bad "requests that don't wait" "$(echo "$out" | head -20; tail -5 "$WORK/http/mock.err")" ;; esac
+    # secrets.js: ${secret:...} in an API's sign-in, App.secret, setSecret, forgetSecret; what's
+    # logged for the Network window (W95APP_NETLOG) has them hidden
+    echo '{"apitest": {"shop_key": "k1"}}' >"$WORK/secrets.json"
+    { echo "var BASE = \"http://127.0.0.1:$(cat "$WORK/http/port")\";"; cat "$HERE/secrets.js"; } >"$WORK/http/secrets.js"
+    out=$(cd "$WORK/http" && W95_SECRET_EXTRA=from-env W95APP_NETLOG=1 timeout 60 "$RUN" --eval "$WORK/http/secrets.js" api.w95proj 2>"$WORK/http/net.log")
+    case "$out" in "ok "*) ok "\${secret:...}: from the keyring or the environment, in an API's key; App.secret, setSecret, forgetSecret (${out#ok } checks)" ;;
+                   *) bad "secrets" "$(echo "$out" | head -20; head -5 "$WORK/http/net.log")" ;; esac
+    [ "$(grep -c '^@@w95net ' "$WORK/http/net.log")" -ge 2 ] && ! grep -q 's3cr3t-value-123\|"k1"' "$WORK/http/net.log" \
+        && grep -q '"X-Api-Key":"••••••"' "$WORK/http/net.log"
+    expect_true $? "requests are logged for the Network window with their secrets hidden" "$(head -c 600 "$WORK/http/net.log")"
+    grep -q '"shop_key": "k1"' "$WORK/secrets.json" && ! grep -q token2 "$WORK/secrets.json"
+    expect_true $? "setSecret kept it, forgetSecret took it away again" "$(cat "$WORK/secrets.json")"
+    kill $mock 2>/dev/null
 else
     echo "SKIP  requests that don't wait (no python3)"
 fi

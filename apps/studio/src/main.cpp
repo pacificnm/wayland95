@@ -14,6 +14,7 @@
 
 #include "crashhandler.h"
 #include "studioagent.h"
+#include "appsecrets.h"
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
@@ -129,6 +130,8 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qt/qml")); // Qt 6.4 doesn't search it by default
     engine.rootContext()->setContextProperty(QStringLiteral("initialProject"), initialProject);
+    // ${secret:...}: Project > Secrets, and what the Studio's own Tests resolve
+    engine.rootContext()->setContextProperty(QStringLiteral("AppSecrets"), AppSecrets::instance());
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/Win95Studio/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return -1;

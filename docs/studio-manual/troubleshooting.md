@@ -46,7 +46,8 @@ it again.
 **Project > APIs...**, check the key or the password, and **Test**. For
 OAuth, **Sign Out** then **Sign In** gets new tokens. A value written
 `${env:NAME}` is empty unless that variable is set where the program
-runs.
+runs; one written `${secret:NAME}` is empty until it's kept in the
+keyring (**Project > Secrets...**, ✓ by its name).
 
 **An API's table is empty, or says it has no list of records.** Its
 **Records at** says where the list is in the API's answer (`data`,

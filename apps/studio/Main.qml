@@ -1321,6 +1321,11 @@ Window {
         showOutput = true;
         outputView.positionViewAtEnd();
     }
+    // the ${secret:...} the project uses, from the keyring: what the Studio's own Tests sign in with
+    function loadSecrets() {
+        AppSecrets.setApp(project.app.name || "");
+        AppSecrets.check(AppSecrets.usedIn(project));
+    }
     // the project through the compiler; what's wrong goes to Output
     function checkProject(quiet) {
         var r = StudioTools.check(projectPath);
@@ -1331,7 +1336,9 @@ Window {
                         : r.problems.length + " problems have to be fixed first. They're listed in Output.",
                         "warning", ["OK"], null);
         } else if (!quiet) {
-            say("No problems found.");
+            var notes = AppSecrets.warningsFor(project);
+            say(notes.length ? "No problems that stop it, but:" : "No problems found.");
+            notes.forEach(function (n) { say("    " + n + " Project > Secrets... keeps it in the keyring instead."); });
         }
         return r.ok;
     }
@@ -1545,13 +1552,25 @@ Window {
             } },
             { text: "&Import Tables...", action: function () { studio.importTables(false); } },
             { text: "AP&Is...", action: function () {
+                studio.loadSecrets();
                 dialogs.editApis(project.apis || [], function (apis) {
                     studio.closeData();
                     studio.change(function () { project.apis = apis; });
                 });
             } },
             { text: "Add API Ta&ble...", action: studio.addApiTable },
+            { text: "&Secrets...", action: function () {
+                dialogs.editSecrets(project.app.name || "", project.secrets || [], AppSecrets.usedIn(project), function (secrets) {
+                    studio.change(function () {
+                        if (secrets.length)
+                            project.secrets = secrets;
+                        else
+                            delete project.secrets;
+                    });
+                });
+            } },
             { text: "&Properties...", action: function () {
+                studio.loadSecrets();
                 dialogs.editProject(project.app, project.ai || {}, function (app, ai) {
                     studio.change(function () {
                         project.app = app;

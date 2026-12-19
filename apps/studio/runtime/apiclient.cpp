@@ -1,5 +1,6 @@
 #include "apiclient.h"
 #include "apphttp.h"
+#include "appsecrets.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -109,15 +110,10 @@ QVariantMap ApiClient::api(const QString &name) const
     return {};
 }
 
-// ${env:NAME}: that environment variable
+// ${env:NAME}, ${secret:NAME}: that environment variable, that secret
 QString ApiClient::resolved(const QString &text) const
 {
-    static const QRegularExpression env(QStringLiteral("\\$\\{env:([A-Za-z_][A-Za-z0-9_]*)\\}"));
-    QString out = text;
-    QRegularExpressionMatch m;
-    while ((m = env.match(out)).hasMatch())
-        out.replace(m.capturedStart(), m.capturedLength(), qEnvironmentVariable(m.captured(1).toLatin1().constData()));
-    return out;
+    return AppSecrets::resolve(text);
 }
 
 // the request, ready to send (attempt 1: a fresh OAuth token); "" or why it can't be

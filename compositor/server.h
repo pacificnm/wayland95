@@ -326,6 +326,7 @@ struct view {
 	// X11 only
 	struct wl_listener associate, dissociate, request_configure, request_activate;
 	struct wl_listener decoration_mode, decoration_destroy;
+	struct wl_listener set_override_redirect; // (becomes a menu: xwayland.c)
 };
 
 // an X11 menu, tooltip or other override-redirect window
@@ -336,6 +337,7 @@ struct unmanaged {
 	struct wlr_scene_tree *scene_tree;
 	struct wl_listener associate, dissociate, map, unmap, destroy;
 	struct wl_listener request_configure, set_geometry;
+	struct wl_listener set_override_redirect; // (becomes a window: xwayland.c)
 	struct wl_listener scale_commit; // (xscale.c: after the scene's)
 };
 

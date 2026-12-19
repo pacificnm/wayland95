@@ -11,6 +11,10 @@
 
 #include "server.h"
 
+// (a window can become a menu, or a menu a window: the end of this file)
+static void xview_set_override_redirect(struct wl_listener *listener, void *data);
+static void unmanaged_set_override_redirect(struct wl_listener *listener, void *data);
+
 // --------------------------------------------------------------- windows
 
 // (after the scene helper's own: it sets the buffer's size, this the
@@ -119,6 +123,8 @@ static void xview_destroy(struct wl_listener *listener, void *data)
 	wl_list_remove(&view->set_title.link);
 	wl_list_remove(&view->set_app_id.link);
 	wl_list_remove(&view->decoration_mode.link);
+	wl_list_remove(&view->set_override_redirect.link);
+	view->xsurface->data = NULL;
 	free(view->frame_title);
 	free(view);
 }
@@ -204,7 +210,7 @@ static void xview_set_class(struct wl_listener *listener, void *data)
 	view_update_title(view);
 }
 
-static void new_managed(struct server *server, struct wlr_xwayland_surface *xs)
+static struct view *new_managed(struct server *server, struct wlr_xwayland_surface *xs)
 {
 	struct view *view = calloc(1, sizeof(*view));
 	view_init_common(view, server, VIEW_XWAYLAND);
@@ -237,6 +243,9 @@ static void new_managed(struct server *server, struct wlr_xwayland_surface *xs)
 	wl_signal_add(&xs->events.set_class, &view->set_app_id);
 	view->decoration_mode.notify = xview_set_decorations;
 	wl_signal_add(&xs->events.set_decorations, &view->decoration_mode);
+	view->set_override_redirect.notify = xview_set_override_redirect;
+	wl_signal_add(&xs->events.set_override_redirect, &view->set_override_redirect);
+	return view;
 }
 
 // -------------------------------------------- menus, tooltips (unmanaged)
@@ -322,10 +331,11 @@ static void unmanaged_destroy(struct wl_listener *listener, void *data)
 	wl_list_remove(&u->destroy.link);
 	wl_list_remove(&u->request_configure.link);
 	wl_list_remove(&u->set_geometry.link);
+	wl_list_remove(&u->set_override_redirect.link);
 	free(u);
 }
 
-static void new_unmanaged(struct server *server, struct wlr_xwayland_surface *xs)
+static struct unmanaged *new_unmanaged(struct server *server, struct wlr_xwayland_surface *xs)
 {
 	struct unmanaged *u = calloc(1, sizeof(*u));
 	u->tag.kind = NODE_UNMANAGED;
@@ -341,6 +351,63 @@ static void new_unmanaged(struct server *server, struct wlr_xwayland_surface *xs
 	wl_signal_add(&xs->events.request_configure, &u->request_configure);
 	u->set_geometry.notify = unmanaged_set_geometry;
 	wl_signal_add(&xs->events.set_geometry, &u->set_geometry);
+	u->set_override_redirect.notify = unmanaged_set_override_redirect;
+	wl_signal_add(&xs->events.set_override_redirect, &u->set_override_redirect);
+	return u;
+}
+
+// ------------------------------- a window that becomes a menu, or back
+
+// X11 programs may make a window override-redirect (a menu, a tooltip) after
+// creating it, or stop: ImageMagick's display makes an ordinary window and
+// then a menu of it before showing it. Handled as the kind it was made at
+// first, it would be focused and raised as a window, which wlroots refuses
+// for a menu (an assertion: the desktop went). So it's taken down as the old
+// kind and set up as the new, as if it had just been made: shown again if it
+// was showing. (Other compositors, sway and labwc, do the same.)
+
+static void xview_set_override_redirect(struct wl_listener *listener, void *data)
+{
+	struct view *view = wl_container_of(listener, view, set_override_redirect);
+	struct wlr_xwayland_surface *xs = view->xsurface;
+	struct server *server = view->server;
+	if (!xs->override_redirect)
+		return;
+	bool associated = xs->surface != NULL;
+	bool mapped = associated && xs->surface->mapped;
+	if (view->mapped)
+		xview_unmap(&view->unmap, NULL);
+	if (associated)
+		xview_dissociate(&view->dissociate, NULL);
+	xview_destroy(&view->destroy, NULL);
+
+	struct unmanaged *u = new_unmanaged(server, xs);
+	if (associated)
+		unmanaged_associate(&u->associate, NULL);
+	if (mapped)
+		unmanaged_map(&u->map, NULL);
+}
+
+static void unmanaged_set_override_redirect(struct wl_listener *listener, void *data)
+{
+	struct unmanaged *u = wl_container_of(listener, u, set_override_redirect);
+	struct wlr_xwayland_surface *xs = u->xsurface;
+	struct server *server = u->server;
+	if (xs->override_redirect)
+		return;
+	bool associated = xs->surface != NULL;
+	bool mapped = associated && xs->surface->mapped;
+	if (u->scene_tree)
+		unmanaged_unmap(&u->unmap, NULL);
+	if (associated)
+		unmanaged_dissociate(&u->dissociate, NULL);
+	unmanaged_destroy(&u->destroy, NULL);
+
+	struct view *view = new_managed(server, xs);
+	if (associated)
+		xview_associate(&view->associate, NULL);
+	if (mapped)
+		xview_map(&view->map, NULL);
 }
 
 // ------------------------------------------------------------- the server

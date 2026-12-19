@@ -24,6 +24,7 @@ W95INPUT=$BUILD/tests/w95input
 W95QUERY=$BUILD/tests/w95query
 PROBE=$BUILD/tests/w95probe-gtk
 PROBE_QT=$BUILD/tests/w95probe-qt
+XFLIP=$BUILD/tests/w95xflip
 SHELL_BIN=$BUILD/win95shell
 PAGE="file://$REPO/tests/nested/clicktest.html"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/wayland95-tests.XXXXXX")
@@ -44,7 +45,7 @@ fail=0
 SUITE=""
 RUN=0
 
-for tool in "$COMPOSITOR" "$W95INPUT" "$W95QUERY" "$PROBE" "$PROBE_QT"; do
+for tool in "$COMPOSITOR" "$W95INPUT" "$W95QUERY" "$PROBE" "$PROBE_QT" "$XFLIP"; do
     [ -x "$tool" ] || { echo "Missing $tool: build first (cmake --build $BUILD)" >&2; exit 2; }
 done
 for tool in grim chromium firefox magick; do
@@ -468,6 +469,19 @@ PY
     sleep 0.6
     kill -0 "$COMP_PID" 2>/dev/null; expect_true $? "an X11 window changing its class: the desktop keeps running" "the compositor ended: $(cat "$WORK/$SUITE-class.log")"
     query list | grep -q "^X|renamed95|"; expect_true $? "and the window list has the new class" "$(query list | tr '\n' ' ') $(cat "$WORK/$SUITE-class.log")"
+
+    # an X11 window made a menu (override-redirect) before it shows, as
+    # ImageMagick's display does, and a menu made a window (raising the first
+    # as a window once ended the desktop: a wlroots assertion)
+    env -u WAYLAND_DISPLAY DISPLAY="$XDISPLAY" "$XFLIP" >"$WORK/$SUITE-xflip.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 25); do grep -q shown "$WORK/$SUITE-xflip.log" && break; sleep 0.2; done
+    sleep 0.6
+    kill -0 "$COMP_PID" 2>/dev/null; expect_true $? "X11 windows becoming menus and back: the desktop keeps running" "the compositor ended: $(grep -i "assert\|crashed" "$CLOG" | head -2)"
+    away; shot xflip
+    expect_pixel "the window made a menu shows where it put itself, with no frame" xflip 360 330 00aa00
+    query list | grep -q "^XFLIP|"; expect_true $? "the menu made a window is a window (in the window list)" "$(query list | tr '\n' ' ')"
+    kill "${PIDS[-1]}" 2>/dev/null; sleep 0.3   # (out of the way of the clicks below)
 
     start_probe W headerbar 0000cc || return   # (it takes the keyboard as it opens)
     n=$(pmark X); pointer click:$((XX + 5)),$((XY + 100))

@@ -117,7 +117,7 @@ static void set_activated(struct view *view, bool active)
 	frame_update(view);
 	if (view->type == VIEW_XDG)
 		wlr_xdg_toplevel_set_activated(view->xdg_toplevel, active);
-	else
+	else if (!view->xsurface->override_redirect) // (menus aren't activated)
 		wlr_xwayland_surface_activate(view->xsurface, active);
 	if (view->ftl)
 		wlr_foreign_toplevel_handle_v1_set_activated(view->ftl, active);
@@ -211,7 +211,9 @@ void view_focus(struct view *view)
 	wl_list_insert(&server->views, &view->link);
 	fullscreen_restack(server); // (before raising: one that leaves its layer lands on top)
 	wlr_scene_node_raise_to_top(&view->scene_tree->node);
-	if (view->type == VIEW_XWAYLAND)
+	// (not a menu: wlroots aborts. xwayland.c turns a window that becomes
+	// one into a menu, this is in case one slips past)
+	if (view->type == VIEW_XWAYLAND && !view->xsurface->override_redirect)
 		wlr_xwayland_surface_restack(view->xsurface, NULL, XCB_STACK_MODE_ABOVE);
 	raise_dialogs(view);
 	// a window waiting on a modal dialog: the dialog takes the keyboard

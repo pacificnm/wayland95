@@ -19,6 +19,7 @@
 #include <QTemporaryDir>
 #include <QGuiApplication>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
@@ -527,8 +528,14 @@ bool StudioTools::run(const QString &projectPath)
         m_pending += m_run->readAll();
         int end;
         while ((end = m_pending.indexOf('\n')) >= 0) {
-            emit output(QString::fromUtf8(m_pending.left(end)));
+            const QByteArray line = m_pending.left(end);
             m_pending.remove(0, end + 1);
+            // a request the app made (W95APP_NETLOG): for the Network window
+            if (line.startsWith("@@w95net ")) {
+                emit network(QJsonDocument::fromJson(line.mid(9)).object().toVariantMap());
+                continue;
+            }
+            emit output(QString::fromUtf8(line));
         }
     });
     connect(m_run, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
@@ -544,6 +551,9 @@ bool StudioTools::run(const QString &projectPath)
             emit runningChanged();
         }
     });
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("W95APP_NETLOG"), QStringLiteral("1"));
+    m_run->setProcessEnvironment(env);
     m_run->start(program, { projectPath });
     emit runningChanged();
     return true;

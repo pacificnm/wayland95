@@ -241,6 +241,15 @@ void HttpCore::mock(const QString &source, const QString &method, const QString 
     m_mocks.prepend({ source, method.toUpper(), path, answer });
 }
 
+bool HttpCore::hasMocks(const QString &source) const
+{
+    for (const Mock &m : m_mocks) {
+        if (m.source == source)
+            return true;
+    }
+    return false;
+}
+
 void HttpCore::clearMocks()
 {
     m_mocks.clear();

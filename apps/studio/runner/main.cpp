@@ -241,6 +241,12 @@ const char *testPrelude = R"JS(var Test = (function () {
         // itself; null closed); the tray icon clicked ("click") or a menu item chosen
         notificationAction: function (a) { App.testNotificationAction(a === undefined ? "" : a); },
         trayChoose: function (what) { App.tray.testChoose(what === undefined ? "click" : what); },
+        // an API's answers, from the test instead of its server (no sign-in): "GET /products/*",
+        // the data, { status, headers, delay }; an API with any has a 501 for the rest.
+        // mockHttp: App.http's, by the whole address or its path. calls(): what was asked
+        mockApi: function (api, request, data, options) { App.testMock(api, request, data, options); },
+        mockHttp: function (request, data, options) { App.testMock("", request, data, options); },
+        calls: function () { return App.testMockCalls(); },
         messages: function () { return App.testMessages(); },
         lastMessage: function () { var m = App.testMessages(); return m.length ? m[m.length - 1] : ""; }
     };

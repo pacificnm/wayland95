@@ -124,6 +124,11 @@ if command -v python3 >/dev/null; then
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --test "$HERE/paging-grid.js" grid.w95proj 2>/dev/null)
     echo "$out" | grep -q "6 passed, 0 failed, 0 errors"
     expect_true $? "a DataGrid of it: a page, More... for the next, a search from the first page again" "$(echo "$out" | grep -v '^\[pass\]')"
+    # mocks.js: a test's own answers for the APIs and App.http (Test.mockApi, mockHttp, calls), no server at all
+    python3 "$HERE/api-project.py" 1 "$WORK/http/nomock.w95proj" grid
+    out=$(cd "$WORK/http" && timeout 60 "$RUN" --test "$HERE/mocks.js" --no-start nomock.w95proj 2>/dev/null)
+    echo "$out" | grep -q "7 passed, 0 failed, 0 errors"
+    expect_true $? "a test's own answers for the APIs: Test.mockApi, mockHttp, calls (no sign-in, a 501 for what has none)" "$(echo "$out" | grep -v '^\[pass\]')"
     kill $mock 2>/dev/null
 else
     echo "SKIP  requests that don't wait (no python3)"

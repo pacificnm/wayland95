@@ -92,6 +92,9 @@ public:
 signals:
     void runningChanged();
     void output(const QString &line);
+    // a request the running app made: { id, time, source, method, url, status, ms, attempts,
+    // error, mocked, requestHeaders, requestBody, responseHeaders, responseBody } (secrets hidden)
+    void network(const QVariantMap &entry);
     void finished(int exitCode);
     void projectFileChanged();
 

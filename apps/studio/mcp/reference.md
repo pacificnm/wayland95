@@ -25,6 +25,7 @@ window that has it open reloads it, so the user sees each change.
    Test.click("BooksForm", "menu1", "fileSave");
    Test.equal(Db.count("Books"), 1, "Save adds the book");
    Test.answer("Yes");                      // the next message box
+   Test.mockApi("shop", "GET /books", [{ id: 1, title: "Dune" }]);  // an API's answer, no server
    Test.click("BooksForm", "deleteButton");
    Test.wait(200, function () { Test.equal(Db.count("Books"), 0, "Delete, Yes: it's gone"); });
    ```
@@ -207,6 +208,10 @@ Event code is JavaScript, run with the form's elements by name and:
   `App.http.get(url, options)` / `post(url, body, options)` don't (a
   Promise, or the function last; the answer `{ ok, status, data, error }`,
   never a rejection). No `async`/`await`: use `.then`. Page `web.md`.
+  In run_test, answer for an API instead of its server: `Test.mockApi(api,
+  "GET /path/*", data, { status, headers, delay })`, `Test.mockHttp("GET
+  https://...", data)`, `Test.calls()` (what was asked); no sign-in, a 501
+  for a request with no answer. Give them before what asks (--no-start).
 - Claude from code, without an AIChat: `App.ai.ask(prompt, { system,
   maxTokens, schema }, fn)` (a Promise too) answers `{ ok, text, data,
   error }`; with `schema` (a JSON schema, or the short way `{ name:

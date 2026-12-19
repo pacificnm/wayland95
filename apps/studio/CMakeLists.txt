@@ -131,6 +131,7 @@ qt_add_qml_module(win95studio
         TableDesigner.qml
         PropertyGrid.qml
         StudioDialogs.qml
+        NetworkWindow.qml
         Label95.qml
         AssistantPane.qml
         codeassist.js

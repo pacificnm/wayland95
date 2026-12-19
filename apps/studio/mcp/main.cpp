@@ -1325,7 +1325,11 @@ QList<Tool> tools()
                               "first button), Test.choose(pathOrPaths) for the next file box (else it's cancelled), "
                               "Test.check(ok, what), Test.equal(got, want, what), Test.log(...), Test.wait(ms, function), "
                               "Test.done(), Test.element(form, name), Test.form(name), Test.open(name, args), Test.messages(), "
-                              "Test.lastMessage(). Message boxes and readTags answer after the code that asked goes on: "
+                              "Test.lastMessage(), Test.mockApi(api, \"GET /path/*\", data, { status, headers, delay }) and "
+                              "Test.mockHttp(\"GET https://...\", data) to answer for an API or App.http instead of its server "
+                              "(no sign-in; a 501 for what has no answer; give them with start: false, before Test.open), "
+                              "Test.calls() what was asked of them, Test.notificationAction(text), Test.trayChoose(item). "
+                              "Message boxes and readTags answer after the code that asked goes on: "
                               "Test.wait(200, ...) before checking what they did. It ends when nothing is left to wait for, at "
                               "Test.done(), or at the timeout. An error result: a check failed, the code went wrong, or it timed out."),
                schema({ { QStringLiteral("path"), prop("string", pathHelp) },

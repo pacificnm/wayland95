@@ -103,6 +103,13 @@ public:
     Q_INVOKABLE void receiveUrl(const QString &url);
     // (a test's) the last notification's action ("" the notification, null closed)
     Q_INVOKABLE void testNotificationAction(const QJSValue &action);
+    // (a test's) answers for an API's requests ("" for App.http's), instead of
+    // its server: "GET /products/*", the data, { status, headers, delay };
+    // what was asked of them: [{ source, method, path, query, body }]
+    Q_INVOKABLE void testMock(const QString &source, const QString &request, const QJSValue &data,
+                              const QJSValue &options = QJSValue());
+    Q_INVOKABLE QVariantList testMockCalls() const;
+    Q_INVOKABLE void testClearMocks();
     // a file the compiler put inside the app (a sound, a video), unpacked
     // to the program's cache the first time: its file:// URL ("" if there's none)
     Q_INVOKABLE QString asset(const QString &name);

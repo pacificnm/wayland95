@@ -25,6 +25,19 @@ BooksForm, saveButton.clicked, line 3: ReferenceError: titelBox is not defined
 The app started from the Studio uses the project's database: the same
 records the Data view shows.
 
+### The Network window
+
+**View > Network** shows every request the running app makes to the web,
+its APIs' and `App.http`'s, as it makes them: when, which API, the
+method, the answer's status (red when it failed) and how long it took.
+Choose one to see it in full below: the address, the headers sent and
+come back, and both bodies (JSON laid out to read). Keys and passwords
+(`${secret:...}`, an API's sign-in, an `Authorization` header) show as
+`••••••`. A request that was tried again (a busy server) says how many
+times. It starts empty each time the app starts; **Clear** empties it.
+
+![The Network window](images/network-window.png)
+
 ## Check for Problems
 
 **Run > Check for Problems** compiles the project without running it, and
@@ -99,6 +112,10 @@ each person's data stays theirs, in `~/.local/share/<its name>`.
 - **Title**: what people see.
 - **Version**: what `App.version` says.
 - **Startup form**: the form the program opens with.
+- **Address**: a word of the program's own (`orders`): `orders://...`
+  addresses, opened anywhere on the computer, open the program and come
+  to `App.onUrl` ([On the desktop](code.md#on-the-desktop-notifications-the-tray-addresses)).
+  Made with **Make Installer**, the program is what opens them.
 - **API key** (AI Chat): the Anthropic API key every AIChat in the app
   uses, and **Test** to try it: see [An AI Chat in Your App](ai-chat.md#the-key).
 

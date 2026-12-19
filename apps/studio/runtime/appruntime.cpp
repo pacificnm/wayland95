@@ -9,6 +9,7 @@
 
 #include <QCoreApplication>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QUrl>
 #include <QStandardPaths>
 #include <QSaveFile>
@@ -133,6 +134,38 @@ void AppRuntime::testNotificationAction(const QJSValue &action)
 {
     if (m_notifier)
         m_notifier->testAction(action.isNull() || action.isUndefined() ? QVariant() : QVariant(action.toString()));
+}
+
+void AppRuntime::testMock(const QString &source, const QString &request, const QJSValue &data, const QJSValue &options)
+{
+    QString method = QStringLiteral("*"), path = request.trimmed();
+    const int space = path.indexOf(QLatin1Char(' '));
+    if (space > 0) {
+        method = path.left(space).toUpper();
+        path = path.mid(space + 1).trimmed();
+    }
+    // (plain data, all the way in)
+    auto plain = [this](const QJSValue &v) {
+        if (v.isUndefined())
+            return QVariant();
+        const QJSValue text = m_engine->evaluate(QStringLiteral("(function (v) { return JSON.stringify(v); })")).call({ v });
+        return QJsonDocument::fromJson("[" + text.toString().toUtf8() + "]").toVariant().toList().value(0);
+    };
+    QVariantMap answer = plain(options).toMap();
+    answer.insert(QStringLiteral("data"), plain(data));
+    if (!answer.contains(QStringLiteral("status")))
+        answer.insert(QStringLiteral("status"), 200);
+    HttpCore::instance()->mock(source, method, path, answer);
+}
+
+QVariantList AppRuntime::testMockCalls() const
+{
+    return HttpCore::instance()->mockCalls();
+}
+
+void AppRuntime::testClearMocks()
+{
+    HttpCore::instance()->clearMocks();
 }
 
 void AppRuntime::onUrl(const QJSValue &callback)

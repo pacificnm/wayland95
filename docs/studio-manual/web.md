@@ -164,4 +164,37 @@ secrets before you give the program away.
 `${env:NAME}` still works too: the value of an environment variable where
 the program runs.
 
+## Seeing what was sent
+
+**View > Network** in the Studio lists every request the running app
+makes, with what was sent and what came back
+([The Network window](running.md#the-network-window)): the first place to
+look when an API says no.
+
+## Testing without the server
+
+A test (Claude's `run_test`) can answer for an API itself, so it runs the
+same every time, with no server, no key and no records changed anywhere:
+
+```
+Test.mockApi("shop", "GET /products", { data: [{ id: 1, name: "Tea", price: 2.5 }] });
+Test.mockApi("shop", "POST /orders", { id: 9 }, { status: 201 });
+Test.mockApi("shop", "GET /products/*", { error: "gone" }, { status: 404 });
+Test.mockHttp("GET https://weather.example/now", { temp: 20 });
+
+Test.open("Products");
+Test.equal(Test.element("Products", "grid").rows.length, 1, "the product list");
+Test.equal(Test.calls()[0].query, { page: "1" }, "what it asked for");
+```
+
+`Test.mockApi(api, "METHOD /path", data, { status, headers, delay })`
+answers that API's requests to that path (`*` for anything after it);
+`Test.mockHttp` the same for `App.http`, by the whole address or its
+path. An API with answers of the test's isn't signed in to (OAuth
+included), and any request of it the test has no answer for gets a 501
+saying so. `Test.calls()` is what was asked: `[{ source, method, path,
+query, body }]`. Give the answers before what asks for them: with
+`--no-start` (or before `Test.open`) the start form's own requests are
+answered too.
+
 [Contents](index.md) | Previous: [An AI Chat in Your App](ai-chat.md) | Next: [Running and Making Programs](running.md)

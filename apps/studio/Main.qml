@@ -1417,6 +1417,7 @@ Window {
             if (!studio.checkProject(true))
                 return;
             studio.say("--- " + studio.project.app.name + " started ---");
+            networkWindow.clear();
             StudioTools.run(studio.projectPath);
         });
     }
@@ -1481,6 +1482,7 @@ Window {
     Connections {
         target: StudioTools
         function onOutput(line) { studio.say(line); }
+        function onNetwork(entry) { networkWindow.add(entry); }
         function onFinished(code) { studio.say("--- ended" + (code !== 0 ? " (exit " + code + ")" : "") + " ---"); }
         function onProjectFileChanged() { reloadTimer.restart(); }
     }
@@ -1595,6 +1597,14 @@ Window {
             { text: "Grid of 1&6", checked: gridSize === 16, action: function () { studio.gridSize = 16; } },
             { separator: true },
             { text: "Out&put", checked: showOutput, action: function () { studio.showOutput = !studio.showOutput; } },
+            { text: "&Network", checked: networkWindow.visible, action: function () {
+                if (networkWindow.visible) {
+                    networkWindow.close();
+                } else {
+                    networkWindow.show();
+                    networkWindow.raise();
+                }
+            } },
             { text: "&Assistant", shortcut: "Ctrl+Shift+A", checked: showAssistant, action: toggleAssistant },
         ];
     }
@@ -2345,6 +2355,9 @@ Window {
             }
         }
     }
+
+    // View > Network: the running app's requests
+    NetworkWindow { id: networkWindow; appName: studio.project.app.name || "" }
 
     MessageBox95 { id: msgBox }
     Menu95 { id: popup }

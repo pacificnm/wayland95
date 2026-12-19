@@ -74,6 +74,8 @@ public:
     // the path may end in * for any after it), with { status, data, headers, delay }
     void mock(const QString &source, const QString &method, const QString &path, const QVariantMap &answer);
     void clearMocks();
+    // whether a test has answers for this API ("" App.http's)
+    bool hasMocks(const QString &source) const;
     // what was sent to a mock: [{ source, method, path, query, body }]
     QVariantList mockCalls() const { return m_mockCalls; }
 

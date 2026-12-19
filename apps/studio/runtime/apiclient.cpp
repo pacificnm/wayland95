@@ -127,11 +127,15 @@ QString ApiClient::prepare(const QString &apiName, const QString &method, const 
     const QString type = auth.value(QStringLiteral("type")).toString();
     call->source = apiName;
     call->method = method.toUpper();
+    // (a test answering for it: no sign-in, and no address needed)
+    const bool mocked = HttpCore::instance()->hasMocks(apiName);
     // the URL: the base's, and this path
     static const QRegularExpression whole(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*://"));
     QString address = resolved(path);
     if (!whole.match(address).hasMatch()) {
         QString base = resolved(api.value(QStringLiteral("baseUrl")).toString());
+        if (mocked && !whole.match(base).hasMatch())
+            base = QStringLiteral("http://") + apiName.toLower() + QStringLiteral(".test");
         while (base.endsWith(QLatin1Char('/')))
             base.chop(1);
         address = base + (address.startsWith(QLatin1Char('/')) || address.isEmpty() ? address : QLatin1Char('/') + address);
@@ -181,6 +185,8 @@ QString ApiClient::prepare(const QString &apiName, const QString &method, const 
         const QString token = resolved(auth.value(QStringLiteral("token")).toString());
         header("Authorization", "Bearer " + token.toUtf8());
         call->secrets << token;
+    } else if (type == QLatin1String("oauth2") && mocked) {
+        header("Authorization", "Bearer test-token");
     } else if (type == QLatin1String("oauth2")) {
         QString error;
         const QVariantMap t = token(api, freshToken, &error);

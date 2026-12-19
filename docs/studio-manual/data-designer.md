@@ -414,6 +414,36 @@ properties (in the Data Designer) are all of these again, and each field
 has its **JSON Path** and **Read Only** (one the API sets itself, like an
 updated time: shown, never sent; Read picks them out by their names).
 
+### From the API's description: OpenAPI
+
+Many APIs publish a description of themselves: an **OpenAPI** (or its
+older name, **Swagger**) file, in YAML or JSON, often at an address like
+`https://api.example.com/openapi.json`. **Project > Import API
+Description...** reads one (a file, or its web address typed as the file
+name) and sets up all of the above at once:
+
+- **The API**: its name from the description's title (`corner_shop`), its
+  address from its first server, and its sign-in (an API key in a header
+  or the query, a bearer token, a user name and password, or OAuth 2.0).
+- **Its keys as secrets**: the key itself is never in the project. Its
+  sign-in says `${secret:corner_shop_key}`, and the program asks for the
+  key the first time it runs ([Keys and passwords: secrets](web.md#keys-and-passwords-secrets)),
+  or it goes in now with **Project > Secrets...**.
+- **Tables**: each list it has (`GET /products`) is offered as a table,
+  with its fields from the description (types, choices, which are
+  required, which are read-only), its **Id**, where the list is in the
+  answer, what can be done (`POST /products`, `PATCH` and `DELETE
+  /products/{id}`), and its pages, search and sort when its parameters
+  say. Tick the ones to bring in; a long description starts with none
+  ticked.
+- **Everything else** it does (`POST /orders/{id}/ship`) is listed in the
+  Output window, for `Db.callApi` and `Db.callApiAsync`.
+
+Check what it made, as with Add API Table: a description says what an API
+takes, not always what it sends back, and a table's **Read** shows what
+really comes. The Output window says what's left to fill in (an OAuth
+Client ID, a user name).
+
 ### How it works
 
 - Reading the table gets the endpoint's list (`GET /products`), kept for

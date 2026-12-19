@@ -115,6 +115,11 @@ if command -v python3 >/dev/null; then
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --eval "$HERE/paging.js" api.w95proj 2>&1)
     case "$out" in "ok "*) ok "API tables a page at a time, five ways; searched, sorted and filtered by the API (${out#ok } checks)" ;;
                    *) bad "API tables a page at a time" "$(echo "$out" | head -20; tail -5 "$WORK/http/mock.err")" ;; esac
+    # openapi.js: Project > Import API Description (OpenAPI 3 in YAML, Swagger 2 in JSON)
+    { echo "var HERE = \"$HERE\";"; cat "$HERE/openapi.js"; } >"$WORK/http/openapi.js"
+    out=$(cd "$WORK/http" && timeout 60 "$RUN" --eval "$WORK/http/openapi.js" api.w95proj 2>&1)
+    case "$out" in "ok "*) ok "an OpenAPI or Swagger description read into an API, its secrets and its tables (${out#ok } checks)" ;;
+                   *) bad "OpenAPI import" "$(echo "$out" | head -30)" ;; esac
     python3 "$HERE/api-project.py" "$(cat "$WORK/http/port")" "$WORK/http/grid.w95proj" grid
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --test "$HERE/paging-grid.js" grid.w95proj 2>/dev/null)
     echo "$out" | grep -q "6 passed, 0 failed, 0 errors"

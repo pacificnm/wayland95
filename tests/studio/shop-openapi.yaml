@@ -1,0 +1,174 @@
+# An API description for tests/studio/openapi.js: OpenAPI 3, in YAML, with the
+# things real ones have ($ref, allOf, a list wrapped in {data, meta}, pages).
+openapi: 3.0.3
+info:
+  title: Corner Shop
+  version: "2.1"
+  description: |
+    The corner shop's API.
+    Two lines of it.
+servers:
+  - url: https://{region}.shop.example/v2/
+    variables:
+      region:
+        default: eu
+        enum: [eu, us]
+security:
+  - shopKey: []
+components:
+  securitySchemes:
+    shopKey:
+      type: apiKey
+      in: header
+      name: X-Shop-Key
+      description: >
+        From the shop's settings page,
+        under Developers.
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+  schemas:
+    Thing:
+      type: object
+      required: [name]
+      properties:
+        id: { type: integer, readOnly: true }
+        name:
+          type: string
+          maxLength: 80
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/Thing'
+        - type: object
+          properties:
+            price: { type: number }
+            "in stock": { type: boolean }
+            kind:
+              type: string
+              enum: [food, drink, "other thing"]
+            added: { type: string, format: date-time }
+            tags:                     # a list: not a field
+              type: array
+              items: { type: string }
+            maker:
+              type: object
+              properties:
+                name: { type: string }
+                site: { type: string, format: uri }
+    Customer:
+      type: object
+      properties:
+        uuid: { type: string }
+        email: { type: string, format: email }
+        born: { type: string, format: date }
+paths:
+  /products:
+    get:
+      summary: List products
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          schema: { type: integer }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: kind
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  meta:
+                    type: object
+                    properties:
+                      next_cursor: { type: string, nullable: true }
+    post:
+      summary: Add a product
+      responses:
+        '201': { description: Added }
+  /products/{productId}:
+    parameters:
+      - name: productId
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      responses:
+        '200':
+          description: One
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Product' }
+    patch:
+      responses:
+        '200': { description: Changed }
+    delete:
+      responses:
+        '204': { description: Gone }
+  /products/{productId}/restock:
+    post:
+      summary: "Restock: order more"
+      responses:
+        '202': { description: Ordered }
+  /customers:
+    get:
+      parameters:
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: per_page, in: query, schema: { type: integer } }
+        - { name: sort, in: query, schema: { type: string } }
+        - { name: direction, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Customers
+          headers:
+            Link: { schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Customer' }
+  /paged/cursor:
+    get:
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: The mock API's
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        color: { type: string }
+                  meta:
+                    type: object
+                    properties:
+                      next: { type: string }
+  /health:
+    get:
+      summary: Is it up
+      responses:
+        '200': { description: OK }

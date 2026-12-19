@@ -161,10 +161,12 @@ Item {
 
     // the tables a database has that the project doesn't: which to bring in
     // (callback(tables, makeForms))
-    function chooseImport(where, tables, notes, callback) {
+    function chooseImport(where, tables, notes, callback, intro) {
         importDialog.where = where;
+        importDialog.intro = intro || "";
         importDialog.tables = tables;
-        importDialog.picked = tables.map(function () { return true; });
+        // (an API's many lists: none ticked to start with)
+        importDialog.picked = tables.map(function () { return !intro || tables.length <= 8; });
         importDialog.notes = notes;
         importDialog.callback = callback;
         importForms.checked = true;
@@ -1776,10 +1778,11 @@ Item {
     // --- Import Tables: a database's own tables, into the project -----------
     Dialog95 {
         id: importDialog
-        title: "Import Tables"
+        title: intro !== "" ? "Import API Description" : "Import Tables"
         dialogWidth: 460
         dialogHeight: 420
         property string where: ""
+        property string intro: ""
         property var tables: []
         property var picked: []
         property var notes: []
@@ -1807,7 +1810,8 @@ Item {
             x: 12; y: 10; width: 436; height: 44
             wrapMode: Text.Wrap
             verticalAlignment: Text.AlignTop
-            text: importDialog.where + " has these tables, which the project doesn't. Ticked ones come in: their fields "
+            text: importDialog.intro !== "" ? importDialog.intro
+                  : importDialog.where + " has these tables, which the project doesn't. Ticked ones come in: their fields "
                   + "and keys as the database has them. Their records stay in the database, where forms show them."
         }
         Bevel { id: importFrame; x: 10; y: 58; width: 440; height: 178; style: "sunken"; face: Theme.window }
@@ -1837,7 +1841,8 @@ Item {
                     anchors.rightMargin: 6
                     height: parent.height
                     color: Theme.shadow
-                    text: importRow.modelData.fields.length + (importRow.modelData.fields.length === 1 ? " field, " : " fields, ")
+                    text: importRow.modelData.detail !== undefined ? importRow.modelData.detail
+                          : importRow.modelData.fields.length + (importRow.modelData.fields.length === 1 ? " field, " : " fields, ")
                           + (importRow.modelData.records === undefined ? "?" : importRow.modelData.records)
                           + (importRow.modelData.records === 1 ? " record" : " records")
                           + (importRow.modelData.key === "" ? ", read-only" : "")

@@ -1,4 +1,5 @@
 #include "appdatabase.h"
+#include "openapi.h"
 #include "apiclient.h"
 #include "apphttp.h"
 #include "appsecrets.h"
@@ -2566,4 +2567,9 @@ QVariantMap AppDatabase::dropTable(const QString &tableName)
     emit changed(tableName);
     return { { QStringLiteral("ok"), true }, { QStringLiteral("errors"), QVariantMap() },
              { QStringLiteral("messages"), QStringList() } };
+}
+
+QVariantMap AppDatabase::readApiDescription(const QString &pathOrUrl, const QString &apiName)
+{
+    return OpenApi::load(pathOrUrl, apiName);
 }

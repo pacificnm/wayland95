@@ -67,6 +67,8 @@ qt_add_qml_module(win95apprt
         runtime/appsecrets.cpp
         runtime/apphttp.h
         runtime/apphttp.cpp
+        runtime/openapi.h
+        runtime/openapi.cpp
         runtime/apiclient.h
         runtime/apiclient.cpp
         runtime/aiclient.h

@@ -1,0 +1,27 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "Notes Service", "version": "1" },
+  "host": "notes.example",
+  "basePath": "/api",
+  "schemes": ["http", "https"],
+  "securityDefinitions": { "login": { "type": "basic" } },
+  "paths": {
+    "/notes": {
+      "get": {
+        "parameters": [
+          { "name": "offset", "in": "query", "type": "integer" },
+          { "name": "limit", "in": "query", "type": "integer" },
+          { "name": "search", "in": "query", "type": "string" }
+        ],
+        "responses": { "200": { "description": "Notes", "schema": { "type": "array", "items": { "$ref": "#/definitions/Note" } } } }
+      },
+      "post": { "responses": { "201": { "description": "Added" } } }
+    },
+    "/notes/{id}": {
+      "put": { "responses": { "200": { "description": "Changed" } } }
+    }
+  },
+  "definitions": {
+    "Note": { "type": "object", "properties": { "id": { "type": "string" }, "text": { "type": "string" }, "pinned": { "type": "boolean" } } }
+  }
+}

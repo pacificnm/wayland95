@@ -22,6 +22,8 @@ Dialog95 {
 
     property string mode: "open" // or "save", "folder"
     property bool multiple: false
+    // a web address typed as the file name is taken as it is (mode "open")
+    property bool allowUrls: false
     // the button's text ("Open", "Save" or "Select Folder" otherwise)
     property string acceptLabel: ""
     // with multiple: the files picked by Ctrl/Shift+click (file names)
@@ -102,6 +104,10 @@ Dialog95 {
         }
         if (name.length === 0)
             return;
+        if (allowUrls && mode === "open" && /^https?:\/\//i.test(name)) {
+            finish(name);
+            return;
+        }
         var path = Win95Fs.resolve(folder, name);
 
         if (Win95Fs.isDir(path)) {

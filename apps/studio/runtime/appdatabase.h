@@ -114,6 +114,9 @@ public:
     // Project > Import Tables adds): { ok, tables: [{ name, dbName?, key,
     // keyAuto, stamps, imported: true, fields, records }], notes: [...] }
     Q_INVOKABLE QVariantMap readSchema();
+    // an API's OpenAPI / Swagger description (a file or a web address) read into
+    // an API, its secrets and its tables: see openapi.h
+    Q_INVOKABLE static QVariantMap readApiDescription(const QString &pathOrUrl, const QString &apiName = QString());
 
     // what the database lacks next to the schema: { ok, actions: ["Create
     // table Customers", ...], notes: [...] }; syncSchema() then does it

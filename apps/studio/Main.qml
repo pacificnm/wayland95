@@ -575,6 +575,71 @@ Window {
             openTable(chosen[0].name);
     }
 
+    // an OpenAPI / Swagger description (a file, or a web address typed as its name):
+    // its API, its keys as secrets, and the tables it has to choose from
+    function importApiDescription(pathOrUrl) {
+        var apiNames = (project.apis || []).map(function (a) { return a.name; });
+        var r = db.readApiDescription(pathOrUrl, "");
+        if (r.ok && apiNames.indexOf(r.api.name) >= 0)
+            r = db.readApiDescription(pathOrUrl, uniqueName(r.api.name, apiNames));
+        if (!r.ok) {
+            msgBox.show("Import API Description", r.error, "error", ["OK"], null);
+            return;
+        }
+        var have = project.tables.map(function (t) { return t.name; });
+        var tables = r.tables.map(function (t) {
+            var copy = JSON.parse(JSON.stringify(t));
+            if (have.some(function (h) { return h.toLowerCase() === copy.name.toLowerCase(); }))
+                copy.name = uniqueName(r.api.name.charAt(0).toUpperCase() + r.api.name.substring(1) + copy.name, have);
+            have.push(copy.name);
+            return copy;
+        });
+        var title = (r.title || r.api.name) + (r.version ? " " + r.version : "");
+        var bringIn = function (chosen, makeForms) {
+            flush();
+            change(function () {
+                project.apis = (project.apis || []).concat([r.api]);
+                if (r.secrets.length) {
+                    var secrets = (project.secrets || []).slice();
+                    r.secrets.forEach(function (s) {
+                        if (!secrets.some(function (x) { return x.name === s.name; }))
+                            secrets.push(s);
+                    });
+                    project.secrets = secrets;
+                }
+                chosen.forEach(function (t) {
+                    var table = JSON.parse(JSON.stringify(t));
+                    delete table.detail;
+                    project.tables.push(table);
+                });
+            });
+            if (makeForms)
+                chosen.forEach(function (t) { studio.addFormForTable(t.name); });
+            say("Added the API " + r.api.name + " (" + (r.api.baseUrl || "no address yet") + ")"
+                + (chosen.length ? " and " + chosen.map(function (t) { return t.name; }).join(", ") : "") + ".");
+            r.notes.forEach(function (n) { say("    " + n); });
+            if (r.secrets.length)
+                say("    Its key is asked for when the program first runs, or now in Project > Secrets...: "
+                    + r.secrets.map(function (s) { return s.name; }).join(", "));
+            if (r.other.length) {
+                say("    It does these too, with Db.callApi(\"" + r.api.name + "\", ...) or Db.callApiAsync:");
+                r.other.slice(0, 40).forEach(function (o) { say("        " + o); });
+                if (r.other.length > 40)
+                    say("        (and " + (r.other.length - 40) + " more)");
+            }
+            if (!makeForms && chosen.length)
+                openTable(chosen[0].name);
+        };
+        if (tables.length === 0) {
+            msgBox.show("Import API Description", title + " has no lists to make tables of. Add its API to the project anyway?",
+                        "question", ["Yes", "No"], function (i) { if (i === 0) bringIn([], false); });
+            return;
+        }
+        dialogs.chooseImport(title, tables, r.notes, bringIn,
+                             title + " is added as the API " + r.api.name + ", and these lists it has can be tables. Ticked ones come in;"
+                             + " what else it does is listed in the Output window, for Db.callApi.");
+    }
+
     // an API's endpoint, as a table (Project > Add API Table)
     function addApiTable() {
         if (!(project.apis || []).length) {
@@ -1559,6 +1624,17 @@ Window {
                 });
             } },
             { text: "Add API Ta&ble...", action: studio.addApiTable },
+            { text: "Import API &Description...", action: function () {
+                studio.filePurpose = "openapi";
+                fileDialog.mode = "open";
+                fileDialog.filters = [
+                    { label: "API descriptions (*.yaml *.yml *.json)", patterns: ["*.yaml", "*.yml", "*.json"] },
+                    { label: "All Files (*.*)", patterns: ["*"] },
+                ];
+                fileDialog.filterIndex = 0;
+                fileDialog.defaultSuffix = "";
+                fileDialog.openAt(studio.projectDir !== "" ? studio.projectDir : Win95Fs.homePath(), "");
+            } },
             { text: "&Secrets...", action: function () {
                 dialogs.editSecrets(project.app.name || "", project.secrets || [], AppSecrets.usedIn(project), function (secrets) {
                     studio.change(function () {
@@ -2225,6 +2301,7 @@ Window {
         z: 1600
         messageBox: msgBox
         popupMenu: popup
+        allowUrls: studio.filePurpose === "openapi"
         onAccepted: (path) => {
             var purpose = studio.filePurpose;
             studio.filePurpose = "";
@@ -2258,6 +2335,8 @@ Window {
                     made.problems.forEach(function (p) { studio.say("    " + p); });
                     msgBox.show("Make Installer", made.problems.join("\n"), "error", ["OK"], null);
                 }
+            } else if (purpose === "openapi") {
+                studio.importApiDescription(path);
             } else if (purpose === "picture") {
                 var cb = studio.pictureCallback;
                 studio.pictureCallback = null;

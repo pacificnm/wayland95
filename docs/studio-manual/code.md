@@ -255,6 +255,8 @@ App.tray.show({ icon: "logo.png", toolTip: "Orders: watching", menu: ["Open", "-
 });
 ```
 
+![A program's tray icon, and its menu](images/tray-menu.png)
+
 `what` is `"click"` (the icon clicked), `"middle"` (its middle button) or
 a menu item's text (`"-"` is a line between them). Without a function, a
 click opens the start form and **Quit** quits. `keepRunning: false`

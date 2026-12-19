@@ -110,6 +110,8 @@ FocusScope {
             { name: "canCreate", label: "Can Add", type: "bool", value: t.canCreate !== false, hint: "Records can be added (POST)." },
             { name: "canUpdate", label: "Can Change", type: "bool", value: t.canUpdate !== false, hint: "Records can be changed (PATCH or PUT)." },
             { name: "canDelete", label: "Can Delete", type: "bool", value: t.canDelete !== false, hint: "Records can be deleted (DELETE)." },
+            { name: "offline", label: "Works Offline", type: "bool", value: t.offline === true,
+              hint: "The pages read are kept on this computer, and shown when the API can't be reached; changes made then wait, and are sent when it answers again. (Kept as they are: not for what shouldn't be on the disk.)" },
         ]).filter(function (r) { return !r.hidden; });
     }
     readonly property var pagingStyles: [

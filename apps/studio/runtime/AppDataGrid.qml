@@ -107,6 +107,11 @@ AppElement {
     // an API's table: asked for without waiting; the newest asking's answer is the one shown
     property bool loading: false
     property string loadError: ""
+    // an API table that works offline: { offline, since, queued }
+    property var offline: ({})
+    readonly property string offlineText: offline.offline
+        ? "Offline: the copy from " + offline.since + (offline.queued ? " (" + offline.queued + (offline.queued === 1 ? " change" : " changes") + " waiting)" : "")
+        : offline.queued ? offline.queued + (offline.queued === 1 ? " change" : " changes") + " waiting to be sent" : ""
     property int asking: 0
     function refresh() {
         if (!db || source === "") {
@@ -131,6 +136,7 @@ AppElement {
                 grid.loadError = r.ok ? "" : r.error;
                 grid.rows = r.ok ? r.rows : [];
                 grid.hasMore = grid.paged && r.more;
+                grid.offline = grid.info.offline ? grid.db.offlineState(grid.source) : ({});
                 grid.currentIndex = grid.indexOfId(keep);
                 grid.follow();
                 grid.loaded();
@@ -258,7 +264,7 @@ AppElement {
             // More...: the API's next page
             footer: Item {
                 width: view.width
-                height: grid.hasMore || grid.loading || grid.loadError !== "" ? grid.rowHeight + 4 : 0
+                height: grid.hasMore || grid.loading || grid.loadError !== "" || grid.offlineText !== "" ? grid.rowHeight + 4 : 0
                 visible: height > 0
                 Text {
                     id: moreText
@@ -266,8 +272,9 @@ AppElement {
                     width: view.width - 10
                     elide: Text.ElideRight
                     anchors.verticalCenter: parent.verticalCenter
-                    text: grid.loading ? "Loading…" : grid.loadError !== "" ? grid.loadError : "More..."
-                    color: grid.loading ? Theme.shadow : grid.loadError !== "" ? "#c00000" : "#0000c0"
+                    text: grid.loading ? "Loading…" : grid.loadError !== "" ? grid.loadError
+                        : grid.hasMore ? "More..." + (grid.offlineText !== "" ? "   " + grid.offlineText : "") : grid.offlineText
+                    color: grid.loading || (!grid.hasMore && grid.offlineText !== "") ? Theme.shadow : grid.loadError !== "" ? "#c00000" : "#0000c0"
                     font.family: grid.family
                     font.pixelSize: grid.pixelSize
                     font.underline: moreArea.containsMouse

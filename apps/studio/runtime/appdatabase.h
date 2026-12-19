@@ -137,6 +137,12 @@ public:
     // the same, not waiting (an API's table: its pages come while the window goes on):
     // Db.selectAsync("Products", { search: "tea" }, function (r) { }) and the Promise it gives
     // back -> { ok, rows, more, error } (never a rejection)
+    // offline: { offline (answered from the copy), since ("2026-12-19 14:05"), queued (changes waiting) }
+    Q_INVOKABLE QVariantMap offlineState(const QString &table);
+    // the changes waiting to be sent: [{ table, method, path, body, at }]
+    Q_INVOKABLE QVariantList queued();
+    // send them now (they're also sent every 30 seconds, and when the API answers again)
+    Q_INVOKABLE void sendQueued();
     Q_INVOKABLE QJSValue selectAsync(const QString &table, const QVariantMap &options = QVariantMap(), const QJSValue &fn = QJSValue());
     Q_INVOKABLE QVariantMap get(const QString &table, const QVariant &id);
     Q_INVOKABLE int count(const QString &table, const QVariantMap &where = QVariantMap());
@@ -176,6 +182,8 @@ signals:
     void schemaChanged();
     // rows were added, changed or removed
     void changed(const QString &table);
+    // the queued changes were sent (or tried): { sent, waiting, refused: [{ table, method, path, error }] }
+    void queueSent(const QVariantMap &result);
 
 private:
     enum Dialect { Sqlite, Mysql, Postgres };
@@ -243,6 +251,23 @@ private:
     QVariantList filtered(const QVariantMap &table, QVariantList rows, const QVariantMap &options);
     ApiClient *m_api = nullptr;
     QJSEngine *m_engine = nullptr;
+    // offline (an API table's "offline": true): its pages kept on disk as they're read,
+    // answered from there when the API can't be reached; changes queued until it can
+    QString offlineFolder() const;
+    QVariantMap offlinePages(const QString &table);
+    void keepOffline(const QString &table, const QString &key, const QVariantMap &page);
+    QVariantMap offlinePage(const QVariantMap &table, const QString &key, int status, QString *error);
+    bool queueOffline(const QVariantMap &table, const QVariantMap &answer, const QString &method, const QString &path,
+                      const QVariant &body, const QVariant &id, const QVariantMap &values);
+    void saveQueue();
+    void sendNext();
+    QHash<QString, QVariantMap> m_offlinePages; // table -> { key: { at, page } }
+    QHash<QString, qint64> m_offlineSince;      // a table answered from its copy (of then)
+    QVariantList m_queue;
+    bool m_queueLoaded = false, m_sending = false;
+    QVariantMap m_sendResult;
+    class QTimer *m_sendTimer = nullptr;
+    int m_lastStatus = 0;
     struct ApiList { QVariantMap page; qint64 at = 0; };
     QHash<QString, ApiList> m_apiLists; // "Table path?query" -> a page of it
     QHash<QString, bool> m_more;         // a table's last select() left some out

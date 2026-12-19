@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """api.w95proj for mockapi.py at PORT (tests/studio/run.sh): a connection
 for each kind of sign-in.   api-project.py PORT OUT.w95proj [grid]
-(grid: and a form with a DataGrid of a table read a page at a time)"""
+(grid: and a form with a DataGrid of a table read a page at a time;
+offline: a People table that works offline)"""
 import json, sys
 base = "http://127.0.0.1:%s" % sys.argv[1]
 def api(name, auth):
@@ -29,6 +30,13 @@ items = {"name": "Items", "source": "api", "api": "open", "endpoint": "/paged/pa
 grid_form = {"name": "Main", "width": 320, "height": 300, "props": {"title": "Items", "table": "Items"},
              "controls": [{"type": "DataGrid", "name": "grid", "x": 8, "y": 8, "width": 300, "height": 280,
                            "props": {"columns": ["name", "color"]}}]}
+people = {"name": "People", "source": "api", "api": "open", "endpoint": "/open/people", "key": "uuid", "keyAuto": True,
+          "stamps": False, "offline": True,
+          "fields": [{"name": "name", "type": "text", "required": True}, {"name": "email", "type": "email"}, {"name": "joined", "type": "text"}]}
+if len(sys.argv) > 3 and sys.argv[3] == "offline":
+    json.dump({"format": 1, "app": {"name": "apitest", "startForm": ""}, "database": {"driver": "sqlite", "file": "apitest.db"},
+               "apis": apis, "tables": [people], "forms": []}, open(sys.argv[2], "w"), indent=1)
+    sys.exit(0)
 json.dump({"format": 1, "app": {"name": "apitest", "startForm": "Main" if len(sys.argv) > 3 else ""}, "database": {"driver": "sqlite", "file": "apitest.db"},
            "apis": apis, "tables": [items] if len(sys.argv) > 3 else [], "forms": [grid_form] if len(sys.argv) > 3 else [],
            "secrets": [{"name": "shop_key", "label": "Shop API key", "help": "From the shop's Settings > API"},

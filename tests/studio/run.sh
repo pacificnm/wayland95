@@ -176,6 +176,34 @@ else
     echo "SKIP  requests that don't wait (no python3)"
 fi
 
+echo "== Offline"
+# offline.js: an API table kept on disk, read from there with the API gone, its changes
+# queued and sent when another one answers at the address (three runs)
+if command -v python3 >/dev/null; then
+    mkdir -p "$WORK/offline"
+    phase() {  # phase NAME PORT
+        python3 "$HERE/api-project.py" "$2" "$WORK/offline/off.w95proj" offline
+        { echo "var PHASE = \"$1\";"; cat "$HERE/offline.js"; } >"$WORK/offline/$1.js"
+        (cd "$WORK/offline" && W95APP_OFFLINE_DIR="$WORK/offline/kept" timeout 60 "$RUN" --eval "$WORK/offline/$1.js" off.w95proj 2>&1)
+    }
+    python3 "$HERE/mockapi.py" "$WORK/offline/port1" 2>/dev/null &
+    mock=$!
+    for _ in $(seq 40); do [ -s "$WORK/offline/port1" ] && break; sleep 0.1; done
+    port=$(cat "$WORK/offline/port1")
+    out1=$(phase online "$port")
+    kill $mock; wait $mock 2>/dev/null
+    out2=$(phase offline "$port")
+    python3 "$HERE/mockapi.py" "$WORK/offline/port2" 2>/dev/null &
+    mock=$!
+    for _ in $(seq 40); do [ -s "$WORK/offline/port2" ] && break; sleep 0.1; done
+    out3=$(phase back "$(cat "$WORK/offline/port2")")
+    kill $mock 2>/dev/null
+    case "$out1$out2$out3" in "ok "*"ok "*"ok "*) ok "an API table offline: its copy read, changes queued and shown, then sent in order" ;;
+        *) bad "an API table offline" "$(printf '%s\n%s\n%s\n' "$out1" "$out2" "$out3" | head -30)" ;; esac
+    [ -f "$WORK/offline/kept/People.json" ] && [ ! -f "$WORK/offline/kept/queue.json" ] && [ "$(stat -c %a "$WORK/offline/kept/People.json")" = 600 ]
+    expect_true $? "(the copy on disk, for its owner only; the queue gone once sent)"
+fi
+
 echo "== Live connections"
 # live.js: App.http.events (server-sent events) and App.ws.connect against mocklive.py
 if command -v python3 >/dev/null; then

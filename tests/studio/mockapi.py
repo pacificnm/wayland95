@@ -8,7 +8,7 @@ authorize endpoints.
   /key/products     X-Api-Key: k1           /qkey/products   ?api_key=k1
   /basic/products   Basic user:pw           /bearer/products Bearer tok1
   /oauth/products   Bearer <a token from /oauth/token>, good for 2 seconds
-  /open/people      no sign-in; a plain list, keys are strings ("uuid")
+  /open/people      no sign-in; a plain list, keys are strings ("uuid"); POST, PATCH, DELETE
 
   /oauth/token      grant_type client_credentials (client_id app, client_secret s3cret),
                     password (username ada, password pw), authorization_code (PKCE),
@@ -224,7 +224,14 @@ class Handler(BaseHTTPRequestHandler):
             if resource == "people":
                 if rest:
                     found = [p for p in people if p["uuid"] == rest[0]]
-                    return self.send(200, found[0]) if found else self.send(404, {"message": "no such person"})
+                    if not found:
+                        return self.send(404, {"message": "no such person"})
+                    if method == "PATCH":
+                        found[0].update(self.body())
+                    if method == "DELETE":
+                        people.remove(found[0])
+                        return self.send(204, None)
+                    return self.send(200, found[0])
                 if method == "POST":
                     p = dict(self.body())
                     p["uuid"] = "p-%d" % (len(people) + 1)

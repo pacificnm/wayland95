@@ -508,6 +508,30 @@ say how to sign in: set that up in **Project > APIs...**.
 - A busy API (429 or 503) is asked again by itself, after as long as it
   says.
 
+### Working offline
+
+Tick **Works Offline** in an API table's properties and the app keeps
+working when the API can't be reached (no network, the server down):
+
+- The pages it reads are kept on the computer as they come. When the API
+  doesn't answer at all, the last copy is shown instead, and a DataGrid
+  says so under its rows: **Offline: the copy from 2026-12-19 14:05**.
+- Records added, changed and deleted then are checked as usual, shown in
+  the copy at once, and wait, in the order they were made (**3 changes
+  waiting**). They are sent by themselves when the API answers again
+  (tried every 30 seconds, and when the app next starts). One the API
+  refuses then is dropped, and its error is the database's error.
+- An API that answers with an error (a 401, a 500) isn't offline: that
+  is still an error.
+- In code: `Db.offlineState("People")` is `{ offline, since, queued }`,
+  `Db.queued()` the changes waiting, `Db.sendQueued()` sends them now,
+  and `Db.queueSent` says how it went: `{ sent, waiting, refused }`.
+  An insert made offline gives back `queued: true` and no id yet.
+
+The copy is kept as it is, readable by the computer's user only: leave
+**Works Offline** off for a table whose records shouldn't be on the disk.
+Changes to a GraphQL API's table aren't queued.
+
 ### Long lists: pages
 
 Most APIs give a long list a page at a time. The table's **Pages** says

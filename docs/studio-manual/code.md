@@ -156,6 +156,7 @@ The database. Every write goes through the table's rules.
 | `Db.tableInfo("Books")`, `Db.fieldInfo("Books", "Title")` | Descriptions. |
 | `Db.callApi("shop", "GET", "/me", body)` | A request of one of the project's APIs, signed in: `{ ok, status, data, error }`. It waits for the answer. |
 | `Db.callApiAsync("shop", "GET", "/me", body, query, function (r) { })` | The same, without waiting: the answer comes to the function, and to the Promise it gives back ([Apps That Use the Web](web.md)). |
+| `Db.offlineState(table)`, `Db.queued()`, `Db.sendQueued()` | An API table that works offline: whether it's showing its copy, the changes waiting ([Working offline](data-designer.md#working-offline)). |
 | `Db.selectAsync("Products", options, function (r) { })` | `Db.select` without waiting (an API's table's pages come meanwhile): `{ ok, rows, more, error }` to the function and the Promise it gives back. |
 | `Db.graphql("shop", "query { me { name } }", variables)` | A GraphQL API's query or mutation: `{ ok, data, errors, error }` ([GraphQL](web.md#graphql)). |
 | `Db.signIn("shop")`, `Db.signOut("shop")` | Sign in to an API now (OAuth), or forget its sign-in. |

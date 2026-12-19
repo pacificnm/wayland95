@@ -208,6 +208,10 @@ Event code is JavaScript, run with the form's elements by name and:
   `App.http.get(url, options)` / `post(url, body, options)` don't (a
   Promise, or the function last; the answer `{ ok, status, data, error }`,
   never a rejection). No `async`/`await`: use `.then`. Page `web.md`.
+  An API table with `offline: true` keeps its pages on disk and shows them
+  when the API can't be reached; changes then are queued (`queued: true`)
+  and sent when it answers: `Db.offlineState(t)`, `Db.queued()`,
+  `Db.sendQueued()`, `Db.queueSent`.
   Live: `App.http.events(url, { headers }, function (e) { e.event, e.data })`
   (server-sent events; `.on("kind", fn)`, `.close()`) and
   `App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose })`

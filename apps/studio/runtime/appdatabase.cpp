@@ -17,7 +17,9 @@
 #include <QUrlQuery>
 #include <QJsonDocument>
 #include <QHash>
+#include <QFile>
 #include <QFileInfo>
+#include <limits>
 #include <QRegularExpression>
 #include <QSqlError>
 #include <QSqlField>
@@ -1526,6 +1528,9 @@ void AppDatabase::setApis(const QVariantList &apis)
         m_api = new ApiClient(this);
     m_api->setApis(apis);
     m_apiLists.clear();
+    // (changes made offline last time: sent once the API answers)
+    if (!queued().isEmpty())
+        QTimer::singleShot(0, this, &AppDatabase::sendQueued);
 }
 
 QVariantMap AppDatabase::graphql(const QString &api, const QString &query, const QJSValue &variables)
@@ -1567,7 +1572,9 @@ QVariantMap AppDatabase::callApi(const QString &api, const QString &method, cons
 {
     if (!m_api)
         setApis({});
-    return m_api->request(api, method, path, query, body);
+    const QVariantMap r = m_api->request(api, method, path, query, body);
+    m_lastStatus = r.value(QStringLiteral("status")).toInt();
+    return r;
 }
 
 QJSValue AppDatabase::callApiAsync(const QString &api, const QString &method, const QString &path,
@@ -1741,6 +1748,237 @@ int number(const QVariantMap &table, const char *key, int fallback)
 } // namespace
 
 // a write: the table's pages read before are old now
+// --- offline -------------------------------------------------------------------
+
+QString AppDatabase::offlineFolder() const
+{
+    const QString env = qEnvironmentVariable("W95APP_OFFLINE_DIR");
+    return env.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/offline") : env;
+}
+
+namespace {
+QString offlineFile(const QString &folder, const QString &name)
+{
+    QString safe = name;
+    safe.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_.-]")), QStringLiteral("_"));
+    return folder + QLatin1Char('/') + safe + QStringLiteral(".json");
+}
+
+QVariant readJsonFile(const QString &path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).toVariant();
+}
+
+void writeJsonFile(const QString &path, const QVariant &value)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile f(path);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        f.write(QJsonDocument::fromVariant(value).toJson(QJsonDocument::Compact));
+        f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    }
+}
+} // namespace
+
+QVariantMap AppDatabase::offlinePages(const QString &table)
+{
+    auto it = m_offlinePages.find(table);
+    if (it == m_offlinePages.end())
+        it = m_offlinePages.insert(table, readJsonFile(offlineFile(offlineFolder(), table)).toMap());
+    return *it;
+}
+
+void AppDatabase::keepOffline(const QString &table, const QString &key, const QVariantMap &page)
+{
+    QVariantMap pages = offlinePages(table);
+    pages.insert(key, QVariantMap{ { QStringLiteral("at"), QDateTime::currentMSecsSinceEpoch() }, { QStringLiteral("page"), page } });
+    // (the 50 read last)
+    while (pages.size() > 50) {
+        QString oldest;
+        qint64 at = std::numeric_limits<qint64>::max();
+        for (auto p = pages.cbegin(); p != pages.cend(); ++p) {
+            const qint64 t = p.value().toMap().value(QStringLiteral("at")).toLongLong();
+            if (t < at) {
+                at = t;
+                oldest = p.key();
+            }
+        }
+        pages.remove(oldest);
+    }
+    m_offlinePages.insert(table, pages);
+    writeJsonFile(offlineFile(offlineFolder(), table), pages);
+    // (answered again: what waited goes now)
+    if (m_offlineSince.remove(table) > 0 || !m_queue.isEmpty())
+        QTimer::singleShot(0, this, &AppDatabase::sendQueued);
+}
+
+// the API couldn't be reached (no answer at all, status 0): the copy, if there is one
+QVariantMap AppDatabase::offlinePage(const QVariantMap &table, const QString &key, int status, QString *error)
+{
+    if (status != 0 || !table.value(QStringLiteral("offline")).toBool())
+        return {};
+    const QString name = table.value(QStringLiteral("name")).toString();
+    const QVariantMap kept = offlinePages(name).value(key).toMap();
+    if (kept.isEmpty())
+        return {};
+    error->clear();
+    m_offlineSince.insert(name, kept.value(QStringLiteral("at")).toLongLong());
+    if (!m_sendTimer) {
+        m_sendTimer = new QTimer(this);
+        m_sendTimer->setInterval(30000);
+        connect(m_sendTimer, &QTimer::timeout, this, &AppDatabase::sendQueued);
+    }
+    m_sendTimer->start();
+    QVariantMap page = kept.value(QStringLiteral("page")).toMap();
+    page.insert(QStringLiteral("offline"), true);
+    return page;
+}
+
+bool AppDatabase::queueOffline(const QVariantMap &table, const QVariantMap &answer, const QString &method, const QString &path,
+                               const QVariant &body, const QVariant &id, const QVariantMap &values)
+{
+    if (answer.value(QStringLiteral("ok")).toBool() || answer.value(QStringLiteral("status")).toInt() != 0
+        || !table.value(QStringLiteral("offline")).toBool())
+        return false;
+    const QString name = table.value(QStringLiteral("name")).toString();
+    queued(); // (loaded)
+    m_queue << QVariantMap{ { QStringLiteral("table"), name }, { QStringLiteral("api"), table.value(QStringLiteral("api")) },
+                            { QStringLiteral("method"), method }, { QStringLiteral("path"), path },
+                            { QStringLiteral("body"), body },
+                            { QStringLiteral("at"), QDateTime::currentDateTime().toString(Qt::ISODate) } };
+    saveQueue();
+    // the copy shows it meanwhile
+    QVariantMap pages = offlinePages(name);
+    bool added = false;
+    for (auto p = pages.begin(); p != pages.end(); ++p) {
+        QVariantMap kept = p.value().toMap();
+        QVariantMap page = kept.value(QStringLiteral("page")).toMap();
+        QVariantList rows = page.value(QStringLiteral("rows")).toList();
+        if (method == QLatin1String("POST")) {
+            if (added || page.value(QStringLiteral("more")).toBool())
+                continue;
+            QVariantMap row = values;
+            row.insert(kId, QVariant::fromValue(nullptr));
+            rows << row;
+            added = true;
+        } else {
+            for (int i = rows.size() - 1; i >= 0; --i) {
+                QVariantMap row = rows.at(i).toMap();
+                if (row.value(kId).toString() != id.toString())
+                    continue;
+                if (method == QLatin1String("DELETE")) {
+                    rows.removeAt(i);
+                } else {
+                    for (auto v = values.cbegin(); v != values.cend(); ++v)
+                        row.insert(v.key(), v.value());
+                    rows[i] = row;
+                }
+            }
+        }
+        page.insert(QStringLiteral("rows"), rows);
+        kept.insert(QStringLiteral("page"), page);
+        p.value() = kept;
+    }
+    m_offlinePages.insert(name, pages);
+    writeJsonFile(offlineFile(offlineFolder(), name), pages);
+    forgetLists(name);
+    if (!m_sendTimer) {
+        m_sendTimer = new QTimer(this);
+        m_sendTimer->setInterval(30000);
+        connect(m_sendTimer, &QTimer::timeout, this, &AppDatabase::sendQueued);
+    }
+    m_sendTimer->start();
+    return true;
+}
+
+QVariantList AppDatabase::queued()
+{
+    if (!m_queueLoaded) {
+        m_queueLoaded = true;
+        m_queue = readJsonFile(offlineFolder() + QStringLiteral("/queue.json")).toList();
+    }
+    return m_queue;
+}
+
+void AppDatabase::saveQueue()
+{
+    const QString path = offlineFolder() + QStringLiteral("/queue.json");
+    if (m_queue.isEmpty())
+        QFile::remove(path);
+    else
+        writeJsonFile(path, m_queue);
+}
+
+QVariantMap AppDatabase::offlineState(const QString &table)
+{
+    int waiting = 0;
+    for (const QVariant &q : queued())
+        waiting += q.toMap().value(QStringLiteral("table")).toString() == table;
+    const auto since = m_offlineSince.constFind(table);
+    return { { QStringLiteral("offline"), since != m_offlineSince.cend() },
+             { QStringLiteral("since"), since != m_offlineSince.cend()
+                   ? QDateTime::fromMSecsSinceEpoch(*since).toString(QStringLiteral("yyyy-MM-dd hh:mm")) : QString() },
+             { QStringLiteral("queued"), waiting } };
+}
+
+void AppDatabase::sendQueued()
+{
+    if (m_sending || queued().isEmpty())
+        return;
+    if (!m_api)
+        setApis({});
+    m_sending = true;
+    m_sendResult = { { QStringLiteral("sent"), 0 }, { QStringLiteral("refused"), QVariantList() } };
+    sendNext();
+}
+
+// one at a time, in the order they were made: an API that doesn't answer stops it
+void AppDatabase::sendNext()
+{
+    if (m_queue.isEmpty()) {
+        m_sending = false;
+        if (m_sendTimer)
+            m_sendTimer->stop();
+        m_sendResult.insert(QStringLiteral("waiting"), 0);
+        emit queueSent(m_sendResult);
+        return;
+    }
+    const QVariantMap item = m_queue.first().toMap();
+    QPointer<AppDatabase> self(this);
+    m_api->requestAsync(item.value(QStringLiteral("api")).toString(), item.value(QStringLiteral("method")).toString(),
+                        item.value(QStringLiteral("path")).toString(), {}, item.value(QStringLiteral("body")), this,
+                        [self, item](const QVariantMap &r) {
+        if (!self)
+            return;
+        if (r.value(QStringLiteral("status")).toInt() == 0) {
+            self->m_sending = false;
+            self->m_sendResult.insert(QStringLiteral("waiting"), self->m_queue.size());
+            emit self->queueSent(self->m_sendResult);
+            return;
+        }
+        const QString table = item.value(QStringLiteral("table")).toString();
+        if (r.value(QStringLiteral("ok")).toBool()) {
+            self->m_sendResult.insert(QStringLiteral("sent"), self->m_sendResult.value(QStringLiteral("sent")).toInt() + 1);
+        } else {
+            QVariantList refused = self->m_sendResult.value(QStringLiteral("refused")).toList();
+            QVariantMap why = item;
+            why.remove(QStringLiteral("body"));
+            why.insert(QStringLiteral("error"), r.value(QStringLiteral("error")));
+            refused << why;
+            self->m_sendResult.insert(QStringLiteral("refused"), refused);
+            self->fail(QStringLiteral("A change made offline was refused: %1").arg(r.value(QStringLiteral("error")).toString()));
+        }
+        self->m_queue.removeFirst();
+        self->saveQueue();
+        self->forgetLists(table);
+        emit self->changed(table);
+        self->sendNext();
+    });
+}
+
 void AppDatabase::forgetLists(const QString &tableName)
 {
     for (auto it = m_apiLists.begin(); it != m_apiLists.end();) {
@@ -1870,12 +2108,12 @@ QVariantMap AppDatabase::apiPage(const QVariantMap &table, const QVariantMap &qu
         // (GraphQL: what would be the query's parameters are its variables)
         r.insert(QStringLiteral("data"), graphqlOp(table, QStringLiteral("list"), call.query, error));
         if (!error->isEmpty())
-            return {};
+            return offlinePage(table, call.key, m_lastStatus, error);
     } else {
-        r = m_api->request(table.value(QStringLiteral("api")).toString(), QStringLiteral("GET"), call.path, call.query);
+        r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("GET"), call.path, QVariant(), call.query);
         if (!r.value(QStringLiteral("ok")).toBool()) {
             *error = r.value(QStringLiteral("error")).toString();
-            return {};
+            return offlinePage(table, call.key, r.value(QStringLiteral("status")).toInt(), error);
         }
     }
     return apiPageDone(table, call, r);
@@ -1897,7 +2135,9 @@ void AppDatabase::apiPageAsync(const QVariantMap &table, const QVariantMap &quer
             return;
         QVariantMap r = answer;
         if (!r.value(QStringLiteral("ok")).toBool()) {
-            done({}, r.value(QStringLiteral("error")).toString());
+            QString why = r.value(QStringLiteral("error")).toString();
+            const QVariantMap kept = self->offlinePage(table, call.key, r.value(QStringLiteral("status")).toInt(), &why);
+            done(kept, why);
             return;
         }
         if (call.gql) {
@@ -1948,6 +2188,8 @@ QVariantMap AppDatabase::apiPageDone(const QVariantMap &table, const ApiPageCall
     }
     const QVariantMap out{ { QStringLiteral("rows"), rows }, { QStringLiteral("more"), more }, { QStringLiteral("next"), after } };
     m_apiLists.insert(key, { out, now });
+    if (table.value(QStringLiteral("offline")).toBool())
+        keepOffline(table.value(QStringLiteral("name")).toString(), key, out);
     return out;
 }
 
@@ -2645,6 +2887,14 @@ QVariantMap AppDatabase::insert(const QString &tableName, const QVariantMap &rec
             r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("POST"),
                         table.value(QStringLiteral("endpoint")).toString(),
                         apiBody(table, result.value(QStringLiteral("values")).toMap()));
+            if (queueOffline(table, r, QStringLiteral("POST"), table.value(QStringLiteral("endpoint")).toString(),
+                             apiBody(table, result.value(QStringLiteral("values")).toMap()), QVariant(),
+                             result.value(QStringLiteral("values")).toMap())) {
+                result.insert(kId, QVariant::fromValue(nullptr));
+                result.insert(QStringLiteral("queued"), true);
+                emit changed(tableName);
+                return result;
+            }
         }
         forgetLists(tableName);
         if (!r.value(QStringLiteral("ok")).toBool())
@@ -2736,6 +2986,13 @@ QVariantMap AppDatabase::update(const QString &tableName, const QVariant &id, co
         } else {
             r = callApi(table.value(QStringLiteral("api")).toString(), put ? QStringLiteral("PUT") : QStringLiteral("PATCH"),
                         apiItemPath(table, id), apiBody(table, values));
+            if (queueOffline(table, r, put ? QStringLiteral("PUT") : QStringLiteral("PATCH"), apiItemPath(table, id),
+                             apiBody(table, values), id, values)) {
+                result.insert(kId, id);
+                result.insert(QStringLiteral("queued"), true);
+                emit changed(tableName);
+                return result;
+            }
         }
         forgetLists(tableName);
         if (!r.value(QStringLiteral("ok")).toBool())
@@ -2828,6 +3085,11 @@ QVariantMap AppDatabase::remove(const QString &tableName, const QVariant &id)
             r = { { QStringLiteral("ok"), why.isEmpty() }, { QStringLiteral("error"), why } };
         } else {
             r = callApi(table.value(QStringLiteral("api")).toString(), QStringLiteral("DELETE"), apiItemPath(table, id));
+            if (queueOffline(table, r, QStringLiteral("DELETE"), apiItemPath(table, id), QVariant(), id, {})) {
+                emit changed(tableName);
+                return { { QStringLiteral("ok"), true }, { kId, id }, { QStringLiteral("queued"), true },
+                         { QStringLiteral("errors"), QVariantMap() }, { QStringLiteral("messages"), QStringList() } };
+            }
         }
         forgetLists(tableName);
         if (!r.value(QStringLiteral("ok")).toBool())

@@ -199,7 +199,9 @@ Test.equal(Test.calls()[0].query, { page: "1" }, "what it asked for");
 ```
 
 `Test.mockApi(api, "METHOD /path", data, { status, headers, delay })`
-answers that API's requests to that path (`*` for anything after it);
+answers that API's requests to that path (`*` for anything after it;
+`/items?page=2` only those asked with that in their query, `?page=*` any
+page);
 `Test.mockHttp` the same for `App.http`, by the whole address or its
 path. An API with answers of the test's isn't signed in to (OAuth
 included), and any request of it the test has no answer for gets a 501
@@ -207,6 +209,10 @@ saying so. `Test.calls()` is what was asked: `[{ source, method, path,
 query, body }]`. Give the answers before what asks for them: with
 `--no-start` (or before `Test.open`) the start form's own requests are
 answered too.
+
+The answers don't have to be written by hand: run the app from the
+Studio against the real API, and **Copy as Test Mocks** in **View >
+Network** gives a line for each request it made.
 
 ## GraphQL
 

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import Win95Ui
+import "netmocks.js" as NetMocks
 
 // View > Network: every request the running app makes (its APIs, App.http),
 // as it makes them: when, what, the answer's status and how long it took;
@@ -33,6 +34,11 @@ Window {
         if (current < 0 || current === entries.length - 2)
             listView.positionViewAtEnd();
     }
+    // the answers the app got, as a test's own (netmocks.js)
+    function mocksText() {
+        return NetMocks.mocksText(entries, appName, new Date().toLocaleString(Qt.locale(), "yyyy-MM-dd hh:mm"));
+    }
+    property string toolNote: ""
     function clear() {
         entries = [];
         current = -1;
@@ -81,12 +87,24 @@ Window {
     // the tool bar: Clear, and how many
     Row {
         x: 6; y: 4; spacing: 4; height: 26
-        ToolButton95 { height: 24; text: "Clear"; onClicked: net.clear() }
+        ToolButton95 { height: 24; text: "Clear"; onClicked: { net.clear(); net.toolNote = ""; } }
+        ToolButton95 {
+            height: 24
+            text: "Copy as Test Mocks"
+            enabled: net.entries.length > 0
+            onClicked: {
+                var m = net.mocksText();
+                StudioTools.copyText(m.text);
+                net.toolNote = m.count ? "Copied " + m.count + (m.count === 1 ? " answer" : " answers")
+                                         + " as Test.mockApi lines: paste them at the start of a test."
+                                       : "No answers to copy (the test's own aren't).";
+            }
+        }
         Label95 {
             height: 24
             leftPadding: 8
             color: Theme.shadow
-            text: net.entries.length === 0
+            text: net.toolNote !== "" ? net.toolNote : net.entries.length === 0
                   ? "Nothing yet: the requests the app makes while it runs (Run > Start) come here."
                   : net.entries.length + (net.entries.length === 1 ? " request" : " requests")
                     + (net.entries.filter(function (e) { return !e.status || e.status >= 400; }).length

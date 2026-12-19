@@ -160,6 +160,17 @@ if command -v python3 >/dev/null; then
     out=$(cd "$WORK/http" && timeout 60 "$RUN" --test "$HERE/mocks.js" --no-start nomock.w95proj 2>/dev/null)
     echo "$out" | grep -q "7 passed, 0 failed, 0 errors"
     expect_true $? "a test's own answers for the APIs: Test.mockApi, mockHttp, calls (no sign-in, a 501 for what has none)" "$(echo "$out" | grep -v '^\[pass\]')"
+    # recorded: the grid's run against the server, its requests (W95APP_NETLOG, as the Studio's
+    # Network window has them) made into Test.mockApi lines (netmocks.js: Copy as Test Mocks),
+    # and the same test run on them with no server at all
+    (cd "$WORK/http" && W95APP_NETLOG=1 timeout 60 "$RUN" --test "$HERE/paging-grid.js" grid.w95proj 2>"$WORK/http/net.log" >/dev/null)
+    { echo "var entries = ["; sed -n 's/^@@w95net \(.*\)$/\1,/p' "$WORK/http/net.log"; echo "];";
+      cat "$HERE/../../apps/studio/netmocks.js"; echo 'Test.out(mocksText(entries, "apitest", "now").text);'; } >"$WORK/http/record.js"
+    (cd "$WORK/http" && timeout 60 "$RUN" --eval "$WORK/http/record.js" nomock.w95proj 2>&1) >"$WORK/http/recorded.js"
+    { echo 'Test.open("Main");'; cat "$HERE/paging-grid.js"; } >>"$WORK/http/recorded.js"
+    out=$(cd "$WORK/http" && timeout 60 "$RUN" --test "$WORK/http/recorded.js" --no-start nomock.w95proj 2>/dev/null)
+    echo "$out" | grep -q "7 passed, 0 failed, 0 errors" && [ "$(grep -c '^Test.mockApi("open", "GET /paged/page?page=[123]&per_page=10"' "$WORK/http/recorded.js")" = 3 ]
+    expect_true $? "a run's answers recorded as Test.mockApi lines (by page), and the test passing on them with no server" "$(echo "$out" | grep -v '^\[pass\]'; head -c 600 "$WORK/http/recorded.js")"
     kill $mock 2>/dev/null
 else
     echo "SKIP  requests that don't wait (no python3)"

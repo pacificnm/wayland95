@@ -217,6 +217,8 @@ Event code is JavaScript, run with the form's elements by name and:
   "GET /path/*", data, { status, headers, delay })`, `Test.mockHttp("GET
   https://...", data)`, `Test.calls()` (what was asked); no sign-in, a 501
   for a request with no answer. Give them before what asks (--no-start).
+  A path can say its query: "GET /items?page=2" (?page=* any). The Studio's
+  View > Network has Copy as Test Mocks: a real run's answers as these lines.
   The proxy: set_app `proxy` ("" the computer's, "none", "http://host:3128")
   and `noProxy`; `Db.setProxy(proxy, noProxy)` from code.
 - Claude from code, without an AIChat: `App.ai.ask(prompt, { system,

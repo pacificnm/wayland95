@@ -281,6 +281,7 @@ bool HttpCore::answerFromMock(std::shared_ptr<Pending> p)
         }
     }
     const QString whole = p->call.url.adjusted(QUrl::RemoveQuery | QUrl::RemoveFragment).toString();
+    const QList<QPair<QString, QString>> asked = QUrlQuery(p->call.url).queryItems(QUrl::FullyDecoded);
     const Mock *hit = nullptr;
     for (const Mock &m : std::as_const(m_mocks)) {
         if (m.source != source)
@@ -288,7 +289,20 @@ bool HttpCore::answerFromMock(std::shared_ptr<Pending> p)
         any = true;
         if (!m.method.isEmpty() && m.method != QLatin1String("*") && m.method != p->call.method)
             continue;
-        QString pattern = QRegularExpression::escape(m.path).replace(QStringLiteral("\\*"), QStringLiteral(".*"));
+        // ("/items?page=2": those of its query too, each as asked; * any value)
+        const QString mockPath = m.path.section(QLatin1Char('?'), 0, 0);
+        bool queryFits = true;
+        if (m.path.contains(QLatin1Char('?'))) {
+            for (const auto &[k, v] : QUrlQuery(m.path.section(QLatin1Char('?'), 1)).queryItems(QUrl::FullyDecoded)) {
+                bool found = false;
+                for (const auto &[ak, av] : asked)
+                    found = found || (ak == k && (v == QLatin1String("*") || av == v));
+                queryFits = queryFits && found;
+            }
+        }
+        if (!queryFits)
+            continue;
+        QString pattern = QRegularExpression::escape(mockPath).replace(QStringLiteral("\\*"), QStringLiteral(".*"));
         const QRegularExpression re(QRegularExpression::anchoredPattern(pattern));
         if (re.match(path).hasMatch() || (!api && re.match(whole).hasMatch())) {
             hit = &m;
@@ -351,7 +365,10 @@ void HttpCore::report(const HttpCall &callIn, const HttpResult &r)
     HttpCall call = callIn;
     call.secrets += AppSecrets::instance()->values();
     QVariantMap sent, got;
+    QString apiPath; // (an API's: the path as the code gave it)
     for (const auto &[k, v] : call.headers) {
+        if (k == "X-W95-Path")
+            apiPath = QString::fromUtf8(v);
         if (k.startsWith("X-W95-"))
             continue;
         sent.insert(QString::fromLatin1(k), secretHeader(k) ? QStringLiteral("••••••") : hidden(QString::fromUtf8(v), call.secrets));
@@ -370,6 +387,7 @@ void HttpCore::report(const HttpCall &callIn, const HttpResult &r)
         { QStringLiteral("error"), r.error },
         { QStringLiteral("mocked"), r.mocked },
         { QStringLiteral("proxy"), r.mocked ? QString() : proxyFor(call.url) },
+        { QStringLiteral("path"), apiPath },
         { QStringLiteral("requestHeaders"), sent },
         { QStringLiteral("requestBody"), hidden(bodyText(call.body), call.secrets) },
         { QStringLiteral("responseHeaders"), got },

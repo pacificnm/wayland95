@@ -36,6 +36,12 @@ come back, and both bodies (JSON laid out to read). Keys and passwords
 `••••••`. A request that was tried again (a busy server) says how many
 times. It starts empty each time the app starts; **Clear** empties it.
 
+**Copy as Test Mocks** copies what the app was answered as a test's own
+answers, one `Test.mockApi` (or `Test.mockHttp`) line for each request
+(the last answer to it), ready to paste at the start of a test: run the
+app against the real API once, and its tests then run the same with no
+server at all ([Testing without the server](web.md#testing-without-the-server)).
+
 ![The Network window](images/network-window.png)
 
 ## Check for Problems

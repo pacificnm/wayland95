@@ -134,6 +134,7 @@ qt_add_qml_module(win95studio
         PropertyGrid.qml
         StudioDialogs.qml
         NetworkWindow.qml
+        netmocks.js
         Label95.qml
         AssistantPane.qml
         codeassist.js

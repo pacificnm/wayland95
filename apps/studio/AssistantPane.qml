@@ -57,7 +57,8 @@ Item {
 
     function sendText() {
         var text = input.text.trim();
-        if (text === "" || engine.busy)
+        var files = pane.pending;
+        if ((text === "" && !files.length) || engine.busy)
             return;
         var e = engine;
         studio.ensureSaved(function () {
@@ -68,9 +69,65 @@ Item {
                 pane.chatId = "";
             }
             pane.chatProject = studio.projectPath;
-            if (e.send(studio.projectPath, text))
+            talkView.pinned = true; // (what's asked, and its answer, at the end)
+            pane.debug("send " + JSON.stringify(text) + " " + files.length);
+            if (e.send(studio.projectPath, text, files)) {
                 input.text = "";
+                pane.pending = [];
+            }
         });
+    }
+
+    // ------------------------------------------------ attachments
+    // pictures pasted and files attached or dropped: kept in the project's
+    // folder (attachments/), sent with the next request
+    property var pending: []
+    Attachments { id: attachments }
+    // (W95_ASSISTANT_DEBUG: for the tests)
+    function debug(what) { if (attachments.debug) console.info("assistant: " + what); }
+    property int entriesMade: 0
+    onPendingChanged: debug("pending " + JSON.stringify(pending.map(function (a) { return a.path; })))
+    // the project needs a folder first (a new one: saved)
+    function withProjectFolder(then) {
+        if (studio.projectPath !== "")
+            then();
+        else
+            studio.saveAs(then);
+    }
+    function addPending(list) {
+        if (!list || !list.length)
+            return;
+        var have = pane.pending.map(function (a) { return a.file; });
+        pane.pending = pane.pending.concat(list.filter(function (a) { return have.indexOf(a.file) < 0; }));
+        focusInput();
+    }
+    function removePending(i) {
+        var a = pane.pending[i];
+        var left = pane.pending.slice();
+        left.splice(i, 1);
+        pane.pending = left;
+        attachments.discard(a);
+    }
+    function attachFiles(files) {
+        if (!files || !files.length)
+            return;
+        var list = [];
+        for (var i = 0; i < files.length; ++i)
+            list.push(String(files[i]));
+        withProjectFolder(function () { pane.addPending(attachments.addFiles(studio.projectPath, list)); });
+    }
+    function pickAttachments() {
+        if (engine.busy)
+            return;
+        studio.pickAttachments(function (paths) { pane.attachFiles(paths); });
+    }
+    // Paste with a picture or files on the clipboard: attached (true);
+    // false: only text, pasted as usual
+    function pasteAttachments() {
+        if (!attachments.clipboardHasAttachment())
+            return false;
+        withProjectFolder(function () { pane.addPending(attachments.pasteClipboard(studio.projectPath)); });
+        return true;
     }
 
     // ------------------------------------------------ chats, kept with the project
@@ -465,7 +522,7 @@ Item {
 
         Bevel { anchors.fill: parent; style: "sunken"; face: Theme.window }
         Label95 {
-            visible: pane.engine.transcript.length === 0
+            visible: pane.engine.entries.count === 0
             x: 8
             y: 8
             width: parent.width - 16
@@ -479,83 +536,243 @@ Item {
                        + "(Options lets it go ahead). Undo takes back its changes one at a time."
                      : "It runs on this computer, in Ollama: nothing leaves it. Undo takes back its changes one at a time.")
         }
-        ListView {
+        Flickable {
             id: talkView
             x: 4
             y: 4
             width: parent.width - 8 - (talkBar.needed ? talkBar.width : 0)
             height: parent.height - 8
             clip: true
-            spacing: 6
+            contentWidth: width
+            contentHeight: talkColumn.height
             boundsBehavior: Flickable.StopAtBounds
-            model: pane.engine.transcript
-            // (the list is made again as each piece comes: back to the end)
-            Connections {
-                target: pane.engine
-                function onTranscriptChanged() { Qt.callLater(talkView.positionViewAtEnd); }
+            // at the end (or near it): the end is followed as the answer
+            // comes and pictures load; scrolled up, it's left where it is
+            property bool pinned: true
+            property bool following: false
+            // (worked out each time: in a change handler, a binding on
+            // contentHeight may not have caught up yet)
+            readonly property real endY: Math.max(0, contentHeight - height)
+            function lastY() { return Math.max(0, contentHeight - height); }
+            function toEnd() {
+                following = true;
+                contentY = lastY();
+                following = false;
             }
-            delegate: Item {
-                id: entry
-                required property var modelData
-                readonly property string kind: modelData.kind
+            function scrollBy(dy) {
+                contentY = Math.max(0, Math.min(lastY(), contentY + dy));
+            }
+            onContentYChanged: {
+                if (!following)
+                    pinned = contentY >= lastY() - 24;
+                if (attachments.debug)
+                    viewSettled.restart();
+            }
+            onContentHeightChanged: {
+                if (pinned)
+                    toEnd();
+                if (attachments.debug)
+                    viewSettled.restart();
+            }
+            onHeightChanged: if (pinned) toEnd()
+            // (the tests: where it is once it's still)
+            Timer {
+                id: viewSettled
+                interval: 400
+                onTriggered: pane.debug("view y " + Math.round(talkView.contentY) + " end " + Math.round(talkView.endY)
+                                        + " pinned " + talkView.pinned + " entries " + pane.engine.entries.count
+                                        + " made " + pane.entriesMade)
+            }
+
+            Connections {
+                target: pane
+                function onEngineChanged() { talkView.pinned = true; talkView.toEnd(); }
+            }
+
+            Column {
+                id: talkColumn
                 width: talkView.width
-                height: entry.kind === "image" ? picture.height : body.y + body.height
-
-                Label95 {
-                    id: who
-                    visible: entry.kind === "user" || entry.kind === "assistant"
-                    height: visible ? 14 : 0
-                    font.bold: true
-                    text: entry.kind === "user" ? "You" : (pane.usingClaude ? "Claude" : "Assistant")
-                }
-                // selectable (drag, Ctrl+A in it) and copyable (Ctrl+C, or
-                // right-click: Copy, Copy Message, Select All)
-                TextEdit {
-                    id: body
-                    visible: entry.kind !== "image"
-                    y: who.height
-                    width: parent.width
-                    readOnly: true
-                    selectByMouse: true
-                    selectByKeyboard: true
-                    persistentSelection: true // through its right-click menu
-                    wrapMode: TextEdit.Wrap
-                    textFormat: entry.kind === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
-                    color: entry.kind === "error" ? "#a00000"
-                         : entry.kind === "note" ? Theme.shadow
-                         : entry.kind === "tool" ? (entry.modelData.ok ? Theme.shadow : "#a00000")
-                         : Theme.text
-                    selectionColor: Theme.selection
-                    selectedTextColor: Theme.selectionText
-                    font.family: entry.kind === "tool" ? Theme.monoFamily : Theme.fontFamily
-                    font.pixelSize: entry.kind === "tool" ? Theme.fontSize - 1 : Theme.fontSize
-                    font.italic: entry.kind === "note"
-                    text: entry.kind === "tool"
-                          ? (entry.modelData.running ? "… " : entry.modelData.ok ? "✓ " : "✗ ") + entry.modelData.tool
-                            + (entry.modelData.text ? "\n    " + entry.modelData.text.replace(/\n/g, "\n    ") : "")
-                          : entry.modelData.text || (entry.kind === "assistant" ? "..." : "")
-                    onLinkActivated: (link) => Qt.openUrlExternally(link)
-
-                    HoverHandler { cursorShape: body.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
-                    MouseArea {
-                        anchors.fill: parent
-                        acceptedButtons: Qt.RightButton
-                        onClicked: (mouse) => pane.messageMenu(body, entry.kind === "tool" ? body.text : entry.modelData.text || "",
-                                                               mouse.x, mouse.y)
-                    }
-                }
-                Image {
-                    id: picture
-                    visible: entry.kind === "image"
-                    width: Math.min(parent.width, implicitWidth)
-                    height: visible ? (implicitWidth > 0 ? implicitHeight * width / implicitWidth : 0) : 0
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    source: entry.kind === "image" ? entry.modelData.image : ""
+                spacing: 6
+                Repeater {
+                    model: pane.engine.entries
+                    delegate: entryDelegate
                 }
             }
         }
         ScrollBar95 { id: talkBar; flickable: talkView; anchors.right: parent.right; anchors.rightMargin: 2; y: 2; height: parent.height - 4 }
+
+        // a file dragged here: attached
+        DropArea {
+            id: drop
+            anchors.fill: parent
+            enabled: !pane.engine.busy
+            onEntered: (drag) => { drag.accepted = drag.hasUrls; }
+            onDropped: (drag) => {
+                if (!drag.hasUrls)
+                    return;
+                pane.attachFiles(drag.urls);
+                drag.acceptProposedAction();
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 2
+                visible: drop.containsDrag
+                color: "transparent"
+                border.color: Theme.selection
+                border.width: 2
+                Label95 {
+                    anchors.centerIn: parent
+                    text: "Drop to attach"
+                    color: Theme.selection
+                    font.bold: true
+                }
+            }
+        }
+    }
+
+    // one entry of the conversation
+    Component {
+        id: entryDelegate
+        Item {
+            id: entry
+            required property var message
+            readonly property string kind: message.kind
+            readonly property var attached: message.attachments || []
+            Component.onCompleted: pane.entriesMade++
+            width: talkColumn.width
+            height: entry.kind === "image" ? picture.height
+                                           : body.y + body.height + (attachedFlow.visible ? attachedFlow.height + 4 : 0)
+
+            Label95 {
+                id: who
+                visible: entry.kind === "user" || entry.kind === "assistant"
+                height: visible ? 14 : 0
+                font.bold: true
+                text: entry.kind === "user" ? "You" : (pane.usingClaude ? "Claude" : "Assistant")
+            }
+            // selectable (drag, Ctrl+A in it) and copyable (Ctrl+C, or
+            // right-click: Copy, Copy Message, Select All)
+            TextEdit {
+                id: body
+                visible: entry.kind !== "image" && (text !== "" || entry.attached.length === 0)
+                y: who.height
+                width: parent.width
+                height: visible ? implicitHeight : 0
+                readOnly: true
+                selectByMouse: true
+                selectByKeyboard: true
+                persistentSelection: true // through its right-click menu
+                wrapMode: TextEdit.Wrap
+                textFormat: entry.kind === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
+                color: entry.kind === "error" ? "#a00000"
+                     : entry.kind === "note" ? Theme.shadow
+                     : entry.kind === "tool" ? (entry.message.ok ? Theme.shadow : "#a00000")
+                     : Theme.text
+                selectionColor: Theme.selection
+                selectedTextColor: Theme.selectionText
+                font.family: entry.kind === "tool" ? Theme.monoFamily : Theme.fontFamily
+                font.pixelSize: entry.kind === "tool" ? Theme.fontSize - 1 : Theme.fontSize
+                font.italic: entry.kind === "note"
+                text: entry.kind === "tool"
+                      ? (entry.message.running ? "… " : entry.message.ok ? "✓ " : "✗ ") + entry.message.tool
+                        + (entry.message.text ? "\n    " + entry.message.text.replace(/\n/g, "\n    ") : "")
+                      : entry.message.text || (entry.kind === "assistant" ? "..." : "")
+                onLinkActivated: (link) => Qt.openUrlExternally(link)
+                Keys.onPressed: (event) => { if (pane.scrollKey(event)) event.accepted = true; }
+
+                HoverHandler { cursorShape: body.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.RightButton
+                    onClicked: (mouse) => pane.messageMenu(body, entry.kind === "tool" ? body.text : entry.message.text || "",
+                                                           mouse.x, mouse.y)
+                }
+            }
+            // what was sent with it: pictures small, files by name (a click opens one)
+            Flow {
+                id: attachedFlow
+                visible: entry.attached.length > 0
+                y: body.y + body.height + (body.visible ? 4 : 0)
+                width: parent.width
+                spacing: 4
+                Repeater {
+                    model: entry.attached
+                    delegate: AttachmentChip {
+                        required property var modelData
+                        attachment: modelData
+                        thumbHeight: 96
+                        onOpened: Qt.openUrlExternally(pane.fileUrl(modelData.file))
+                    }
+                }
+            }
+            Image {
+                id: picture
+                visible: entry.kind === "image"
+                width: Math.min(parent.width, implicitWidth)
+                height: visible ? (implicitWidth > 0 ? implicitHeight * width / implicitWidth : 0) : 0
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                source: entry.kind === "image" ? entry.message.image : ""
+            }
+        }
+    }
+
+    function fileUrl(file) {
+        return "file://" + String(file).split("/").map(encodeURIComponent).join("/");
+    }
+
+    // a picture (small) or a file (its name), attached
+    component AttachmentChip: Item {
+        id: chip
+        property var attachment: ({})
+        property int thumbHeight: 40
+        property bool removable: false
+        signal opened()
+        signal removed()
+        readonly property bool isImage: attachment.image === true && thumb.status !== Image.Error
+        width: Math.min(talkColumn.width, (isImage ? Math.max(thumb.paintedWidth, 24) + 6 : nameText.implicitWidth + 12)
+                                          + (removable ? 16 : 0))
+        height: isImage ? thumb.height + 6 : 20
+        Bevel { anchors.fill: parent; style: "raised"; face: Theme.face }
+        Image {
+            id: thumb
+            visible: chip.isImage
+            x: 3
+            y: 3
+            // (a small picture as it is; a big one made small)
+            height: Math.min(chip.thumbHeight, Math.max(16, implicitHeight))
+            width: Math.min(height * 2, talkColumn.width - 6 - (chip.removable ? 16 : 0))
+            fillMode: Image.PreserveAspectFit
+            horizontalAlignment: Image.AlignLeft
+            asynchronous: true
+            sourceSize.height: chip.thumbHeight * 2
+            source: chip.attachment.image ? pane.fileUrl(chip.attachment.file) : ""
+        }
+        Label95 {
+            id: nameText
+            visible: !chip.isImage
+            x: 6
+            width: chip.width - 12 - (chip.removable ? 16 : 0)
+            height: chip.height
+            elide: Text.ElideMiddle
+            text: "📎 " + (chip.attachment.name || chip.attachment.path || "")
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: chip.opened()
+        }
+        Label95 {
+            visible: chip.removable
+            anchors.right: parent.right
+            anchors.rightMargin: 3
+            y: 2
+            width: 12
+            height: 14
+            horizontalAlignment: Text.AlignHCenter
+            text: "✕"
+            MouseArea { anchors.fill: parent; anchors.margins: -2; onClicked: chip.removed() }
+        }
     }
 
     // Claude asks before it changes the project
@@ -617,7 +834,7 @@ Item {
 
     Label95 {
         id: statusLine
-        y: inputRow.y - height - 2
+        y: attachRow.y - height - 2
         width: parent.width
         height: 16
         elide: Text.ElideRight
@@ -625,19 +842,104 @@ Item {
         text: pane.engine.busy ? pane.engine.status : ""
     }
 
-    // what to ask
+    // what goes with the next request (✕ takes one off)
+    Flow {
+        id: attachRow
+        visible: pane.pending.length > 0
+        y: inputRow.y - (visible ? height + 3 : 0)
+        width: parent.width
+        spacing: 3
+        Repeater {
+            model: pane.pending
+            delegate: AttachmentChip {
+                required property var modelData
+                required property int index
+                attachment: modelData
+                thumbHeight: 40
+                removable: true
+                onOpened: Qt.openUrlExternally(pane.fileUrl(modelData.file))
+                onRemoved: pane.removePending(index)
+            }
+        }
+    }
+
+    // what to ask: Enter sends, Shift+Enter a new line
     Item {
         id: inputRow
         y: parent.height - height
         width: parent.width
-        height: 23
-        TextField95 {
+        height: input.height
+        // Attach...: files picked (a paperclip)
+        Item {
+            id: attachButton
+            width: 23
+            height: 23
+            anchors.bottom: parent.bottom
+            readonly property bool down: attachMouse.pressed && attachMouse.containsMouse
+            opacity: pane.engine.busy ? 0.5 : 1
+            Bevel { anchors.fill: parent; style: attachButton.down ? "sunken" : "raised"; face: Theme.face }
+            Canvas {
+                id: clip
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset: attachButton.down ? 1 : 0
+                anchors.verticalCenterOffset: attachButton.down ? 1 : 0
+                width: 10
+                height: 15
+                property color ink: Theme.text
+                onInkChanged: requestPaint()
+                onPaint: {
+                    var c = getContext("2d");
+                    c.reset();
+                    c.strokeStyle = ink;
+                    c.lineWidth = 1.2;
+                    c.beginPath();
+                    // the outer loop, the inner one, and the end
+                    c.moveTo(7, 4);
+                    c.lineTo(7, 11.5);
+                    c.arc(4.5, 11.5, 2.5, 0, Math.PI, false);
+                    c.lineTo(2, 3);
+                    c.arc(5, 3, 3, Math.PI, 0, false);
+                    c.lineTo(8, 11);
+                    c.stroke();
+                    c.beginPath();
+                    c.moveTo(4.5, 5);
+                    c.lineTo(4.5, 11);
+                    c.stroke();
+                }
+            }
+            MouseArea {
+                id: attachMouse
+                anchors.fill: parent
+                enabled: !pane.engine.busy
+                onClicked: pane.pickAttachments()
+            }
+            HoverHandler { id: attachHover }
+            Rectangle {
+                visible: attachHover.hovered && !attachMouse.pressed
+                x: 0
+                y: -height - 2
+                width: tipText.implicitWidth + 8
+                height: tipText.implicitHeight + 4
+                color: "#ffffe1"
+                border.color: Theme.text
+                z: 10
+                Label95 { id: tipText; x: 4; y: 2; text: "Attach files (or paste a picture, or drop files here)" }
+            }
+        }
+        ChatInput {
             id: input
-            width: parent.width - sendButton.width - 4
-            height: parent.height
+            x: attachButton.width + 3
+            width: parent.width - x - sendButton.width - 4
+            height: implicitHeight
             enabled: !pane.engine.busy
-            input.persistentSelection: true // through its right-click menu
-            onAccepted: pane.sendText()
+            placeholder: "Ask... (Shift+Enter: a new line)"
+            keyHook: function (event) {
+                if (event.matches(StandardKey.Paste))
+                    return pane.pasteAttachments();
+                return pane.scrollKey(event);
+            }
+            onSubmitted: pane.sendText()
+            onHeightChanged: pane.debug("input height " + height)
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
@@ -647,14 +949,35 @@ Item {
         Button95 {
             id: sendButton
             anchors.right: parent.right
+            anchors.bottom: parent.bottom
             width: 56
-            height: parent.height
+            height: 23
             text: pane.engine.busy ? "Stop" : "Send"
             onClicked: pane.engine.busy ? pane.engine.stop() : pane.sendText()
         }
     }
 
-    function focusInput() { input.input.forceActiveFocus(); }
+    // PageUp, PageDown, Ctrl+Home, Ctrl+End (in what to ask, or in a message):
+    // the conversation scrolls
+    function scrollKey(event) {
+        var page = Math.max(20, talkView.height - 30);
+        var ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+        if (event.key === Qt.Key_PageUp) {
+            talkView.scrollBy(-page);
+        } else if (event.key === Qt.Key_PageDown) {
+            talkView.scrollBy(page);
+        } else if (ctrl && event.key === Qt.Key_End) {
+            talkView.toEnd();
+            talkView.pinned = true;
+        } else if (ctrl && event.key === Qt.Key_Home) {
+            talkView.contentY = 0;
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    function focusInput() { input.edit.forceActiveFocus(); }
 
     // puts text on the clipboard
     TextEdit {
@@ -687,15 +1010,16 @@ Item {
     function inputMenu(mx, my) {
         if (!popupMenu || !input.enabled)
             return;
-        var field = input.input;
+        var field = input.edit;
         field.forceActiveFocus();
         var p = input.mapToItem(popupMenu, mx, my);
         var has = field.selectedText !== "";
         popupMenu.popup(p.x, p.y, [
             { text: "Cu&t", shortcut: "Ctrl+X", enabled: has, action: function () { field.cut(); field.forceActiveFocus(); } },
             { text: "&Copy", shortcut: "Ctrl+C", enabled: has, action: function () { field.copy(); field.forceActiveFocus(); } },
-            { text: "&Paste", shortcut: "Ctrl+V", enabled: field.canPaste,
-              action: function () { field.paste(); field.forceActiveFocus(); } },
+            { text: "&Paste", shortcut: "Ctrl+V", enabled: field.canPaste || attachments.clipboardHasAttachment(),
+              action: function () { if (!pane.pasteAttachments()) field.paste(); field.forceActiveFocus(); } },
+            { text: "Attac&h Files...", enabled: !pane.engine.busy, action: function () { pane.pickAttachments(); } },
             { separator: true },
             { text: "Select &All", shortcut: "Ctrl+A", enabled: field.text !== "",
               action: function () { field.forceActiveFocus(); field.selectAll(); } },

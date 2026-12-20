@@ -129,6 +129,10 @@ qt_add_executable(win95studio
     src/studioagent.cpp
     src/claudeagent.h
     src/claudeagent.cpp
+    src/transcriptmodel.h
+    src/transcriptmodel.cpp
+    src/attachments.h
+    src/attachments.cpp
 )
 set_target_properties(win95studio PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 target_include_directories(win95studio PRIVATE src runtime ${CMAKE_SOURCE_DIR}/apps/common)
@@ -149,6 +153,7 @@ qt_add_qml_module(win95studio
         netmocks.js
         Label95.qml
         AssistantPane.qml
+        ChatInput.qml
         codeassist.js
     RESOURCE_PREFIX /qt/qml
 )

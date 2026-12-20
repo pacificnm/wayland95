@@ -1,4 +1,5 @@
 #include "studioagent.h"
+#include "attachments.h"
 
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -89,7 +90,9 @@ QString StudioAgent::summary(const QString &tool, const QJsonObject &arguments)
 
 StudioAgent::StudioAgent(QObject *parent)
     : QObject(parent)
+    , m_entries(new TranscriptModel(this))
 {
+    connect(this, &StudioAgent::transcriptChanged, this, [this] { m_entries->sync(m_transcript); });
     QSettings s;
     s.beginGroup(QStringLiteral("assistant"));
     m_url = s.value(QStringLiteral("ollamaUrl"), QStringLiteral("http://localhost:11434")).toString();
@@ -472,10 +475,10 @@ bool StudioAgent::restore(const QString &projectPath, const QVariantList &transc
 
 // ------------------------------------------------------------------ the loop
 
-bool StudioAgent::send(const QString &projectPath, const QString &text)
+bool StudioAgent::send(const QString &projectPath, const QString &text, const QVariantList &attachments)
 {
     const QString t = text.trimmed();
-    if (m_busy || t.isEmpty())
+    if (m_busy || (t.isEmpty() && attachments.isEmpty()))
         return false;
     if (m_model.isEmpty()) {
         say(QStringLiteral("error"), QStringLiteral("Choose a model first (the list above)."));
@@ -491,24 +494,25 @@ bool StudioAgent::send(const QString &projectPath, const QString &text)
         say(QStringLiteral("note"), QStringLiteral("Now working on %1.").arg(QFileInfo(projectPath).fileName()));
     }
     m_project = projectPath;
-    say(QStringLiteral("user"), t);
+    say(QStringLiteral("user"), t, attachments.isEmpty() ? QVariantMap()
+                                                         : QVariantMap{ { QStringLiteral("attachments"), attachments } });
     setBusy(true);
     m_stopping = false;
     const int generation = ++m_generation;
     setStatus(QStringLiteral("Starting Wayland Studio's tools..."));
-    startServer([this, t, generation](const QString &error) {
+    startServer([this, t, attachments, generation](const QString &error) {
         if (generation != m_generation)
             return;
         if (!error.isEmpty()) {
             end(error, true);
             return;
         }
-        begin(t);
+        begin(t, attachments);
     });
     return true;
 }
 
-void StudioAgent::begin(const QString &text)
+void StudioAgent::begin(const QString &text, const QVariantList &attachments)
 {
     m_steps = 0;
     m_changed = false;
@@ -523,9 +527,23 @@ void StudioAgent::begin(const QString &text)
     // the project as it is now goes with what was asked (it may have been
     // changed in the Studio since the last request)
     const int generation = m_generation;
+    // what's attached: named (project_files reads it), and pictures sent
+    // along to a model that sees
+    const bool sees = modelCapabilities().contains(QLatin1String("vision"));
+    QJsonArray images;
+    for (const QVariant &v : attachments) {
+        const QVariantMap a = v.toMap();
+        QByteArray data;
+        QString type;
+        if (sees && a.value(QStringLiteral("image")).toBool()
+                && Attachments::imageForModel(a.value(QStringLiteral("file")).toString(), &data, &type))
+            images.append(QString::fromLatin1(data));
+    }
+    const QString asked = (text.isEmpty() ? QStringLiteral("(See what's attached.)") : text)
+                        + Attachments::mention(attachments, !images.isEmpty());
     mcpRequest(QStringLiteral("tools/call"),
                QJsonObject{ { QStringLiteral("name"), QStringLiteral("get_project") }, { QStringLiteral("arguments"), withPath({}) } },
-               [this, text, generation](const QJsonObject &result, const QString &error) {
+               [this, text = asked, images, generation](const QJsonObject &result, const QString &error) {
                    if (generation != m_generation)
                        return;
                    if (!error.isEmpty() || result.value(QLatin1String("isError")).toBool()) {
@@ -538,9 +556,12 @@ void StudioAgent::begin(const QString &text)
                        project = project.mid(nl + 1); // (the path line: the model never needs it)
                    if (project.size() > kProjectChars)
                        project = project.left(kProjectChars) + QStringLiteral("\n... (cut: get_project reads a form or table whole)");
-                   m_messages.append(QJsonObject{
+                   QJsonObject message{
                        { QStringLiteral("role"), QStringLiteral("user") },
-                       { QStringLiteral("content"), QStringLiteral("The project now:\n```json\n%1\n```\n\n%2").arg(project, text) } });
+                       { QStringLiteral("content"), QStringLiteral("The project now:\n```json\n%1\n```\n\n%2").arg(project, text) } };
+                   if (!images.isEmpty())
+                       message.insert(QStringLiteral("images"), images);
+                   m_messages.append(message);
                    ask();
                });
 }

@@ -15,6 +15,7 @@
 #include "crashhandler.h"
 #include "studioagent.h"
 #include "assistantchats.h"
+#include "attachments.h"
 #include "appsecrets.h"
 #include "studiotools.h"
 #include <QFile>
@@ -22,13 +23,14 @@
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
 
-// win95studio --assistant PROJECT [--model NAME] [--think] [--steps N] [--context N] [--chat ID|new] REQUEST...
+// win95studio --assistant PROJECT [--model NAME] [--think] [--steps N] [--context N] [--chat ID|new] [--attach FILE]... REQUEST...
 // The Assistant without a window: each request in turn on the project, what
 // it does printed as JSON lines (the transcript's entries, pictures left
 // out) and a last line { "kind": "done", "steps": N }. For tests, and for
 // trying models against each other. --chat: kept with the project, as the
 // Studio keeps them (ID: that one gone on with; new: a new one), its id
-// printed last ({ "kind": "chat", "id" }).
+// printed last ({ "kind": "chat", "id" }). --attach: a file sent with the first request,
+// copied into the project's attachments/ as the pane does.
 static int assistant(QGuiApplication &app, QStringList args)
 {
     args.removeFirst(); // (--assistant)
@@ -37,6 +39,7 @@ static int assistant(QGuiApplication &app, QStringList args)
     QStringList requests;
     QString project;
     QString chat;
+    QStringList attach;
     while (!args.isEmpty()) {
         const QString a = args.takeFirst();
         if (a == QLatin1String("--model") && !args.isEmpty())
@@ -51,6 +54,8 @@ static int assistant(QGuiApplication &app, QStringList args)
             agent.setOllamaUrl(args.takeFirst());
         else if (a == QLatin1String("--chat") && !args.isEmpty())
             chat = args.takeFirst();
+        else if (a == QLatin1String("--attach") && !args.isEmpty())
+            attach << QFileInfo(args.takeFirst()).absoluteFilePath();
         else if (project.isEmpty())
             project = QFileInfo(a).absoluteFilePath();
         else
@@ -98,7 +103,11 @@ static int assistant(QGuiApplication &app, QStringList args)
             app.quit();
             return;
         }
-        if (!agent.send(project, requests.takeFirst())) {
+        QVariantList files;
+        for (const QString &f : std::exchange(attach, {}))
+            files << f;
+        Attachments attachments;
+        if (!agent.send(project, requests.takeFirst(), attachments.addFiles(project, files))) {
             print();
             app.exit(1);
         }

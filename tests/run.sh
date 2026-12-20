@@ -5369,6 +5369,108 @@ J
     expect_true $? "New: an empty chat, the last one kept as it was" "$(ls "$STHOME/money/money.chats")"
 }
 
+# --- the Assistant's conversation and what's asked: scrolling, lines, attachments -------------
+INPUT_XY=1040,700   # what's asked (its bottom line), in the Assistant pane
+ATTACH_XY=911,699   # its paperclip (Attach...)
+asay() { grep "assistant: $1" "$WORK/$SUITE-studio.log" | tail -1; }  # the pane's last word on it (W95_ASSISTANT_DEBUG)
+suite_studioassist() {
+    say "studioassist: Wayland Studio's Assistant: the conversation stays at the end as it comes (and where it's read), Shift+Enter, pictures pasted and files attached"
+    [ -x "$BUILD/win95studio" ] && command -v python3 >/dev/null || { bad "studioassist" "not built"; return; }
+    fresh
+    start_shell || return
+    STHOME=$WORK/home-$SUITE
+    rm -rf "$STHOME"; mkdir -p "$STHOME/money/money.chats" "$STHOME/pics"
+    cp "$REPO/tests/studio/contacts.w95proj" "$STHOME/money/money.w95proj"
+    # a long conversation kept, its last words "the very end"
+    python3 - "$STHOME/money/money.chats/2026-12-01-100000.json" <<'P'
+import json, sys
+t = []
+for i in range(30):
+    t.append({"kind": "user", "text": "question %d" % i})
+    t.append({"kind": "tool", "tool": "put_table T%d" % i, "ok": True, "text": ""})
+    t.append({"kind": "assistant", "text": "Answer %d.\n\n- one point\n- another point\n\n```\ncode line\n```\n\nAnd a long paragraph that wraps over several lines in the narrow pane, said again and again so it does." % i})
+t.append({"kind": "assistant", "text": "the very end"})
+json.dump({"title": "a long one", "provider": "ollama", "model": "mock-vision", "started": "2026-12-01T10:00:00",
+           "updated": "2026-12-01T10:05:00", "transcript": t, "context": {"messages": []}}, open(sys.argv[1], "w"))
+P
+    python3 -c "
+import struct, zlib, sys
+def png(w, h, rgb):
+    raw = b''.join(b'\x00' + bytes(rgb) * w for _ in range(h))
+    c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(raw)) + c(b'IEND', b'')
+open(sys.argv[1], 'wb').write(png(60, 40, (0, 160, 0)))" "$STHOME/pics/green.png"
+    echo "some notes" >"$STHOME/pics/notes.txt"
+    python3 "$REPO/tests/studio/mockollama.py" "$WORK/$SUITE-port" "$WORK/$SUITE-requests.log" 2>"$WORK/$SUITE-mock.err" &
+    PIDS+=($!)
+    for _ in $(seq 50); do [ -s "$WORK/$SUITE-port" ] && break; sleep 0.1; done
+    mkdir -p "$CONFIG/win95-wayland"
+    printf '[assistant]\nprovider=ollama\nollamaUrl=http://127.0.0.1:%s\nmodel=mock-vision\n' "$(cat "$WORK/$SUITE-port")" \
+        >"$CONFIG/win95-wayland/win95studio.conf"
+    HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        W95_ASSISTANT_DEBUG=1 "$BUILD/win95studio" "$STHOME/money/money.w95proj" >"$WORK/$SUITE-studio.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
+    sleep 1.5
+    pointer key:ctrl+shift+a wait:1
+    pointer click:1144,119 wait:0.6 key:Down key:Down key:Return wait:2
+    away; shot opened
+    local v y end
+    v=$(asay "view y"); y=$(awk '{print $6}' <<<"$v"); end=$(awk '{print $8}' <<<"$v")
+    [ -n "$end" ] && [ "$end" -gt 1000 ] && [ "$y" = "$end" ] && grep -q "pinned true entries 91" <<<"$v"
+    expect_true $? "a long chat opened: shown at its end (the last message all there)" "$v"
+    # scrolled up with the wheel: left there
+    pointer move:1050,400 wheel:-5 wait:1
+    v=$(asay "view y"); y=$(awk '{print $6}' <<<"$v")
+    [ -n "$y" ] && [ "$y" -lt "$end" ] && grep -q "pinned false" <<<"$v"
+    expect_true $? "the wheel scrolls it up, and it stays there" "$v"
+    pointer wheel:40 wait:1
+    v=$(asay "view y"); y=$(awk '{print $6}' <<<"$v")
+    [ "$y" = "$end" ] && grep -q "pinned true" <<<"$v"
+    expect_true $? "and down again all the way to the end" "$v"
+
+    # what's asked: Shift+Enter a new line (the box grows), Enter sends
+    pointer click:$INPUT_XY wait:0.3 type:"first line" key:shift+Return type:"second line" key:shift+Return type:"hello" wait:0.6
+    away; shot lines
+    v=$(asay "input height"); local h=${v##* }
+    [ -n "$h" ] && [ "${h%.*}" -gt 40 ]
+    expect_true $? "Shift+Enter: a new line, the box taller to show them" "$v"
+    # a picture pasted (a program copies one), a file attached
+    start_probe A qt cc0000 || return
+    query activate A; sleep 0.3; pointer type:c; probe_cmd A "copy-image 40x30 cc0000"; sleep 1
+    query activate "money.w95proj - Wayland Studio"; sleep 0.5
+    pointer click:$INPUT_XY wait:0.3 key:End key:ctrl+v wait:1
+    v=$(asay "pending")
+    grep -q 'attachments/screenshot-[0-9]*-[0-9]*.png' <<<"$v" && ls "$STHOME/money/attachments/"screenshot-*.png >/dev/null 2>&1
+    expect_true $? "Ctrl+V with a picture on the clipboard: saved in the project's attachments/, waiting to go" "$v $(ls "$STHOME/money/attachments" 2>&1)"
+    pointer click:$ATTACH_XY wait:1 type:"pics/green.png" key:Return wait:1
+    pointer click:$ATTACH_XY wait:1 type:"pics/notes.txt" key:Return wait:1
+    away; shot attached
+    v=$(asay "pending")
+    grep -q 'attachments/green.png' <<<"$v" && grep -q 'attachments/notes.txt' <<<"$v" && [ -f "$STHOME/money/attachments/green.png" ]
+    expect_true $? "Attach...: the files picked copied there too" "$v"
+    local made; made=$(asay "view y" | awk '{print $NF}')
+    pointer click:$INPUT_XY wait:0.2 key:Return wait:3
+    away; shot sent
+    v=$(asay "view y")
+    python3 - "$WORK/$SUITE-requests.log" <<'P'
+import json, sys
+r = json.loads(open(sys.argv[1]).readlines()[-1])
+m = [m for m in r["messages"] if m["role"] == "user"][-1]
+c = m["content"]
+assert "first line\nsecond line\nhello" in c, c[-300:]
+assert "attachments/green.png" in c and "attachments/notes.txt" in c and "attachments/screenshot-" in c, c[-300:]
+assert len(m.get("images", [])) == 2, len(m.get("images", []))
+P
+    expect_true $? "Enter sends the lines, the pictures with them (a model that sees), every file named" "$(tail -c 400 "$WORK/$SUITE-requests.log")"
+    # (the answer came in pieces: each entry made once, not the list again for each piece)
+    local now; now=$(awk '{print $NF}' <<<"$v")
+    grep -q "pinned true" <<<"$v" && [ -n "$made" ] && [ $((now - made)) -le 4 ] && [ "$(awk '{print $6}' <<<"$v")" = "$(awk '{print $8}' <<<"$v")" ]
+    expect_true $? "the answer streams in at the end without making the conversation again (no flashing)" "before: made $made; after: $v"
+    [ "$(green_in sent 300x500+900+100)" -gt 200 ]
+    expect_true $? "the message sent shows the picture attached" ""
+}
+
 green_in() { magick "$WORK/$SUITE-$1.png" -crop "$2" -fx '(g-r>0.15&&g-b>0.15)?1:0' -format '%[fx:int(mean*w*h)]' info:; } # SHOT WxH+X+Y
 suite_studiogit() {
     say "studiogit: Wayland Studio's Source Control through Repositories (org.wayland95.Repositories): start, commit, publish, branch, merge, push"
@@ -5705,7 +5807,7 @@ suite_x11sharp() {
     unset W95INPUT_EXTENT
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

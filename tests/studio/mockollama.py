@@ -48,7 +48,7 @@ def scenario(messages):
         m = messages[i]
         if m["role"] != "user":
             continue
-        c = m.get("content", "")
+        c = m.get("content", "").split("\n\n(Attached, ")[0]  # (what's attached, named after what was asked)
         if c.startswith("check_project found problems") or c.startswith("(The picture") \
                 or c.startswith("Your last answer couldn't be read"):
             continue

@@ -1,3 +1,9 @@
+wayland95 (0.23.0) trixie; urgency=medium
+
+  * Wayland Studio: keyring fixes; App.calendar; source control in the Studio and a Repositories API; the Assistant's chats kept with the project (History, New); help pages for apps written in the Markdown Editor (F1, App.showHelp); the manual documents every feature (Reference, Testing). Markdown Editor: reads a file again when another program changes it; links to headings.
+
+ -- Wayland 95 <wayland95@localhost>  Sat, 19 Dec 2026 16:21:37 -0800
+
 wayland95 (0.22.0) trixie; urgency=medium
 
   * Wayland Studio: API tables load in the background and work offline, Copy as Test Mocks, live updates (server-sent events, WebSockets), HAL and JSON:API imports, forms filled by Claude from text, App.ai.stream, installers that start at login and check for updates

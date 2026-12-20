@@ -79,6 +79,7 @@ var APP = [
     prop("ws", "WebSockets: var ws = App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose }); ws.send({ ... })"),
     prop("ai", "Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: \"string\" } }).then(function (r) { r.data })"),
     fn("notify", "(title, text, options, function (action) { })", "A notification in the corner: options actions ([\"Open\"]), icon, urgent, seconds. The function gets the button's text, \"\" for the notification, null if closed."),
+    prop("audio", "Sound files: App.audio.analyze(\"~/Music/side-a.wav\", function (r) { r.gaps, r.noiseFloor, r.envelope })"),
     prop("system", "What the computer has, for a System Check: App.system.info({ libraries: [\"mp3lame\"], paths: [\"~/Music\"] }, function (info) { })"),
     prop("tray", "An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: [\"Open\", \"-\", \"Quit\"] }, function (what) { }); App.tray.hide()"),
     fn("onUrl", "(function (url) { })", "The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too."),
@@ -116,6 +117,10 @@ var SYSTEM = [
     fn("info", "({ libraries, paths }, function (info) { })", "What the computer has: info.qt, libraries (mp3lame, tag, avcodec: { found, version, file }), multimedia { backend, decodes, mp3Encoder }, sound { running, server, pulse, inputs, outputs, defaultInput, defaultOutput }, drives { available, removable }, paths (each { exists, writable, free, total, fsType })."),
     fn("setInputVolume", "(id, volume, muted)", "A recording device's volume (0 to 1) and mute, by its id from info.sound.inputs."),
     fn("makeFolder", "(path)", "Make a folder and the ones it's in (~ for home): true if it's there afterwards."),
+];
+var AUDIO = [
+    fn("analyze", "(path, { minGap, margin }, function (r) { })", "A recorded side's gaps, without waiting (and a Promise): r { ok, error, duration, peak, windowMs, envelope (dBFS each 50 ms), noiseFloor, threshold, leadIn, runOut, gaps: [{ time, start, end, length, depth, score }] }. minGap: ms (800); margin: dB over the floor (6)."),
+    fn("info", "(path)", "A WAV's { ok, sampleRate, channels, bits, frames, duration, error }."),
 ];
 var AI = [
     fn("ask", "(prompt, options, function (r) { })", "A question for Claude, without waiting: options system, model, maxTokens, temperature, schema (the answer's shape: { name: \"string\", price: \"number\", tags: [\"string\"] } or a JSON schema) -> { ok, text, data, error, stopReason, usage }"),
@@ -253,8 +258,40 @@ var TYPES = {
                   fn("setEqGain", "(band, dB)", "One band: player1.setEqGain(0, 6) (31 Hz up 6 dB)."),
                   fn("applyEqPreset", "(name)", "A preset's bands: player1.applyEqPreset(\"Rock\").")],
     Equalizer: [prop("player", "The MediaPlayer's Name."), prop("target", "The MediaPlayer itself (its eqGains, eqPreamp, equalizer).")],
-    Visualizer: [prop("player", "The MediaPlayer's Name."), prop("style", "Spectrum, Oscilloscope or Meter."),
+    Visualizer: [prop("player", "The MediaPlayer's (or Recorder's) Name."), prop("style", "Spectrum, Oscilloscope or Meter."),
                  prop("bars", "How many bars Spectrum has.")],
+    Recorder: [fn("start", "(path)", "Start recording into a WAV (44.1 kHz, 24-bit stereo, written as it goes): recorder1.start(\"~/Music/side-a.wav\"). \"\" records nowhere: just the meters and the take's numbers. False if it can't (errorString says why)."),
+               fn("pause", "()", "Pause (the meters go on)."), fn("resume", "()", "Go on after a pause."),
+               fn("stop", "()", "Stop: the WAV is finished, and its peaks file written beside it."),
+               fn("reset", "()", "The meters and the take's numbers back to nothing."),
+               fn("clock", "(ms)", "Milliseconds as a time: \"12:05\"."),
+               prop("status", "\"stopped\", \"recording\" or \"paused\"."), prop("isRecording", "True while it records."), prop("isPaused", "True while it's paused."),
+               prop("elapsed", "How much it has recorded, in ms."), prop("path", "The WAV it's recording into."),
+               prop("errorString", "What went wrong (\"\" if nothing)."), prop("device", "The device it's recording from."),
+               prop("sources", "The recording devices: [{ name, description, channels, isDefault }]."),
+               prop("levelLeft", "The left meter now, 0 to 1 (-60 dBFS to 0)."), prop("levelRight", "The right meter now, 0 to 1."), prop("level", "The louder of the two."),
+               prop("dbLeft", "The left channel's peak now, dBFS."), prop("dbRight", "The right channel's peak now, dBFS."),
+               prop("peak", "The loudest sample of the take, dBFS."), prop("peakLeft", "The left channel's loudest, dBFS."), prop("peakRight", "The right channel's loudest, dBFS."),
+               prop("rmsLeft", "The take's average loudness, left, dBFS."), prop("rmsRight", "The take's average loudness, right, dBFS."),
+               prop("correlation", "How alike left and right are: 1 the same (mono), near 0 different, below 0 out of phase."),
+               prop("clipped", "Samples at full scale in the take."), prop("clipLeft", "A clip on the left in the last 2 s."), prop("clipRight", "A clip on the right in the last 2 s."),
+               prop("levels", "The spectrum: each band, low to high, 0 to 1 (a Visualizer draws them)."), prop("waveform", "The take so far: 10 points a second, 0 to 1."),
+               prop("quietFor", "How long it has been under SilenceLevel, in ms."), prop("proAudio", "True when the device has more than two inputs (its 1 and 2 are left and right).")],
+    Waveform: [prop("file", "The WAV it draws: waveform1.file = \"~/Music/side-a.wav\"."),
+               prop("markers", "The markers, in time order: [{ time, label, color }]. waveform1.markers = [{ time: 185000, label: \"A2\" }]"),
+               fn("addMarker", "(ms, label, color)", "Add a marker: its index."), fn("removeMarker", "(i)", "Take a marker away."),
+               fn("moveMarker", "(i, ms)", "Move a marker."), fn("setMarkerLabel", "(i, label)", "Change a marker's label."), fn("clearMarkers", "()", "No markers."),
+               fn("select", "(fromMs, toMs)", "Select a stretch."), fn("clearSelection", "()", "No selection."),
+               prop("selectionStart", "Where the selection starts, ms (-1: none)."), prop("selectionEnd", "Where it ends, ms."),
+               prop("position", "The playhead, ms (the Player's position; -1: none)."), fn("seek", "(ms)", "The playhead there, and the Player plays from there."),
+               prop("clickedTime", "Where it was clicked, ms (in clicked)."),
+               fn("zoomIn", "()", "Show half as much."), fn("zoomOut", "()", "Show twice as much."), fn("showAll", "()", "Show all of it."),
+               fn("zoomTo", "(fromMs, toMs)", "Show just that stretch."), fn("scrollTo", "(ms)", "Show from there."),
+               prop("viewStart", "Where what's shown starts, ms."), prop("viewLength", "How much is shown, ms."),
+               prop("duration", "The timeline's length, ms (its Length, or the sound's if that's longer)."), prop("soundLength", "The sound's own length, ms."),
+               prop("loading", "True while the file's envelope is worked out."), prop("ready", "True once it's drawn."), prop("errorString", "Why the file can't be drawn."),
+               fn("timeAt", "(x)", "The time at a point across it, ms."), fn("xAt", "(ms)", "Where a time is across it."),
+               fn("peakAt", "(ms)", "How loud it is there, 0 to 1."), fn("quietestNear", "(ms, range)", "The quietest point within range ms (1000) of a time: to snap a split to.")],
     Slider: [prop("value", "Where it is, from min to max."), prop("min", "The value at the left (or bottom)."),
              prop("max", "The value at the right (or top).")],
     Timer: [prop("interval", "Milliseconds between its timer events."), prop("enabled", "Whether it's running (false stops it)."),
@@ -442,6 +479,8 @@ function membersOf(expr, project) {
             return CALENDAR;
         if (head === "App" && step === "system")
             return SYSTEM;
+        if (head === "App" && step === "audio")
+            return AUDIO;
         if (type === "DataGrid" && step === "currentRow")
             return fieldItems(project.gridTables && project.gridTables[head] || project.table);
         if (type === "DataGrid" && step === "rows")

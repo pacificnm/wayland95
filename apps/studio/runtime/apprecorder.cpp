@@ -548,6 +548,7 @@ void AudioRecorder::pause()
         return;
     m_paused = true;
     m_writer.sync();
+    emit updated();
     emit stateChanged();
     emit pausedNow();
 }

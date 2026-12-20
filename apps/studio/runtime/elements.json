@@ -271,51 +271,6 @@
       "events": [ { "name": "changed", "signal": "changed", "hint": "It was changed (on or off, a band, the preamp, a preset): eq1.player's equalizer, eqGains, eqPreamp." } ]
     },
     {
-      "type": "Recorder", "component": "AppRecorder", "prefix": "recorder", "glyph": "●",
-      "size": [240, 40], "sets": ["appearance"],
-      "props": [
-        { "name": "source", "type": "string", "default": "", "label": "Source" },
-        { "name": "ballistics", "type": "enum", "values": ["Peak", "VU"], "default": "Peak", "label": "Ballistics" },
-        { "name": "silenceLevel", "type": "int", "default": -45, "label": "SilenceLevel" },
-        { "name": "silenceSeconds", "type": "int", "default": 10, "label": "SilenceSeconds" },
-        { "name": "silenceAfter", "type": "int", "default": 0, "label": "SilenceAfter" },
-        { "name": "bands", "type": "int", "default": 20, "label": "Bands" },
-        { "name": "showScale", "type": "bool", "default": true, "label": "ShowScale" },
-        { "name": "borderStyle", "type": "enum", "values": ["None", "Single", "Sunken"], "default": "Sunken", "label": "BorderStyle" }
-      ],
-      "events": [
-        { "name": "started", "signal": "started", "hint": "It started recording (or went on after a pause)." },
-        { "name": "paused", "signal": "paused", "hint": "It was paused (recorder1.resume() goes on)." },
-        { "name": "stopped", "signal": "stopped", "hint": "It stopped: the WAV (recorder1.path) is finished; recorder1.peak, clipped, rmsLeft, rmsRight and correlation are the take's." },
-        { "name": "silence", "signal": "silence", "hint": "SilenceSeconds under SilenceLevel dBFS, after SilenceAfter ms of recording: the run-out groove (recorder1.stop() to stop by itself)." },
-        { "name": "failed", "signal": "failed", "hint": "It can't record (no such device, a file that can't be written, unplugged): recorder1.errorString says why." }
-      ]
-    },
-    {
-      "type": "Waveform", "component": "AppWaveform", "prefix": "waveform", "glyph": "∿",
-      "size": [400, 120], "sets": ["appearance", "data"],
-      "props": [
-        { "name": "file", "type": "string", "default": "", "label": "File" },
-        { "name": "recorder", "type": "element", "of": "Recorder", "default": "", "label": "Recorder" },
-        { "name": "player", "type": "element", "of": "MediaPlayer", "default": "", "label": "Player" },
-        { "name": "length", "type": "int", "default": 0, "label": "Length" },
-        { "name": "editable", "type": "bool", "default": true, "label": "Editable" },
-        { "name": "snapToQuiet", "type": "bool", "default": false, "label": "SnapToQuiet" },
-        { "name": "showTimes", "type": "bool", "default": true, "label": "ShowTimes" },
-        { "name": "follow", "type": "bool", "default": true, "label": "Follow" },
-        { "name": "markerColor", "type": "color", "default": "", "label": "MarkerColor" },
-        { "name": "selectionColor", "type": "color", "default": "", "label": "SelectionColor" },
-        { "name": "playheadColor", "type": "color", "default": "", "label": "PlayheadColor" },
-        { "name": "borderStyle", "type": "enum", "values": ["None", "Single", "Sunken"], "default": "Sunken", "label": "BorderStyle" }
-      ],
-      "events": [
-        { "name": "clicked", "signal": "clicked", "hint": "It was clicked (the playhead goes there, and the Player plays from there): waveform1.clickedTime, in ms." },
-        { "name": "markersChanged", "signal": "markersEdited", "hint": "A marker was added (double-click), moved (dragged) or taken away (right-click): waveform1.markers." },
-        { "name": "selectionChanged", "signal": "selectionEdited", "hint": "A stretch was selected (dragged across) or the selection cleared: waveform1.selectionStart, selectionEnd (ms; -1: none)." },
-        { "name": "loaded", "signal": "loaded", "hint": "The file's sound is drawn: waveform1.soundLength (ms)." }
-      ]
-    },
-    {
       "type": "Slider", "component": "AppSlider", "prefix": "slider", "glyph": "↔",
       "size": [160, 30], "sets": ["data"],
       "props": [
@@ -368,6 +323,51 @@
         { "name": "replied", "signal": "replied", "hint": "Claude finished an answer: chat1.lastReply is its text." },
         { "name": "toolUsed", "signal": "toolUsed", "hint": "Claude used a tool: chat1.lastTool is { name, input, result, isError }." },
         { "name": "failed", "signal": "failed", "hint": "Something went wrong (no key, no network, a refusal): chat1.errorString says what." }
+      ]
+    },
+    {
+      "type": "Recorder", "component": "AppRecorder", "prefix": "recorder", "glyph": "●",
+      "size": [240, 40], "sets": ["appearance"],
+      "props": [
+        { "name": "source", "type": "string", "default": "", "label": "Source" },
+        { "name": "ballistics", "type": "enum", "values": ["Peak", "VU"], "default": "Peak", "label": "Ballistics" },
+        { "name": "silenceLevel", "type": "int", "default": -45, "label": "SilenceLevel" },
+        { "name": "silenceSeconds", "type": "int", "default": 10, "label": "SilenceSeconds" },
+        { "name": "silenceAfter", "type": "int", "default": 0, "label": "SilenceAfter" },
+        { "name": "bands", "type": "int", "default": 20, "label": "Bands" },
+        { "name": "showScale", "type": "bool", "default": true, "label": "ShowScale" },
+        { "name": "borderStyle", "type": "enum", "values": ["None", "Single", "Sunken"], "default": "Sunken", "label": "BorderStyle" }
+      ],
+      "events": [
+        { "name": "started", "signal": "started", "hint": "It started recording (or went on after a pause)." },
+        { "name": "paused", "signal": "paused", "hint": "It was paused (recorder1.resume() goes on)." },
+        { "name": "stopped", "signal": "stopped", "hint": "It stopped: the WAV (recorder1.path) is finished; recorder1.peak, clipped, rmsLeft, rmsRight and correlation are the take's." },
+        { "name": "silence", "signal": "silence", "hint": "SilenceSeconds under SilenceLevel dBFS, after SilenceAfter ms of recording: the run-out groove (recorder1.stop() to stop by itself)." },
+        { "name": "failed", "signal": "failed", "hint": "It can't record (no such device, a file that can't be written, unplugged): recorder1.errorString says why." }
+      ]
+    },
+    {
+      "type": "Waveform", "component": "AppWaveform", "prefix": "waveform", "glyph": "∿",
+      "size": [400, 120], "sets": ["appearance", "data"],
+      "props": [
+        { "name": "file", "type": "string", "default": "", "label": "File" },
+        { "name": "recorder", "type": "element", "of": "Recorder", "default": "", "label": "Recorder" },
+        { "name": "player", "type": "element", "of": "MediaPlayer", "default": "", "label": "Player" },
+        { "name": "length", "type": "int", "default": 0, "label": "Length" },
+        { "name": "editable", "type": "bool", "default": true, "label": "Editable" },
+        { "name": "snapToQuiet", "type": "bool", "default": false, "label": "SnapToQuiet" },
+        { "name": "showTimes", "type": "bool", "default": true, "label": "ShowTimes" },
+        { "name": "follow", "type": "bool", "default": true, "label": "Follow" },
+        { "name": "markerColor", "type": "color", "default": "", "label": "MarkerColor" },
+        { "name": "selectionColor", "type": "color", "default": "", "label": "SelectionColor" },
+        { "name": "playheadColor", "type": "color", "default": "", "label": "PlayheadColor" },
+        { "name": "borderStyle", "type": "enum", "values": ["None", "Single", "Sunken"], "default": "Sunken", "label": "BorderStyle" }
+      ],
+      "events": [
+        { "name": "clicked", "signal": "clicked", "hint": "It was clicked (the playhead goes there, and the Player plays from there): waveform1.clickedTime, in ms." },
+        { "name": "markersChanged", "signal": "markersEdited", "hint": "A marker was added (double-click), moved (dragged) or taken away (right-click): waveform1.markers." },
+        { "name": "selectionChanged", "signal": "selectionEdited", "hint": "A stretch was selected (dragged across) or the selection cleared: waveform1.selectionStart, selectionEnd (ms; -1: none)." },
+        { "name": "loaded", "signal": "loaded", "hint": "The file's sound is drawn: waveform1.soundLength (ms)." }
       ]
     }
   ]

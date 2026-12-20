@@ -48,8 +48,8 @@ for i in range(n):
     l += nl
     r += nr
     if abs(t - 0.1) < 0.002 or abs(t - 9.0) < 0.0005:  # the needle going down; a pop
-        l += 0.3
-        r += 0.3 if not mono else 0.0
+        l += 0.3 * gain
+        r += 0.3 * gain if not mono else 0.0
         if mono:
             r = l
     l = max(-1.0, min(1.0, l))

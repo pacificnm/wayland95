@@ -46,7 +46,7 @@ function clipTake() {
     rec.start("");
     Test.wait(1700, function () {
         Test.check(rec.clipped > 100, "clipped: the samples at full scale (" + rec.clipped + ")");
-        Test.check(rec.clipLeft && rec.clipRight, "the clip lights are on");
+        Test.check(rec.clipLeft && !rec.clipRight, "the left clip light is on (the right channel isn't at full scale)");
         Test.check(rec.peak > -0.1, "peak: 0 dBFS (" + rec.peak.toFixed(2) + ")");
         rec.stop();
         sideTake();

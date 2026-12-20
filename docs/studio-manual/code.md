@@ -106,6 +106,7 @@ The program.
 | `App.tray.show(options, function (what) { })`, `App.tray.hide()` | An icon in the taskbar's tray. |
 | `App.calendar.add({ key, title, start, reminder, repeat })` | An event on the desktop's Calendar: a bill's due date, say ([The Calendar](#the-calendar)). |
 | `App.system.info(options, function (info) { })` | What the computer has, for a System Check screen: the libraries it can load, the sound server and its recording and playback devices, the drives service, and room in folders ([Checking the computer](#checking-the-computer-appsystem)). |
+| `App.audio.analyze(path, options, function (r) { })` | A recorded side's loudness, noise floor and the gaps between its tracks, worked out without waiting ([Recording and sound files](#recording-and-sound-files-recorder-waveform-appaudio)). |
 | `App.startAtLogin`, `App.atLogin` | Whether it starts as the person signs in (and set it); whether it was started that way ([Make Installer](running.md#make-installer)). |
 | `App.checkForUpdate(function (r) { })` | Whether there's a newer version, from the installer's **Updates from**: `{ ok, newer, version, url, notes }`. |
 | `App.onUrl(function (url) { })`, `App.url` | The program's own web addresses (`myapp://...`) opened on the computer. |
@@ -141,6 +142,60 @@ App.system.info({ libraries: ["mp3lame", "tag"], paths: ["~/Music/Ripped"] }, fu
 | `App.system.makeFolder(path)` | Make a folder, and the ones it's in. |
 
 In a test, `info` is a made-up healthy computer; `Test.systemInfo({ ... })` changes it.
+
+### Recording and sound files: Recorder, Waveform, App.audio
+
+A **Recorder** element records from a recording device (a USB interface, the
+microphone) into a WAV: 44.1 kHz, 24-bit stereo, written as it records, so a
+crash loses nothing. On the form it's a pair of level meters with peak hold,
+clip lights and a dBFS scale. Its **Source** is the device's name or part of it
+(`"Scarlett"`); blank, the computer's default. A device with more than two
+inputs (a Scarlett in its Pro Audio profile) records inputs 1 and 2 as left and
+right.
+
+```
+recordButton clicked:
+    recorder1.silenceAfter = side.length_ms;      // then stop on SilenceSeconds of quiet
+    recorder1.start(album.folder + "/sides/A.wav");
+recorder1 silence:
+    recorder1.stop();
+recorder1 stopped:
+    statusLabel.text = "Peak " + recorder1.peak.toFixed(1) + " dBFS, " + recorder1.clipped + " clipped";
+```
+
+`recorder1.start("")` records nowhere: the meters and the take's numbers only (a
+test recording). While it runs: `elapsed` (ms), `levelLeft`, `levelRight`
+(0 to 1), `clipLeft`, `clipRight`, `levels` (the spectrum); for the take: `peak`,
+`peakLeft`, `peakRight`, `rmsLeft`, `rmsRight` (dBFS), `clipped` and
+`correlation` (1: left and right the same, a mono input). A Visualizer with the
+Recorder as its **Player** shows what it hears.
+
+A **Waveform** element draws a WAV (its **File**, or the file its DataField
+holds), left channel above the middle and right below; or, with a **Recorder**,
+the recording as it grows (**Length**: the timeline's length, a side's expected
+one, so it draws in from the left). The envelope is worked out once and kept
+beside the WAV (`A.wav.peaks`). With a **Player**, its playhead follows that
+MediaPlayer and a click plays from there. Markers (`waveform1.markers =
+[{ time: 185000, label: "A2" }]`) are added with a double-click, dragged, and
+taken away with a right-click (its `markersChanged` event); dragging across the
+sound selects a stretch; the wheel zooms.
+
+`App.audio.analyze(path, options, function (r) { })` (and a Promise) looks
+through a recorded side, off the main thread:
+
+| | |
+|---|---|
+| `r.envelope`, `r.windowMs` | Each 50 ms's loudness, in dBFS (RMS). |
+| `r.noiseFloor` | The surface noise of the lead-in groove, dBFS; `r.threshold` is the floor plus `margin` (6 dB). |
+| `r.leadIn`, `r.runOut` | Where the music starts and ends, ms. |
+| `r.gaps` | `[{ time, start, end, length, depth, score }]`: each stretch of at least `minGap` ms (800) within `margin` dB of the floor; `time` is its quietest point, `depth` how far under the music around it (dB), `score` 0 to 1. |
+| `r.duration`, `r.peak`, `r.ok`, `r.error` | |
+
+`App.audio.info(path)` is a WAV's `{ ok, sampleRate, channels, bits, frames, duration }`.
+
+In a test there's no recording device: `Test.recordFrom("side.wav", 8)` has the
+Recorders record a prepared WAV (here 8 times as fast), and
+`win95apprun --record-from side.wav PROJECT` does the same for a run.
 
 ### Files and folders
 

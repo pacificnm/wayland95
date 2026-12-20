@@ -69,6 +69,23 @@ out=$(cd "$WORK/orm" && timeout 60 "$RUN" --test "$HERE/system.js" --no-start co
 echo "$out" | grep -q "10 passed, 0 failed, 0 errors"
 expect_true $? "App.system.info in a test: libraries, sound devices, drives, paths; Test.systemInfo changes them" "$(echo "$out" | grep -v '^\[pass\]')"
 
+echo "== Recorder, Waveform, App.audio"
+# make-side.py: prepared record sides (stereo, mono, clipping); recorder.js records them
+# (Test.recordFrom, 8 times as fast), draws them, and finds their gaps
+mkdir -p "$WORK/rec/out"
+python3 "$HERE/make-side.py" "$WORK/rec/side.wav" && python3 "$HERE/make-side.py" "$WORK/rec/mono.wav" --mono \
+    && python3 "$HERE/make-side.py" "$WORK/rec/clip.wav" --clip && python3 "$HERE/recorder-project.py" "$WORK/rec"
+{ echo "var SIDE = \"$WORK/rec/side.wav\", MONO = \"$WORK/rec/mono.wav\", CLIP = \"$WORK/rec/clip.wav\", OUT = \"$WORK/rec/out/side-a.wav\";"
+  cat "$HERE/recorder.js"; } >"$WORK/rec/recorder.js"
+out=$(cd "$WORK/rec" && "$RUN" --check recorder.w95proj 2>&1)
+expect_true $? "a Recorder, Waveforms of it and of a file, a Visualizer of the Recorder: they compile" "$out"
+out=$(cd "$WORK/rec" && timeout 90 "$RUN" --test recorder.js --timeout 60 recorder.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "recording a side (meters, pause, clipping, auto-stop on the run-out), its WAV, its Waveform and markers, its gaps ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+# --record-from: the same for a run, without a test script
+out=$(cd "$WORK/rec" && "$RUN" --record-from "$WORK/rec/side.wav" --eval /dev/null recorder.w95proj 2>&1)
+expect_true $? "win95apprun --record-from WAV is taken" "$out"
+
 echo "== A database that was there already"
 # import.js makes one (its own keys, a typed-in key, foreign keys, a name with a space,
 # a table with no key), reads it into project tables, and reads and writes through them
@@ -479,7 +496,7 @@ def value(p):
     if t == "media": return "https://example.com/song.mp3"
     if t == "icon": return "save"
     # (another element: the one of that type this form has)
-    if t == "element": return [e["prefix"] + "1" for e in reg["elements"] if e["type"] == p["of"]][0]
+    if t == "element": return [e["prefix"] + "1" for e in reg["elements"] if e["type"] in p["of"].split("|")][0]
     if t == "graph": return {"type": "Pie", "title": "it's \"quoted\"", "table": "Things", "labelField": "Name",
                              "series": [{"field": "", "aggregate": "count"}], "sort": "valueDesc", "limit": 3}
     if t == "menu": return [{"text": "&File \"x\"", "name": "fileMenu", "items": [

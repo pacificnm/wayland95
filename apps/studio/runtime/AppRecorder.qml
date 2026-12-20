@@ -105,7 +105,8 @@ AppElement {
         onStopped: rec.stopped()
         onSilence: rec.silence()
         onFailed: {
-            if (rec.form)
+            // (a test looks at its failed event instead)
+            if (rec.form && !(rec.form.app && rec.form.app.testing))
                 console.warn(rec.form.formName + ", " + rec.objectName + ": " + core.errorString);
             rec.failed();
         }

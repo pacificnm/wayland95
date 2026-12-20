@@ -1958,8 +1958,18 @@ Window {
             color: Theme.titleActiveStart
             Label95 { x: 4; height: parent.height; text: "Toolbox"; color: Theme.titleActiveText; font.bold: true }
         }
-        Column {
+        // (more than fit: the wheel scrolls it; the thin bar at the right says where)
+        Flickable {
+            id: toolScroll
             y: 20
+            width: parent.width
+            height: parent.height - 20
+            clip: true
+            contentHeight: toolColumn.height
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+        Column {
+            id: toolColumn
             Repeater {
                 model: [{ type: "", glyph: "↖", label: "Pointer" }].concat(studio.registry.elements)
                 delegate: Item {
@@ -2002,6 +2012,15 @@ Window {
                     }
                 }
             }
+        }
+        }
+        Rectangle {
+            visible: toolScroll.interactive
+            x: parent.width - 3
+            y: toolScroll.y + toolScroll.visibleArea.yPosition * toolScroll.height
+            width: 3
+            height: toolScroll.visibleArea.heightRatio * toolScroll.height
+            color: Theme.shadow
         }
     }
 

@@ -270,7 +270,7 @@ def main():
 
     for title, key, prefix in [("App", "APP", "App."), ("App.http", "HTTP", "App.http."), ("App.ws", "WS", "App.ws."),
                                ("App.calendar", "CALENDAR", "App.calendar."), ("App.tray", "TRAY", "App.tray."),
-                               ("App.system", "SYSTEM", "App.system."),
+                               ("App.system", "SYSTEM", "App.system."), ("App.audio", "AUDIO", "App.audio."),
                                ("App.ai", "AI", "App.ai."), ("Db", "DB", "Db."), ("AppDates", "DATES", "AppDates.")]:
         w("## " + title)
         w("")

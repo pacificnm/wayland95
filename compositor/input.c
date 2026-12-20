@@ -217,6 +217,10 @@ static void send_modifiers(struct keyboard *keyboard)
 	input_modifiers(keyboard, &m);
 	wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
 	wlr_seat_keyboard_notify_modifiers(server->seat, &m);
+	// a drag holds the keyboard and keeps them to itself (wlroots' TODO),
+	// but the program it's in needs them: Ctrl while dropping copies
+	if (server->seat->drag)
+		wlr_seat_keyboard_send_modifiers(server->seat, &m);
 }
 
 static void keyboard_modifiers(struct wl_listener *listener, void *data)

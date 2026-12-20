@@ -19,6 +19,8 @@ Window {
 
     property string viewMode: initialViewMode // "icons" or "details"
     property int renameRow: -1
+    // the folder a drag is over (drawn selected), -1 none
+    property int dropRow: -1
     property string typeAhead: ""
 
     // details-view column widths (resizable from the header)
@@ -148,6 +150,76 @@ Window {
         }
     }
 
+    // Move To Folder... / Copy To Folder...: the Browse for Folder box
+    function browseTransfer(copy) {
+        var n = dir.selectionCount;
+        if (n === 0 || dir.isPlaces || dir.isTrash || (!copy && !dir.writable))
+            return;
+        var what = n === 1 ? "'" + dir.selectedNames()[0] + "'" : "these " + n + " items";
+        browseDialog.openFor(what, copy, dir.path);
+    }
+
+    // dragging the selection: a real drag (text/uri-list), so it can be
+    // dropped on a folder here, in another window or another program;
+    // the icon follows the pointer
+    property bool dragging: false
+    property point pressPoint: Qt.point(0, 0)
+    function maybeStartDrag(row, mouse, area, iconItem) {
+        if (dragging || !(mouse.buttons & Qt.LeftButton) || !dir.isSelected(row))
+            return;
+        var p = area.mapToItem(null, mouse.x, mouse.y);
+        if (Math.abs(p.x - pressPoint.x) < Qt.styleHints.startDragDistance
+                && Math.abs(p.y - pressPoint.y) < Qt.styleHints.startDragDistance)
+            return;
+        var uris = dir.selectedUriList();
+        if (uris === "")
+            return;
+        dragging = true;
+        var hot = area.mapToItem(iconItem, mouse.x, mouse.y);
+        dragProxy.Drag.mimeData = { "text/uri-list": uris };
+        dragProxy.Drag.hotSpot = Qt.point(Math.max(0, Math.min(iconItem.width, hot.x)),
+                                          Math.max(0, Math.min(iconItem.height, hot.y)));
+        iconItem.grabToImage(function (result) {
+            dragProxy.Drag.imageSource = result.url;
+            dragProxy.Drag.active = true;
+        });
+    }
+
+    // a drag over the folder at `row` (or the empty space: -1): whether it
+    // takes it, and as a copy (Ctrl) or a move
+    function dragOver(row, drag) {
+        var folder = row >= 0 ? dir.dropFolderAt(row) : dir.dropFolderHere();
+        var copy = dir.controlHeld();
+        if (folder === "" || !drag.hasUrls || !dir.canDrop(drag.urls, folder, copy)) {
+            if (dropRow === row)
+                dropRow = -1;
+            drag.accepted = false;
+            return;
+        }
+        dropRow = row;
+        drag.accept(copy ? Qt.CopyAction : Qt.MoveAction);
+    }
+    function dragLeft(row) {
+        if (dropRow === row)
+            dropRow = -1;
+    }
+    function dropOn(row, drop) {
+        dropRow = -1;
+        var folder = row >= 0 ? dir.dropFolderAt(row) : dir.dropFolderHere();
+        var copy = dir.controlHeld();
+        if (folder === "" || !drop.hasUrls) {
+            drop.accepted = false;
+            return;
+        }
+        drop.accept(copy ? Qt.CopyAction : Qt.MoveAction);
+        // after the drag is over (its pointer grab let go)
+        // (a copy: the drop's own list is gone once it's over)
+        var urls = [];
+        for (var i = 0; i < drop.urls.length; ++i)
+            urls.push(String(drop.urls[i]));
+        Qt.callLater(function () { dir.dropUrls(urls, folder, copy); });
+    }
+
     function showProperties() {
         msgBox.show("Properties", dir.propertiesText(), "info", ["OK"], window.focusView);
     }
@@ -200,6 +272,11 @@ Window {
             { text: "Cut", shortcut: "Ctrl+X", enabled: sel > 0 && dir.writable, action: dir.cutSelected },
             { text: "Copy", shortcut: "Ctrl+C", enabled: sel > 0 && !dir.isPlaces, action: dir.copySelected },
             { text: "Paste", shortcut: "Ctrl+V", enabled: dir.canPaste && dir.writable, action: dir.paste },
+            { separator: true },
+            { text: "Copy To Folder...", enabled: sel > 0 && !dir.isPlaces && !dir.isTrash,
+              action: function () { window.browseTransfer(true); } },
+            { text: "Move To Folder...", enabled: sel > 0 && dir.writable,
+              action: function () { window.browseTransfer(false); } },
             { separator: true },
             { text: "Select All", shortcut: "Ctrl+A", enabled: dir.count > 0, action: dir.selectAll },
         ];
@@ -393,6 +470,9 @@ Window {
             { text: "Cut", enabled: dir.writable, action: dir.cutSelected },
             { text: "Copy", enabled: !dir.isPlaces, action: dir.copySelected },
             { separator: true },
+            { text: "Mo&ve To Folder...", enabled: dir.writable, action: function () { window.browseTransfer(false); } },
+            { text: "Cop&y To Folder...", enabled: !dir.isPlaces, action: function () { window.browseTransfer(true); } },
+            { separator: true },
             { text: "Delete", enabled: !dir.isPlaces, action: function () { window.confirmDelete(false); } },
             { text: "Rename", enabled: sel === 1 && dir.writable, action: window.startRename },
             { separator: true },
@@ -460,6 +540,7 @@ Window {
 
     function pressRow(view, row, mouse, item) {
         view.forceActiveFocus();
+        pressPoint = item.mapToItem(null, mouse.x, mouse.y);
         var ctrl = mouse.modifiers & Qt.ControlModifier;
         var shift = mouse.modifiers & Qt.ShiftModifier;
         if (mouse.button === Qt.RightButton) {
@@ -693,6 +774,16 @@ Window {
                 }
             }
 
+            // a drop on the empty space: into the folder shown (from
+            // another window; here, only a copy does anything)
+            DropArea {
+                anchors.fill: parent
+                onEntered: (drag) => window.dragOver(-1, drag)
+                onPositionChanged: (drag) => window.dragOver(-1, drag)
+                onExited: window.dragLeft(-1)
+                onDropped: (drop) => window.dropOn(-1, drop)
+            }
+
             // ---------------------------------------------------- icon view
             GridView {
                 id: iconView
@@ -729,6 +820,8 @@ Window {
                     // took the keyboard, and the typing went to the folder)
                     readonly property bool editing: window.renameRow === index && window.viewMode === "icons"
                     readonly property bool isCurrent: iconView.currentIndex === index
+                    // selected, or the folder a drag is over
+                    readonly property bool lit: selected || window.dropRow === index
 
                     width: iconView.cellWidth
                     height: iconView.cellHeight
@@ -738,7 +831,7 @@ Window {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: 2
                         kind: cell.iconKind
-                        selected: cell.selected
+                        selected: cell.lit
                         symlink: cell.symlink
                         opacity: cell.hidden ? 0.5 : 1
                     }
@@ -750,7 +843,7 @@ Window {
                         y: cellIcon.y + cellIcon.height + 3
                         width: Math.min(cell.width - 2, label.paintedWidth + 4)
                         height: label.paintedHeight + 2
-                        color: cell.selected ? Theme.selection : "transparent"
+                        color: cell.lit ? Theme.selection : "transparent"
 
                         Text {
                             id: label
@@ -761,7 +854,7 @@ Window {
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             maximumLineCount: cell.selected ? 4 : 2
                             elide: Text.ElideRight
-                            color: cell.selected ? Theme.selectionText : Theme.text
+                            color: cell.lit ? Theme.selectionText : Theme.text
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize
                         }
@@ -794,8 +887,16 @@ Window {
                         enabled: !cell.editing
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onPressed: (mouse) => window.pressRow(iconView, cell.index, mouse, cellMouse)
+                        onPositionChanged: (mouse) => window.maybeStartDrag(cell.index, mouse, cellMouse, cellIcon)
                         onClicked: (mouse) => window.clickRow(cell.index, mouse)
                         onDoubleClicked: (mouse) => { if (mouse.button === Qt.LeftButton) dir.openRow(cell.index); }
+                    }
+                    DropArea {
+                        x: cellMouse.x; y: cellMouse.y; width: cellMouse.width; height: cellMouse.height
+                        onEntered: (drag) => window.dragOver(cell.index, drag)
+                        onPositionChanged: (drag) => window.dragOver(cell.index, drag)
+                        onExited: window.dragLeft(cell.index)
+                        onDropped: (drop) => window.dropOn(cell.index, drop)
                     }
                 }
             }
@@ -870,6 +971,7 @@ Window {
 
                     readonly property bool editing: window.renameRow === index && window.viewMode === "details"
                     readonly property bool isCurrent: detailsView.currentIndex === index
+                    readonly property bool lit: selected || window.dropRow === index
 
                     width: detailsView.width
                     height: 18
@@ -886,7 +988,7 @@ Window {
                             anchors.verticalCenter: parent.verticalCenter
                             size: 16
                             kind: row.iconKind
-                            selected: row.selected
+                            selected: row.lit
                             symlink: row.symlink
                             opacity: row.hidden ? 0.5 : 1
                         }
@@ -897,7 +999,7 @@ Window {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(nameText.implicitWidth + 4, nameCell.width - x - 2)
                             height: 15
-                            color: row.selected ? Theme.selection : "transparent"
+                            color: row.lit ? Theme.selection : "transparent"
                             Text {
                                 id: nameText
                                 x: 2
@@ -905,7 +1007,7 @@ Window {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: row.name
                                 elide: Text.ElideRight
-                                color: row.selected ? Theme.selectionText : Theme.text
+                                color: row.lit ? Theme.selectionText : Theme.text
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
                             }
@@ -934,8 +1036,16 @@ Window {
                             enabled: !row.editing
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onPressed: (mouse) => window.pressRow(detailsView, row.index, mouse, rowMouse)
+                            onPositionChanged: (mouse) => window.maybeStartDrag(row.index, mouse, rowMouse, smallIcon)
                             onClicked: (mouse) => window.clickRow(row.index, mouse)
                             onDoubleClicked: (mouse) => { if (mouse.button === Qt.LeftButton) dir.openRow(row.index); }
+                        }
+                        DropArea {
+                            width: rowMouse.width; height: parent.height
+                            onEntered: (drag) => window.dragOver(row.index, drag)
+                            onPositionChanged: (drag) => window.dragOver(row.index, drag)
+                            onExited: window.dragLeft(row.index)
+                            onDropped: (drop) => window.dropOn(row.index, drop)
                         }
                     }
 
@@ -1124,6 +1234,29 @@ Window {
         onClosed: if (!msgBox.visible && !address.activeFocus && window.renameRow < 0) window.focusView()
     }
     MessageBox95 { id: msgBox }
+    // what a drag of the selection carries (maybeStartDrag)
+    Item {
+        id: dragProxy
+        width: 1
+        height: 1
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.MoveAction | Qt.CopyAction
+        Drag.proposedAction: Qt.MoveAction
+        Drag.onDragFinished: (action) => {
+            window.dragging = false;
+            window.dropRow = -1;
+            // (an automatic drag stays "active" once it's over: the next
+            // one would never start)
+            Qt.callLater(function () { dragProxy.Drag.active = false; });
+        }
+        Drag.onActiveChanged: if (!Drag.active) window.dragging = false
+    }
+    BrowseForFolderDialog {
+        id: browseDialog
+        transientParent: window
+        onChosen: (path, copy) => dir.transferSelectedTo(path, copy)
+        onFailed: (title, message) => msgBox.show(title, message, "error", ["OK"], function () {})
+    }
     MapNetworkFolderDialog {
         id: mapDialog
         transientParent: window

@@ -6,6 +6,7 @@
 #include <QSet>
 #include <QStringList>
 #include <QTimer>
+#include <QUrl>
 #include <QVariantList>
 #include <QtQmlIntegration/qqmlintegration.h>
 
@@ -140,6 +141,27 @@ public:
     Q_INVOKABLE bool renameRow(int row, const QString &newName);
     Q_INVOKABLE int newFolder(); // returns the new row, or -1
     Q_INVOKABLE void openTerminalHere();
+
+    // drag and drop, and Move To / Copy To Folder: the selection as a
+    // drag's text/uri-list ("" when it can't be dragged: My Computer,
+    // Network Folders, the Recycle Bin)
+    Q_INVOKABLE QString selectedUriList() const;
+    // the folder a drop on `row` goes into: a folder (not one being
+    // dragged) that can be written to, else ""
+    Q_INVOKABLE QString dropFolderAt(int row) const;
+    // the folder shown, for a drop on the empty space ("" if it can't take one)
+    Q_INVOKABLE QString dropFolderHere() const;
+    // whether dropping these into destDir does anything: not a folder into
+    // itself or one of its own, and a move not just to where they are
+    Q_INVOKABLE bool canDrop(const QList<QUrl> &urls, const QString &destDir, bool copy) const;
+    // moves (or copies) them there, as a paste does (one at a time, the
+    // progress box, "Copy of" names); false if nothing was started. A
+    // folder into itself or one of its own is refused with an error box.
+    Q_INVOKABLE bool dropUrls(const QList<QUrl> &urls, const QString &destDir, bool copy);
+    // Move To Folder... / Copy To Folder...: the selection into destDir
+    Q_INVOKABLE bool transferSelectedTo(const QString &destDir, bool copy);
+    // Ctrl held now (a drop with Ctrl copies, as in Win95)
+    Q_INVOKABLE bool controlHeld() const;
 
     // archives (Archive Manager, win95archive): "" if it isn't installed
     Q_INVOKABLE bool hasArchiver() const;

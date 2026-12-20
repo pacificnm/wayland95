@@ -1157,6 +1157,132 @@ void DirectoryModel::paste()
         QGuiApplication::clipboard()->clear(); // a cut can only be pasted once
 }
 
+QString DirectoryModel::selectedUriList() const
+{
+    if (isPlaces() || isTrash())
+        return {};
+    QStringList lines;
+    for (const QString &p : selectedPaths())
+        lines << QString::fromLatin1(QUrl::fromLocalFile(p).toEncoded());
+    return lines.isEmpty() ? QString() : lines.join(QStringLiteral("\r\n")) + QStringLiteral("\r\n");
+}
+
+QString DirectoryModel::dropFolderAt(int row) const
+{
+    if (row < 0 || row >= m_entries.size() || isTrash() || isNetwork())
+        return {};
+    const Entry &e = m_entries.at(row);
+    // a drive or network folder in My Computer: only once it's opened (its path)
+    if (!e.isDir || e.path.isEmpty() || e.selected)
+        return {};
+    const QFileInfo info(e.path);
+    if (!info.isDir() || !info.isWritable())
+        return {};
+    return e.path;
+}
+
+QString DirectoryModel::dropFolderHere() const
+{
+    return writable() ? m_path : QString();
+}
+
+namespace {
+
+QStringList localPaths(const QList<QUrl> &urls)
+{
+    QStringList paths;
+    for (const QUrl &u : urls)
+        if (u.isLocalFile())
+            paths << QDir::cleanPath(u.toLocalFile());
+    return paths;
+}
+
+// why `src` can't go into `destCanonical` ("" if it can): Win95's words
+enum class Refusal { None, Same, Inside, AlreadyThere };
+Refusal refusal(const QString &src, const QString &destCanonical, bool copy)
+{
+    const QFileInfo info(src);
+    if (info.isDir() && !info.isSymLink()) {
+        const QString srcCanonical = info.canonicalFilePath();
+        if (srcCanonical == destCanonical)
+            return Refusal::Same;
+        if (destCanonical.startsWith(srcCanonical + QLatin1Char('/')))
+            return Refusal::Inside;
+    }
+    if (!copy && QFileInfo(info.absolutePath()).canonicalFilePath() == destCanonical)
+        return Refusal::AlreadyThere;
+    return Refusal::None;
+}
+
+} // namespace
+
+bool DirectoryModel::canDrop(const QList<QUrl> &urls, const QString &destDir, bool copy) const
+{
+    const QFileInfo dest(destDir);
+    if (destDir.isEmpty() || !dest.isDir() || !dest.isWritable())
+        return false;
+    const QStringList sources = localPaths(urls);
+    if (sources.isEmpty())
+        return false;
+    const QString destCanonical = dest.canonicalFilePath();
+    bool any = false;
+    for (const QString &src : sources) {
+        const Refusal r = refusal(src, destCanonical, copy);
+        if (r == Refusal::Same || r == Refusal::Inside)
+            return false;
+        if (r == Refusal::None)
+            any = true;
+    }
+    return any;
+}
+
+bool DirectoryModel::dropUrls(const QList<QUrl> &urls, const QString &destDir, bool copy)
+{
+    const QFileInfo dest(destDir);
+    if (destDir.isEmpty() || !dest.isDir())
+        return false;
+    const QString destCanonical = dest.canonicalFilePath();
+    const QString verb = copy ? QStringLiteral("copy") : QStringLiteral("move");
+    QStringList sources;
+    for (const QString &src : localPaths(urls)) {
+        const Refusal r = refusal(src, destCanonical, copy);
+        const QString name = QFileInfo(src).fileName();
+        if (r == Refusal::Same || r == Refusal::Inside) {
+            emit error(copy ? QStringLiteral("Error Copying File or Folder") : QStringLiteral("Error Moving File or Folder"),
+                       QStringLiteral("Cannot %1 %2: The destination folder is %3 the source folder.")
+                           .arg(verb, name, r == Refusal::Same ? QStringLiteral("the same as") : QStringLiteral("a subfolder of")));
+            return false;
+        }
+        if (r == Refusal::None)
+            sources << src;
+    }
+    if (sources.isEmpty())
+        return false; // a move to where they already are
+    if (!dest.isWritable()) {
+        emit error(copy ? QStringLiteral("Error Copying File or Folder") : QStringLiteral("Error Moving File or Folder"),
+                   QStringLiteral("Cannot %1 to '%2': Access is denied.").arg(verb, dest.fileName()));
+        return false;
+    }
+    if (qEnvironmentVariableIsSet("W95_FILES_DEBUG"))
+        qInfo().noquote() << "files:" << (copy ? "copy" : "move") << sources.join(QLatin1Char(',')) << "to" << destDir;
+    return startOperation(copy ? FileOperation::Copy : FileOperation::Move, sources, destDir);
+}
+
+bool DirectoryModel::transferSelectedTo(const QString &destDir, bool copy)
+{
+    if (isPlaces() || isTrash())
+        return false;
+    QList<QUrl> urls;
+    for (const QString &p : selectedPaths())
+        urls << QUrl::fromLocalFile(p);
+    return dropUrls(urls, destDir, copy);
+}
+
+bool DirectoryModel::controlHeld() const
+{
+    return QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier;
+}
+
 void DirectoryModel::startTransfer(const QStringList &sources, const QString &destDir, bool move)
 {
     startOperation(move ? FileOperation::Move : FileOperation::Copy, sources, destDir);

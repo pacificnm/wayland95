@@ -18,6 +18,9 @@ Window {
     id: dialog
 
     signal accepted()
+    // false while something in it takes Escape and Enter itself (a name
+    // being edited in place)
+    property bool keysClose: true
 
     flags: Qt.Dialog
     modality: Qt.ApplicationModal
@@ -33,6 +36,6 @@ Window {
         requestActivate();
     }
 
-    Shortcut { sequence: "Escape"; onActivated: dialog.close() }
-    Shortcut { sequences: ["Return", "Enter"]; onActivated: dialog.accepted() }
+    Shortcut { sequence: "Escape"; enabled: dialog.keysClose; onActivated: dialog.close() }
+    Shortcut { sequences: ["Return", "Enter"]; enabled: dialog.keysClose; onActivated: dialog.accepted() }
 }

@@ -1,4 +1,7 @@
 #include "apphttp.h"
+
+#include <QFile>
+#include <QMimeDatabase>
 #include "appsecrets.h"
 #include "applive.h"
 
@@ -337,7 +340,21 @@ bool HttpCore::answerFromMock(std::shared_ptr<Pending> p)
         const QVariantMap a = hit->answer;
         r.status = a.value(QStringLiteral("status"), 200).toInt();
         const QVariant data = a.value(QStringLiteral("data"));
-        if (data.typeId() == QMetaType::QString) {
+        // ({ file: "/path/cover.jpg" }: that file's bytes, as a server would send a picture)
+        QString file = a.value(QStringLiteral("file")).toString();
+        if (file.isEmpty() && data.typeId() == QMetaType::QVariantMap && data.toMap().size() == 1)
+            file = data.toMap().value(QStringLiteral("file")).toString();
+        if (!file.isEmpty()) {
+            QFile f(file);
+            if (f.open(QIODevice::ReadOnly)) {
+                r.raw = f.readAll();
+                const QString mime = QMimeDatabase().mimeTypeForFileNameAndData(file, r.raw).name();
+                r.headers << qMakePair(QByteArray("Content-Type"), mime.toUtf8());
+            } else {
+                r.status = 404;
+                r.raw = QStringLiteral("the mock's file %1 can't be read").arg(file).toUtf8();
+            }
+        } else if (data.typeId() == QMetaType::QString) {
             r.raw = data.toString().toUtf8();
         } else if (data.isValid() && !data.isNull()) {
             r.raw = QJsonDocument::fromVariant(data).toJson(QJsonDocument::Compact);

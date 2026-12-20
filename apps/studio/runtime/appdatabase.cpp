@@ -16,6 +16,8 @@
 #include <QUrl>
 #include <QUrlQuery>
 #include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
 #include <QHash>
 #include <QFile>
 #include <QFileInfo>
@@ -168,9 +170,113 @@ QVariantMap AppDatabase::failed(const QString &error)
              { QStringLiteral("messages"), QStringList{ error } } };
 }
 
+QString AppDatabase::databaseFile() const
+{
+    if (m_connection.isEmpty() || m_dialect != Sqlite)
+        return QString();
+    return m_db.databaseName();
+}
+
+QString AppDatabase::rememberedFile(const QString &rememberFile)
+{
+    QFile f(rememberFile);
+    if (rememberFile.isEmpty() || !f.open(QIODevice::ReadOnly))
+        return QString();
+    return QJsonDocument::fromJson(f.readAll()).object().value(QLatin1String("file")).toString();
+}
+
+QVariantMap AppDatabase::open(const QString &path, const QVariantMap &options)
+{
+    auto answer = [](bool ok, const QString &error, const QString &file) {
+        return QVariantMap { { QStringLiteral("ok"), ok }, { QStringLiteral("error"), error }, { QStringLiteral("path"), file } };
+    };
+    if (!m_connection.isEmpty() && m_dialect != Sqlite)
+        return answer(false, QStringLiteral("the app's database is on a server: only a SQLite one is a file to choose"), QString());
+    QString file = path.trimmed();
+    if (file.startsWith(QLatin1String("file://")))
+        file = QUrl(file).toLocalFile();
+    if (file == QLatin1String("~") || file.startsWith(QLatin1String("~/")))
+        file = QDir::homePath() + file.mid(1);
+    if (file.isEmpty())
+        return answer(false, QStringLiteral("which file? (a path)"), QString());
+    file = QFileInfo(file).absoluteFilePath();
+    if (QFileInfo(file).isDir())
+        return answer(false, QStringLiteral("%1 is a folder: the database is a file in one").arg(file), file);
+    const bool create = options.value(QStringLiteral("create"), true).toBool();
+    const bool copy = options.value(QStringLiteral("copy"), false).toBool();
+    const bool remember = options.value(QStringLiteral("remember"), true).toBool();
+    const QString current = databaseFile();
+    if (file == current)
+        return answer(true, QString(), file);
+    if (copy) {
+        if (QFileInfo::exists(file))
+            return answer(false, QStringLiteral("there's a file at %1 already: it isn't copied over").arg(file), file);
+        if (current.isEmpty() || current == QLatin1String(":memory:"))
+            return answer(false, QStringLiteral("there's no database file in use to copy"), file);
+    } else if (!create && !QFileInfo::exists(file)) {
+        return answer(false, QStringLiteral("there's no database at %1").arg(file), file);
+    }
+    if (!QDir().mkpath(QFileInfo(file).absolutePath()))
+        return answer(false, QStringLiteral("the folder %1 can't be made").arg(QFileInfo(file).absolutePath()), file);
+
+    const QVariantMap before = m_config;
+    const QString baseDir = m_baseDir;
+    if (copy) {
+        close(); // (its last writes in the file first)
+        if (!QFile::copy(current, file)) {
+            open(before, baseDir);
+            return answer(false, QStringLiteral("%1 can't be copied to %2").arg(current, file), file);
+        }
+    }
+    QVariantMap config = m_config;
+    config.insert(QStringLiteral("driver"), QStringLiteral("sqlite"));
+    config.insert(QStringLiteral("file"), file);
+    const QString keepDefault = m_defaultFile;
+    if (!open(config, baseDir)) {
+        const QString why = m_error;
+        open(before, baseDir);
+        m_defaultFile = keepDefault;
+        return answer(false, QStringLiteral("%1 didn't open: %2").arg(file, why), file);
+    }
+    m_defaultFile = keepDefault;
+    m_config = before; // (what the project says, still: forgetDatabaseFile goes back to it)
+    m_config.insert(QStringLiteral("file"), file);
+    const QVariantMap synced = syncSchema();
+    if (!synced.value(QStringLiteral("ok")).toBool()) {
+        const QString why = synced.value(QStringLiteral("error")).toString();
+        open(before, baseDir);
+        m_defaultFile = keepDefault;
+        return answer(false, QStringLiteral("%1 isn't a database for this app: %2").arg(file, why), file);
+    }
+    m_missingFile.clear();
+    if (remember && !m_rememberFile.isEmpty()) {
+        QDir().mkpath(QFileInfo(m_rememberFile).absolutePath());
+        QSaveFile f(m_rememberFile);
+        if (f.open(QIODevice::WriteOnly)) {
+            f.write(QJsonDocument(QJsonObject { { QStringLiteral("file"), file } }).toJson());
+            f.commit();
+        }
+    }
+    emit openChanged();
+    return answer(true, QString(), file);
+}
+
+QVariantMap AppDatabase::forgetDatabaseFile(bool now)
+{
+    if (!m_rememberFile.isEmpty())
+        QFile::remove(m_rememberFile);
+    m_missingFile.clear();
+    if (now && !m_defaultFile.isEmpty() && m_defaultFile != databaseFile())
+        return open(m_defaultFile, { { QStringLiteral("remember"), false } });
+    emit openChanged();
+    return { { QStringLiteral("ok"), true }, { QStringLiteral("error"), QString() }, { QStringLiteral("path"), databaseFile() } };
+}
+
 bool AppDatabase::open(const QVariantMap &config, const QString &baseDir)
 {
     close();
+    m_config = config;
+    m_baseDir = baseDir;
     const QString driver = config.value(QStringLiteral("driver"), QStringLiteral("sqlite")).toString().toLower();
     QString qtDriver;
     if (driver == QLatin1String("sqlite")) {
@@ -205,6 +311,11 @@ bool AppDatabase::open(const QVariantMap &config, const QString &baseDir)
             file = QDir(baseDir.isEmpty() ? QDir::currentPath() : baseDir).filePath(file);
         if (file != QLatin1String(":memory:"))
             QDir().mkpath(QFileInfo(file).absolutePath());
+        m_defaultFile = file;
+        if (!m_startFile.isEmpty()) {
+            file = m_startFile;
+            m_startFile.clear();
+        }
         m_db.setDatabaseName(file);
     } else {
         // no host: the server on this computer, through its socket (how

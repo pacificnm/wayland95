@@ -65,7 +65,10 @@ var APP = [
     fn("chooseSaveFile", "(options, function (path) { })", "Save As (asks before replacing): options name, suffix (\"m3u\"), folder, filters."),
     fn("listFiles", "(folder, patterns, recursive)", "The files in a folder that match: App.listFiles(\"~/Music\", \"*.mp3 *.flac\", true), in order."),
     fn("fileInfo", "(path)", "{ exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified }"),
-    fn("readTags", "(path, function (tags) { })", "A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, year, duration, coverArt, error }"),
+    fn("readTags", "(path, function (tags) { })", "A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, trackTotal, discNumber, discTotal, year, label, comment, duration, coverArt, error } (an MP3's ID3v2 frames exactly as written)"),
+    fn("writeTags", "(mp3, tags, options, function (r) { })", "An MP3's tags, without waiting (and a Promise): tags { title, artist, albumArtist, album, year, genre, track, trackTotal, disc, discTotal (left out with one disc), label, comment, cover (a JPEG or PNG file) }; options version \"2.3\" (or \"2.4\"), encoding \"UTF-16\", id3v1 (false), replace (true: only these frames). Written to a copy renamed over the file. r { ok, error, path }"),
+    fn("downloadFile", "(url, path, options, function (r) { })", "A web address saved to a file, without waiting (and a Promise): options headers, timeout (ms), retries; to PATH.part, renamed when it's all there; redirects followed, a 429 waited out. r { ok, error, status, path, bytes, contentType }"),
+    fn("removeFile", "(path)", "Delete one file the app made: { ok, error }. Never a folder, and only in your home folder or the app's data folder (in a test, only in Test.folder)."),
     fn("secret", "(name)", "A secret's value: the keyring's (Project > Secrets), \"\" if it isn't set. ${secret:name} in an API's sign-in."),
     fn("setSecret", "(name, value, function (ok, error) { })", "Keep a value in the keyring, for this program."),
     fn("forgetSecret", "(name)", "Take a secret out of the keyring."),
@@ -80,6 +83,7 @@ var APP = [
     prop("ai", "Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: \"string\" } }).then(function (r) { r.data })"),
     fn("notify", "(title, text, options, function (action) { })", "A notification in the corner: options actions ([\"Open\"]), icon, urgent, seconds. The function gets the button's text, \"\" for the notification, null if closed."),
     prop("audio", "Sound files: App.audio.analyze(\"~/Music/side-a.wav\", function (r) { r.gaps, r.noiseFloor, r.envelope })"),
+    prop("image", "Pictures: App.image.fit(src, out, { size: 500, maxBytes: 200000 }, function (r) { }): a cover for a car stereo"),
     prop("system", "What the computer has, for a System Check: App.system.info({ libraries: [\"mp3lame\"], paths: [\"~/Music\"] }, function (info) { })"),
     prop("tray", "An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: [\"Open\", \"-\", \"Quit\"] }, function (what) { }); App.tray.hide()"),
     fn("onUrl", "(function (url) { })", "The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too."),
@@ -120,7 +124,16 @@ var SYSTEM = [
 ];
 var AUDIO = [
     fn("analyze", "(path, { minGap, margin }, function (r) { })", "A recorded side's gaps, without waiting (and a Promise): r { ok, error, duration, peak, windowMs, envelope (dBFS each 50 ms), noiseFloor, threshold, leadIn, runOut, gaps: [{ time, start, end, length, depth, score }] }. minGap: ms (800); margin: dB over the floor (6)."),
-    fn("info", "(path)", "A WAV's { ok, sampleRate, channels, bits, frames, duration, error }."),
+    fn("info", "(path)", "A WAV's, MP3's or FLAC's { ok, format (\"WAV\", \"MP3\", \"FLAC\"), sampleRate, channels, bits, frames, duration (ms), bitrate (kbps, the average for VBR), mode (an MP3's \"CBR\", \"VBR\" or \"ABR\"), tags: { id3v2 (\"2.3\", \"2.4\" or \"\"), id3v1 }, error }."),
+    fn("levelReport", "(path, { start, end, mains }, function (r) { })", "A WAV measured, without waiting (and a Promise): r { ok, error, peak, truePeak, rms, clipped, dc, noiseFloor (each { left, right }), correlation, lufs, lra, hum: { freq, db, harmonics }, rumble, rumbleLevel, tone: { bass, mid, treble } }. start, end: ms; mains 50 or 60 (0: whichever is stronger)."),
+    fn("encodeMp3", "(wav, mp3, options, function (fraction) { }, function (r) { })", "A stretch of a WAV processed into an MP3, queued (and a Promise): options start, end (ms), fadeIn, fadeOut (15 ms), gain, balance (dB), highpass (20: the rumble filter), notch (50 or 60: the hum filter), limit (true), mode \"CBR\" | \"VBR\" | \"ABR\", bitrate (320; VBR: the V level 0 to 9), quality (2). r { ok, error, path, bytes, duration, bitrate, mode, peak, clipped, limited }"),
+    fn("render", "(wav, out, options, function (r) { })", "The same processing into a WAV (bits 16 or 24) or a FLAC (out ending .flac), queued (and a Promise): r { ok, error, path, bytes, duration, peak, clipped, limited }"),
+    fn("cancel", "(path)", "Stop the encode or render writing this file: its answer says error \"cancelled\", and no file is left. True if there was one."),
+    fn("cancelAll", "()", "Stop every encode and render: how many."),
+    fn("pending", "()", "How many encodes and renders are waiting or going."),
+];
+var IMAGE = [
+    fn("fit", "(src, out, { size, format, quality, maxBytes }, function (r) { })", "A picture made to fit, without waiting (and a Promise): inside size x size (500; never bigger), a JPEG (format \"jpg\", or \"png\") at quality (90), lowered until it's under maxBytes (200000). Reads JPEG, PNG, GIF, BMP. r { ok, error, path, width, height, bytes, quality }"),
 ];
 var AI = [
     fn("ask", "(prompt, options, function (r) { })", "A question for Claude, without waiting: options system, model, maxTokens, temperature, schema (the answer's shape: { name: \"string\", price: \"number\", tags: [\"string\"] } or a JSON schema) -> { ok, text, data, error, stopReason, usage }"),
@@ -128,6 +141,11 @@ var AI = [
     fn("check", "(value, schema)", "Whether a value fits a schema: { ok, errors }"),
 ];
 var DB = [
+    prop("databaseFile", "The SQLite file in use (\"\" for a server's database)."),
+    prop("defaultDatabaseFile", "The file the app opens when none has been chosen."),
+    prop("missingDatabaseFile", "The chosen file that wasn't there when the program started (\"\" if it was): say \"Can't find the database\" and choose again."),
+    fn("open", "(path, { create, copy, remember })", "Another SQLite file instead (Settings > Database file): { ok, error, path }. Its tables are made; create (true): a new file if there's none; copy (false): the one in use copied there first, never over a file; remember (true): opened again when the program next starts."),
+    fn("forgetDatabaseFile", "(now)", "Back to the default file the next time it starts (now: at once)."),
     fn("select", "(table, options)", "Records: Db.select(\"Contacts\", { where: { Age: { op: \">=\", value: 18 } }, orderBy: \"Name\", limit: 10 })"),
     fn("get", "(table, id)", "One record by its id ({} if there's none)."),
     fn("count", "(table, where)", "How many records (that match `where`)."),
@@ -481,6 +499,8 @@ function membersOf(expr, project) {
             return SYSTEM;
         if (head === "App" && step === "audio")
             return AUDIO;
+        if (head === "App" && step === "image")
+            return IMAGE;
         if (type === "DataGrid" && step === "currentRow")
             return fieldItems(project.gridTables && project.gridTables[head] || project.table);
         if (type === "DataGrid" && step === "rows")

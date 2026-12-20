@@ -109,6 +109,16 @@ qt_add_qml_module(win95apprt
         runtime/appwaveform.cpp
         runtime/appaudiotools.h
         runtime/appaudiotools.cpp
+        runtime/audioprocess.h
+        runtime/audioprocess.cpp
+        runtime/audioencode.h
+        runtime/audioencode.cpp
+        runtime/soundfiles.h
+        runtime/soundfiles.cpp
+        runtime/levelreport.h
+        runtime/levelreport.cpp
+        runtime/appfiles.h
+        runtime/appfiles.cpp
         runtime/appmpris.h
         runtime/appmpris.cpp
 )

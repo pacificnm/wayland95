@@ -282,7 +282,22 @@ Event code is JavaScript, run with the form's elements by name and:
   markersChanged). `App.audio.analyze(wav, { minGap, margin }, fn)` (a
   Promise too) -> `{ ok, error, duration, noiseFloor, leadIn, runOut,
   gaps: [{ time, start, end, length, depth, score }] ... }` (ms and dBFS);
-  `App.audio.info(wav)`. In run_test `Test.makeSide("side.wav", options)`
+  `App.audio.info(path)` (WAV, MP3, FLAC: format, duration, bitrate, an
+  MP3's mode and tags). `App.audio.levelReport(wav, { start, end, mains },
+  fn)` -> peak, truePeak, rms, clipped, dc, noiseFloor ({ left, right }),
+  correlation, lufs, lra, hum { freq, db, harmonics }, rumble, tone.
+  `App.audio.encodeMp3(wav, mp3, { start, end, fadeIn, fadeOut, gain,
+  balance, highpass: 20, notch: 60, limit, mode: "CBR"|"VBR"|"ABR", bitrate,
+  quality }, progressFn, doneFn)` and `App.audio.render(wav, out.wav|.flac,
+  options, fn)` (queued; `App.audio.cancel(path)`, `cancelAll()`) -> { ok,
+  error, path, bytes, duration, peak, clipped, limited }.
+  `App.writeTags(mp3, { title, artist, albumArtist, album, year, genre,
+  track, trackTotal, disc, discTotal, label, comment, cover }, { version:
+  "2.3", id3v1 }, fn)`; `App.downloadFile(url, path, { headers }, fn)`;
+  `App.image.fit(src, out, { size: 500, maxBytes: 200000 }, fn)`;
+  `App.removeFile(path)` (one file, home or the app's folder only).
+  `Db.databaseFile`, `Db.open(path, { copy, remember })`,
+  `Db.missingDatabaseFile`. In run_test `Test.makeSide("side.wav", options)`
   makes a record side (a WAV in `Test.folder`, the test's own real folder)
   and `Test.recordFrom(path, speed)` stands in for the device.
 - Tests to keep: `test_scripts` puts them in NAME.tests/ beside the project;

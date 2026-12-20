@@ -152,6 +152,29 @@ QString make(const QString &path, const QVariantMap &o)
         clipped[k] = true;
     }
 
+    // mains hum, rumble and a DC offset, added to both channels when asked (none by default,
+    // so the defaults stay make-side.py's bytes)
+    double humFreq = 0, humAmp = 0, rumbleAmp = 0, dc = 0;
+    if (o.contains(QStringLiteral("hum"))) {
+        const QVariantMap h = o.value(QStringLiteral("hum")).toMap();
+        humFreq = h.value(QStringLiteral("freq"), 60).toDouble();
+        const double db = h.value(QStringLiteral("db"), -50).toDouble();
+        if ((humFreq != 50 && humFreq != 60) || db > 0)
+            return QStringLiteral("hum is { freq: 50 or 60, db: its level, dBFS RMS (-50) }");
+        humAmp = std::sqrt(2.0) * std::pow(10.0, db / 20.0);
+    }
+    if (o.contains(QStringLiteral("rumble"))) {
+        const double db = o.value(QStringLiteral("rumble")).toDouble();
+        if (db > 0)
+            return QStringLiteral("rumble is a 10 Hz tone's level, dBFS RMS (-30)");
+        rumbleAmp = std::sqrt(2.0) * std::pow(10.0, db / 20.0);
+    }
+    if (o.contains(QStringLiteral("dc"))) {
+        dc = o.value(QStringLiteral("dc")).toDouble();
+        if (std::abs(dc) > 0.5)
+            return QStringLiteral("dc is an offset, a fraction of full scale (0.02)");
+    }
+
     // (the defaults' numbers exactly as make-side.py has them: 0.5, 0.0017, 1.0)
     const double amp = peak == -6 ? 0.5 : 0.5 * std::pow(10.0, (peak + 6) / 20.0);
     const double noise = noiseDb == -60 ? 0.0017 : 0.0017 * std::pow(10.0, (noiseDb + 60) / 20.0);
@@ -185,6 +208,11 @@ QString make(const QString &path, const QVariantMap &o)
         const double nr = mono ? nl : rnd.uniform(-noise, noise);
         l += nl;
         r += nr;
+        if (humAmp > 0 || rumbleAmp > 0 || dc != 0) {
+            const double extra = humAmp * std::sin(2 * M_PI * humFreq * t) + rumbleAmp * std::sin(2 * M_PI * 10 * t) + dc;
+            l += extra;
+            r += extra;
+        }
         bool click = false;
         for (size_t c = 0; c < clicks.size(); ++c)
             click = click || std::fabs(t - clicks[c]) < (c == 0 ? 0.002 : 0.0005);

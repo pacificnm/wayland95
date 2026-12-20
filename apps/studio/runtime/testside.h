@@ -15,6 +15,8 @@
 //     clicks [100, 9000]  (0.3, 1 ms long; the first 4 ms)
 //     mono false   clip []  (track indexes at 1.2, clipped)   gain 0 (dB, music and clicks)
 //     seed 95
+//     hum { freq: 50 | 60, db: -50 }   rumble -30 (a 10 Hz tone)   (dBFS RMS; both channels)
+//     dc 0.02 (an offset, of full scale)          (none of these by default)
 //   music: left 440 Hz; right 660 Hz at 0.7 of the left, its phase the track's index; 5 ms fades
 
 #include <QString>

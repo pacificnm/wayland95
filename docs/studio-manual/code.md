@@ -107,6 +107,7 @@ The program.
 | `App.calendar.add({ key, title, start, reminder, repeat })` | An event on the desktop's Calendar: a bill's due date, say ([The Calendar](#the-calendar)). |
 | `App.system.info(options, function (info) { })` | What the computer has, for a System Check screen: the libraries it can load, the sound server and its recording and playback devices, the drives service, and room in folders ([Checking the computer](#checking-the-computer-appsystem)). |
 | `App.audio.analyze(path, options, function (r) { })` | A recorded side's loudness, noise floor and the gaps between its tracks, worked out without waiting ([Recording and sound files](#recording-and-sound-files-recorder-waveform-appaudio)). |
+| `App.audio.levelReport`, `App.audio.encodeMp3`, `App.audio.render` | A recording measured (hum, rumble, loudness...); a stretch of it made into an MP3, a WAV or a FLAC, faded, its level and balance set, filtered ([Making sound files](#making-sound-files-encodemp3-and-render)). |
 | `App.startAtLogin`, `App.atLogin` | Whether it starts as the person signs in (and set it); whether it was started that way ([Make Installer](running.md#make-installer)). |
 | `App.checkForUpdate(function (r) { })` | Whether there's a newer version, from the installer's **Updates from**: `{ ok, newer, version, url, notes }`. |
 | `App.onUrl(function (url) { })`, `App.url` | The program's own web addresses (`myapp://...`) opened on the computer. |
@@ -228,12 +229,93 @@ App.audio.analyze("~/Music/Rips/sides/A.wav", { minGap: 1000 }, function (r) {
 });
 ```
 
-`App.audio.info(path)` reads a WAV's format at once (no function):
-`{ ok, error, sampleRate, channels, bits, float, frames, duration }`
-(`duration` in ms; `float` for a 32-bit float WAV).
+`App.audio.info(path)` reads a WAV's, an MP3's or a FLAC's format at once
+(no function): `{ ok, error, format ("WAV", "MP3", "FLAC"), sampleRate,
+channels, bits, float, frames, duration, bitrate, mode, tags }`
+(`duration` in ms; `float` for a 32-bit float WAV; `bitrate` in kbps, the
+average for a VBR MP3; `mode` an MP3's `"CBR"`, `"VBR"` or `"ABR"`, from the
+header LAME writes; `tags` `{ id3v2: "2.3" | "2.4" | "", id3v1: true | false }`).
+An MP3's length leaves out the silence the encoder adds at each end, so a
+track cut to 6000 ms says 6000.
 ```
 var w = App.audio.info("~/Music/Rips/sides/A.wav");
 if (w.ok && w.bits < 24) statusLabel.text = "Recorded at " + w.bits + "-bit";
+```
+
+#### Measuring a recording: levelReport
+
+`App.audio.levelReport(path, { start, end, mains }, function (r) { })`
+(and a Promise) reads a WAV, or `start` to `end` (ms) of one, without
+waiting, and measures what a Check Levels screen needs:
+
+| | |
+|---|---|
+| `peak`, `truePeak`, `rms` | `{ left, right }`, dBFS; the true peak 4 times oversampled (dBTP) |
+| `clipped` | `{ left, right }`: samples at full scale |
+| `dc` | `{ left, right }`: a DC offset, a fraction of full scale (over 0.005 is worth fixing) |
+| `noiseFloor` | `{ left, right }`: the quietest 5% of its 50 ms stretches, dBFS |
+| `correlation` | -1 to 1: 1 is mono, 0 two different sounds, below 0 out of phase |
+| `lufs`, `lra` | Its loudness (ITU-R BS.1770, gated, as streaming services measure it) and loudness range (LU) |
+| `hum` | `{ freq, db, harmonics: [2x, 3x, 4x], quietParts }`: mains hum at 50 or 60 Hz (`mains`; 0: whichever is stronger), dB above the noise around it, measured where it's quiet so a bass note isn't taken for hum |
+| `rumble`, `rumbleLevel` | The sound under 20 Hz against the music (20 Hz up), dB; and its own level, dBFS |
+| `tone` | `{ bass, mid, treble }`: 20-250 Hz, 250 Hz-4 kHz, 4-16 kHz, dBFS |
+
+```
+App.audio.levelReport("~/Music/Rips/levels.wav").then(function (r) {
+    if (r.hum.db > 10) findings.push("There's " + r.hum.freq + " Hz hum: connect the turntable's ground wire");
+    if (r.rumble > -20) findings.push("Rumble below 20 Hz: turn on the rumble filter");
+    loudLabel.text = r.lufs.toFixed(1) + " LUFS";
+});
+```
+
+#### Making sound files: encodeMp3 and render
+
+`App.audio.encodeMp3(wav, mp3, options, function (fraction) { }, function (r) { })`
+makes an MP3 of a stretch of a WAV, and `App.audio.render(wav, out, options,
+function (r) { })` the same into a WAV (`bits` 16 or 24, 24 by default) or a
+FLAC (`out` ending in `.flac`). Both give a Promise too, and neither waits:
+they're queued, as many at once as the computer has cores, less one. The
+sound is processed on its way, in this order:
+
+| Option | | |
+|---|---|---|
+| `start`, `end` | the whole file | The stretch, ms |
+| `fadeIn`, `fadeOut` | 15, 15 | Fades at the cut points, ms (0: none), half a cosine, so a cut never clicks |
+| `gain` | 0 | dB, both channels |
+| `balance` | 0 | dB: + raises the right by half and lowers the left by half |
+| `highpass` | 0 (off) | Hz: 20 is the rumble filter (24 dB an octave) |
+| `notch` | 0 (off) | Hz: 50 or 60 is the hum filter, with notches at twice and three times it too |
+| `limit` | true | A limiter at -0.3 dBFS, so raising a quiet side never clips; `false` clips instead |
+| `dither` | true | When 24 bits become 16 (`render` with `bits: 16`) |
+
+And for an MP3: `mode` `"CBR"` (the default), `"VBR"` or `"ABR"`; `bitrate`
+320 (kbps for CBR and ABR; for VBR the V level, 0 the best, about 245 kbps,
+to 9, about 65); `quality` 2 (LAME's `-q`, 0 the slowest to 9). It's
+44.1 kHz joint stereo, with the header players read its length from. MP3s
+need LAME and FLACs libFLAC (the libmp3lame0 and libflac14 packages:
+`App.system.info` says whether it has them).
+
+The file is written as `NAME.part` and renamed when it's finished (its
+folder is made if it isn't there), so a half-made track never looks done.
+The function after the options is told how far it's got, 0 to 1, a few
+times a second. The answer: `{ ok, error, path, bytes, duration, peak,
+clipped, limited }` (and an MP3's `bitrate` and `mode`): `peak` the
+processed stretch's, dBFS; `clipped` how many samples were clipped (only
+with `limit: false`); `limited` how many the limiter turned down.
+`App.audio.cancel(path)` stops one (its answer says `error: "cancelled"`,
+and nothing is left behind), `App.audio.cancelAll()` all of them, and
+`App.audio.pending()` says how many are waiting or going. None of them throws:
+`{ ok: false, error }` says what went wrong ("can't write ...: no room left").
+
+```
+App.audio.encodeMp3("~/Music/Rips/sides/A.wav", "~/Music/MP3/Album/01 - Song.mp3",
+        { start: 2000, end: 185400, gain: side.gain_db, balance: side.balance_db, highpass: 20, mode: "CBR", bitrate: 320 },
+        function (f) { bar1.value = f * 100; })
+    .then(function (r) {
+        if (!r.ok) return statusLabel.text = r.error;
+        return App.writeTags(r.path, { title: "Song", artist: "Band", album: "Album", track: 1, trackTotal: 9,
+                                       cover: "~/Music/Rips/cover.jpg", comment: "Ripped from vinyl" });
+    });
 ```
 `win95apprun --record-from side.wav PROJECT` does the same for a run
 ([Testing Your App](testing.md#recording-in-a-test)). Every property, event
@@ -254,7 +336,11 @@ answer goes in its function.
 | `App.chooseSaveFile(options, function (path) { })` | Save As (it asks before replacing a file). |
 | `App.listFiles(folder, patterns, recursive)` | The paths of the files in a folder that match (`"*.mp3 *.flac"`), and in its folders too with `recursive` true; in order, the way people count (`2` before `10`); 20000 at most. |
 | `App.fileInfo(path)` | `{ exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified }`. |
-| `App.readTags(path, function (tags) { })` | A sound's or video's own tags, without playing it: `{ ok, title, artist, album, albumArtist, genre, trackNumber, year, duration, hasVideo, coverArt, error }` (`duration` in milliseconds; `coverArt` the picture inside it, as a file an Image shows). Several wait their turn. |
+| `App.readTags(path, function (tags) { })` | A sound's or video's own tags, without playing it: `{ ok, title, artist, album, albumArtist, genre, trackNumber, trackTotal, discNumber, discTotal, year, label, comment, duration, hasVideo, coverArt, error }` (`duration` in milliseconds; `coverArt` the picture inside it, as a file an Image shows). An MP3's ID3v2 tags are read exactly as written. Several wait their turn. |
+| `App.writeTags(mp3, tags, options, function (r) { })` | An MP3's tags written, without waiting (and a Promise): see [Tags, pictures and deleting](#tags-pictures-and-deleting). |
+| `App.downloadFile(url, path, options, function (r) { })` | A web address saved to a file. |
+| `App.image.fit(src, out, options, function (r) { })` | A picture made small enough for a car stereo. |
+| `App.removeFile(path)` | One file deleted: `{ ok, error }`. |
 
 The options, all of them optional: `title` (the box's), `folder` (where
 it starts: `~/Music`; blank, the home folder), `filters` (the **Files of
@@ -273,6 +359,53 @@ App.chooseFolder({ title: "Add a Folder", folder: "~/Music" }, function (folder)
     });
 });
 ```
+
+#### Tags, pictures and deleting
+
+`App.writeTags(mp3, tags, options, function (r) { })` writes an MP3's ID3
+tags (`r`: `{ ok, error, path }`; a Promise too). The tags, each left out
+when it isn't given:
+
+| Tag | Frame | |
+|---|---|---|
+| `title`, `artist`, `album`, `genre`, `label` | TIT2, TPE1, TALB, TCON, TPUB | text |
+| `albumArtist` | TPE2 | the same on every track of an album |
+| `year` | TYER (2.4: TDRC) | a number |
+| `track`, `trackTotal` | TRCK | written `3/9` |
+| `disc`, `discTotal` | TPOS | written `2/2`; left out with one disc |
+| `comment` | COMM | in English, with no description |
+| `cover` | APIC | a JPEG or PNG file, the front cover, put inside the MP3 |
+
+Options: `version` `"2.3"` (the default: car stereos read it best) or
+`"2.4"`; `encoding` `"UTF-16"` (2.3's; 2.4 uses UTF-8); `id3v1` (false: an
+ID3v1 tag too, each field cut to 30 characters, for very old players);
+`replace` (true: the file's other frames go, so its tags are exactly
+these). It writes a copy and renames it over the file, so a failed write
+never spoils the MP3. `App.readTags` reads them back.
+
+`App.downloadFile(url, path, { headers, timeout, retries }, function (r) { })`
+saves what's at a web address to a file (a Promise too): written to
+`PATH.part` and renamed when it's all there, redirects followed, and a 429
+or 503 waited out and tried again, as [App.http](web.md) does. `r`: `{ ok,
+error, status, path, bytes, contentType }`.
+
+`App.image.fit(src, out, { size, format, quality, maxBytes }, function (r) { })`
+makes a picture fit where it's going: inside `size` x `size` (500; never
+made bigger), a JPEG (`format` `"jpg"`, or `"png"`) at `quality` (90),
+lowered step by step until it's under `maxBytes` (200000). It reads JPEG,
+PNG, GIF (the first frame) and BMP. `r`: `{ ok, error, path, width, height,
+bytes, quality }`.
+
+```
+App.downloadFile(album.cover_url, folder + "/cover-original", { headers: { "User-Agent": "VinylRipper/1.0" } })
+    .then(function (d) { return d.ok ? App.image.fit(d.path, folder + "/cover.jpg") : d; })
+    .then(function (p) { if (p.ok) Db.update("Albums", album.id, { cover_file: p.path }); });
+```
+
+`App.removeFile(path)` deletes one file and says `{ ok, error }`. It won't
+delete a folder, the app's database, or anything outside the person's home
+folder and the app's data folder; in a test, only what's in `Test.folder`.
+(`App.fileInfo(path).size` says how big a file is first.)
 
 ### Db
 
@@ -296,6 +429,9 @@ The database. Every write goes through the table's rules.
 | `Db.selectAsync("Products", options, function (r) { })` | `Db.select` without waiting (an API's table's pages come meanwhile): `{ ok, rows, more, error }` to the function and the Promise it gives back. |
 | `Db.graphql("shop", "query { me { name } }", variables)` | A GraphQL API's query or mutation: `{ ok, data, errors, error }` ([GraphQL](web.md#graphql)). |
 | `Db.signIn("shop")`, `Db.signOut("shop")` | Sign in to an API now (OAuth), or forget its sign-in. |
+| `Db.databaseFile`, `Db.defaultDatabaseFile` | The SQLite file in use; the one the app opens when none has been chosen. |
+| `Db.open(path, { create, copy, remember })` | Another SQLite file instead (a Settings screen's **Database file**): `{ ok, error, path }`. Its tables are made if they aren't there; `create` (true) makes a new file if there's none; `copy` (false) copies the one in use there first (never over a file); `remember` (true) opens it again when the program next starts. The choice is kept outside the database (`~/.config/NAME/database.json`), never in a test. |
+| `Db.missingDatabaseFile`, `Db.forgetDatabaseFile(now)` | The chosen file when it wasn't there as the program started (it opened the default instead; `""` if it was): the moment to say "Can't find the database" and choose again. `forgetDatabaseFile` goes back to the default (at the next start; at once with `now`). |
 
 `select`'s options:
 

@@ -5,6 +5,8 @@
 #include "appcalendar.h"
 #include "appsystem.h"
 #include "appaudiotools.h"
+#include "appfiles.h"
+#include "soundfiles.h"
 #include <QClipboard>
 #include <QFile>
 #include <QSettings>
@@ -109,6 +111,41 @@ QObject *AppRuntime::audio()
     if (!m_audio)
         m_audio = new AppAudioTools(m_engine, this);
     return m_audio;
+}
+
+AppFiles *AppRuntime::files()
+{
+    if (!m_files)
+        m_files = new AppFiles(m_engine, m_testing, this);
+    return m_files;
+}
+
+QObject *AppRuntime::image()
+{
+    return files();
+}
+
+QJSValue AppRuntime::writeTags(const QString &mp3, const QJSValue &tags, const QJSValue &options, const QJSValue &done)
+{
+    return files()->writeTags(mp3, tags, options, done);
+}
+
+QJSValue AppRuntime::downloadFile(const QString &url, const QString &path, const QJSValue &options, const QJSValue &done)
+{
+    return files()->downloadFile(url, path, options, done);
+}
+
+QVariantMap AppRuntime::removeFile(const QString &path)
+{
+    // (never the database itself)
+    const QString db = m_db ? m_db->databaseFile() : QString();
+    if (!db.isEmpty() && QFileInfo(AppSystem::expand(path)).absoluteFilePath() == QFileInfo(db).absoluteFilePath())
+        return { { QStringLiteral("ok"), false }, { QStringLiteral("error"), QStringLiteral("%1 is the app's database: it isn't deleted").arg(path) },
+                 { QStringLiteral("path"), path } };
+    QStringList allowed { QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1Char('/') + name() };
+    if (!db.isEmpty())
+        allowed << QFileInfo(db).absolutePath();
+    return files()->removeFile(path, allowed);
 }
 
 QObject *AppRuntime::calendar()
@@ -984,11 +1021,30 @@ void AppRuntime::tagsDone(const QVariantMap &given)
     QVariantMap tags = given;
     tags.insert(QStringLiteral("path"), request.path);
     tags.insert(QStringLiteral("ok"), tags.value(QStringLiteral("error")).toString().isEmpty());
-    for (const char *key : { "title", "artist", "album", "albumArtist", "genre", "comment", "coverArt" }) {
+    // an MP3's ID3v2 frames read here as well: exactly as written, and those the
+    // player doesn't give (the track's total, the disc, the label)
+    {
+        static const QRegularExpression scheme(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*://"));
+        const QString p = request.path.trimmed();
+        const QString local = p.startsWith(QLatin1String("file://")) ? QUrl(p).toLocalFile()
+                            : scheme.match(p).hasMatch() ? QString() : expandHome(p);
+        const QVariantMap id3 = local.isEmpty() ? QVariantMap() : Id3::read(local);
+        for (auto it = id3.cbegin(); it != id3.cend(); ++it) {
+            if (it.key() == QLatin1String("cover") || it.key() == QLatin1String("coverMime") || it.key() == QLatin1String("id3v2"))
+                continue;
+            tags.insert(it.key(), it.value());
+        }
+        if (tags.value(QStringLiteral("coverArt")).toString().isEmpty() && id3.contains(QStringLiteral("cover"))) {
+            const QImage art = QImage::fromData(id3.value(QStringLiteral("cover")).toByteArray());
+            if (!art.isNull())
+                tags.insert(QStringLiteral("coverArt"), MprisService::imageUrl(QVariant::fromValue(art)));
+        }
+    }
+    for (const char *key : { "title", "artist", "album", "albumArtist", "genre", "comment", "coverArt", "label" }) {
         if (!tags.contains(QLatin1String(key)))
             tags.insert(QLatin1String(key), QString());
     }
-    for (const char *key : { "trackNumber", "year", "duration" }) {
+    for (const char *key : { "trackNumber", "trackTotal", "discNumber", "discTotal", "year", "duration" }) {
         if (!tags.contains(QLatin1String(key)))
             tags.insert(QLatin1String(key), 0);
     }

@@ -40,6 +40,10 @@ class QTimer;
 //   App.fileInfo(path)                                 { exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified }
 //   App.readTags(path, function (tags) {})            a sound's or video's own title, artist,
 //                                                     album, cover art... (without playing it)
+//   App.writeTags(mp3, tags, options, fn)              an MP3's ID3v2.3 tags, its cover too (appfiles.h)
+//   App.downloadFile(url, path, options, fn)           a web address saved to a file (appfiles.h)
+//   App.image.fit(src, out, options, fn)               a picture made to fit (500 x 500, under 200 KB)
+//   App.removeFile(path)                               one file deleted, only in home or the app's folder
 //   App.showHelp()  App.showHelp("paying-a-bill")      the app's help (Project window > Help)
 //                                                     in the Markdown Reader; false if it has none
 //   App.hasHelp  App.helpPages()                       whether it has help; [{ file, title }]
@@ -75,6 +79,8 @@ class AppRuntime : public QObject
     Q_PROPERTY(QObject *system READ system CONSTANT)
     // App.audio: sound files: analyze a recorded side for its gaps (appaudiotools.h)
     Q_PROPERTY(QObject *audio READ audio CONSTANT)
+    // App.image: pictures: App.image.fit(src, out, options, fn) (appfiles.h)
+    Q_PROPERTY(QObject *image READ image CONSTANT)
     // the web address of the app's own it was started with ("" if none)
     Q_PROPERTY(QString url READ url CONSTANT)
     // it has help pages (the project's NAME.help/), for App.showHelp() and F1
@@ -107,6 +113,7 @@ public:
     QObject *tray();
     QObject *system();
     QObject *audio();
+    QObject *image();
     QString url() const { return m_startUrl; }
     bool hasHelp() const;
     // its help in the Markdown Reader: a page ("" the first, index.md); false if there's none
@@ -173,6 +180,14 @@ public:
     Q_INVOKABLE QVariantMap fileInfo(const QString &path) const;
     // a media file's tags, read one file at a time (a list of paths waits its turn)
     Q_INVOKABLE void readTags(const QString &path, const QJSValue &callback);
+    // an MP3's tags written (appfiles.h): (mp3, tags, fn) or (mp3, tags, options, fn), and a Promise
+    Q_INVOKABLE QJSValue writeTags(const QString &mp3, const QJSValue &tags, const QJSValue &options = QJSValue(),
+                                   const QJSValue &done = QJSValue());
+    // a web address saved to a file: (url, path, fn) or (url, path, options, fn), and a Promise
+    Q_INVOKABLE QJSValue downloadFile(const QString &url, const QString &path, const QJSValue &options = QJSValue(),
+                                      const QJSValue &done = QJSValue());
+    // one file deleted: { ok, error }
+    Q_INVOKABLE QVariantMap removeFile(const QString &path);
 
     // each form's QML compiled: what's wrong, as "Form1, button1.clicked,
     // line 2: ..." (empty if all of them are fine)
@@ -200,6 +215,8 @@ private:
     class AppTray *m_tray = nullptr;
     class AppSystem *m_system = nullptr;
     class AppAudioTools *m_audio = nullptr;
+    class AppFiles *m_files = nullptr;
+    class AppFiles *files();
     class AppNotifier *m_notifier = nullptr;
     QString m_startUrl;
     QJSValue m_urlCallback;

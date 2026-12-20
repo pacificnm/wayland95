@@ -3,9 +3,15 @@
 #include "apphttp.h"
 #include "apprecorder.h"
 #include "appsystem.h"
+#include "audioencode.h"
+#include "levelreport.h"
+#include "soundfiles.h"
 #include "wavfile.h"
 
+#include <QThreadPool>
+
 #include <QJSEngine>
+#include <QPointer>
 #include <QThread>
 #include <QUrl>
 
@@ -53,13 +59,7 @@ QString AppAudioTools::expand(const QString &path)
 
 QVariantMap AppAudioTools::info(const QString &path) const
 {
-    WavReader r;
-    if (!r.open(expand(path)))
-        return { { QStringLiteral("ok"), false }, { QStringLiteral("error"), r.errorString() } };
-    return { { QStringLiteral("ok"), true }, { QStringLiteral("sampleRate"), r.sampleRate() },
-             { QStringLiteral("channels"), r.channels() }, { QStringLiteral("bits"), r.bits() },
-             { QStringLiteral("float"), r.isFloat() }, { QStringLiteral("frames"), r.frames() },
-             { QStringLiteral("duration"), r.durationMs() }, { QStringLiteral("error"), QString() } };
+    return SoundFiles::info(expand(path));
 }
 
 void AppAudioTools::testInput(const QString &path, qreal speed)
@@ -67,16 +67,12 @@ void AppAudioTools::testInput(const QString &path, qreal speed)
     AudioRecorder::setTestInput(path.isEmpty() ? QString() : expand(path), speed);
 }
 
-QJSValue AppAudioTools::analyze(const QString &path, const QJSValue &options, const QJSValue &callback)
+QJSValue AppAudioTools::offThread(std::function<QVariantMap()> work, const QJSValue &fn)
 {
-    // (path, fn) or (path, options, fn)
-    const QJSValue fn = options.isCallable() ? options : callback;
-    const QVariantMap opts = options.isCallable() ? QVariantMap() : options.toVariant().toMap();
     QJSValue d = HttpCore::deferred(m_engine);
     const QJSValue promise = d.property(QStringLiteral("promise"));
     auto result = std::make_shared<QVariantMap>();
-    const QString file = expand(path);
-    QThread *t = QThread::create([result, file, opts]() { *result = analyzeFile(file, opts); });
+    QThread *t = QThread::create([result, work]() { *result = work(); });
     connect(t, &QThread::finished, this, [this, t, result, fn, d]() mutable {
         t->deleteLater();
         const QJSValue value = m_engine->toScriptValue(*result);
@@ -89,6 +85,122 @@ QJSValue AppAudioTools::analyze(const QString &path, const QJSValue &options, co
     });
     t->start();
     return promise;
+}
+
+QJSValue AppAudioTools::analyze(const QString &path, const QJSValue &options, const QJSValue &callback)
+{
+    // (path, fn) or (path, options, fn)
+    const QJSValue fn = options.isCallable() ? options : callback;
+    const QVariantMap opts = options.isCallable() ? QVariantMap() : options.toVariant().toMap();
+    const QString file = expand(path);
+    return offThread([file, opts]() { return analyzeFile(file, opts); }, fn);
+}
+
+QJSValue AppAudioTools::levelReport(const QString &path, const QJSValue &options, const QJSValue &callback)
+{
+    const QJSValue fn = options.isCallable() ? options : callback;
+    const QVariantMap opts = options.isCallable() ? QVariantMap() : options.toVariant().toMap();
+    const QString file = expand(path);
+    return offThread([file, opts]() { return LevelReport::measure(file, opts); }, fn);
+}
+
+QJSValue AppAudioTools::encodeMp3(const QString &wav, const QString &mp3, const QJSValue &options,
+                                  const QJSValue &progress, const QJSValue &done)
+{
+    // (wav, mp3, done), or (wav, mp3, options, progress, done) as far as it goes
+    if (options.isCallable())
+        return queue(true, wav, mp3, QJSValue(), QJSValue(), options);
+    return queue(true, wav, mp3, options, progress, done);
+}
+
+QJSValue AppAudioTools::render(const QString &wav, const QString &out, const QJSValue &options, const QJSValue &done)
+{
+    if (options.isCallable())
+        return queue(false, wav, out, QJSValue(), QJSValue(), options);
+    return queue(false, wav, out, options, QJSValue(), done);
+}
+
+QJSValue AppAudioTools::queue(bool mp3, const QString &wavPath, const QString &outPath, const QJSValue &options,
+                              const QJSValue &progress, const QJSValue &done)
+{
+    if (!m_pool) {
+        m_pool = new QThreadPool(this);
+        m_pool->setMaxThreadCount(std::max(1, QThread::idealThreadCount() - 1));
+    }
+    QJSValue d = HttpCore::deferred(m_engine);
+    const int id = m_nextJob++;
+    Job job;
+    job.out = expand(outPath);
+    job.cancel = std::make_shared<std::atomic_bool>(false);
+    job.progress = progress;
+    job.done = done;
+    job.resolve = d.property(QStringLiteral("resolve"));
+    m_jobs[id] = job;
+    const QString wav = expand(wavPath), out = job.out;
+    const QVariantMap opts = options.isUndefined() || options.isNull() ? QVariantMap() : options.toVariant().toMap();
+    const std::shared_ptr<std::atomic_bool> cancel = job.cancel;
+    QPointer<AppAudioTools> self(this);
+    m_pool->start([self, id, mp3, wav, out, opts, cancel]() {
+        auto tell = [self, id](double f) {
+            if (self)
+                QMetaObject::invokeMethod(self.data(), [self, id, f]() {
+                    if (!self)
+                        return;
+                    auto it = self->m_jobs.find(id);
+                    if (it != self->m_jobs.end() && it->second.progress.isCallable()) {
+                        const QJSValue e = it->second.progress.call({ f });
+                        if (e.isError())
+                            reportCallbackError(e);
+                    }
+                }, Qt::QueuedConnection);
+        };
+        QVariantMap r;
+        if (cancel->load()) {
+            r = { { QStringLiteral("ok"), false }, { QStringLiteral("error"), QStringLiteral("cancelled") },
+                  { QStringLiteral("path"), out } };
+        } else {
+            tell(0.0);
+            r = mp3 ? AudioEncode::encodeMp3(wav, out, opts, cancel.get(), tell)
+                    : AudioEncode::render(wav, out, opts, cancel.get(), tell);
+        }
+        if (self)
+            QMetaObject::invokeMethod(self.data(), [self, id, r]() {
+                if (!self)
+                    return;
+                auto it = self->m_jobs.find(id);
+                if (it == self->m_jobs.end())
+                    return;
+                const Job job = it->second;
+                self->m_jobs.erase(it);
+                const QJSValue value = self->m_engine->toScriptValue(r);
+                if (job.done.isCallable()) {
+                    const QJSValue e = QJSValue(job.done).call({ value });
+                    if (e.isError())
+                        reportCallbackError(e);
+                }
+                QJSValue(job.resolve).call({ value });
+            }, Qt::QueuedConnection);
+    });
+    return d.property(QStringLiteral("promise"));
+}
+
+bool AppAudioTools::cancel(const QString &path)
+{
+    const QString out = expand(path);
+    bool any = false;
+    for (auto &[id, job] : m_jobs)
+        if (job.out == out) {
+            job.cancel->store(true);
+            any = true;
+        }
+    return any;
+}
+
+int AppAudioTools::cancelAll()
+{
+    for (auto &[id, job] : m_jobs)
+        job.cancel->store(true);
+    return int(m_jobs.size());
 }
 
 QVariantMap AppAudioTools::analyzeFile(const QString &path, const QVariantMap &options)

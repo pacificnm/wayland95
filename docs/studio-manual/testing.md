@@ -97,6 +97,10 @@ Test.mockHttp("GET https://api.example.com/rates", { EUR: 0.92 }, { delay: 300 }
 Test.equal(Test.calls().length, 2, "two requests");
 ```
 
+`App.downloadFile` is answered by `Test.mockHttp` too, and `{ file: path }`
+as the data answers with a file's bytes (a picture standing in for a cover
+on the web): `Test.mockHttp("GET https://i.discogs.com/*", { file: "/path/cover.jpg" })`.
+
 A request with no answer gets a `501`. **View > Network** shows what a
 real run sent and got; its **Copy as Test Mocks** gives you those answers
 as `Test.mockApi` lines. See [Apps That Use the Web](web.md#testing-without-the-server).
@@ -176,6 +180,9 @@ Its options (times in ms):
 | `clip` | `[]` | Tracks (by index, from 0) played too loud, clipped at full scale. |
 | `gain` | 0 | dB on the music and the clicks, not the noise: -40 is a gain set far too low. |
 | `seed` | 95 | The noise's seed. |
+| `hum` | none | `{ freq: 60, db: -50 }`: mains hum at 50 or 60 Hz, its level dBFS (RMS), on both channels. |
+| `rumble` | none | `-30`: a 10 Hz tone at that level (dBFS RMS), the rumble a turntable makes. |
+| `dc` | none | `0.02`: a DC offset, a fraction of full scale. |
 
 The same options always make the same file, byte for byte. Four that test
 an input check:

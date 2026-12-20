@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -801,7 +801,10 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.chooseSaveFile(options, function (path) { })` | Save As (asks before replacing): options name, suffix ("m3u"), folder, filters. |
 | `App.listFiles(folder, patterns, recursive)` | The files in a folder that match: App.listFiles("~/Music", "*.mp3 *.flac", true), in order. |
 | `App.fileInfo(path)` | { exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified } |
-| `App.readTags(path, function (tags) { })` | A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, year, duration, coverArt, error } |
+| `App.readTags(path, function (tags) { })` | A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, trackTotal, discNumber, discTotal, year, label, comment, duration, coverArt, error } (an MP3's ID3v2 frames exactly as written) |
+| `App.writeTags(mp3, tags, options, function (r) { })` | An MP3's tags, without waiting (and a Promise): tags { title, artist, albumArtist, album, year, genre, track, trackTotal, disc, discTotal (left out with one disc), label, comment, cover (a JPEG or PNG file) }; options version "2.3" (or "2.4"), encoding "UTF-16", id3v1 (false), replace (true: only these frames). Written to a copy renamed over the file. r { ok, error, path } |
+| `App.downloadFile(url, path, options, function (r) { })` | A web address saved to a file, without waiting (and a Promise): options headers, timeout (ms), retries; to PATH.part, renamed when it's all there; redirects followed, a 429 waited out. r { ok, error, status, path, bytes, contentType } |
+| `App.removeFile(path)` | Delete one file the app made: { ok, error }. Never a folder, and only in your home folder or the app's data folder (in a test, only in Test.folder). |
 | `App.secret(name)` | A secret's value: the keyring's (Project > Secrets), "" if it isn't set. ${secret:name} in an API's sign-in. |
 | `App.setSecret(name, value, function (ok, error) { })` | Keep a value in the keyring, for this program. |
 | `App.forgetSecret(name)` | Take a secret out of the keyring. |
@@ -816,6 +819,7 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.ai` | Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: "string" } }).then(function (r) { r.data }) |
 | `App.notify(title, text, options, function (action) { })` | A notification in the corner: options actions (["Open"]), icon, urgent, seconds. The function gets the button's text, "" for the notification, null if closed. |
 | `App.audio` | Sound files: App.audio.analyze("~/Music/side-a.wav", function (r) { r.gaps, r.noiseFloor, r.envelope }) |
+| `App.image` | Pictures: App.image.fit(src, out, { size: 500, maxBytes: 200000 }, function (r) { }): a cover for a car stereo |
 | `App.system` | What the computer has, for a System Check: App.system.info({ libraries: ["mp3lame"], paths: ["~/Music"] }, function (info) { }) |
 | `App.tray` | An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, function (what) { }); App.tray.hide() |
 | `App.onUrl(function (url) { })` | The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too. |
@@ -878,7 +882,19 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | | |
 |---|---|
 | `App.audio.analyze(path, { minGap, margin }, function (r) { })` | A recorded side's gaps, without waiting (and a Promise): r { ok, error, duration, peak, windowMs, envelope (dBFS each 50 ms), noiseFloor, threshold, leadIn, runOut, gaps: [{ time, start, end, length, depth, score }] }. minGap: ms (800); margin: dB over the floor (6). |
-| `App.audio.info(path)` | A WAV's { ok, sampleRate, channels, bits, frames, duration, error }. |
+| `App.audio.info(path)` | A WAV's, MP3's or FLAC's { ok, format ("WAV", "MP3", "FLAC"), sampleRate, channels, bits, frames, duration (ms), bitrate (kbps, the average for VBR), mode (an MP3's "CBR", "VBR" or "ABR"), tags: { id3v2 ("2.3", "2.4" or ""), id3v1 }, error }. |
+| `App.audio.levelReport(path, { start, end, mains }, function (r) { })` | A WAV measured, without waiting (and a Promise): r { ok, error, peak, truePeak, rms, clipped, dc, noiseFloor (each { left, right }), correlation, lufs, lra, hum: { freq, db, harmonics }, rumble, rumbleLevel, tone: { bass, mid, treble } }. start, end: ms; mains 50 or 60 (0: whichever is stronger). |
+| `App.audio.encodeMp3(wav, mp3, options, function (fraction) { }, function (r) { })` | A stretch of a WAV processed into an MP3, queued (and a Promise): options start, end (ms), fadeIn, fadeOut (15 ms), gain, balance (dB), highpass (20: the rumble filter), notch (50 or 60: the hum filter), limit (true), mode "CBR" \| "VBR" \| "ABR", bitrate (320; VBR: the V level 0 to 9), quality (2). r { ok, error, path, bytes, duration, bitrate, mode, peak, clipped, limited } |
+| `App.audio.render(wav, out, options, function (r) { })` | The same processing into a WAV (bits 16 or 24) or a FLAC (out ending .flac), queued (and a Promise): r { ok, error, path, bytes, duration, peak, clipped, limited } |
+| `App.audio.cancel(path)` | Stop the encode or render writing this file: its answer says error "cancelled", and no file is left. True if there was one. |
+| `App.audio.cancelAll()` | Stop every encode and render: how many. |
+| `App.audio.pending()` | How many encodes and renders are waiting or going. |
+
+## App.image
+
+| | |
+|---|---|
+| `App.image.fit(src, out, { size, format, quality, maxBytes }, function (r) { })` | A picture made to fit, without waiting (and a Promise): inside size x size (500; never bigger), a JPEG (format "jpg", or "png") at quality (90), lowered until it's under maxBytes (200000). Reads JPEG, PNG, GIF, BMP. r { ok, error, path, width, height, bytes, quality } |
 
 ## App.ai
 
@@ -892,6 +908,11 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 
 | | |
 |---|---|
+| `Db.databaseFile` | The SQLite file in use ("" for a server's database). |
+| `Db.defaultDatabaseFile` | The file the app opens when none has been chosen. |
+| `Db.missingDatabaseFile` | The chosen file that wasn't there when the program started ("" if it was): say "Can't find the database" and choose again. |
+| `Db.open(path, { create, copy, remember })` | Another SQLite file instead (Settings > Database file): { ok, error, path }. Its tables are made; create (true): a new file if there's none; copy (false): the one in use copied there first, never over a file; remember (true): opened again when the program next starts. |
+| `Db.forgetDatabaseFile(now)` | Back to the default file the next time it starts (now: at once). |
 | `Db.select(table, options)` | Records: Db.select("Contacts", { where: { Age: { op: ">=", value: 18 } }, orderBy: "Name", limit: 10 }) |
 | `Db.get(table, id)` | One record by its id ({} if there's none). |
 | `Db.count(table, where)` | How many records (that match `where`). |
@@ -976,11 +997,11 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.notificationAction(a)` | The last notification's button clicked (its text; "" the notification itself; null: closed). |
 | `Test.trayChoose(what)` | The tray icon clicked ("click") or one of its menu's items chosen. |
 | `Test.mockApi(api, request, data, options)` | An API's answer from the test instead of its server: `Test.mockApi("shop", "GET /products/*", [...])`; options `{ status, headers, delay }`. An API with mocks answers the rest with 501. |
-| `Test.mockHttp(request, data, options)` | The same for App.http, by the whole address or its path. |
+| `Test.mockHttp(request, data, options)` | The same for App.http and `App.downloadFile`, by the whole address or its path; `{ file: "/path/cover.png" }` as the data answers with that file's bytes (and its type). |
 | `Test.systemInfo(changes)` | What `App.system.info` says in a test: a made-up healthy computer (a stereo USB interface, the libraries found), with these changes merged in: `Test.systemInfo({ libraries: { mp3lame: { found: false } } })`. |
 | `Test.recordFrom(wav, speed)` | The Recorders record from this WAV (a prepared side) instead of a device, `speed` times as fast as it plays (after its end: silence). A test run's Recorder has no device without it. `win95apprun --record-from WAV` does the same for a run. |
 | `Test.folder` | The test's own folder: real, made as it starts, deleted when it passes (kept when it fails, and said). Inside it `App.system.makeFolder` really makes folders; anywhere else a test only pretends. |
-| `Test.makeSide(name, options)` | A made-up side of a record, a WAV in `Test.folder` (`name`: a file's name): its path, for `Test.recordFrom` or `App.audio.analyze`. Options (ms, dBFS): `length` 26000, `rate` 44100, `bits` 16 or 24, `tracks` [[2000, 8000], [10000, 16000], [17200, 22000]], `dips` [[13000, 13400]], `peak` -6, `noise` -60, `clicks` [100, 9000], `mono`, `clip` (track indexes), `gain` (dB, -40: too quiet), `seed` 95. The same options, the same bytes. |
+| `Test.makeSide(name, options)` | A made-up side of a record, a WAV in `Test.folder` (`name`: a file's name): its path, for `Test.recordFrom` or `App.audio.analyze`. Options (ms, dBFS): `length` 26000, `rate` 44100, `bits` 16 or 24, `tracks` [[2000, 8000], [10000, 16000], [17200, 22000]], `dips` [[13000, 13400]], `peak` -6, `noise` -60, `clicks` [100, 9000], `mono`, `clip` (track indexes), `gain` (dB, -40: too quiet), `seed` 95; and, for `App.audio.levelReport` and the filters, `hum` ({ freq: 50 or 60, db: -50 }, dBFS RMS), `rumble` (a 10 Hz tone, dBFS RMS: -30), `dc` (an offset: 0.02). The same options, the same bytes. |
 | `Test.calls()` | What was asked of the mocks: [{ api, method, path, query, body }]. |
 | `Test.check(ok, what)` | A check: passes if `ok` is true. |
 | `Test.equal(got, want, what)` | A check that two values are the same (compared as JSON). |

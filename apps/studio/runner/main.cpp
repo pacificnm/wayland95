@@ -849,6 +849,20 @@ int main(int argc, char *argv[])
         app.exec();
         return status;
     }
+    // the database file the person chose (Db.open(path)), kept outside the database:
+    // a made program's, and the Studio's runs of the project apart
+    {
+        const QString keep = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QLatin1Char('/') + name
+                           + (program ? QStringLiteral("/database.json") : QStringLiteral("/database-studio-run.json"));
+        db.setRememberFile(keep);
+        const QString chosen = AppDatabase::rememberedFile(keep);
+        if (!chosen.isEmpty()) {
+            if (QFileInfo::exists(chosen))
+                db.setStartFile(chosen);
+            else
+                db.setMissingDatabaseFile(chosen);
+        }
+    }
     if (!openDatabase(db, compiled, dataDir, &error) || !runtime.start(&error)) {
         say(error);
         runtime.msgBox(error, runtime.title(), QStringLiteral("error"));

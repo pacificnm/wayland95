@@ -101,6 +101,15 @@ for n in side mono clip quiet; do cmp -s "$WORK/sides/py-$n.wav" "$kept/$n.wav" 
 expect_true $([ "$same" = 1 ] && [ -n "$kept" ]; echo $?) "Test.makeSide's four sides are make-side.py's, byte for byte" "kept: $kept"
 expect_true $([ ! -e "$WORK/sides/outside-made" ]; echo $?) "makeFolder outside Test.folder made nothing" ""
 [ -n "$kept" ] && rm -rf "$kept"
+# encode.js: PLAN 11b/11c of Vinyl Ripper: levelReport (hum, rumble, DC, LUFS), the processing
+# (fades, the limiter, balance, the rumble and hum filters), MP3s (CBR, VBR, ABR) and FLACs, ID3
+# tags written and read back, a download answered by a mock and fitted, removeFile, cancel,
+# Db.open(path)
+mkdir -p "$WORK/encode"; cp "$HERE/contacts.w95proj" "$WORK/encode/"
+{ echo "var PNG = \"$HERE/../../docs/studio-manual/images/data-designer.png\";"; cat "$HERE/encode.js"; } >"$WORK/encode/encode.js"
+out=$(cd "$WORK/encode" && timeout 90 "$RUN" --test encode.js --no-start --data "$WORK/encode" contacts.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "App.audio's levelReport, encodeMp3, render, info for MP3s and FLACs; writeTags, downloadFile, image.fit, removeFile; Db.open ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
 # --test-all: two tests in NAME.tests/ (one fails), NAME.test.js beside it
 mkdir -p "$WORK/all/contacts.tests"; cp "$HERE/contacts.w95proj" "$WORK/all/"
 echo 'Test.check(Test.folder !== "", "a folder"); Test.check(App.form("Main") === null, "no form open first"); Db.insert("Contacts", { Name: "Kept?" }); Test.equal(Db.count("Contacts", { Name: "Kept?" }), 1, "its own database");' >"$WORK/all/contacts.tests/a-passes.js"

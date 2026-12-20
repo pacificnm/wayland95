@@ -44,6 +44,12 @@ class AppDatabase : public QObject
     Q_PROPERTY(QString lastError READ lastError NOTIFY errorChanged)
     Q_PROPERTY(QString driver READ driver NOTIFY openChanged)
     Q_PROPERTY(QVariantList tables READ tables NOTIFY schemaChanged)
+    // the SQLite file in use ("" for a server's database), the one the app opens
+    // when none is chosen, and the chosen one that wasn't there when it started
+    // ("" if it was: the app's "Can't find the database" moment)
+    Q_PROPERTY(QString databaseFile READ databaseFile NOTIFY openChanged)
+    Q_PROPERTY(QString defaultDatabaseFile READ defaultDatabaseFile NOTIFY openChanged)
+    Q_PROPERTY(QString missingDatabaseFile READ missingDatabaseFile NOTIFY openChanged)
 
 public:
     explicit AppDatabase(QObject *parent = nullptr);
@@ -72,6 +78,22 @@ public:
     // config: { driver: "sqlite"|"mysql"|"postgresql", file, host, port,
     // name, user, password }; a relative SQLite `file` is under `baseDir`
     Q_INVOKABLE bool open(const QVariantMap &config, const QString &baseDir = QString());
+    // another SQLite file instead (an app's Settings > Database file): Db.open("~/Music/vinyl.db")
+    // -> { ok, error, path }. Its tables are made if they aren't there. options: create (true:
+    // a new file if there's none), copy (false: the one in use copied there first; never over
+    // a file), remember (true: opened again the next time the program starts)
+    Q_INVOKABLE QVariantMap open(const QString &path, const QVariantMap &options = QVariantMap());
+    // back to the default file the next time (and now, with `now`)
+    Q_INVOKABLE QVariantMap forgetDatabaseFile(bool now = false);
+    QString databaseFile() const;
+    QString defaultDatabaseFile() const { return m_defaultFile; }
+    QString missingDatabaseFile() const { return m_missingFile; }
+    // (the runner's) where the choice is kept ("" a test's: never kept), and what's kept there
+    void setRememberFile(const QString &path) { m_rememberFile = path; }
+    static QString rememberedFile(const QString &rememberFile);
+    void setMissingDatabaseFile(const QString &path) { m_missingFile = path; }
+    // (the runner's) the SQLite file the next open(config) opens instead of the project's
+    void setStartFile(const QString &path) { m_startFile = path; }
     Q_INVOKABLE void close();
     // the project's tables: [{ name, label, fields: [{ name, type, ... }] }]
     Q_INVOKABLE void setSchema(const QVariantList &tables);
@@ -223,6 +245,8 @@ private:
     QSqlDatabase m_db;
     QString m_connection;
     QString m_driver;
+    QVariantMap m_config;
+    QString m_baseDir, m_defaultFile, m_missingFile, m_rememberFile, m_startFile;
     Dialect m_dialect = Sqlite;
     QVariantList m_tables;
     QString m_error;

@@ -1,3 +1,9 @@
+wayland95 (0.28.0) trixie; urgency=medium
+
+  * Wayland Studio: tests that make what they need (Test.folder, a real folder of the test's own; Test.makeSide, a made-up side of a record), kept with the project in NAME.tests/ and run by Run > Run Tests or win95apprun --test-all; the Assistant writes, deletes and makes folders in the project's folder, and keeps tests (test_scripts, run_tests).
+
+ -- Wayland 95 <wayland95@localhost>  Sun, 20 Dec 2026 13:39:45 -0800
+
 wayland95 (0.27.1) trixie; urgency=medium
 
   * Wayland Studio: the Recorder, the Waveform and App.audio fully documented in the manual (Forms and Elements, Writing Code, Testing Your App, with examples), and the Studio's Claude and Assistant can look up every function and property code can use (studio_reference topic code).

@@ -1,3 +1,9 @@
+wayland95 (0.24.0) trixie; urgency=medium
+
+  * Wayland Studio: the Assistant can read the other files in the project's folder (a plan, notes, sample data, pictures) with the project_files tool, read only and only inside that folder; App.system, what the computer has, for an app's System Check (LAME, TagLib, FFmpeg, Qt Multimedia, PipeWire devices, UDisks2 drives, free space), with setInputVolume and makeFolder for its Fix buttons.
+
+ -- Wayland 95 <wayland95@localhost>  Sun, 20 Dec 2026 08:02:48 -0800
+
 wayland95 (0.23.0) trixie; urgency=medium
 
   * Wayland Studio: keyring fixes; App.calendar; source control in the Studio and a Repositories API; the Assistant's chats kept with the project (History, New); help pages for apps written in the Markdown Editor (F1, App.showHelp); the manual documents every feature (Reference, Testing). Markdown Editor: reads a file again when another program changes it; links to headings.

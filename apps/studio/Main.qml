@@ -59,6 +59,20 @@ Window {
     property var afterSave: null
     property string filePurpose: ""
     property var pictureCallback: null
+    property var attachCallback: null
+    // files to send to the Assistant (any kind, several): callback(paths)
+    function pickAttachments(callback) {
+        studio.attachCallback = callback;
+        studio.filePurpose = "attach";
+        fileDialog.mode = "open";
+        fileDialog.filters = [
+            { label: "All Files (*.*)", patterns: ["*"] },
+            { label: "Pictures (*.png *.jpg *.gif *.webp)", patterns: ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp"] },
+        ];
+        fileDialog.filterIndex = 0;
+        fileDialog.defaultSuffix = "";
+        fileDialog.openAt(Win95Fs.homePath(), "");
+    }
 
     property alias popupMenu: popup
     property alias msgBox: msgBox
@@ -2436,8 +2450,21 @@ Window {
         messageBox: msgBox
         popupMenu: popup
         allowUrls: studio.filePurpose === "openapi"
+        multiple: studio.filePurpose === "attach"
+        // (attach: every file picked, below)
+        onAcceptedPaths: (paths) => {
+            if (studio.filePurpose !== "attach")
+                return;
+            studio.filePurpose = "";
+            var cb = studio.attachCallback;
+            studio.attachCallback = null;
+            if (cb)
+                cb(paths);
+        }
         onAccepted: (path) => {
             var purpose = studio.filePurpose;
+            if (purpose === "attach")
+                return;
             studio.filePurpose = "";
             if (purpose === "open") {
                 studio.openProject(path);

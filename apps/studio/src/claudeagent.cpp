@@ -1,4 +1,5 @@
 #include "claudeagent.h"
+#include "attachments.h"
 
 #include "studioagent.h"
 #include "../runtime/aiclient.h"
@@ -55,7 +56,9 @@ QString mcpServer()
 
 ClaudeAgent::ClaudeAgent(QObject *parent)
     : QObject(parent)
+    , m_entries(new TranscriptModel(this))
 {
+    connect(this, &ClaudeAgent::transcriptChanged, this, [this] { m_entries->sync(m_transcript); });
     QSettings s;
     s.beginGroup(QStringLiteral("assistant"));
     m_auth = s.value(QStringLiteral("claudeAuth"), QStringLiteral("subscription")).toString();
@@ -696,10 +699,10 @@ void ClaudeAgent::result(const QJsonObject &o)
 
 // ------------------------------------------------------------------ requests
 
-bool ClaudeAgent::send(const QString &projectPath, const QString &text)
+bool ClaudeAgent::send(const QString &projectPath, const QString &text, const QVariantList &attachments)
 {
     const QString t = text.trimmed();
-    if (m_busy || t.isEmpty())
+    if (m_busy || (t.isEmpty() && attachments.isEmpty()))
         return false;
     if (projectPath.isEmpty() || !QFileInfo::exists(projectPath)) {
         say(QStringLiteral("error"), QStringLiteral("Save the project first: the Assistant works on its file."));
@@ -716,7 +719,8 @@ bool ClaudeAgent::send(const QString &projectPath, const QString &text)
         stopClaude(); // (resumed with the new settings)
     }
     m_project = project;
-    say(QStringLiteral("user"), t);
+    say(QStringLiteral("user"), t, attachments.isEmpty() ? QVariantMap()
+                                                         : QVariantMap{ { QStringLiteral("attachments"), attachments } });
     m_textEntry = -1;
     m_toolEntries.clear();
     m_toolNames.clear();
@@ -731,9 +735,29 @@ bool ClaudeAgent::send(const QString &projectPath, const QString &text)
     }
     setBusy(true);
     setStatus(QStringLiteral("Asking Claude..."));
+    // what's attached: named (project_files reads it again), and a picture
+    // goes with the text as an image block
+    QJsonValue content = t;
+    if (!attachments.isEmpty()) {
+        QJsonArray blocks{ QJsonObject{ { QStringLiteral("type"), QStringLiteral("text") },
+                                        { QStringLiteral("text"), (t.isEmpty() ? QStringLiteral("(See what's attached.)") : t)
+                                                                      + Attachments::mention(attachments, true) } } };
+        for (const QVariant &v : attachments) {
+            const QVariantMap a = v.toMap();
+            QByteArray data;
+            QString type;
+            if (a.value(QStringLiteral("image")).toBool()
+                    && Attachments::imageForModel(a.value(QStringLiteral("file")).toString(), &data, &type))
+                blocks.append(QJsonObject{ { QStringLiteral("type"), QStringLiteral("image") },
+                                           { QStringLiteral("source"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("base64") },
+                                                                                    { QStringLiteral("media_type"), type },
+                                                                                    { QStringLiteral("data"), QString::fromLatin1(data) } } } });
+        }
+        content = blocks;
+    }
     write(QJsonObject{ { QStringLiteral("type"), QStringLiteral("user") },
                        { QStringLiteral("message"), QJsonObject{ { QStringLiteral("role"), QStringLiteral("user") },
-                                                                 { QStringLiteral("content"), t } } },
+                                                                 { QStringLiteral("content"), content } } },
                        { QStringLiteral("parent_tool_use_id"), QJsonValue::Null },
                        { QStringLiteral("session_id"), m_sessionId } });
     return true;

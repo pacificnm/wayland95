@@ -10,6 +10,8 @@
 #include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include "transcriptmodel.h"
+
 // The Assistant with Claude: Claude Code (the `claude` program) run as a
 // child, the way the Claude Code extension for VS Code runs it, building the
 // open project with the Studio's tools (win95studio-mcp). `ClaudeAgent` in
@@ -56,6 +58,8 @@ class ClaudeAgent : public QObject
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QVariantList transcript READ transcript NOTIFY transcriptChanged)
+    // the transcript as a list model, row by row (the pane's list)
+    Q_PROPERTY(TranscriptModel *entries READ entries CONSTANT)
     Q_PROPERTY(QVariantMap permission READ permission NOTIFY permissionChanged)
 
 public:
@@ -86,6 +90,7 @@ public:
     bool busy() const { return m_busy; }
     QString status() const { return m_status; }
     QVariantList transcript() const { return m_transcript; }
+    TranscriptModel *entries() const { return m_entries; }
     // the tool call waiting to be allowed: { tool, summary, detail }; {} none
     QVariantMap permission() const { return m_permission; }
 
@@ -93,7 +98,8 @@ public:
     Q_INVOKABLE void checkLogin();
     // a Terminal running claude, to sign in there (/login)
     Q_INVOKABLE bool openSignIn();
-    Q_INVOKABLE bool send(const QString &projectPath, const QString &text);
+    // attachments: Attachments' (pictures and files in the project's folder)
+    Q_INVOKABLE bool send(const QString &projectPath, const QString &text, const QVariantList &attachments = {});
     Q_INVOKABLE void stop();
     Q_INVOKABLE void clear();
     // the conversation, to keep: { transcript, context: { sessionId } }
@@ -162,6 +168,7 @@ private:
     int m_nextRequest = 1;
 
     QVariantList m_transcript;
+    TranscriptModel *m_entries = nullptr;
     bool m_busy = false;
     QString m_status;
     QVariantMap m_permission;

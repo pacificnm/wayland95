@@ -982,7 +982,7 @@ Window {
                 r.placeholder = "(none)";
             if (p.type === "element") {
                 r.type = "choice";
-                r.values = [{ value: "", label: "(none)" }].concat(form.controls.filter(function (o) { return !p.of || o.type === p.of; })
+                r.values = [{ value: "", label: "(none)" }].concat(form.controls.filter(function (o) { return !p.of || p.of.split("|").indexOf(o.type) >= 0; })
                                                                        .map(function (o) { return { value: o.name, label: o.name }; }));
             }
             if (p.type === "field") {
@@ -1527,7 +1527,7 @@ Window {
     // the Start menu folder a first installer starts with: Multimedia for
     // an app that plays sound or video, else Accessories
     function installerFolderGuess() {
-        var media = ["MediaPlayer", "Equalizer", "Visualizer"];
+        var media = ["MediaPlayer", "Equalizer", "Visualizer", "Recorder", "Waveform"];
         var found = false;
         function walk(v) {
             if (found || v === null || typeof v !== "object")

@@ -73,6 +73,8 @@ class AppRuntime : public QObject
     Q_PROPERTY(QObject *tray READ tray CONSTANT)
     // App.system: libraries, sound devices, drives, disk room, for a System Check (appsystem.h)
     Q_PROPERTY(QObject *system READ system CONSTANT)
+    // App.audio: sound files: analyze a recorded side for its gaps (appaudiotools.h)
+    Q_PROPERTY(QObject *audio READ audio CONSTANT)
     // the web address of the app's own it was started with ("" if none)
     Q_PROPERTY(QString url READ url CONSTANT)
     // it has help pages (the project's NAME.help/), for App.showHelp() and F1
@@ -104,6 +106,7 @@ public:
     QObject *calendar();
     QObject *tray();
     QObject *system();
+    QObject *audio();
     QString url() const { return m_startUrl; }
     bool hasHelp() const;
     // its help in the Markdown Reader: a page ("" the first, index.md); false if there's none
@@ -196,6 +199,7 @@ private:
     class AppAi *m_ai = nullptr;
     class AppTray *m_tray = nullptr;
     class AppSystem *m_system = nullptr;
+    class AppAudioTools *m_audio = nullptr;
     class AppNotifier *m_notifier = nullptr;
     QString m_startUrl;
     QJSValue m_urlCallback;

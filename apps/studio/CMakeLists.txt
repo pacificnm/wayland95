@@ -40,6 +40,8 @@ set(win95app_qml
     AppSlider.qml
     AppVisualizer.qml
     AppEqualizer.qml
+    AppRecorder.qml
+    AppWaveform.qml
     AppFileWindow.qml
     AppSecretsPrompt.qml
 )
@@ -95,6 +97,14 @@ qt_add_qml_module(win95apprt
         runtime/appruntime.cpp
         runtime/appaudio.h
         runtime/appaudio.cpp
+        runtime/wavfile.h
+        runtime/wavfile.cpp
+        runtime/apprecorder.h
+        runtime/apprecorder.cpp
+        runtime/appwaveform.h
+        runtime/appwaveform.cpp
+        runtime/appaudiotools.h
+        runtime/appaudiotools.cpp
         runtime/appmpris.h
         runtime/appmpris.cpp
 )
@@ -113,6 +123,7 @@ target_link_libraries(win95apprun PRIVATE
     Qt6::Quick
     Qt6::Sql
     Qt6::DBus
+    Qt6::Multimedia
     win95apprtplugin
     win95uiplugin
 )

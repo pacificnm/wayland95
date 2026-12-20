@@ -78,7 +78,7 @@ TEST = [
     ("Test.form(name)", "An open form (it has to be open: the start form is, after it loads)."),
     ("Test.open(name, args)", "Open a form, as App.openForm does, and give it back."),
     ("Test.element(form, name)", "One of a form's elements, by its Name."),
-    ("Test.click(form, name, item)", "A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0). An element that isn't Visible or Enabled is an error."),
+    ("Test.click(form, name, item)", "A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a Waveform at a time (`item`, ms). An element that isn't Visible or Enabled is an error."),
     ("Test.doubleClick(form, name, row)", "A DataGrid's or ListBox's row, double-clicked."),
     ("Test.type(form, name, text, enter)", "Type into a TextBox (or a DateTimePicker): what's there replaced; Enter after it if `enter`."),
     ("Test.pick(form, name, what)", "A ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value."),
@@ -92,6 +92,7 @@ TEST = [
     ("Test.mockApi(api, request, data, options)", "An API's answer from the test instead of its server: `Test.mockApi(\"shop\", \"GET /products/*\", [...])`; options `{ status, headers, delay }`. An API with mocks answers the rest with 501."),
     ("Test.mockHttp(request, data, options)", "The same for App.http, by the whole address or its path."),
     ("Test.systemInfo(changes)", "What `App.system.info` says in a test: a made-up healthy computer (a stereo USB interface, the libraries found), with these changes merged in: `Test.systemInfo({ libraries: { mp3lame: { found: false } } })`."),
+    ("Test.recordFrom(wav, speed)", "The Recorders record from this WAV (a prepared side) instead of a device, `speed` times as fast as it plays (after its end: silence). A test run's Recorder has no device without it. `win95apprun --record-from WAV` does the same for a run."),
     ("Test.calls()", "What was asked of the mocks: [{ api, method, path, query, body }]."),
     ("Test.check(ok, what)", "A check: passes if `ok` is true."),
     ("Test.equal(got, want, what)", "A check that two values are the same (compared as JSON)."),
@@ -129,7 +130,7 @@ def kind_of(p):
     if p["type"] == "enum":
         return " / ".join(p.get("values", [])) or "a choice"
     if p["type"] == "element":
-        return "a " + p.get("of", "element") + "'s Name"
+        return "a " + p.get("of", "element").replace("|", " or ") + "'s Name"
     return KIND.get(p["type"], p["type"])
 
 

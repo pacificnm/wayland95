@@ -1,10 +1,11 @@
 import QtQuick
 import Win95Ui
 
-// Visualizer: what a MediaPlayer on the form is playing, as it plays:
+// Visualizer: what a MediaPlayer on the form is playing, as it plays (or
+// what a Recorder is hearing, as it records):
 // Spectrum (bars, low notes to high, with peaks that fall slowly),
 // Oscilloscope (the wave) or Meter (how loud). Player is the MediaPlayer's
-// Name. ForeColor: the bars' and the wave's color (blank: green, yellow
+// (or Recorder's) Name. ForeColor: the bars' and the wave's color (blank: green, yellow
 // and red, as a meter's); BackColor behind them (blank: black).
 //
 //   vis1.player = "player2"   vis1.style = "Oscilloscope"
@@ -29,7 +30,7 @@ AppElement {
         var p = !designMode && form && player !== "" ? form.element(player) : null;
         source = p && p.analyzer !== undefined ? p : null;
         if (player !== "" && !designMode && form && !source)
-            console.warn(form.formName + ", " + objectName + ": there's no MediaPlayer named " + player + " on the form");
+            console.warn(form.formName + ", " + objectName + ": there's no MediaPlayer or Recorder named " + player + " on the form");
     }
     onPlayerChanged: Qt.callLater(attach)
     onFormChanged: Qt.callLater(attach)
@@ -115,7 +116,7 @@ AppElement {
             id: scope
             visible: vis.style === "Oscilloscope"
             anchors.fill: parent
-            property var wave: vis.designMode ? [] : (vis.analyzer ? vis.analyzer.waveform : [])
+            property var wave: vis.designMode ? [] : (vis.analyzer ? (vis.analyzer.scope !== undefined ? vis.analyzer.scope : vis.analyzer.waveform) : [])
             onWaveChanged: requestPaint()
             onVisibleChanged: requestPaint()
             onPaint: {

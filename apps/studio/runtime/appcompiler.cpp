@@ -361,8 +361,8 @@ QString formQml(const QJsonObject &form, const QJsonObject &project, const QStri
                 const QString of = prop.value(QLatin1String("of")).toString();
                 if (!target.isEmpty() && !typeOf.contains(target))
                     problem(name, QStringLiteral("its %1 %2 isn't an element of this form").arg(prop.value(QLatin1String("label")).toString(), target));
-                else if (!target.isEmpty() && !of.isEmpty() && typeOf.value(target) != of)
-                    problem(name, QStringLiteral("its %1 %2 is a %3, not a %4").arg(prop.value(QLatin1String("label")).toString(), target, typeOf.value(target), of));
+                else if (!target.isEmpty() && !of.isEmpty() && !of.split(QLatin1Char('|')).contains(typeOf.value(target)))
+                    problem(name, QStringLiteral("its %1 %2 is a %3, not a %4").arg(prop.value(QLatin1String("label")).toString(), target, typeOf.value(target), QString(of).replace(QLatin1Char('|'), QLatin1String(" or "))));
             }
             if (propType == QLatin1String("graph")) {
                 // a graph of a table reads one that's in the project, and its fields

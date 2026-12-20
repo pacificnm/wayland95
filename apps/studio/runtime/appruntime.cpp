@@ -4,6 +4,7 @@
 #include "apphttp.h"
 #include "appcalendar.h"
 #include "appsystem.h"
+#include "appaudiotools.h"
 #include <QClipboard>
 #include <QFile>
 #include <QSettings>
@@ -101,6 +102,13 @@ QObject *AppRuntime::system()
     if (!m_system)
         m_system = new AppSystem(m_engine, m_testing, this);
     return m_system;
+}
+
+QObject *AppRuntime::audio()
+{
+    if (!m_audio)
+        m_audio = new AppAudioTools(m_engine, this);
+    return m_audio;
 }
 
 QObject *AppRuntime::calendar()

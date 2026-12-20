@@ -24,6 +24,7 @@
 #include "appruntime.h"
 #include "appsecrets.h"
 #include "appdesktop.h"
+#include "apprecorder.h"
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
@@ -50,6 +51,9 @@ Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
 //                                            check failed, the code went wrong or it timed out
 //                                            (win95studio-mcp's run_test). --data: where its
 //                                            SQLite file is (a copy, say)
+//   --record-from WAV [--record-speed N]     Recorders record from a prepared WAV, not a device
+//                                            (a test's Test.recordFrom(wav, speed); a program's
+//                                            W95APP_RECORD_FROM)
 //
 // A project's SQLite file is kept beside the project; a program's in
 // ~/.local/share/<its name> (W95APP_DATA_DIR puts it elsewhere).
@@ -176,7 +180,7 @@ const char *testPrelude = R"JS(var Test = (function () {
         open: function (name, args) { var f = App.openForm(name, args || {}); if (!f) throw new Error("the form " + name + " didn't open"); return f; },
         // a click as a person would: a Button, CheckBox, OptionButton, Label,
         // Image, Visualizer; a Menu's or ToolBar's item by its Name; a
-        // DataGrid's row (from 0)
+        // DataGrid's row (from 0); a Waveform at a time (ms)
         click: function (f, name, item) {
             var e = element(f, name), k = kind(e);
             usable(e, "clicked");
@@ -192,6 +196,11 @@ const char *testPrelude = R"JS(var Test = (function () {
             } else if (k === "DataGrid") {
                 if (item === undefined || item < 0 || item >= e.rows.length) throw new Error(e.objectName + " has no row " + item + " (it has " + e.rows.length + ")");
                 e.select(item, false);
+            } else if (k === "Waveform") {
+                // (a time on it, ms: the playhead goes there)
+                e.clickedTime = Math.round(Number(item) || 0);
+                e.seek(e.clickedTime);
+                e.clicked();
             } else if (typeof e.clicked === "function") {
                 e.clicked();
             } else {
@@ -249,6 +258,8 @@ const char *testPrelude = R"JS(var Test = (function () {
         // what App.system.info says, merged into a made-up healthy computer:
         // Test.systemInfo({ libraries: { mp3lame: { found: false } } })
         systemInfo: function (changes) { App.system.testSet(changes); },
+        // the Recorders record from this WAV (its path; `speed` times as fast as it plays)
+        recordFrom: function (wav, speed) { App.audio.testInput(String(wav), speed > 0 ? speed : 1); },
         mockHttp: function (request, data, options) { App.testMock("", request, data, options); },
         calls: function () { return App.testMockCalls(); },
         messages: function () { return App.testMessages(); },
@@ -352,6 +363,10 @@ int main(int argc, char *argv[])
     double testTimeout = 20;
     bool testStart = true;
 
+    // (W95APP_RECORD_FROM: a program's Recorders record from a prepared WAV)
+    if (!qEnvironmentVariableIsEmpty("W95APP_RECORD_FROM"))
+        AudioRecorder::setTestInput(QFileInfo(qEnvironmentVariable("W95APP_RECORD_FROM")).absoluteFilePath());
+
     if (program) {
         // started by its address (the .desktop file's %u)
         static const QRegularExpression scheme(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*:"));
@@ -385,6 +400,11 @@ int main(int argc, char *argv[])
                 testTimeout = args.at(++i).toDouble();
             } else if (a == QLatin1String("--url") && i + 1 < args.size()) {
                 startUrl = args.at(++i);
+            } else if (a == QLatin1String("--record-from") && i + 1 < args.size()) {
+                // (Recorders record from this WAV instead of a device; --record-speed: faster)
+                AudioRecorder::setTestInput(QFileInfo(args.at(++i)).absoluteFilePath());
+            } else if (a == QLatin1String("--record-speed") && i + 1 < args.size()) {
+                AudioRecorder::setTestInput(AudioRecorder::testInput(), args.at(++i).toDouble());
             } else if (a == QLatin1String("--no-start")) {
                 testStart = false;
             } else if (a == QLatin1String("--at-login")) {
@@ -398,7 +418,7 @@ int main(int argc, char *argv[])
             }
         }
         if (projectPath.isEmpty()) {
-            say(QStringLiteral("usage: win95apprun [--check | --build -o FILE | --qml | --shot -o FILE.png | --eval SCRIPT.js | --test SCRIPT.js [--data DIR] [--timeout S] [--no-start]] [--url ADDRESS] PROJECT.w95proj"));
+            say(QStringLiteral("usage: win95apprun [--check | --build -o FILE | --qml | --shot -o FILE.png | --eval SCRIPT.js | --test SCRIPT.js [--data DIR] [--timeout S] [--no-start]] [--record-from WAV [--record-speed N]] [--url ADDRESS] PROJECT.w95proj"));
             return 2;
         }
         QString error;
@@ -578,6 +598,7 @@ int main(int argc, char *argv[])
             return 2;
         }
         runtime.setTesting(true);
+        AudioRecorder::setTesting(true);
         // (a test's secrets: kept and forgotten in the run, the person's keyring left as it is)
         if (qEnvironmentVariableIsEmpty("W95APP_SECRETS_FILE"))
             AppSecrets::instance()->setInMemory(true);

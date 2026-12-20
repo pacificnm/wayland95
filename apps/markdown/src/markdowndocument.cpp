@@ -1681,6 +1681,29 @@ QVariantList MarkdownDocument::checkItems() const
     return out;
 }
 
+int MarkdownDocument::anchorPosition(const QString &anchorIn) const
+{
+    // as GitHub makes them: small letters, spaces as -, punctuation left out
+    auto slug = [](const QString &text) {
+        QString s;
+        for (const QChar c : text.trimmed().toLower()) {
+            if (c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('-'))
+                s += c;
+            else if (c == QLatin1Char(' '))
+                s += QLatin1Char('-');
+        }
+        return s;
+    };
+    const QString want = QUrl::fromPercentEncoding(anchorIn.startsWith(QLatin1Char('#')) ? anchorIn.mid(1).toUtf8() : anchorIn.toUtf8()).toLower();
+    if (want.isEmpty() || !doc())
+        return -1;
+    for (QTextBlock b = doc()->begin(); b.isValid(); b = b.next()) {
+        if (b.blockFormat().headingLevel() > 0 && slug(b.text()) == want)
+            return b.position();
+    }
+    return -1;
+}
+
 QVariantList MarkdownDocument::linkStarts() const
 {
     QVariantList out;

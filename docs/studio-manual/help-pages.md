@@ -1,4 +1,4 @@
-[Contents](index.md) | Previous: [Keeping Versions: Source Control](source-control.md)
+[Contents](index.md) | Previous: [Keeping Versions: Source Control](source-control.md) | Next: [Reference](reference.md)
 
 # Help for Your App
 
@@ -62,4 +62,4 @@ help goes wherever the program goes. A test run (`run_test`) doesn't
 open the Reader; `App.testHelpShown()` lists the pages it would have
 shown.
 
-[Contents](index.md) | Previous: [Keeping Versions: Source Control](source-control.md)
+[Contents](index.md) | Previous: [Keeping Versions: Source Control](source-control.md) | Next: [Reference](reference.md)

@@ -85,6 +85,9 @@ what Claude finds the next time it reads the project.
 | `show_form` | A picture of a form as it opens, with its records. |
 | `run_test` | The app run out of sight, driven the way you'd use it (clicks, typing, choices, the answers to its message boxes), with checks of what it does: what passed, what didn't, and any mistake in its code. |
 | `build_program` | Make Program. |
+| `help_pages` | The app's help pages: list, read, write and remove them ([Help for Your App](help-pages.md)). |
+| `assistant_chats` | The Assistant's earlier conversations about the project, to look back at what was decided. |
+| `source_control` | The project's repository: what changed, commit, push and pull, branches, merging, pull requests ([Source Control](source-control.md)). |
 | `run_app` | Start the app on your desktop. |
 
 Every change is checked first, the way the Studio checks what you type
@@ -97,11 +100,13 @@ isn't made, and Claude is told why.
 - Claude works on the files you point it at. It doesn't need the Studio
   to be open, and it never changes anything in the Studio's own windows.
 - Its changes go to the project's file at once. If you want to keep a
-  version from before, copy the project's folder first.
+  version from before, commit first (**File > Source Control**), or copy
+  the project's folder.
 - `run_app` starts the app as **Start** does: on the project's own
   database, beside the project.
 - `run_test` works on a copy of the project's database, so a test that
-  adds or deletes records leaves yours as they were. It runs out of
+  adds or deletes records leaves yours as they were ([Testing Your
+  App](testing.md)). It runs out of
   sight and makes no sound. (A project kept in MySQL or PostgreSQL can't
   be copied: Claude has to be told it may test on the database itself.)
 - Claude can be wrong. Try the app yourself before you rely on it.

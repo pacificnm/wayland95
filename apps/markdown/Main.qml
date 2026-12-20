@@ -318,7 +318,11 @@ Window {
         if (!url)
             return;
         log("link " + url);
-        if (url.charAt(0) === "#" || markdownNoOpen)
+        if (url.charAt(0) === "#") {
+            goToAnchor(url);
+            return;
+        }
+        if (markdownNoOpen)
             return;
         var isWeb = /^[a-z][a-z0-9+.-]*:/i.test(url);
         if (!isWeb) {
@@ -327,16 +331,31 @@ Window {
             if (path.charAt(0) !== "/")
                 path = (md.baseDir || Win95Fs.homePath()) + "/" + path;
             if (/\.(md|markdown|mdown|mkd)$/i.test(path) && Win95Fs.isFile(path)) {
+                var hash = url.indexOf("#") >= 0 ? url.slice(url.indexOf("#")) : "";
                 if (readerOnly)
                     goTo(path);
                 else
                     confirmDiscard(function () { window.openFile(path); });
+                if (hash !== "" && path === documentPath)
+                    Qt.callLater(function () { window.goToAnchor(hash, true); });
                 return;
             }
             Qt.openUrlExternally("file://" + path);
             return;
         }
         Qt.openUrlExternally(url);
+    }
+
+    // a heading on this page (a link's #anchor), Back coming back to where it was
+    function goToAnchor(hash, opened) {
+        var pos = md.anchorPosition(hash);
+        log("anchor " + hash + " " + pos);
+        if (pos < 0)
+            return;
+        if (readerOnly && !opened)
+            backStack = backStack.concat([{ path: documentPath, y: flick.contentY }]);
+        var r = editor.positionToRectangle(pos);
+        flick.contentY = Math.max(0, Math.min(editor.mapToItem(flick.contentItem, 0, r.y).y - 4, flick.contentHeight - flick.height));
     }
 
     // --- the reader's history ---

@@ -135,6 +135,8 @@ public:
     Q_INVOKABLE QVariantList checkItems() const;
     // and where each link starts
     Q_INVOKABLE QVariantList linkStarts() const;
+    // where the heading a link's #anchor names starts ("#the-form": ## The form), -1 if none
+    Q_INVOKABLE int anchorPosition(const QString &anchor) const;
 
     // insert
     Q_INVOKABLE void insertRule();

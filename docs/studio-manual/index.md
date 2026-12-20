@@ -43,6 +43,10 @@ Studio in detail; come back to them while you build your own.
    git repository: commit, branches, merging, GitHub, pull requests.
 13. [Help for Your App](help-pages.md): pages written in the Markdown
    Editor (or by the Assistant), shown with F1 and Help > Contents.
+14. [Reference](reference.md): every property, event and function of
+   the form, its elements, `App`, `Db` and the rest, in one place.
+15. [Testing Your App](testing.md): tests that use the app as a person
+   would, mocks for the web, and the command line.
 
 ## The Book Club sample
 

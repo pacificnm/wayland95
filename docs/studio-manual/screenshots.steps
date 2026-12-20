@@ -56,8 +56,8 @@ suite_manual() {
     pointer key:Escape wait:0.4
 
     # Add Form for Members, then for Books (Project, its third item), and save
-    pointer click:28,110 wait:0.5 click:1050,144 wait:0.6 click:128,33 wait:0.4 key:Down key:Down key:Down key:Return wait:1
-    pointer click:1050,180 wait:0.6 click:128,33 wait:0.4 key:Down key:Down key:Down key:Return wait:1 key:ctrl+s wait:0.6
+    pointer click:28,110 wait:0.5 click:1050,144 wait:0.6 click:128,33 wait:0.4 key:Down key:Down key:Down key:Down key:Return wait:1
+    pointer click:1050,180 wait:0.6 click:128,33 wait:0.4 key:Down key:Down key:Down key:Down key:Return wait:1 key:ctrl+s wait:0.6
     pic add-form
     query close "bookclub.w95proj - Wayland Studio"; sleep 1
 
@@ -122,14 +122,14 @@ suite_manual() {
     pointer key:Return wait:0.5
     # Project > Properties... and Database... (the last two: Add Form for is off while a form shows)
     pointer click:128,33 wait:0.4 key:Up key:Return wait:0.8
-    pic project-properties "$(middle 340 330)"
+    pic project-properties "$(middle 340 410)"
     pointer key:Return wait:0.6
     pointer click:128,33 wait:0.4 key:Up key:Up key:Return wait:1.5
     pic database "$(middle 400 330)"
     pointer key:Escape wait:0.5
     # the Help menu: the manual
     pointer click:254,33 wait:0.5
-    pic help-menu "420x250+220+20"
+    pic help-menu "420x290+220+20"
     pointer key:Escape wait:0.3
     # the sample's records go with it
     cp "$STHOME/bookclub.db" "$MANUAL/sample/bookclub.db"
@@ -165,10 +165,10 @@ PY
     studio "$AI/bookclub.w95proj"
     unset ANTHROPIC_BASE_URL
     # the project's key: Project > Properties... (the last), typed in and tested, OK
-    pointer click:128,33 wait:0.4 key:Up key:Return wait:0.8 click:658,425 wait:0.3 type:test key:minus type:key \
-        click:766,425 wait:1.5
-    pic ai-chat-key "$(middle 340 330)"
-    pointer click:658,425 key:Return wait:0.6 key:ctrl+s wait:0.5
+    pointer click:128,33 wait:0.4 key:Up key:Return wait:0.8 click:658,444 wait:0.3 type:test key:minus type:key \
+        click:766,444 wait:1.5
+    pic ai-chat-key "$(middle 340 410)"
+    pointer click:658,444 key:Return wait:0.6 key:ctrl+s wait:0.5
     # AskForm (the fourth form), its chat selected: the properties
     pointer click:1070,180 wait:0.8 click:343,323 wait:0.5
     pic ai-chat-designer
@@ -198,7 +198,7 @@ json.dump(p, open(sys.argv[1], "w"), indent=1)
 PY
     studio "$G/bookclub.w95proj"
     # StatsForm (the fourth form); Graph in the Toolbox (double-click): the Graph Editor
-    pointer click:1070,180 wait:0.8 click:60,493 click:60,493 wait:1.2
+    pointer click:1070,180 wait:0.8 click:60,589 click:60,589 wait:1.2
     pic graph-editor-type "$ED"
     # Pie; Data: Books, by Genre, how many; Display: a title, the percents
     pointer click:382,349 wait:0.3 click:447,214 wait:0.4
@@ -215,7 +215,7 @@ PY
     pic graph-app "$STATS"
     query close "Club Statistics"; sleep 0.8
     # a stock graph's Stock page (another Graph, Candlestick; an SMA, Volume and RSI), then Cancel
-    pointer click:60,493 click:60,493 wait:1.2 click:634,333 wait:0.3 click:492,214 wait:0.4
+    pointer click:60,589 click:60,589 wait:1.2 click:634,333 wait:0.3 click:492,214 wait:0.4
     pointer click:522,274 wait:0.4 key:Down key:Down key:Return wait:0.3 click:470,354 wait:0.2
     pointer click:522,380 wait:0.4 key:Down key:Down key:Return wait:0.8
     pic graph-editor-stock "$ED"

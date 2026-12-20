@@ -865,7 +865,8 @@ QList<Tool> tools()
                QStringLiteral("A page of the Wayland Studio manual (Markdown), written for people using the Studio: code.md is the "
                               "full API for event code (form, App, Db, AppDates, each element's methods) with examples; forms.md "
                               "each element in detail (Graph, DataGrid, Menu...); data-designer.md tables and Validation Rules; "
-                              "ai-chat.md the AIChat element. No page: the list of pages."),
+                              "ai-chat.md the AIChat element; reference.md every property, event and function in tables; testing.md "
+                              "tests (run_test's Test helpers); help-pages.md the app's help. No page: the list of pages."),
                schema({ { QStringLiteral("page"), prop("string", QStringLiteral("Like code.md")) } }, {}),
                [](const QJsonObject &a) {
                    const QString dir = manualDir();

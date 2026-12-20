@@ -39,6 +39,12 @@ orm() {
     else bad "$2" "$(diff <(sed "s/^driver: .*/driver: \"$3\"/" "$HERE/orm.expected") <(echo "$out") | head -20; head -5 "$1/orm.err")"; fi
 }
 
+echo "== The manual"
+out=$(python3 "$HERE/../../docs/studio-manual/make-reference.py" --check 2>&1)
+expect_true $? "its Reference chapter is up to date with the elements and what code can use" "$out"
+out=$(python3 "$HERE/manual-links.py" "$HERE/../../docs/studio-manual" 2>&1)
+expect_true $? "its links all lead somewhere: pages, pictures and headings" "$out"
+
 echo "== The ORM (SQLite)"
 mkdir "$WORK/orm"; cp "$HERE/contacts.w95proj" "$WORK/orm/"
 orm "$WORK/orm" "every rule, read and write as orm.expected has them" sqlite

@@ -709,7 +709,7 @@ Item {
         id: projectDialog
         title: "Project Properties"
         dialogWidth: 340
-        dialogHeight: 390
+        dialogHeight: 410
         property var callback: null
         property var app: ({})
         property string testResult: ""
@@ -819,8 +819,8 @@ Item {
                 : "For every AI Chat in the app. Blank: ANTHROPIC_API_KEY where it runs; ${secret:NAME} the keyring's "
                   + "(Project > Secrets...); ${env:NAME} another variable. A key typed here is kept in the project and inside programs made from it."
         }
-        Button95 { x: 174; y: 334; width: 70; text: "OK"; isDefault: true; onClicked: projectDialog.accept() }
-        Button95 { x: 250; y: 334; width: 70; text: "Cancel"; onClicked: projectDialog.close() }
+        Button95 { x: 174; y: 354; width: 70; text: "OK"; isDefault: true; onClicked: projectDialog.accept() }
+        Button95 { x: 250; y: 354; width: 70; text: "Cancel"; onClicked: projectDialog.close() }
     }
 
     // --- Make Installer ---------------------------------------------------------

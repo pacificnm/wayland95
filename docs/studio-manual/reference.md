@@ -1,0 +1,850 @@
+[Contents](index.md) | Previous: [Help for Your App](help-pages.md) | Next: [Testing Your App](testing.md)
+
+# Reference
+
+Everything a form and its elements have, and everything code can use, in one place. The
+chapters before this one explain them with examples; this is for looking things up. (It's
+made from the Studio's own lists, the ones the Properties window and the code window's
+completion use, so it's always complete.)
+
+In code, a property is written by its name *in code*: a Label's **WordWrap** is
+`label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
+
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+
+## The form
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Caption | `title` | text |  |
+| BackColor | `backColor` | colour |  |
+| Picture | `picture` | picture |  |
+| DataTable | `table` | a table |  |
+| Resizable | `resizable` | True or False | True |
+| ShowErrors | `showErrors` | True or False | True |
+
+| Event | When |
+|---|---|
+| load | The form has opened. |
+| current | Another record is showing (or a new, empty one). |
+| saved | The record was saved. |
+| validationFailed | Save was refused: form.errors has why, by field. |
+| unload | The form is closing. |
+
+In code, the form is `form`:
+
+| | |
+|---|---|
+| `form.record` | The record showing: field -> value. form.record.Name |
+| `form.errors` | What validation refused, by field: form.errors.Name |
+| `form.recordId` | The id of the record showing (null for a new one). |
+| `form.isNew` | True while the record is a new one, not saved yet. |
+| `form.dirty` | True when the record was changed since it was loaded or saved. |
+| `form.table` | The form's DataTable. |
+| `form.title` | The text in the window's title bar. |
+| `form.args` | What App.openForm("Name", args) was given. |
+| `form.width` | The form's width. |
+| `form.height` | The form's height. |
+| `form.save()` | Insert or update the record; false if validation refused it (form.errors says why). |
+| `form.newRecord()` | An empty record: the fields' defaults. |
+| `form.reset()` | The form as it opened: a new record of the defaults, and the elements without a DataField as they were designed. |
+| `form.loadRecord(id)` | Show the record with this id; false if there's none. |
+| `form.deleteRecord()` | Delete the record that's showing. |
+| `form.first()` | To the first record. |
+| `form.previous()` | To the record before. |
+| `form.next()` | To the next record. |
+| `form.last()` | To the last record. |
+| `form.setField(name, value)` | Change one field of the record: form.setField("Name", "Ada") |
+| `form.fieldInfo(name)` | A field's description: { name, type, label, required, ... } |
+| `form.msgBox(text, title, icon, buttons, callback)` | A message box: form.msgBox("Sure?", "Delete", "question", ["Yes", "No"], function (answer) { ... }) |
+| `form.fillFromText(text, function (r) { })` | Claude fills the record's fields from text (an e-mail, a signature): { ok, filled, error }; not saved. |
+| `form.runAction(action, form)` | What a menu item's Action does: "openForm", "save", "quit"... |
+| `form.close()` | Close the form. |
+
+## Properties every element has
+
+Every element has a **Name** (what code calls it), **Left**, **Top**, **Width** and **Height**
+(`x`, `y`, `width`, `height`), and these:
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Visible | `visible` | True or False | True |
+| Enabled | `enabled` | True or False | True |
+| ToolTipText | `toolTip` | text |  |
+
+Elements that show text have the **appearance** properties, and elements that show a field
+of the form's record have **DataField** (each element below says which it has):
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| ForeColor | `foreColor` | colour |  |
+| BackColor | `backColor` | colour |  |
+| FontName | `fontFamily` | font name |  |
+| FontSize | `fontSize` | whole number | `0` |
+| FontBold | `fontBold` | True or False | False |
+| FontItalic | `fontItalic` | True or False | False |
+| FontUnderline | `fontUnderline` | True or False | False |
+| DataField | `field` | a field of the table |  |
+
+And in code:
+
+| | |
+|---|---|
+| `element.visible` | Whether it's shown. |
+| `element.enabled` | Whether it can be used. |
+| `element.toolTip` | What it says when the pointer rests on it. |
+| `element.x` | From the form's left edge. |
+| `element.y` | From the form's top edge. |
+| `element.width` | Its width. |
+| `element.height` | Its height. |
+| `element.error` | What validation refused for its DataField ("" if nothing). |
+| `element.forceActiveFocus()` | Give it the keyboard. |
+
+## Label
+
+New ones are named label1, label2 and so on. It has the appearance properties and DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Caption | `text` | text, several lines | `Label` |
+| Alignment | `alignment` | Left / Center / Right | `Left` |
+| WordWrap | `wordWrap` | True or False | False |
+| BorderStyle | `borderStyle` | None / Single / Sunken | `None` |
+
+| Event | When |
+|---|---|
+| clicked | The label was clicked. |
+
+In code:
+
+| | |
+|---|---|
+| `label1.shown` | What it shows (its DataField's value, or its Caption). |
+
+## TextBox
+
+New ones are named textBox1, textBox2 and so on. It has the appearance properties and DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Text | `text` | text, several lines |  |
+| MultiLine | `multiLine` | True or False | False |
+| Locked | `readOnly` | True or False | False |
+| Password | `password` | True or False | False |
+| MaxLength | `maxLength` | whole number | `0` |
+| Alignment | `alignment` | Left / Center / Right | `Left` |
+
+| Event | When |
+|---|---|
+| changed | The text was edited. |
+| accepted | Enter was pressed. |
+| gotFocus | The box has the keyboard. |
+| lostFocus | The keyboard went elsewhere. |
+
+In code:
+
+| | |
+|---|---|
+| `textBox1.selectAll()` | Select everything in it. |
+
+## Button
+
+New ones are named button1, button2 and so on. It has the appearance properties too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Caption | `text` | text | `Button` |
+| Icon | `icon` | icon (Icon chooser) |  |
+| Default | `isDefault` | True or False | False |
+
+| Event | When |
+|---|---|
+| clicked | The button was pressed. |
+
+## CheckBox
+
+New ones are named checkBox1, checkBox2 and so on. It has the appearance properties and DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Caption | `text` | text | `CheckBox` |
+| Value | `checked` | True or False | False |
+
+| Event | When |
+|---|---|
+| clicked | The box was ticked or cleared. |
+
+In code:
+
+| | |
+|---|---|
+| `checkBox1.toggle()` | Tick or clear it, as a click does. |
+
+## OptionButton
+
+New ones are named option1, option2 and so on. It has the appearance properties and DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Caption | `text` | text | `Option` |
+| Value | `checked` | True or False | False |
+| Group | `group` | text |  |
+| OptionValue | `optionValue` | text |  |
+
+| Event | When |
+|---|---|
+| clicked | The option was chosen. |
+
+In code:
+
+| | |
+|---|---|
+| `option1.choose()` | Choose it, as a click does. |
+
+## ComboBox
+
+New ones are named comboBox1, comboBox2 and so on. It has the appearance properties and DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| List | `items` | list, one per line |  |
+| ListIndex | `currentIndex` | whole number | `-1` |
+
+| Event | When |
+|---|---|
+| changed | Another item was chosen. |
+
+In code:
+
+| | |
+|---|---|
+| `comboBox1.text` | The item chosen, as it shows. |
+| `comboBox1.value` | The value chosen (a Lookup's: the record's id). |
+| `comboBox1.choose(index)` | Choose the item at index (from 0). |
+| `comboBox1.openList()` | Drop the list down. |
+
+## ListBox
+
+New ones are named listBox1, listBox2 and so on. It has the appearance properties and DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| List | `items` | list, one per line |  |
+| ListIndex | `currentIndex` | whole number | `-1` |
+
+| Event | When |
+|---|---|
+| changed | Another item was chosen. |
+| doubleClicked | An item was double-clicked. |
+
+In code:
+
+| | |
+|---|---|
+| `listBox1.text` | The item chosen, as it shows. |
+| `listBox1.value` | The value chosen. |
+| `listBox1.choose(index)` | Choose the item at index (from 0). |
+
+## Frame
+
+New ones are named frame1, frame2 and so on. It has the appearance properties too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Caption | `text` | text | `Frame` |
+
+## Image
+
+New ones are named image1, image2 and so on.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Picture | `picture` | picture |  |
+| SizeMode | `sizeMode` | Stretch / Fit / Center / Tile | `Fit` |
+| BorderStyle | `borderStyle` | None / Single / Sunken | `None` |
+| BackColor | `backColor` | colour |  |
+
+| Event | When |
+|---|---|
+| clicked | The picture was clicked. |
+
+## Shape
+
+New ones are named shape1, shape2 and so on.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Shape | `shape` | Rectangle / Rounded Rectangle / Oval / Horizontal Line / Vertical Line | `Rectangle` |
+| FillColor | `backColor` | colour |  |
+| BorderColor | `borderColor` | colour | `#000000` |
+| BorderWidth | `borderWidth` | whole number | `1` |
+
+## DataGrid
+
+New ones are named grid1, grid2 and so on. It has the appearance properties too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| DataTable | `table` | a table |  |
+| Columns | `columns` | list, one per line |  |
+| Search | `search` | text |  |
+| OrderBy | `orderBy` | text |  |
+| FollowForm | `followForm` | True or False | True |
+
+| Event | When |
+|---|---|
+| rowSelected | A row was chosen: grid.currentId is its id, grid.currentRow the record. |
+| rowActivated | A row was double-clicked. |
+
+In code:
+
+| | |
+|---|---|
+| `grid1.rows` | The records it lists. |
+| `grid1.currentIndex` | The row chosen (-1 none). |
+| `grid1.currentRow` | The record chosen (null if none). |
+| `grid1.currentId` | Its id. |
+| `grid1.refresh()` | Read the records again. |
+| `grid1.select(index, activate)` | Choose a row. |
+| `grid1.indexOfId(id)` | The row of a record. |
+| `grid1.hasMore` | An API's table read a page at a time: there are more after the rows it shows. |
+| `grid1.loadMore()` | The next page of an API's table (what More... at its end does). |
+
+## Menu
+
+New ones are named menu1, menu2 and so on. It sits across the top of the form.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Menus | `menus` | menus (Menu Editor) |  |
+
+| Event | When |
+|---|---|
+| itemClicked | A menu item was chosen (after its Action): menu1.item is its Name. |
+
+In code:
+
+| | |
+|---|---|
+| `menu1.item` | The Name of the item chosen last (in itemClicked). |
+| `menu1.setEnabled(name, on)` | Enable or disable an item: menu1.setEnabled("fileSave", false) |
+| `menu1.setChecked(name, on)` | Put a check by an item, or take it off. |
+| `menu1.setText(name, text)` | Change an item's Caption. |
+| `menu1.itemNamed(name)` | An item: { text, name, enabled... } |
+
+## ToolBar
+
+New ones are named toolBar1, toolBar2 and so on. It sits across the top of the form.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Buttons | `buttons` | buttons (Menu Editor) |  |
+| ShowCaptions | `showCaptions` | True or False | True |
+| BackColor | `backColor` | colour |  |
+
+| Event | When |
+|---|---|
+| itemClicked | A button was pressed (after its Action): toolBar1.item is its Name. |
+
+In code:
+
+| | |
+|---|---|
+| `toolBar1.item` | The Name of the button pressed last (in itemClicked). |
+| `toolBar1.setEnabled(name, on)` | Enable or disable a button. |
+| `toolBar1.setChecked(name, on)` | Push a button in, or let it out. |
+| `toolBar1.setText(name, text)` | Change a button's Caption. |
+| `toolBar1.itemNamed(name)` | A button: { text, name, ... } |
+
+## DateTimePicker
+
+New ones are named datePicker1, datePicker2 and so on. It has the appearance properties and DataField too. (The Toolbox calls it Date.)
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Mode | `mode` | Date / Date and Time / Time | `Date` |
+| Value | `value` | text |  |
+| DateFormat | `dateFormat` | Short / Long / yyyy-MM-dd / MM/dd/yyyy / M/d/yyyy / dd/MM/yyyy / d/M/yyyy / dd.MM.yyyy / dd-MM-yyyy / d MMM yyyy / d MMMM yyyy / MMM d, yyyy / MMMM d, yyyy / ddd, MMM d, yyyy / dddd, MMMM d, yyyy / Custom | `Short` |
+| TimeFormat | `timeFormat` | Short / Long / h:mm AP / h:mm:ss AP / HH:mm / HH:mm:ss / Custom | `Short` |
+| CustomDateFormat | `customDateFormat` | text |  |
+| CustomTimeFormat | `customTimeFormat` | text |  |
+| EarliestDate | `earliestDate` | text |  |
+| LatestDate | `latestDate` | text |  |
+| EarliestTime | `earliestTime` | text |  |
+| LatestTime | `latestTime` | text |  |
+| MinuteStep | `minuteStep` | whole number | `1` |
+| TimeZone | `timeZone` | time zone |  |
+| FirstDayOfWeek | `firstDayOfWeek` | Sunday / Monday / Saturday | `Sunday` |
+| AllowBlank | `allowBlank` | True or False | True |
+
+| Event | When |
+|---|---|
+| changed | The date or time was changed: datePicker1.value (as kept), .text (as shown), .date (a Date). |
+
+In code:
+
+| | |
+|---|---|
+| `datePicker1.value` | The date or time as it's kept: "2030-01-01", "14:30:00", "2030-01-01T14:30:00" ("": none). Can be set to "today+7". |
+| `datePicker1.text` | What it shows, in its DateFormat and TimeFormat. |
+| `datePicker1.date` | The value as a JavaScript Date (null for none). |
+| `datePicker1.clear()` | No date or time. |
+| `datePicker1.setToday()` | Today, or now. |
+| `datePicker1.step(n, minutes)` | On n days (or n MinuteSteps with minutes true; a time: always). |
+| `datePicker1.openCalendar()` | Drop the calendar down. |
+
+## MediaPlayer
+
+New ones are named player1, player2 and so on. It has the appearance properties and DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Source | `source` | sound or video file |  |
+| Embed | `embed` | True or False | True |
+| AutoPlay | `autoPlay` | True or False | False |
+| Loop | `loop` | True or False | False |
+| Volume | `volume` | whole number | `100` |
+| Mute | `muted` | True or False | False |
+| ShowControls | `showControls` | True or False | True |
+| MediaKeys | `mediaKeys` | True or False | False |
+| Equalizer | `equalizer` | True or False | False |
+| EqPreset | `eqPreset` | Flat / Rock / Pop / Jazz / Classical / Dance / Metal / Bass Boost / Treble Boost / Vocal / Loudness / Headphones | `Flat` |
+| EqPreamp | `eqPreamp` | whole number | `0` |
+| FillMode | `fillMode` | Fit / Stretch / Crop | `Fit` |
+
+| Event | When |
+|---|---|
+| started | It started playing (or went on after a pause). |
+| paused | It was paused. |
+| stopped | It was stopped (Stop, or player1.stop()). |
+| finished | It played to the end (a Loop one never does). |
+| failed | It can't be played: player1.errorString says why. |
+| loaded | The file is open: player1.duration and its tags (player1.title, artist, album, trackNumber...) are known. |
+| positionChanged | It moved on (several times a second while it plays): player1.position, in milliseconds. |
+| nextTrack | The keyboard's Next key, or the sound menu's ⏭, was pressed (MediaKeys): play the next one. |
+| previousTrack | The keyboard's Previous key, or the sound menu's ⏮, was pressed (MediaKeys): play the one before. |
+
+In code:
+
+| | |
+|---|---|
+| `player1.play()` | Start playing (or go on after a pause). |
+| `player1.pause()` | Pause. |
+| `player1.stop()` | Stop, back to the start. |
+| `player1.toggle()` | Play or pause. |
+| `player1.seek(ms)` | Go to a place, in milliseconds: player1.seek(60000) is a minute in. |
+| `player1.source` | What it plays: a file ("/home/me/song.mp3") or a web address. |
+| `player1.isPlaying` | True while it plays. |
+| `player1.isPaused` | True while it's paused. |
+| `player1.position` | Where it is, in milliseconds. |
+| `player1.duration` | How long it is, in milliseconds. |
+| `player1.volume` | How loud, 0 to 100. |
+| `player1.muted` | No sound. |
+| `player1.loop` | Start again at the end. |
+| `player1.hasVideo` | True for a video. |
+| `player1.hasAudio` | True if it has sound. |
+| `player1.title` | Its title (or its file's name). |
+| `player1.errorString` | What went wrong ("" if nothing). |
+| `player1.clock(ms)` | Milliseconds as a time: "3:05". |
+| `player1.artist` | The file's artist (its tags; "" if it hasn't one). |
+| `player1.album` | The file's album. |
+| `player1.albumArtist` | The album's artist. |
+| `player1.genre` | The file's genre. |
+| `player1.trackNumber` | Its number on the album (0: none). |
+| `player1.year` | Its year (0: none). |
+| `player1.levels` | What the sound's doing: each band, low to high, 0 to 1 (a Visualizer draws them). |
+| `player1.peaks` | Where each band last reached, falling slowly. |
+| `player1.level` | How loud it is now, 0 to 1. |
+| `player1.waveform` | The wave now: 64 points, -1 to 1. |
+| `player1.coverArt` | The file's own picture, as a file:// URL ("" if it hasn't one): coverImage.picture = player1.coverArt |
+| `player1.mediaKeys` | Whether the media keys and the sound menu control it. |
+| `player1.equalizer` | Whether its sound goes through the equalizer. |
+| `player1.eqGains` | The equalizer's ten bands in dB (-12 to +12), from 31 Hz up: player1.eqGains = [4, 3, 0, 0, 0, 0, 0, 2, 3, 4] |
+| `player1.eqPreamp` | The equalizer's preamp in dB. |
+| `player1.eqFrequencies` | The bands: 31, 62, 125... 16000 Hz. |
+| `player1.eqPresets` | The presets' names. |
+| `player1.eqPresetNow` | The preset the bands are ("Custom" if none). |
+| `player1.setEqGain(band, dB)` | One band: player1.setEqGain(0, 6) (31 Hz up 6 dB). |
+| `player1.applyEqPreset(name)` | A preset's bands: player1.applyEqPreset("Rock"). |
+
+## Visualizer
+
+New ones are named visualizer1, visualizer2 and so on.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Player | `player` | a MediaPlayer's Name |  |
+| Style | `style` | Spectrum / Oscilloscope / Meter | `Spectrum` |
+| Bars | `bars` | whole number | `20` |
+| ShowPeaks | `showPeaks` | True or False | True |
+| ForeColor | `foreColor` | colour |  |
+| BackColor | `backColor` | colour |  |
+| PeakColor | `peakColor` | colour |  |
+| BorderStyle | `borderStyle` | None / Single / Sunken | `Sunken` |
+
+| Event | When |
+|---|---|
+| clicked | It was clicked (to change its Style, say: vis1.style = "Oscilloscope"). |
+
+In code:
+
+| | |
+|---|---|
+| `visualizer1.player` | The MediaPlayer's Name. |
+| `visualizer1.style` | Spectrum, Oscilloscope or Meter. |
+| `visualizer1.bars` | How many bars Spectrum has. |
+
+## Equalizer
+
+New ones are named equalizer1, equalizer2 and so on.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Player | `player` | a MediaPlayer's Name |  |
+| ShowPresets | `showPresets` | True or False | True |
+| ShowPreamp | `showPreamp` | True or False | True |
+
+| Event | When |
+|---|---|
+| changed | It was changed (on or off, a band, the preamp, a preset): eq1.player's equalizer, eqGains, eqPreamp. |
+
+In code:
+
+| | |
+|---|---|
+| `equalizer1.player` | The MediaPlayer's Name. |
+| `equalizer1.target` | The MediaPlayer itself (its eqGains, eqPreamp, equalizer). |
+
+## Slider
+
+New ones are named slider1, slider2 and so on. It has DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Min | `min` | whole number | `0` |
+| Max | `max` | whole number | `100` |
+| Value | `value` | whole number | `0` |
+| SmallChange | `smallChange` | whole number | `1` |
+| LargeChange | `largeChange` | whole number | `10` |
+| TickCount | `tickCount` | whole number | `11` |
+| Orientation | `orientation` | Horizontal / Vertical | `Horizontal` |
+
+| Event | When |
+|---|---|
+| changed | It was moved (dragged, clicked or with the keys): slider1.value. |
+
+In code:
+
+| | |
+|---|---|
+| `slider1.value` | Where it is, from min to max. |
+| `slider1.min` | The value at the left (or bottom). |
+| `slider1.max` | The value at the right (or top). |
+
+## Timer
+
+New ones are named timer1, timer2 and so on.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Interval | `interval` | whole number | `1000` |
+
+| Event | When |
+|---|---|
+| timer | Interval milliseconds have gone by (while it's Enabled): timer1.count is how many times. |
+
+In code:
+
+| | |
+|---|---|
+| `timer1.interval` | Milliseconds between its timer events. |
+| `timer1.enabled` | Whether it's running (false stops it). |
+| `timer1.start()` | Start it (count from 0). |
+| `timer1.stop()` | Stop it. |
+| `timer1.restart()` | Wait a whole Interval from now. |
+| `timer1.running` | True while it's going. |
+| `timer1.count` | How many times it's gone off since it started. |
+
+## Graph
+
+New ones are named graph1, graph2 and so on. It has the appearance properties too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Graph | `graph` | the Graph Editor |  |
+| PlotColor | `plotColor` | colour |  |
+
+| Event | When |
+|---|---|
+| clicked | A bar, point or slice was clicked: graph1.clickedLabel, clickedValue (a stock graph: the close), clickedSeries, clickedIndex (-1: not one), clickedItem (all of it). |
+
+In code:
+
+| | |
+|---|---|
+| `graph1.refresh()` | Read its table again (it does when the table changes). |
+| `graph1.setData(labels, series)` | Its data from code: graph1.setData(["Jan", "Feb"], [{ name: "Sales", values: [3, 5] }]) (or one list of numbers). |
+| `graph1.itemAt(x, y)` | What's drawn there: { label, value, name, series, index } or null (a stock graph's bar: and open, high, low, close, volume, change). |
+| `graph1.tick(label, price, volume)` | A stock graph's trade as it happens: graph1.tick("10:31", 101.25, 300). The same label as the last bar: that bar; a new one: a new bar. |
+| `graph1.addBar(label, open, high, low, close, volume)` | A whole bar on a stock graph (the same label as the last: that bar again). |
+| `graph1.indicator(name)` | What an indicator works out to, a value for each label: graph1.indicator("RSI 14"), "SMA 20", "EMA 50", "VWAP" (a list); "Bollinger 20 2" { upper, middle, lower }; "MACD" { MACD, signal, histogram }; "Stochastic 14 3" { K, D }. |
+| `graph1.labels` | The labels across (or a pie's slices). |
+| `graph1.series` | The values: [{ name, values }]. |
+| `graph1.graphType` | Column, Bar, Line, Area, Pie, Doughnut, Scatter; or a stock graph: Candlestick, Heikin-Ashi, OHLC, HLC, Price. |
+| `graph1.title` | Its title. |
+| `graph1.overlays` | A stock graph's lines over the prices: ["SMA 20", "EMA 50", "Bollinger 20 2", "VWAP"]. |
+| `graph1.studies` | A stock graph's panes under the prices: ["Volume", "RSI 14", "MACD 12 26 9", "Stochastic 14 3"]. |
+| `graph1.maxBars` | How many bars tick() and addBar() keep (0: all of them). |
+| `graph1.legend` | None, Right, Bottom or Top. |
+| `graph1.stacked` | Columns, bars or areas on top of each other. |
+| `graph1.showValues` | Each value written on the graph. |
+| `graph1.clickedLabel` | The label of what was clicked (in clicked). |
+| `graph1.clickedValue` | Its value. |
+| `graph1.clickedSeries` | Its series' name. |
+| `graph1.clickedIndex` | Which label it is (from 0; -1: not a bar, point or slice). |
+| `graph1.clickedItem` | All of what was clicked (a stock graph's bar: open, high, low, close, volume, change), or null. |
+
+## AIChat
+
+New ones are named chat1, chat2 and so on. It has the appearance properties too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Model | `model` | claude-opus-5-5 / claude-sonnet-5-5 / claude-haiku-5-5 / claude-fable-5-2 | `claude-opus-5-5` |
+| Instructions | `instructions` | text, several lines |  |
+| Greeting | `greeting` | text | `Hello! What can I do for you?` |
+| Effort | `effort` | Default / Low / Medium / High / XHigh / Max | `Default` |
+| MaxTokens | `maxTokens` | whole number | `16000` |
+| MaxSteps | `maxSteps` | whole number | `20` |
+| DataAccess | `dataAccess` | None / Read / Read and Change | `Read` |
+| FormAccess | `formAccess` | True or False | True |
+| ApiAccess | `apiAccess` | True or False | False |
+| ConfirmChanges | `confirmChanges` | True or False | True |
+| ShowToolCalls | `showToolCalls` | True or False | True |
+
+| Event | When |
+|---|---|
+| replied | Claude finished an answer: chat1.lastReply is its text. |
+| toolUsed | Claude used a tool: chat1.lastTool is { name, input, result, isError }. |
+| failed | Something went wrong (no key, no network, a refusal): chat1.errorString says what. |
+
+In code:
+
+| | |
+|---|---|
+| `chat1.send(text)` | Send a message, as if the person typed it (false if Claude is still answering). |
+| `chat1.clear()` | Start a new conversation. |
+| `chat1.cancel()` | Stop the answer under way. |
+| `chat1.addTool(name, description, inputs, function (input) { })` | A tool of the app's own for Claude: chat1.addTool("get_stock", "How many of a product are in stock.", { product: { type: "string" } }, function (input) { return 7; }) |
+| `chat1.removeTool(name)` | Take a tool of the app's away. |
+| `chat1.busy` | True while Claude is answering. |
+| `chat1.lastReply` | The text of Claude's last answer. |
+| `chat1.lastTool` | The last tool Claude used: { name, input, result, isError }. |
+| `chat1.errorString` | What went wrong last ("" if nothing). |
+| `chat1.hasKey` | Whether the app has an Anthropic API key (Project > Properties). |
+| `chat1.messages` | The conversation as Anthropic's API has it: [{ role, content }]. |
+| `chat1.usage` | Tokens so far: { input, output }. |
+
+## Menu and tool bar Actions
+
+A menu item or a tool button can do one of these when it's chosen, with no code (the Menu
+Editor's **Action**), before its `itemClicked` event. Code can do the same with
+`form.runAction("openForm", "Orders")`.
+
+| Action | What it does |
+|---|---|
+| `openForm` | Open a form (the item's Form), or bring it to the front. |
+| `closeForm` | Close this form. |
+| `newRecord` | A new record. |
+| `save` | Save the record. |
+| `deleteRecord` | Delete the record (asks first). |
+| `first, previous, next, last` | Move between the records. |
+| `fillFromClipboard` | Claude fills the record from the clipboard's text (form.fillFromText). |
+| `showHelp` | The app's help (F1). |
+| `quit` | Quit the program. |
+
+## App
+
+| | |
+|---|---|
+| `App.openForm(name, args)` | Open a form: App.openForm("Orders", { customer: 3 }). It gets args as form.args. |
+| `App.showForm(name, args)` | Bring an open form to the front, or open it. |
+| `App.form(name)` | An open form, or null. |
+| `App.msgBox(text, title, icon, buttons, callback)` | A message box (icon: info, question, warning, error). |
+| `App.quit()` | End the program. |
+| `App.showHelp(page)` | The app's help in the Markdown Reader (F1 does it too): App.showHelp() the first page, App.showHelp("paying-a-bill") another. False if it has none. |
+| `App.helpPages()` | The help's pages: [{ file, title }]. |
+| `App.chooseFile(options, function (path) { })` | The Open box: App.chooseFile({ title: "Open", folder: "~/Music", filters: ["Music (*.mp3 *.flac)"] }, function (path) { }). "" if it was cancelled. |
+| `App.chooseFiles(options, function (paths) { })` | The Open box, several files at once (Ctrl and Shift): a list, [] if it was cancelled. |
+| `App.chooseFolder(options, function (path) { })` | Select Folder: App.chooseFolder({ folder: "~/Music" }, function (path) { }). |
+| `App.chooseSaveFile(options, function (path) { })` | Save As (asks before replacing): options name, suffix ("m3u"), folder, filters. |
+| `App.listFiles(folder, patterns, recursive)` | The files in a folder that match: App.listFiles("~/Music", "*.mp3 *.flac", true), in order. |
+| `App.fileInfo(path)` | { exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified } |
+| `App.readTags(path, function (tags) { })` | A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, year, duration, coverArt, error } |
+| `App.secret(name)` | A secret's value: the keyring's (Project > Secrets), "" if it isn't set. ${secret:name} in an API's sign-in. |
+| `App.setSecret(name, value, function (ok, error) { })` | Keep a value in the keyring, for this program. |
+| `App.forgetSecret(name)` | Take a secret out of the keyring. |
+| `App.http` | Requests of any web address, without waiting: App.http.get(url, options).then(function (r) { }) |
+| `App.clipboard` | The clipboard's text (and set it): App.clipboard = text |
+| `App.calendar` | The desktop's Calendar: App.calendar.add({ key, title, start: "2027-01-01", reminder, repeat }) -> { ok, id, error } |
+| `App.startAtLogin` | Whether the program starts as the person signs in (and set it): App.startAtLogin = true |
+| `App.atLogin` | True when it was started as the person signed in: stay in the tray, say. |
+| `App.updateUrl` | Where its newer versions are said (Make Installer's Updates from). |
+| `App.checkForUpdate(function (r) { })` | Whether there's a newer version: { ok, newer, version, current, url, notes, error } |
+| `App.ws` | WebSockets: var ws = App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose }); ws.send({ ... }) |
+| `App.ai` | Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: "string" } }).then(function (r) { r.data }) |
+| `App.notify(title, text, options, function (action) { })` | A notification in the corner: options actions (["Open"]), icon, urgent, seconds. The function gets the button's text, "" for the notification, null if closed. |
+| `App.tray` | An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, function (what) { }); App.tray.hide() |
+| `App.onUrl(function (url) { })` | The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too. |
+| `App.url` | The address of its own it was started with ("" if none). |
+| `App.hasHelp` | True if it has help pages (the Project window's Help). |
+| `App.testing` | True in a test run (run_test): message and file boxes are answered by the test. |
+| `App.name` | The program's name. |
+| `App.title` | The program's title. |
+| `App.version` | The program's version. |
+| `App.formNames` | Every form's name. |
+
+## App.http
+
+| | |
+|---|---|
+| `App.http.get(url, options, function (r) { })` | GET, without waiting: App.http.get(url, { query: { page: 2 }, headers: { ... } }).then(function (r) { }) -> { ok, status, data, text, headers, error } |
+| `App.http.post(url, body, options, function (r) { })` | POST: an object body goes as JSON, a string as text; options.form as a web form. |
+| `App.http.put(url, body, options, function (r) { })` | PUT. |
+| `App.http.patch(url, body, options, function (r) { })` | PATCH. |
+| `App.http.delete(url, options, function (r) { })` | DELETE. |
+| `App.http.head(url, options, function (r) { })` | HEAD. |
+| `App.http.request({ method, url, headers, query, body, form, timeout, retries }, function (r) { })` | Any method. |
+| `App.http.events(url, { headers, onOpen, onError }, function (e) { })` | Server-sent events, as they come: e { event, data, text, id }; .on("kind", fn), .close(). Connects again by itself. |
+
+## App.ws
+
+| | |
+|---|---|
+| `App.ws.connect(url, { headers, protocols, reconnect, onOpen, onMessage, onClose, onError })` | A WebSocket: onMessage(m) m { data, text, binary }; .send(text or an object, as JSON), .close(), .open. Connects again by itself after a drop. |
+
+## App.calendar
+
+| | |
+|---|---|
+| `App.calendar.add({ key, title, start, end, allDay, notes, reminder, repeat, color })` | An event on the desktop's Calendar: { ok, id, error }. The same key again changes that event. |
+| `App.calendar.update(key, { title, start, color, reminder... })` | Change one of the program's events, by its key (or id): { ok, error } |
+| `App.calendar.remove(key)` | Take one of the program's events off the Calendar. |
+| `App.calendar.get(key)` | One of the program's events, {} if there's none. |
+| `App.calendar.list(from, to, { all })` | The program's events on those days, one for each day they're on (all: everyone's). |
+| `App.calendar.removeAll()` | Every event the program added: how many. |
+
+## App.tray
+
+| | |
+|---|---|
+| `App.tray.show(options, function (what) { })` | Show the tray icon: options icon, toolTip, menu (["Open", "-", "Quit"]), keepRunning (true). what: "click", "middle" or a menu item's text. |
+| `App.tray.hide()` | Take the tray icon away. |
+| `App.tray.visible` | Whether the tray icon is shown. |
+
+## App.ai
+
+| | |
+|---|---|
+| `App.ai.ask(prompt, options, function (r) { })` | A question for Claude, without waiting: options system, model, maxTokens, temperature, schema (the answer's shape: { name: "string", price: "number", tags: ["string"] } or a JSON schema) -> { ok, text, data, error, stopReason, usage } |
+| `App.ai.stream(prompt, options, function (piece, soFar) { })` | ask, its text coming as it's written; then the whole answer: .then(function (r) { }) |
+| `App.ai.check(value, schema)` | Whether a value fits a schema: { ok, errors } |
+
+## Db
+
+| | |
+|---|---|
+| `Db.select(table, options)` | Records: Db.select("Contacts", { where: { Age: { op: ">=", value: 18 } }, orderBy: "Name", limit: 10 }) |
+| `Db.get(table, id)` | One record by its id ({} if there's none). |
+| `Db.count(table, where)` | How many records (that match `where`). |
+| `Db.insert(table, record)` | Validate, then add: { ok, id, errors, messages } |
+| `Db.update(table, id, record)` | Validate, then change those fields: { ok, errors, messages } |
+| `Db.remove(table, id)` | Delete a record: { ok, error } |
+| `Db.validate(table, record)` | Check a record against the table's rules without writing it: { ok, errors } |
+| `Db.defaults(table)` | A new record of the fields' defaults. |
+| `Db.lookupChoices(table)` | [{ id, label }] for a Lookup's list. |
+| `Db.lookupLabel(table, id)` | What a Lookup shows for this id. |
+| `Db.tableInfo(table)` | The table's description: { name, fields: [...] } |
+| `Db.fieldInfo(table, field)` | A field's description. |
+| `Db.tables` | The tables: [{ name, fields }] |
+| `Db.lastError` | What went wrong last. |
+| `Db.callApi(api, method, path, body)` | A request of one of the project's APIs, signed in: Db.callApi("shop", "GET", "/me") -> { ok, status, data, error } |
+| `Db.callApiAsync(api, method, path, body, query, function (r) { })` | callApi without waiting: the answer comes to the function, and the Promise it gives back (.then). |
+| `Db.offlineState(table)` | An API table that works offline: { offline (showing its copy), since, queued (changes waiting) } |
+| `Db.queued()` | The changes made offline, waiting to be sent: [{ table, method, path, body, at }] |
+| `Db.sendQueued()` | Send the changes made offline now (Db.queueSent.connect(function (r) { r.sent, r.waiting, r.refused })). |
+| `Db.selectAsync(table, { where, search, orderBy, limit }, function (r) { })` | select without waiting: { ok, rows, more, error } to the function and the Promise it gives back. |
+| `Db.graphql(api, query, variables)` | A GraphQL API's query or mutation: { ok, data, errors, error }. |
+| `Db.hasMore(table)` | An API table's last select() had a limit, and there are more after. |
+| `Db.signIn(api)` | Sign in to an API now (OAuth: the browser, for the user's own). |
+| `Db.signOut(api)` | Forget an API's sign-in (the next request signs in again). |
+
+## AppDates
+
+| | |
+|---|---|
+| `AppDates.display(value, mode, dateFormat, timeFormat, zone)` | A kept date or time as it shows: AppDates.display("2030-01-01", "Date", "dd/MM/yyyy", "") |
+| `AppDates.read(text, mode, dateFormat, timeFormat, zone)` | Typed text as it's kept ("" if it can't be read). |
+| `AppDates.stored(value, mode)` | Anything that's a date ("today+7", a Date) as it's kept: mode "Date", "Time" or "Date and Time". |
+| `AppDates.toZone(value, mode, zone)` | A kept date and time as the time in a zone ("Europe/London"). |
+| `AppDates.fromZone(value, mode, zone)` | A zone's time as this computer's. |
+| `AppDates.timeZones()` | Every zone's name. |
+
+## Also in code
+
+| | |
+|---|---|
+| `parseInt(text)` | A whole number from text. |
+| `parseFloat(text)` | A number from text. |
+| `String(value)` | As text. |
+| `Number(value)` | As a number. |
+| `isNaN(value)` | Whether it isn't a number. |
+| `console.log(value, ...)` | Print to the Output window. |
+| `console.warn(value, ...)` | Print a warning. |
+| `Math.round(x)` | To the nearest whole number. |
+| `Math.floor(x)` | Down to a whole number. |
+| `Math.ceil(x)` | Up to a whole number. |
+| `Math.abs(x)` | Without its sign. |
+| `Math.min(a, b, ...)` | The smallest. |
+| `Math.max(a, b, ...)` | The largest. |
+| `Math.random()` | A number from 0 up to 1. |
+| `Math.sqrt(x)` | Square root. |
+| `Math.pow(x, y)` | x to the power y. |
+| `Math.PI` | 3.14159... |
+| `JSON.stringify(value)` | As JSON text. |
+| `JSON.parse(text)` | JSON text into a value. |
+
+Text (`"...".`) and lists (`[...].`) have the usual JavaScript functions:
+`length`, `toUpperCase`, `toLowerCase`, `trim`, `indexOf`, `includes`, `startsWith`, `endsWith`, `substring`, `replace`, `split`, `padStart`; `length`, `push`, `pop`, `indexOf`, `includes`, `join`, `map`, `filter`, `forEach`, `find`, `sort`, `slice`.
+
+## Test (in a test)
+
+A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `Test`:
+
+| | |
+|---|---|
+| `Test.form(name)` | An open form (it has to be open: the start form is, after it loads). |
+| `Test.open(name, args)` | Open a form, as App.openForm does, and give it back. |
+| `Test.element(form, name)` | One of a form's elements, by its Name. |
+| `Test.click(form, name, item)` | A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0). An element that isn't Visible or Enabled is an error. |
+| `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, double-clicked. |
+| `Test.type(form, name, text, enter)` | Type into a TextBox (or a DateTimePicker): what's there replaced; Enter after it if `enter`. |
+| `Test.pick(form, name, what)` | A ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value. |
+| `Test.tick(form, name)` | A Timer's timer event, now. |
+| `Test.answer(a)` | The next message box's answer: a button's text or index (else its first button). |
+| `Test.choose(paths)` | The next file box's answer: a path, or a list of them (else it's cancelled). |
+| `Test.messages()` | Every message box's text so far. |
+| `Test.lastMessage()` | The last message box's text ("" if none). |
+| `Test.notificationAction(a)` | The last notification's button clicked (its text; "" the notification itself; null: closed). |
+| `Test.trayChoose(what)` | The tray icon clicked ("click") or one of its menu's items chosen. |
+| `Test.mockApi(api, request, data, options)` | An API's answer from the test instead of its server: `Test.mockApi("shop", "GET /products/*", [...])`; options `{ status, headers, delay }`. An API with mocks answers the rest with 501. |
+| `Test.mockHttp(request, data, options)` | The same for App.http, by the whole address or its path. |
+| `Test.calls()` | What was asked of the mocks: [{ api, method, path, query, body }]. |
+| `Test.check(ok, what)` | A check: passes if `ok` is true. |
+| `Test.equal(got, want, what)` | A check that two values are the same (compared as JSON). |
+| `Test.log(value, ...)` | A line in what the test says. |
+| `Test.wait(ms, function () { })` | Wait (for a request, a Timer...), then go on in the function. |
+| `Test.done()` | The test is over (it also ends by itself when nothing's left to wait for). |
+| `App.testHelpShown()` | The help pages App.showHelp (F1) would have shown. |
+
+[Contents](index.md) | Previous: [Help for Your App](help-pages.md) | Next: [Testing Your App](testing.md)

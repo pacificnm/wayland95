@@ -3235,6 +3235,17 @@ MD
     query close "html.md - Markdown Editor"; sleep 0.5
     for _ in $(seq 20); do [ "$(windows_of win95markdown)" -eq 0 ] && break; sleep 0.25; done
 
+    # --- the Reader: a link to a heading on the page goes there (the Studio manual's "On this page")
+    { printf '# Anchors\n\n[To the end](#the-end-of-it)\n\n'; for i in $(seq 80); do printf 'Line %s.\n\n' "$i"; done; printf '## The End, of It\n\nHere.\n'; } >"$MHOME/anchors.md"
+    start_markdown --reader "$MHOME/anchors.md"
+    local lz; lz=$(grep "markdown: linkat 0 " "$WORK/$SUITE-markdown.log" | tail -1 | awk '{print $(NF-1)","$NF}')
+    pointer click:$((MX + ${lz%,*})),$((MY + ${lz#*,})) wait:0.6
+    away; shot anchor
+    mwait "anchor #the-end-of-it [1-9]"
+    expect_true $? "in the Reader, a link to a heading (#the-end-of-it) scrolls to it" "$(grep 'markdown: anchor\|markdown: link' "$WORK/$SUITE-markdown.log" | tail -3)"
+    query close "anchors.md - Markdown Reader"; sleep 0.5
+    for _ in $(seq 20); do [ "$(windows_of win95markdown)" -eq 0 ] && break; sleep 0.25; done
+
     # --- the file manager opens .md files in it
     HOME=$MHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
         W95_MARKDOWN_DEBUG=1 W95_MARKDOWN_NO_OPEN=1 "$BUILD/win95files" "$MHOME/Documents" --select sample.md >>"$WORK/$SUITE-markdown.log" 2>&1 &
@@ -4630,9 +4641,9 @@ App.openForm("About")' ]
     query list | grep -q "^index.md - Markdown Reader|win95markdown|" && ! grep -q "markdown: saved\|markdown: view markdown" "$WORK/$SUITE-studio.log"
     expect_true $? "the reader doesn't edit: typing, Ctrl+S, Ctrl+N and Ctrl+M do nothing" "$(query list | tr '\n' ' ')$(grep 'markdown: ' "$WORK/$SUITE-studio.log" | tail -3)"
     query close "index.md - Markdown Reader"; sleep 0.8
-    # Help > Open the Book Club Sample (the 7th): copied to ~/Book Club, and opened
+    # Help > Open the Book Club Sample (the 9th): copied to ~/Book Club, and opened
     query activate "contacts.w95proj - Wayland Studio"; sleep 0.4
-    pointer click:296,66 wait:0.4 key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Return wait:1.5
+    pointer click:296,66 wait:0.4 key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Return wait:1.5
     query list | grep -q "^bookclub.w95proj - Wayland Studio|win95studio|" && [ -s "$STHOME/Book Club/bookclub.w95proj" ] \
         && [ -s "$STHOME/Book Club/bookclub.db" ]
     expect_true $? "Help > Open the Book Club Sample: copied to ~/Book Club, and open" "$(query list | tr '\n' ' '; ls -la "$STHOME/Book Club" 2>&1)"
@@ -4844,7 +4855,7 @@ suite_studiomcp() {
     # Help > Build Apps with Claude: the command, and Add to Claude Code
     pointer click:296,66 wait:0.5
     away; shot help-menu
-    pointer click:340,222 wait:0.6
+    pointer click:340,258 wait:0.6
     away; shot claude
     pointer key:Return wait:1
     grep -qx "mcp add --scope user wayland-studio -- $BUILD/win95studio-mcp" "$WORK/$SUITE-claude.log"
@@ -5068,13 +5079,13 @@ PY
     expect_true $? "its DataAccess set to Read and Change" "$(stjson Main chat1 c)"
 
     # Project > Properties... (the last): the AI Chat's key, a wrong one tested, then the right one
-    pointer click:171,66 wait:0.4 key:Up key:Return wait:0.8 click:561,466 wait:0.3 type:wrong click:669,466 wait:1.2
+    pointer click:171,66 wait:0.4 key:Up key:Return wait:0.8 click:561,456 wait:0.3 type:wrong click:669,456 wait:1.2
     away; shot key-wrong
-    pointer click:561,466 wait:0.2 key:ctrl+a type:test key:minus type:key click:669,466 wait:1.2
+    pointer click:561,456 wait:0.2 key:ctrl+a type:test key:minus type:key click:669,456 wait:1.2
     away; shot key-works
     grep '"method": "GET"' "$STHOME/requests.log" | python3 -c "import json, sys; print([json.loads(l)['key'] for l in sys.stdin])" | grep -qx "\['wrong', 'test-key'\]"
     expect_true $? "Project > Properties: Test asks Anthropic about the key (a wrong one, then the right one)" "$(cat "$STHOME/requests.log")"
-    pointer click:561,466 key:Return wait:0.6 key:ctrl+s wait:0.5
+    pointer click:561,456 key:Return wait:0.6 key:ctrl+s wait:0.5
     [ "$(python3 -c "import json; print(json.load(open('$STHOME/contacts.w95proj'))['ai'])" 2>&1)" = "{'apiKey': 'test-key'}" ]
     expect_true $? "and the key is the project's (saved in it)" "$(python3 -c "import json; print(json.load(open('$STHOME/contacts.w95proj')).get('ai'))" 2>&1)"
 

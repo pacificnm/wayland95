@@ -1851,6 +1851,8 @@ Window {
             { text: "&Forms and Elements", action: function () { studio.openManual("forms.md"); } },
             { text: "&Writing Code", action: function () { studio.openManual("code.md"); } },
             { text: "An &AI Chat in Your App", action: function () { studio.openManual("ai-chat.md"); } },
+            { text: "&Reference", action: function () { studio.openManual("reference.md"); } },
+            { text: "&Testing Your App", action: function () { studio.openManual("testing.md"); } },
             { separator: true },
             { text: "Open the Book Club &Sample", action: studio.openSample },
             { text: "Build Apps with &Claude...", action: studio.showClaude },

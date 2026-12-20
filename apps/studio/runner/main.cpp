@@ -246,6 +246,9 @@ const char *testPrelude = R"JS(var Test = (function () {
         // the data, { status, headers, delay }; an API with any has a 501 for the rest.
         // mockHttp: App.http's, by the whole address or its path. calls(): what was asked
         mockApi: function (api, request, data, options) { App.testMock(api, request, data, options); },
+        // what App.system.info says, merged into a made-up healthy computer:
+        // Test.systemInfo({ libraries: { mp3lame: { found: false } } })
+        systemInfo: function (changes) { App.system.testSet(changes); },
         mockHttp: function (request, data, options) { App.testMock("", request, data, options); },
         calls: function () { return App.testMockCalls(); },
         messages: function () { return App.testMessages(); },

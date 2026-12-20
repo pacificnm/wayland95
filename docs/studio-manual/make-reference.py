@@ -91,6 +91,7 @@ TEST = [
     ("Test.trayChoose(what)", "The tray icon clicked (\"click\") or one of its menu's items chosen."),
     ("Test.mockApi(api, request, data, options)", "An API's answer from the test instead of its server: `Test.mockApi(\"shop\", \"GET /products/*\", [...])`; options `{ status, headers, delay }`. An API with mocks answers the rest with 501."),
     ("Test.mockHttp(request, data, options)", "The same for App.http, by the whole address or its path."),
+    ("Test.systemInfo(changes)", "What `App.system.info` says in a test: a made-up healthy computer (a stereo USB interface, the libraries found), with these changes merged in: `Test.systemInfo({ libraries: { mp3lame: { found: false } } })`."),
     ("Test.calls()", "What was asked of the mocks: [{ api, method, path, query, body }]."),
     ("Test.check(ok, what)", "A check: passes if `ok` is true."),
     ("Test.equal(got, want, what)", "A check that two values are the same (compared as JSON)."),
@@ -188,7 +189,7 @@ def main():
     w("`label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.")
     w("")
     sections = ["The form", "Properties every element has"] + [e["type"] for e in reg["elements"]] + \
-        ["Menu and tool bar Actions", "App", "App.http", "App.ws", "App.calendar", "App.tray", "App.ai", "Db", "AppDates",
+        ["Menu and tool bar Actions", "App", "App.http", "App.ws", "App.calendar", "App.tray", "App.system", "App.ai", "Db", "AppDates",
          "Also in code", "Test (in a test)"]
     w("**On this page:** " + ", ".join("[%s](#%s)" % (s, anchor(s)) for s in sections) + ".")
     w("")
@@ -268,6 +269,7 @@ def main():
 
     for title, key, prefix in [("App", "APP", "App."), ("App.http", "HTTP", "App.http."), ("App.ws", "WS", "App.ws."),
                                ("App.calendar", "CALENDAR", "App.calendar."), ("App.tray", "TRAY", "App.tray."),
+                               ("App.system", "SYSTEM", "App.system."),
                                ("App.ai", "AI", "App.ai."), ("Db", "DB", "Db."), ("AppDates", "DATES", "AppDates.")]:
         w("## " + title)
         w("")

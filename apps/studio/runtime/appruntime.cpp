@@ -3,6 +3,7 @@
 #include "appdatabase.h"
 #include "apphttp.h"
 #include "appcalendar.h"
+#include "appsystem.h"
 #include <QClipboard>
 #include <QFile>
 #include <QSettings>
@@ -93,6 +94,13 @@ QObject *AppRuntime::ai()
     if (!m_ai)
         m_ai = new AppAi(m_engine, this);
     return m_ai;
+}
+
+QObject *AppRuntime::system()
+{
+    if (!m_system)
+        m_system = new AppSystem(m_engine, m_testing, this);
+    return m_system;
 }
 
 QObject *AppRuntime::calendar()

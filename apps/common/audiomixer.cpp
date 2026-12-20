@@ -173,6 +173,10 @@ QVariantMap AudioMixer::nodeEntry(const QJsonObject &object) const
         { QStringLiteral("nodeName"), jsonString(props, "node.name") },
         { QStringLiteral("description"), description },
         { QStringLiteral("mediaName"), jsonString(props, "media.name") },
+        // the device's own channels (2 for stereo) and their positions ("FL,FR";
+        // "AUX0,AUX1" on a pro-audio interface): 0 and "" for a stream
+        { QStringLiteral("audioChannels"), props.value(QLatin1String("audio.channels")).toInt() },
+        { QStringLiteral("audioPosition"), jsonString(props, "audio.position") },
         { QStringLiteral("volume"), qBound<qreal>(0, volume, 1.5) },
         { QStringLiteral("muted"), muted },
     };

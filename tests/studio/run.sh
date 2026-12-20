@@ -63,6 +63,12 @@ out=$(cd "$WORK/orm" && "$RUN" --eval "$HERE/dates.js" contacts.w95proj 2>&1)
 case "$out" in "ok "*) ok "relative defaults, and the dates the database sets itself (${out#ok } checks)" ;;
                *) bad "date and time defaults" "$(echo "$out" | head -20)" ;; esac
 
+echo "== App.system"
+# system.js: a test run's made-up computer, changed by Test.systemInfo
+out=$(cd "$WORK/orm" && timeout 60 "$RUN" --test "$HERE/system.js" --no-start contacts.w95proj 2>&1)
+echo "$out" | grep -q "10 passed, 0 failed, 0 errors"
+expect_true $? "App.system.info in a test: libraries, sound devices, drives, paths; Test.systemInfo changes them" "$(echo "$out" | grep -v '^\[pass\]')"
+
 echo "== A database that was there already"
 # import.js makes one (its own keys, a typed-in key, foreign keys, a name with a space,
 # a table with no key), reads it into project tables, and reads and writes through them

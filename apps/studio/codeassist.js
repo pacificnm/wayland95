@@ -79,6 +79,7 @@ var APP = [
     prop("ws", "WebSockets: var ws = App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose }); ws.send({ ... })"),
     prop("ai", "Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: \"string\" } }).then(function (r) { r.data })"),
     fn("notify", "(title, text, options, function (action) { })", "A notification in the corner: options actions ([\"Open\"]), icon, urgent, seconds. The function gets the button's text, \"\" for the notification, null if closed."),
+    prop("system", "What the computer has, for a System Check: App.system.info({ libraries: [\"mp3lame\"], paths: [\"~/Music\"] }, function (info) { })"),
     prop("tray", "An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: [\"Open\", \"-\", \"Quit\"] }, function (what) { }); App.tray.hide()"),
     fn("onUrl", "(function (url) { })", "The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too."),
     prop("url", "The address of its own it was started with (\"\" if none)."),
@@ -110,6 +111,11 @@ var TRAY = [
     fn("show", "(options, function (what) { })", "Show the tray icon: options icon, toolTip, menu ([\"Open\", \"-\", \"Quit\"]), keepRunning (true). what: \"click\", \"middle\" or a menu item's text."),
     fn("hide", "()", "Take the tray icon away."),
     prop("visible", "Whether the tray icon is shown."),
+];
+var SYSTEM = [
+    fn("info", "({ libraries, paths }, function (info) { })", "What the computer has: info.qt, libraries (mp3lame, tag, avcodec: { found, version, file }), multimedia { backend, decodes, mp3Encoder }, sound { running, server, pulse, inputs, outputs, defaultInput, defaultOutput }, drives { available, removable }, paths (each { exists, writable, free, total, fsType })."),
+    fn("setInputVolume", "(id, volume, muted)", "A recording device's volume (0 to 1) and mute, by its id from info.sound.inputs."),
+    fn("makeFolder", "(path)", "Make a folder and the ones it's in (~ for home): true if it's there afterwards."),
 ];
 var AI = [
     fn("ask", "(prompt, options, function (r) { })", "A question for Claude, without waiting: options system, model, maxTokens, temperature, schema (the answer's shape: { name: \"string\", price: \"number\", tags: [\"string\"] } or a JSON schema) -> { ok, text, data, error, stopReason, usage }"),
@@ -434,6 +440,8 @@ function membersOf(expr, project) {
             return TRAY;
         if (head === "App" && step === "calendar")
             return CALENDAR;
+        if (head === "App" && step === "system")
+            return SYSTEM;
         if (type === "DataGrid" && step === "currentRow")
             return fieldItems(project.gridTables && project.gridTables[head] || project.table);
         if (type === "DataGrid" && step === "rows")

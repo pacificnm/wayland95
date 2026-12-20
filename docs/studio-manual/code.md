@@ -105,11 +105,42 @@ The program.
 | `App.notify(title, text, options, function (action) { })` | A notification in the corner of the screen ([On the desktop](#on-the-desktop-notifications-the-tray-addresses)). |
 | `App.tray.show(options, function (what) { })`, `App.tray.hide()` | An icon in the taskbar's tray. |
 | `App.calendar.add({ key, title, start, reminder, repeat })` | An event on the desktop's Calendar: a bill's due date, say ([The Calendar](#the-calendar)). |
+| `App.system.info(options, function (info) { })` | What the computer has, for a System Check screen: the libraries it can load, the sound server and its recording and playback devices, the drives service, and room in folders ([Checking the computer](#checking-the-computer-appsystem)). |
 | `App.startAtLogin`, `App.atLogin` | Whether it starts as the person signs in (and set it); whether it was started that way ([Make Installer](running.md#make-installer)). |
 | `App.checkForUpdate(function (r) { })` | Whether there's a newer version, from the installer's **Updates from**: `{ ok, newer, version, url, notes }`. |
 | `App.onUrl(function (url) { })`, `App.url` | The program's own web addresses (`myapp://...`) opened on the computer. |
 | `App.name`, `App.title`, `App.version`, `App.formNames` | The program's own. |
 | `App.testing` | True while a test runs it (Claude's `run_test`): its message boxes and file boxes are answered by the test, and its MediaPlayers make no sound. |
+
+### Checking the computer: App.system
+
+An app that records or encodes needs things the computer may not have. `App.system.info`
+says what's there; the app decides what's good enough and says how to fix the rest.
+
+```
+App.system.info({ libraries: ["mp3lame", "tag"], paths: ["~/Music/Ripped"] }, function (info) {
+    if (!info.libraries.mp3lame.found)
+        statusLabel.text = "Install libmp3lame0 to make MP3s.";
+    var mic = info.sound.defaultInput;            // { id, description, channels, volume, muted, rate44100, bits24... }
+    if (mic.muted)
+        App.system.setInputVolume(mic.id, 1.0, false);
+    if (!info.paths["~/Music/Ripped"].exists)
+        App.system.makeFolder("~/Music/Ripped");
+});
+```
+
+| | |
+|---|---|
+| `info.qt` | Qt's version. |
+| `info.libraries.NAME` | `{ found, version, file }` for `mp3lame` (LAME), `tag` (TagLib), `avcodec` (FFmpeg); another name is looked for as `libNAME.so`. |
+| `info.multimedia` | `{ backend ("ffmpeg"), decodes (["MP3", "Wave"...]), mp3Encoder }`. |
+| `info.sound` | `{ running, server ("PipeWire"), pulse, inputs, outputs, defaultInput, defaultOutput }`; each device `{ id, description, nodeName, channels, audioPosition ("FL,FR"), volume (0 to 1), muted, isDefault, minRate, maxRate, formats, rate44100, bits24 }`. |
+| `info.drives` | `{ available (UDisks2 answers), removable: [{ name, fsType, uuid, mounted, mountPath, size }] }`. |
+| `info.paths[path]` | `{ exists, writable, free, total, fsType }` (a folder not made yet: the disk it would be on). |
+| `App.system.setInputVolume(id, volume, muted)` | A recording device's volume and mute. |
+| `App.system.makeFolder(path)` | Make a folder, and the ones it's in. |
+
+In a test, `info` is a made-up healthy computer; `Test.systemInfo({ ... })` changes it.
 
 ### Files and folders
 

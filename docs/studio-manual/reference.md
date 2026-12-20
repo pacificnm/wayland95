@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -694,6 +694,7 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.ws` | WebSockets: var ws = App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose }); ws.send({ ... }) |
 | `App.ai` | Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: "string" } }).then(function (r) { r.data }) |
 | `App.notify(title, text, options, function (action) { })` | A notification in the corner: options actions (["Open"]), icon, urgent, seconds. The function gets the button's text, "" for the notification, null if closed. |
+| `App.system` | What the computer has, for a System Check: App.system.info({ libraries: ["mp3lame"], paths: ["~/Music"] }, function (info) { }) |
 | `App.tray` | An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, function (what) { }); App.tray.hide() |
 | `App.onUrl(function (url) { })` | The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too. |
 | `App.url` | The address of its own it was started with ("" if none). |
@@ -741,6 +742,14 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.tray.show(options, function (what) { })` | Show the tray icon: options icon, toolTip, menu (["Open", "-", "Quit"]), keepRunning (true). what: "click", "middle" or a menu item's text. |
 | `App.tray.hide()` | Take the tray icon away. |
 | `App.tray.visible` | Whether the tray icon is shown. |
+
+## App.system
+
+| | |
+|---|---|
+| `App.system.info({ libraries, paths }, function (info) { })` | What the computer has: info.qt, libraries (mp3lame, tag, avcodec: { found, version, file }), multimedia { backend, decodes, mp3Encoder }, sound { running, server, pulse, inputs, outputs, defaultInput, defaultOutput }, drives { available, removable }, paths (each { exists, writable, free, total, fsType }). |
+| `App.system.setInputVolume(id, volume, muted)` | A recording device's volume (0 to 1) and mute, by its id from info.sound.inputs. |
+| `App.system.makeFolder(path)` | Make a folder and the ones it's in (~ for home): true if it's there afterwards. |
 
 ## App.ai
 
@@ -839,6 +848,7 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.trayChoose(what)` | The tray icon clicked ("click") or one of its menu's items chosen. |
 | `Test.mockApi(api, request, data, options)` | An API's answer from the test instead of its server: `Test.mockApi("shop", "GET /products/*", [...])`; options `{ status, headers, delay }`. An API with mocks answers the rest with 501. |
 | `Test.mockHttp(request, data, options)` | The same for App.http, by the whole address or its path. |
+| `Test.systemInfo(changes)` | What `App.system.info` says in a test: a made-up healthy computer (a stereo USB interface, the libraries found), with these changes merged in: `Test.systemInfo({ libraries: { mp3lame: { found: false } } })`. |
 | `Test.calls()` | What was asked of the mocks: [{ api, method, path, query, body }]. |
 | `Test.check(ok, what)` | A check: passes if `ok` is true. |
 | `Test.equal(got, want, what)` | A check that two values are the same (compared as JSON). |

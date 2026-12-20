@@ -1,4 +1,7 @@
 #include "studiotools.h"
+#include "testscripts.h"
+
+#include <memory>
 
 #include "claudeagent.h"
 
@@ -586,6 +589,69 @@ bool StudioTools::run(const QString &projectPath)
     m_run->setProcessEnvironment(env);
     m_run->start(program, { projectPath });
     emit runningChanged();
+    return true;
+}
+
+bool StudioTools::testing() const
+{
+    return m_tests && m_tests->state() != QProcess::NotRunning;
+}
+
+QVariantList StudioTools::tests(const QString &projectPath) const
+{
+    return TestScripts::all(projectPath);
+}
+
+bool StudioTools::runTests(const QString &projectPath)
+{
+    if (testing())
+        return false;
+    const QString program = runner();
+    if (program.isEmpty()) {
+        emit output(QStringLiteral("win95apprun, which runs tests, isn't installed."));
+        return false;
+    }
+    if (m_tests)
+        m_tests->deleteLater();
+    m_tests = new QProcess(this);
+    m_tests->setProcessChannelMode(QProcess::MergedChannels);
+    auto pending = std::make_shared<QByteArray>();
+    auto counts = std::make_shared<std::pair<int, int>>(0, 0);
+    auto said = [this, counts](const QByteArray &raw) {
+        const QString line = QString::fromUtf8(raw);
+        if (line.startsWith(QLatin1String("PASS  ")))
+            ++counts->first;
+        else if (line.startsWith(QLatin1String("FAIL  ")))
+            ++counts->second;
+        emit output(line);
+    };
+    connect(m_tests, &QProcess::readyRead, this, [this, pending, said] {
+        *pending += m_tests->readAll();
+        int end;
+        while ((end = pending->indexOf('\n')) >= 0) {
+            said(pending->left(end));
+            pending->remove(0, end + 1);
+        }
+    });
+    connect(m_tests, &QProcess::finished, this, [this, pending, said, counts](int, QProcess::ExitStatus) {
+        if (!pending->isEmpty())
+            said(*pending);
+        pending->clear();
+        emit testingChanged();
+        emit testsFinished(counts->first, counts->second);
+    });
+    connect(m_tests, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            emit output(QStringLiteral("The tests didn't start: ") + m_tests->errorString());
+            emit testingChanged();
+            emit testsFinished(0, 0);
+        }
+    });
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+    m_tests->setProcessEnvironment(env);
+    m_tests->start(program, { QStringLiteral("--test-all"), projectPath });
+    emit testingChanged();
     return true;
 }
 

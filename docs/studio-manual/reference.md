@@ -979,6 +979,8 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.mockHttp(request, data, options)` | The same for App.http, by the whole address or its path. |
 | `Test.systemInfo(changes)` | What `App.system.info` says in a test: a made-up healthy computer (a stereo USB interface, the libraries found), with these changes merged in: `Test.systemInfo({ libraries: { mp3lame: { found: false } } })`. |
 | `Test.recordFrom(wav, speed)` | The Recorders record from this WAV (a prepared side) instead of a device, `speed` times as fast as it plays (after its end: silence). A test run's Recorder has no device without it. `win95apprun --record-from WAV` does the same for a run. |
+| `Test.folder` | The test's own folder: real, made as it starts, deleted when it passes (kept when it fails, and said). Inside it `App.system.makeFolder` really makes folders; anywhere else a test only pretends. |
+| `Test.makeSide(name, options)` | A made-up side of a record, a WAV in `Test.folder` (`name`: a file's name): its path, for `Test.recordFrom` or `App.audio.analyze`. Options (ms, dBFS): `length` 26000, `rate` 44100, `bits` 16 or 24, `tracks` [[2000, 8000], [10000, 16000], [17200, 22000]], `dips` [[13000, 13400]], `peak` -6, `noise` -60, `clicks` [100, 9000], `mono`, `clip` (track indexes), `gain` (dB, -40: too quiet), `seed` 95. The same options, the same bytes. |
 | `Test.calls()` | What was asked of the mocks: [{ api, method, path, query, body }]. |
 | `Test.check(ok, what)` | A check: passes if `ok` is true. |
 | `Test.equal(got, want, what)` | A check that two values are the same (compared as JSON). |

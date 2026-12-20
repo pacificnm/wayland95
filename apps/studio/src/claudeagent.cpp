@@ -24,7 +24,22 @@ const QStringList kLeftOut{ QStringLiteral("new_project"), QStringLiteral("build
 // tools that only look: run without asking
 const QStringList kReading{ QStringLiteral("studio_reference"), QStringLiteral("studio_manual"), QStringLiteral("get_project"),
                             QStringLiteral("check_project"), QStringLiteral("show_form"), QStringLiteral("run_test"),
-                            QStringLiteral("assistant_chats"), QStringLiteral("project_files") };
+                            QStringLiteral("assistant_chats"), QStringLiteral("project_files"), QStringLiteral("test_scripts"),
+                            QStringLiteral("run_tests") };
+
+// a reading tool that only looks with these arguments (project_files and
+// test_scripts also write: asked, as the other changes are)
+bool onlyLooks(const QString &name, const QJsonObject &input)
+{
+    if (!kReading.contains(name))
+        return false;
+    const QString action = input.value(QLatin1String("action")).toString();
+    if (name == QLatin1String("project_files"))
+        return action == QLatin1String("list") || action == QLatin1String("read");
+    if (name == QLatin1String("test_scripts"))
+        return action == QLatin1String("list") || action == QLatin1String("get");
+    return true;
+}
 
 QString shortName(const QString &tool)
 {
@@ -288,7 +303,9 @@ QString ClaudeAgent::systemPrompt() const
                "reads them. Read one when the user mentions it.\n"
                "- Tables first, then forms, then the code for their events. After changing the project, call "
                "check_project and fix every problem it lists; after changing a form, look at it with show_form.\n"
-               "- To check that it works, call run_test with a short script.\n"
+               "- To check that it works, call run_test with a short script. Tests to keep go in the project with test_scripts "
+               "(NAME.tests/), and run_tests runs them all; a test makes what it needs (Test.folder, Test.makeSide).\n"
+               "- project_files reads, writes and deletes the other files in the project's folder, and makes folders there.\n"
                "- Starting the app and making a program are the user's (the Studio's Start and Make Program buttons).\n"
                "- When it's finished, say in a sentence or two what you did.")
         .arg(m_project);
@@ -561,7 +578,7 @@ void ClaudeAgent::toolResults(const QJsonObject &o)
         QString shown;
         if (failed)
             shown = text.left(600);
-        else if (name == QLatin1String("check_project") || name == QLatin1String("run_test"))
+        else if (name == QLatin1String("check_project") || name == QLatin1String("run_test") || name == QLatin1String("run_tests"))
             shown = text.left(300);
         const int entry = m_toolEntries.value(id, -1);
         if (entry >= 0 && entry < m_transcript.size())
@@ -604,7 +621,7 @@ void ClaudeAgent::controlRequest(const QJsonObject &o)
         denyTool(id, QStringLiteral("The user stopped the request."));
         return;
     }
-    if (kReading.contains(name) || m_allowChanges || m_alwaysAllowed.contains(name)) {
+    if (onlyLooks(name, input) || m_allowChanges || m_alwaysAllowed.contains(name)) {
         allowTool(id, input);
         return;
     }

@@ -1,5 +1,9 @@
 #include "appsystem.h"
 
+namespace {
+QString g_testFolder; // (Test.folder)
+}
+
 #include "audiomixer.h"
 #include "drives.h"
 
@@ -333,11 +337,15 @@ QVariantMap AppSystem::fake(const QVariantMap &options) const
                                         { QStringLiteral("version"), name == QLatin1String("mp3lame") ? QStringLiteral("3.100") : QStringLiteral("2.0.2") },
                                         { QStringLiteral("file"), QStringLiteral("lib%1.so").arg(name) } });
     QVariantMap paths;
-    for (const QString &p : stringList(options.value(QStringLiteral("paths"))))
-        paths.insert(p, QVariantMap { { QStringLiteral("exists"), true }, { QStringLiteral("writable"), true },
+    for (const QString &p : stringList(options.value(QStringLiteral("paths")))) {
+        // (inside the test's own folder: whether it's really there)
+        const QString full = QDir::cleanPath(QFileInfo(expand(p)).absoluteFilePath());
+        const bool real = !g_testFolder.isEmpty() && (full == g_testFolder || full.startsWith(g_testFolder + QLatin1Char('/')));
+        paths.insert(p, QVariantMap { { QStringLiteral("exists"), real ? QFileInfo(full).isDir() : true }, { QStringLiteral("writable"), true },
                                       { QStringLiteral("free"), qint64(100) * 1024 * 1024 * 1024 },
                                       { QStringLiteral("total"), qint64(500) * 1024 * 1024 * 1024 },
                                       { QStringLiteral("fsType"), QStringLiteral("ext4") } });
+    }
     QVariantMap info {
         { QStringLiteral("qt"), QString::fromLatin1(qVersion()) },
         { QStringLiteral("libraries"), libs },
@@ -368,13 +376,24 @@ bool AppSystem::setInputVolume(int id, qreal volume, bool muted)
     return true;
 }
 
+void AppSystem::setTestFolder(const QString &folder)
+{
+    g_testFolder = folder.isEmpty() ? QString() : QDir::cleanPath(QFileInfo(folder).absoluteFilePath());
+}
+
+QString AppSystem::testFolder()
+{
+    return g_testFolder;
+}
+
 bool AppSystem::makeFolder(const QString &path)
 {
     if (path.isEmpty())
         return false;
-    if (m_testing) // (a test leaves the computer's folders as they are)
+    const QString full = QDir::cleanPath(QFileInfo(expand(path)).absoluteFilePath());
+    // (a test leaves the computer's folders as they are: only its own folder is real)
+    if (m_testing && (g_testFolder.isEmpty() || (full != g_testFolder && !full.startsWith(g_testFolder + QLatin1Char('/')))))
         return true;
-    const QString full = expand(path);
     return QDir().mkpath(full) && QFileInfo(full).isDir();
 }
 

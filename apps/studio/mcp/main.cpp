@@ -39,6 +39,7 @@
 #include "fieldrules.h"
 #include "assistantchats.h"
 #include "helppages.h"
+#include "testscripts.h"
 #include "repoactions.h"
 
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin) // (elements.json is among its resources)
@@ -1471,7 +1472,13 @@ QList<Tool> tools()
                               "Test.lastMessage(), Test.mockApi(api, \"GET /path/*\", data, { status, headers, delay }) and "
                               "Test.mockHttp(\"GET https://...\", data) to answer for an API or App.http instead of its server "
                               "(no sign-in; a 501 for what has no answer; give them with start: false, before Test.open), "
-                              "Test.calls() what was asked of them, Test.notificationAction(text), Test.trayChoose(item). "
+                              "Test.calls() what was asked of them, Test.notificationAction(text), Test.trayChoose(item), "
+                              "Test.systemInfo(changes) (App.system.info's made-up computer), Test.folder (the test's own real "
+                              "folder: App.system.makeFolder really makes folders only inside it), Test.makeSide(\"side.wav\", "
+                              "{ length, rate, bits, tracks: [[start, end] ms], dips, peak, noise, clicks, mono, clip: [track index], "
+                              "gain (dB), seed }) a made-up record side in Test.folder (its path; by default 26 s with gaps at "
+                              "8-10 s and 16-17.2 s), Test.recordFrom(wav, speed) (the Recorders record it). Tests to keep: "
+                              "test_scripts, run_tests. "
                               "Message boxes and readTags answer after the code that asked goes on: "
                               "Test.wait(200, ...) before checking what they did. It ends when nothing is left to wait for, at "
                               "Test.done(), or at the timeout. An error result: a check failed, the code went wrong, or it timed out."),
@@ -1614,6 +1621,101 @@ QList<Tool> tools()
                    return fail(QStringLiteral("action is list, get, put or remove."));
                } };
 
+    t << Tool{ QStringLiteral("test_scripts"),
+               QStringLiteral("The app's tests, kept with it: JavaScript files in NAME.tests/ beside the project (and an older "
+                              "NAME.test.js beside it, which is one more), run by run_tests, the Studio's Run > Run Tests and "
+                              "win95apprun --test-all. Each is a run_test script, run on its own: on a fresh copy of the database, "
+                              "with no form open first (Test.open opens one; mocks go first), for at most 60 s. A test makes "
+                              "what it needs itself: Test.folder (its own folder, real), Test.makeSide(\"side.wav\", options) (a "
+                              "made-up record side, for a Recorder: Test.recordFrom). action: list, get (script), put (script "
+                              "and code: written whole), remove (script)."),
+               schema({ { QStringLiteral("path"), prop("string", pathHelp) },
+                        { QStringLiteral("action"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") },
+                                                                 { QStringLiteral("enum"), QJsonArray{ QStringLiteral("list"), QStringLiteral("get"),
+                                                                                                       QStringLiteral("put"), QStringLiteral("remove") } } } },
+                        { QStringLiteral("script"), prop("string", QStringLiteral("The test's file, \"record-side.js\" (a name is made into one)")) },
+                        { QStringLiteral("code"), prop("string", QStringLiteral("For put: the test, JavaScript")) } },
+                      { QStringLiteral("path"), QStringLiteral("action") }),
+               [](const QJsonObject &a) {
+                   if (str(a, "path").trimmed().isEmpty())
+                       return fail(QStringLiteral("path is needed: the .w95proj file."));
+                   const QString path = resolve(str(a, "path"));
+                   if (!QFileInfo::exists(path))
+                       return fail(QStringLiteral("%1 isn't there.").arg(path));
+                   const QString action = str(a, "action");
+                   if (action == QLatin1String("list")) {
+                       const QVariantList all = TestScripts::all(path);
+                       if (all.isEmpty())
+                           return text(QStringLiteral("The app has no tests yet (put one: %1/record-side.js...).")
+                                           .arg(QFileInfo(TestScripts::folder(path)).fileName()));
+                       QStringList lines;
+                       for (const QVariant &v : all) {
+                           const QString file = v.toMap().value(QStringLiteral("file")).toString();
+                           lines << QStringLiteral("%1  (%2, %3 lines)").arg(v.toMap().value(QStringLiteral("name")).toString(),
+                                                                              QDir(QFileInfo(path).absolutePath()).relativeFilePath(file))
+                                        .arg([&] { QFile f(file); f.open(QIODevice::ReadOnly); return f.readAll().count('\n'); }());
+                       }
+                       return text(lines.join(QLatin1Char('\n')));
+                   }
+                   const QString script = TestScripts::fileName(str(a, "script"));
+                   if (script.isEmpty())
+                       return fail(QStringLiteral("script is needed: the test's file, \"record-side.js\"."));
+                   if (action == QLatin1String("get")) {
+                       if (!TestScripts::scripts(path).contains(script)) {
+                           // (the old one beside the project)
+                           if (QFileInfo(TestScripts::besideFile(path)).fileName() == str(a, "script").trimmed()
+                               || QFileInfo(TestScripts::besideFile(path)).completeBaseName() == str(a, "script").trimmed()) {
+                               QFile f(TestScripts::besideFile(path));
+                               if (f.open(QIODevice::ReadOnly))
+                                   return text(QString::fromUtf8(f.readAll()));
+                           }
+                           return fail(QStringLiteral("There's no test %1 (action list: the tests).").arg(script));
+                       }
+                       return text(TestScripts::read(path, script));
+                   }
+                   if (action == QLatin1String("put")) {
+                       const QString code = str(a, "code");
+                       if (code.trimmed().isEmpty())
+                           return fail(QStringLiteral("code is needed: the test."));
+                       const bool isNew = !TestScripts::scripts(path).contains(script);
+                       if (const QString why = TestScripts::write(path, script, code); !why.isEmpty())
+                           return fail(why);
+                       return text(QStringLiteral("%1 %2/%3. run_tests runs it with the others.")
+                                       .arg(isNew ? QStringLiteral("Made") : QStringLiteral("Wrote"), QFileInfo(TestScripts::folder(path)).fileName(), script));
+                   }
+                   if (action == QLatin1String("remove")) {
+                       if (!TestScripts::remove(path, script))
+                           return fail(QStringLiteral("There's no test %1 in %2/.").arg(script, QFileInfo(TestScripts::folder(path)).fileName()));
+                       return text(QStringLiteral("Removed %1.").arg(script));
+                   }
+                   return fail(QStringLiteral("action is list, get, put or remove."));
+               } };
+
+    t << Tool{ QStringLiteral("run_tests"),
+               QStringLiteral("Run every test kept with the app (test_scripts: NAME.tests/*.js and NAME.test.js), each on its own "
+                              "as the Studio's Run > Run Tests does: on a fresh copy of the database, no form open first, 60 s at "
+                              "most. Says PASS or FAIL for each, with what failed (its checks, errors and the app's mistakes); "
+                              "an error result if any failed. test: only that one."),
+               schema({ { QStringLiteral("path"), prop("string", pathHelp) },
+                        { QStringLiteral("test"), prop("string", QStringLiteral("Only this test (its name, like record-side)")) } },
+                      { QStringLiteral("path") }),
+               [](const QJsonObject &a) {
+                   const Loaded l = loadArg(a);
+                   if (!l.ok())
+                       return fail(l.error);
+                   QStringList args{ QStringLiteral("--test-all"), l.path };
+                   if (!str(a, "test").trimmed().isEmpty())
+                       args << QStringLiteral("--only") << str(a, "test").trimmed();
+                   const int count = TestScripts::all(l.path).size();
+                   const Ran r = runRunner(args, qMax(1, count) * 85000);
+                   if (!r.started)
+                       return fail(r.err);
+                   QString said = r.out;
+                   if (r.exitCode < 0)
+                       said += QStringLiteral("\nIt crashed or was stopped.");
+                   return text(said.trimmed(), r.exitCode != 0);
+               } };
+
     t << Tool{ QStringLiteral("assistant_chats"),
                QStringLiteral("The Assistant's earlier conversations about this project, kept beside it (NAME.chats/): what was "
                               "asked, answered and done before. No id: the list (newest first: id, title, when). An id: that "
@@ -1650,13 +1752,18 @@ QList<Tool> tools()
                               "sample data, pictures. Read one when the user mentions a file there (\"the plan\", "
                               "PLAN.md, a README, a CSV). action: list (the folder's files, with sizes; dir: a folder "
                               "inside it), read (file: its path inside the folder, as list gives it; offset and limit: "
-                              "lines, for a long file; a PNG, JPEG, GIF or WebP picture comes back as the picture). "
-                              "Only looks: nothing is changed, and nothing outside the project's folder can be read."),
+                              "lines, for a long file; a PNG, JPEG, GIF or WebP picture comes back as the picture), "
+                              "write (file and content: a text file written whole, its folders made; a new one or one "
+                              "that's there), delete (file: a file, or a folder that's empty), mkdir (dir: a folder, and "
+                              "the ones it's in). Only inside the project's folder: nothing outside it can be read or "
+                              "changed, and the .w95proj itself and its database are changed only with the other tools."),
                schema({ { QStringLiteral("path"), prop("string", pathHelp) },
                         { QStringLiteral("action"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") },
-                                                                 { QStringLiteral("enum"), QJsonArray{ QStringLiteral("list"), QStringLiteral("read") } } } },
-                        { QStringLiteral("dir"), prop("string", QStringLiteral("For list: a folder inside the project's folder (default: the folder itself)")) },
-                        { QStringLiteral("file"), prop("string", QStringLiteral("For read: the file, relative to the project's folder, \"PLAN.md\" or \"docs/notes.txt\"")) },
+                                                                 { QStringLiteral("enum"), QJsonArray{ QStringLiteral("list"), QStringLiteral("read"), QStringLiteral("write"),
+                                                                                                       QStringLiteral("delete"), QStringLiteral("mkdir") } } } },
+                        { QStringLiteral("dir"), prop("string", QStringLiteral("For list: a folder inside the project's folder (default: the folder itself). For mkdir: the folder to make")) },
+                        { QStringLiteral("file"), prop("string", QStringLiteral("For read, write and delete: the file, relative to the project's folder, \"PLAN.md\" or \"docs/notes.txt\"")) },
+                        { QStringLiteral("content"), prop("string", QStringLiteral("For write: the whole file, as text")) },
                         { QStringLiteral("offset"), prop("integer", QStringLiteral("For read: the first line to show, from 1 (default 1)")) },
                         { QStringLiteral("limit"), prop("integer", QStringLiteral("For read: how many lines, at most (default 2000)")) } },
                       { QStringLiteral("path"), QStringLiteral("action") }),
@@ -1680,7 +1787,102 @@ QList<Tool> tools()
                            return QString();
                        return real;
                    };
+                   // a path to make or change: inside the folder once its links are followed
+                   // (the nearest part that's there), not the project or its database
+                   const auto changeable = [&](const QString &rel, QString *why) -> QString {
+                       const QString p = rel.trimmed();
+                       if (p.isEmpty() || QDir::isAbsolutePath(p) || p.startsWith(QLatin1Char('~'))) {
+                           *why = QStringLiteral("%1: give a path inside the project's folder, like \"notes/plan.md\".").arg(rel);
+                           return QString();
+                       }
+                       const QString clean = QDir::cleanPath(root.absoluteFilePath(p));
+                       if (clean == QDir::cleanPath(root.absolutePath()) || !clean.startsWith(QDir::cleanPath(root.absolutePath()) + QLatin1Char('/'))) {
+                           *why = QStringLiteral("%1 isn't inside the project's folder: nothing outside it can be changed.").arg(rel);
+                           return QString();
+                       }
+                       QString existing = clean;
+                       while (!QFileInfo(existing).exists() && !QFileInfo(existing).isSymLink())
+                           existing = QFileInfo(existing).absolutePath();
+                       const QString real = QFileInfo(existing).canonicalFilePath();
+                       if (real.isEmpty() || (real != rootReal && !real.startsWith(rootReal + QLatin1Char('/')))) {
+                           *why = QStringLiteral("%1 leads outside the project's folder (a link): nothing outside it can be changed.").arg(rel);
+                           return QString();
+                       }
+                       const QString target = real + clean.mid(existing.size());
+                       const QString name = QDir(rootReal).relativeFilePath(target);
+                       const QJsonObject database = QJsonDocument::fromJson([&] { QFile f(path); f.open(QIODevice::ReadOnly); return f.readAll(); }())
+                                                        .object().value(QLatin1String("database")).toObject();
+                       QString dbFile = database.value(QLatin1String("file")).toString().trimmed();
+                       if (dbFile.isEmpty())
+                           dbFile = QStringLiteral("data.db");
+                       const QString dbReal = QFileInfo(QDir(rootReal).absoluteFilePath(dbFile)).absoluteFilePath();
+                       if (target == QFileInfo(path).canonicalFilePath() || name.endsWith(QLatin1String(".w95proj"))) {
+                           *why = QStringLiteral("%1 is a project: change it with the project's tools (put_table, put_form, set_app...).").arg(rel);
+                           return QString();
+                       }
+                       if (target == dbReal || target.startsWith(dbReal + QLatin1Char('-'))) {
+                           *why = QStringLiteral("%1 is the app's database: change its data with run_test or the app itself.").arg(rel);
+                           return QString();
+                       }
+                       if (name == QLatin1String(".git") || name.startsWith(QLatin1String(".git/"))) {
+                           *why = QStringLiteral("%1 is inside .git: source_control changes the repository.").arg(rel);
+                           return QString();
+                       }
+                       return target;
+                   };
                    const QString action = str(a, "action");
+                   if (action == QLatin1String("write")) {
+                       QString why;
+                       const QString target = changeable(str(a, "file"), &why);
+                       if (target.isEmpty())
+                           return fail(str(a, "file").trimmed().isEmpty() ? QStringLiteral("file is needed: where to write, inside the project's folder.") : why);
+                       if (!a.contains(QLatin1String("content")))
+                           return fail(QStringLiteral("content is needed: the whole file."));
+                       if (QFileInfo(target).isDir())
+                           return fail(QStringLiteral("%1 is a folder.").arg(str(a, "file")));
+                       const bool isNew = !QFileInfo::exists(target);
+                       if (!QDir().mkpath(QFileInfo(target).absolutePath()))
+                           return fail(QStringLiteral("The folder for %1 can't be made.").arg(str(a, "file")));
+                       QSaveFile f(target);
+                       const QByteArray bytes = str(a, "content").toUtf8();
+                       if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit())
+                           return fail(QStringLiteral("%1 can't be written: %2").arg(str(a, "file"), f.errorString()));
+                       return text(QStringLiteral("%1 %2 (%3 bytes).").arg(isNew ? QStringLiteral("Made") : QStringLiteral("Wrote"),
+                                                                          QDir(rootReal).relativeFilePath(target)).arg(bytes.size()));
+                   }
+                   if (action == QLatin1String("delete")) {
+                       QString why;
+                       const QString target = changeable(str(a, "file"), &why);
+                       if (target.isEmpty())
+                           return fail(str(a, "file").trimmed().isEmpty() ? QStringLiteral("file is needed: what to delete, inside the project's folder.") : why);
+                       const QFileInfo fi(target);
+                       const QString rel = QDir(rootReal).relativeFilePath(target);
+                       if (!fi.exists() && !fi.isSymLink())
+                           return fail(QStringLiteral("There's no %1 (action list: the files).").arg(rel));
+                       if (fi.isDir() && !fi.isSymLink()) {
+                           if (!QDir(target).isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden))
+                               return fail(QStringLiteral("%1 is a folder with files in it: delete them first.").arg(rel));
+                           if (!QDir().rmdir(target))
+                               return fail(QStringLiteral("%1 can't be deleted.").arg(rel));
+                           return text(QStringLiteral("Deleted the folder %1.").arg(rel));
+                       }
+                       if (!QFile::remove(target))
+                           return fail(QStringLiteral("%1 can't be deleted.").arg(rel));
+                       return text(QStringLiteral("Deleted %1.").arg(rel));
+                   }
+                   if (action == QLatin1String("mkdir")) {
+                       QString why;
+                       const QString target = changeable(str(a, "dir"), &why);
+                       if (target.isEmpty())
+                           return fail(str(a, "dir").trimmed().isEmpty() ? QStringLiteral("dir is needed: the folder to make, inside the project's folder.") : why);
+                       if (QFileInfo(target).exists() && !QFileInfo(target).isDir())
+                           return fail(QStringLiteral("%1 is a file.").arg(str(a, "dir")));
+                       const bool was = QFileInfo(target).isDir();
+                       if (!QDir().mkpath(target))
+                           return fail(QStringLiteral("%1 can't be made.").arg(str(a, "dir")));
+                       return text(QStringLiteral("%1 %2/.").arg(was ? QStringLiteral("There's already") : QStringLiteral("Made"),
+                                                                QDir(rootReal).relativeFilePath(target)));
+                   }
                    if (action == QLatin1String("list")) {
                        const QString dir = str(a, "dir").trimmed();
                        const QString base = dir.isEmpty() ? rootReal : inside(dir);
@@ -1726,7 +1928,7 @@ QList<Tool> tools()
                        return text(lines.join(QLatin1Char('\n')));
                    }
                    if (action != QLatin1String("read"))
-                       return fail(QStringLiteral("action is list or read."));
+                       return fail(QStringLiteral("action is list, read, write, delete or mkdir."));
                    const QString file = str(a, "file");
                    if (file.trimmed().isEmpty())
                        return fail(QStringLiteral("file is needed: its path inside the project's folder (action list: the files)."));

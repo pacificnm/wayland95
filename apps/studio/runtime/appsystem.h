@@ -26,7 +26,8 @@ class QTimer;
 //       info.paths["~/Music"]         { exists, writable, free, total, fsType }
 //   });
 //   App.system.setInputVolume(id, 1.0, false)     a recording device's volume, unmuted
-//   App.system.makeFolder("~/Music/Vinyl Ripper")  true if it's there afterwards
+//   App.system.makeFolder("~/Music/Vinyl Ripper")  true if it's there afterwards (in a
+//                                                   test only pretended, except inside Test.folder)
 //
 // The libraries it knows: "mp3lame" (LAME), "tag" (TagLib), "avcodec" (FFmpeg);
 // another name is looked for as lib<name>.so (found, no version).
@@ -47,6 +48,9 @@ public:
     Q_INVOKABLE void testSet(const QJSValue &changes);
 
     static QString expand(const QString &path);
+    // (a test run's own folder, Test.folder: makeFolder makes folders inside it for real)
+    static void setTestFolder(const QString &folder);
+    static QString testFolder();
 
 private:
     struct Pending {

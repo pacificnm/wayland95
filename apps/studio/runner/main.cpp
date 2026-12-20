@@ -14,6 +14,8 @@
 #include <QRegularExpression>
 #include <QElapsedTimer>
 #include <QQmlComponent>
+#include <QProcess>
+#include <QTemporaryDir>
 #include <functional>
 #include <QtQml/qqmlextensionplugin.h>
 
@@ -25,6 +27,9 @@
 #include "appsecrets.h"
 #include "appdesktop.h"
 #include "apprecorder.h"
+#include "appsystem.h"
+#include "testscripts.h"
+#include "testside.h"
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
@@ -51,6 +56,11 @@ Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
 //                                            check failed, the code went wrong or it timed out
 //                                            (win95studio-mcp's run_test). --data: where its
 //                                            SQLite file is (a copy, say)
+//   win95apprun --test-all PROJECT           every test kept with the project (NAME.tests/*.js and
+//                                            NAME.test.js), each on a fresh copy of the database,
+//                                            no form open first, 60 s at most: a PASS or FAIL line
+//                                            each; exit 1 if any failed (the Studio's Run > Run
+//                                            Tests, win95studio-mcp's run_tests); --only NAME: one
 //   --record-from WAV [--record-speed N]     Recorders record from a prepared WAV, not a device
 //                                            (a test's Test.recordFrom(wav, speed); a program's
 //                                            W95APP_RECORD_FROM)
@@ -124,6 +134,29 @@ public:
         });
     }
     Q_INVOKABLE void done() { if (!finished && finish) finish(); }
+    // the test's own folder (Test.folder): made as it starts, gone when it passes
+    QString folder;
+    QJSEngine *engine = nullptr;
+    Q_PROPERTY(QString folder MEMBER folder CONSTANT)
+    // Test.makeSide(name, options): a made-up side of a record, in the test's folder
+    Q_INVOKABLE QString makeSide(const QString &name, const QVariantMap &options)
+    {
+        const QString file = name.trimmed();
+        if (file.isEmpty() || file.contains(QLatin1Char('/')) || file.contains(QLatin1Char('\\')) || file == QLatin1String(".")
+            || file == QLatin1String("..")) {
+            if (engine)
+                engine->throwError(QStringLiteral("Test.makeSide: the name is a file's name, like \"side.wav\" (it goes in Test.folder)"));
+            return QString();
+        }
+        const QString path = QDir(folder).filePath(file);
+        const QString why = TestSide::make(path, options);
+        if (!why.isEmpty()) {
+            if (engine)
+                engine->throwError(QStringLiteral("Test.makeSide(\"%1\"): %2").arg(file, why));
+            return QString();
+        }
+        return path;
+    }
     // where in the script an error came from: the innermost frame that's
     // the script's own, not the Test helper it went through
     static int scriptLine(const QJSValue &error)
@@ -260,6 +293,10 @@ const char *testPrelude = R"JS(var Test = (function () {
         systemInfo: function (changes) { App.system.testSet(changes); },
         // the Recorders record from this WAV (its path; `speed` times as fast as it plays)
         recordFrom: function (wav, speed) { App.audio.testInput(String(wav), speed > 0 ? speed : 1); },
+        // the test's own folder: real, made as it starts, gone when it passes (kept, and said, when it fails)
+        folder: D.folder,
+        // a made-up side of a record, a WAV in Test.folder: its path
+        makeSide: function (name, options) { return D.makeSide(String(name), options || {}); },
         mockHttp: function (request, data, options) { App.testMock("", request, data, options); },
         calls: function () { return App.testMockCalls(); },
         messages: function () { return App.testMessages(); },
@@ -332,6 +369,92 @@ bool loadSecrets(const QJsonObject &compiled, const QString &appName, QQmlEngine
     return askForSecrets(ask, title, missing, c.value(QStringLiteral("secrets")).toList());
 }
 
+
+// --test-all: each test kept with the project, run by this program on its
+// own, on a fresh copy of the SQLite database, with no form open first
+int runAllTests(const QString &projectPath, const QJsonObject &project, double timeout, const QString &only)
+{
+    QVariantList tests = TestScripts::all(projectPath);
+    QTextStream out(stdout);
+    if (!only.isEmpty()) {
+        QString want = only;
+        if (want.endsWith(QLatin1String(".js")))
+            want.chop(3);
+        QVariantList kept;
+        for (const QVariant &v : std::as_const(tests))
+            if (v.toMap().value(QStringLiteral("name")).toString() == want)
+                kept << v;
+        if (kept.isEmpty()) {
+            QStringList names;
+            for (const QVariant &v : std::as_const(tests))
+                names << v.toMap().value(QStringLiteral("name")).toString();
+            out << "There's no test " << want << " (the tests: " << names.join(QStringLiteral(", ")) << ")\n";
+            return 1;
+        }
+        tests = kept;
+    }
+    if (tests.isEmpty()) {
+        out << "No tests: put them in " << QDir(QFileInfo(projectPath).absolutePath()).relativeFilePath(TestScripts::folder(projectPath))
+            << "/ (record-side.js...)\n";
+        return 0;
+    }
+    const QJsonObject database = project.value(QLatin1String("database")).toObject();
+    const QString driver = database.value(QLatin1String("driver")).toString(QStringLiteral("sqlite"));
+    QString file = database.value(QLatin1String("file")).toString().trimmed();
+    if (file.isEmpty())
+        file = QStringLiteral("data.db");
+    int passed = 0, failed = 0;
+    for (const QVariant &v : tests) {
+        const QVariantMap t = v.toMap();
+        const QString name = t.value(QStringLiteral("name")).toString();
+        QTemporaryDir dir(QDir::tempPath() + QStringLiteral("/w95tests-XXXXXX"));
+        QStringList args{ QStringLiteral("--test"), t.value(QStringLiteral("file")).toString(), projectPath,
+                          QStringLiteral("--timeout"), QString::number(timeout), QStringLiteral("--no-start") };
+        if (driver == QLatin1String("sqlite") && file != QLatin1String(":memory:")) {
+            const QString from = QFileInfo(file).isAbsolute() ? file : QFileInfo(projectPath).absoluteDir().filePath(file);
+            const QString to = QFileInfo(file).isAbsolute() ? dir.filePath(QFileInfo(file).fileName()) : dir.filePath(file);
+            QDir().mkpath(QFileInfo(to).absolutePath());
+            if (QFileInfo::exists(from))
+                QFile::copy(from, to);
+            args << QStringLiteral("--data") << dir.path();
+        }
+        QProcess p;
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+        env.insert(QStringLiteral("W95APP_NO_MPRIS"), QStringLiteral("1"));
+        p.setProcessEnvironment(env);
+        p.setProcessChannelMode(QProcess::MergedChannels);
+        p.start(QCoreApplication::applicationFilePath(), args);
+        const bool ended = p.waitForFinished(int(timeout * 1000) + 20000);
+        if (!ended) {
+            p.kill();
+            p.waitForFinished(2000);
+        }
+        const QString said = QString::fromUtf8(p.readAll());
+        static const QRegularExpression summary(QStringLiteral("(\\d+) passed, (\\d+) failed, (\\d+) errors?"));
+        const auto m = summary.match(said);
+        const bool ok = ended && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
+        QString counts = m.hasMatch() ? QStringLiteral("%1 passed, %2 failed, %3 %4").arg(m.captured(1), m.captured(2), m.captured(3),
+                                                                                        m.captured(3) == QLatin1String("1") ? QStringLiteral("error") : QStringLiteral("errors"))
+                                      : (ended ? QStringLiteral("it stopped (exit %1)").arg(p.exitCode()) : QStringLiteral("it didn't end"));
+        if (ok) {
+            ++passed;
+            out << "PASS  " << name << " (" << counts << ")\n";
+        } else {
+            ++failed;
+            out << "FAIL  " << name << " (" << counts << ")\n";
+            for (const QString &line : said.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+                if (line.startsWith(QLatin1String("[pass]")) || line.contains(QLatin1String("VDPAU")))
+                    continue;
+                out << "      " << line << '\n';
+            }
+        }
+        out.flush();
+    }
+    out << passed << " passed, " << failed << " failed\n";
+    return failed ? 1 : 0;
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -361,6 +484,8 @@ int main(int argc, char *argv[])
     QString testScript, testData;
     QString startUrl; // (a web address of the app's own: myapp://...)
     double testTimeout = 20;
+    bool timeoutGiven = false;
+    QString onlyTest;
     bool testStart = true;
 
     // (W95APP_RECORD_FROM: a program's Recorders record from a prepared WAV)
@@ -391,6 +516,10 @@ int main(int argc, char *argv[])
             } else if (a == QLatin1String("--eval") && i + 1 < args.size()) {
                 mode = QStringLiteral("eval");
                 script = args.at(++i);
+            } else if (a == QLatin1String("--test-all")) {
+                mode = QStringLiteral("test-all");
+            } else if (a == QLatin1String("--only") && i + 1 < args.size()) {
+                onlyTest = args.at(++i);
             } else if (a == QLatin1String("--test") && i + 1 < args.size()) {
                 mode = QStringLiteral("test");
                 script = args.at(++i);
@@ -398,6 +527,7 @@ int main(int argc, char *argv[])
                 testData = args.at(++i);
             } else if (a == QLatin1String("--timeout") && i + 1 < args.size()) {
                 testTimeout = args.at(++i).toDouble();
+                timeoutGiven = true;
             } else if (a == QLatin1String("--url") && i + 1 < args.size()) {
                 startUrl = args.at(++i);
             } else if (a == QLatin1String("--record-from") && i + 1 < args.size()) {
@@ -418,7 +548,7 @@ int main(int argc, char *argv[])
             }
         }
         if (projectPath.isEmpty()) {
-            say(QStringLiteral("usage: win95apprun [--check | --build -o FILE | --qml | --shot -o FILE.png | --eval SCRIPT.js | --test SCRIPT.js [--data DIR] [--timeout S] [--no-start]] [--record-from WAV [--record-speed N]] [--url ADDRESS] PROJECT.w95proj"));
+            say(QStringLiteral("usage: win95apprun [--check | --build -o FILE | --qml | --shot -o FILE.png | --eval SCRIPT.js | --test SCRIPT.js [--data DIR] [--timeout S] [--no-start] | --test-all] [--record-from WAV [--record-speed N]] [--url ADDRESS] PROJECT.w95proj"));
             return 2;
         }
         QString error;
@@ -430,6 +560,8 @@ int main(int argc, char *argv[])
         const QString projectDir = QFileInfo(projectPath).absolutePath();
         dataDir = projectDir;
 
+        if (mode == QLatin1String("test-all"))
+            return runAllTests(QFileInfo(projectPath).absoluteFilePath(), project, timeoutGiven ? testTimeout : 60, onlyTest);
         if (mode == QLatin1String("qml")) {
             const QJsonArray forms = project.value(QLatin1String("forms")).toArray();
             for (const QJsonValue &f : forms) {
@@ -604,6 +736,12 @@ int main(int argc, char *argv[])
             AppSecrets::instance()->setInMemory(true);
         TestDriver driver;
         driver.clock.start();
+        driver.engine = &engine;
+        // (the test's own folder: Test.folder, Test.makeSide's files)
+        QTemporaryDir testDir(QDir::tempPath() + QStringLiteral("/w95test-") + QFileInfo(testScript).completeBaseName() + QStringLiteral("-XXXXXX"));
+        testDir.setAutoRemove(false);
+        driver.folder = testDir.isValid() ? QFileInfo(testDir.path()).canonicalFilePath() : QString();
+        AppSystem::setTestFolder(driver.folder);
         // everything the app says, in order: console.log, warnings, mistakes in its code
         static TestDriver *current = &driver;
         qInstallMessageHandler([](QtMsgType type, const QMessageLogContext &context, const QString &msg) {
@@ -629,6 +767,12 @@ int main(int argc, char *argv[])
                                  .arg(secs, 0, 'f', 1).arg(driver.passed).arg(driver.failed).arg(driver.errors)
                                  .arg(driver.errors == 1 ? QStringLiteral("error") : QStringLiteral("errors")));
             status = driver.failed || driver.errors ? 1 : 0;
+            if (!driver.folder.isEmpty()) {
+                if (status == 0 && qEnvironmentVariableIsEmpty("W95APP_KEEP_TEST_FOLDER"))
+                    QDir(driver.folder).removeRecursively();
+                else
+                    TestDriver::line(QStringLiteral("Test.folder kept: %1").arg(driver.folder));
+            }
             app.exit(status);
         };
         QTimer::singleShot(int(qMax(1.0, testTimeout) * 1000), &driver, [&]() {

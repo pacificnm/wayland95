@@ -1523,6 +1523,22 @@ Window {
             StudioTools.run(studio.projectPath);
         });
     }
+    // Run > Run Tests: every test kept with the project (NAME.tests/), each
+    // PASS or FAIL in Output with what failed
+    function runTests() {
+        if (StudioTools.testing)
+            return;
+        ensureSaved(function () {
+            var tests = StudioTools.tests(studio.projectPath);
+            if (tests.length === 0) {
+                msgBox.show("Run Tests", "This project has no tests yet. Put them in " + Win95Fs.fileName(studio.projectPath).replace(/\.w95proj$/, "")
+                            + ".tests/ beside it (record-side.js...), or ask the Assistant to write some.", "info", ["OK"], null);
+                return;
+            }
+            studio.say("--- Running " + tests.length + (tests.length === 1 ? " test" : " tests") + " ---");
+            StudioTools.runTests(studio.projectPath);
+        });
+    }
     function makeProgram() {
         ensureSaved(function () {
             if (!studio.checkProject(true))
@@ -1587,6 +1603,14 @@ Window {
         function onOutput(line) { studio.say(line); }
         function onNetwork(entry) { networkWindow.add(entry); }
         function onFinished(code) { studio.say("--- ended" + (code !== 0 ? " (exit " + code + ")" : "") + " ---"); }
+        function onTestsFinished(passed, failed) {
+            studio.say("--- Tests: " + passed + " passed, " + failed + " failed ---");
+            if (failed > 0)
+                msgBox.show("Run Tests", failed + (failed === 1 ? " test" : " tests") + " failed, " + passed + " passed. What failed is in Output.",
+                            "warning", ["OK"], null);
+            else if (passed > 0)
+                msgBox.show("Run Tests", "All " + passed + (passed === 1 ? " test" : " tests") + " passed.", "info", ["OK"], null);
+        }
         function onProjectFileChanged() { reloadTimer.restart(); }
     }
 
@@ -1802,6 +1826,7 @@ Window {
             { text: "&Check for Problems", action: function () {
                 studio.ensureSaved(function () { studio.checkProject(false); });
             } },
+            { text: "Run &Tests", enabled: !StudioTools.testing, action: runTests },
         ];
     }
     // the manual, in the Markdown Editor

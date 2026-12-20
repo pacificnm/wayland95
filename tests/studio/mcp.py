@@ -9,12 +9,14 @@ builds it, and runs the program's form code through the runner.
     mcp.py BUILD_DIR WORK_DIR      PASS/FAIL lines; exit 1 if anything failed
 """
 import base64
+import shutil
 import json
 import os
 import subprocess
 import sys
 
 BUILD, WORK = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+HERE = os.path.dirname(os.path.abspath(__file__))
 failed = 0
 
 
@@ -76,8 +78,9 @@ tools = s.request("tools/list")["result"]["tools"]
 names = [t["name"] for t in tools]
 want = ["studio_reference", "studio_manual", "new_project", "get_project", "set_app", "put_table", "remove_table",
         "put_form", "remove_form", "put_element", "remove_element", "set_code", "check_project", "show_form",
-        "run_test", "build_program", "help_pages", "assistant_chats", "project_files", "source_control", "run_app"]
-check(names == want, "tools/list has the 21 tools", names)
+        "run_test", "build_program", "help_pages", "test_scripts", "run_tests", "assistant_chats", "project_files",
+        "source_control", "run_app"]
+check(names == want, "tools/list has the 23 tools", names)
 check(all(t["inputSchema"]["type"] == "object" and t["description"] for t in tools), "each with a description and an input schema")
 check("error" in s.request("tools/call", {"name": "nope", "arguments": {}}), "an unknown tool is a JSON-RPC error")
 check(s.request("resources/list").get("error", {}).get("code") == -32601, "a method it doesn't have: -32601")
@@ -431,6 +434,58 @@ r, t = s.call("project_files", path=ppath, action="read", file="pic.png")
 img = [c for c in r["content"] if c["type"] == "image"]
 check(not r["isError"] and len(img) == 1 and img[0]["mimeType"] == "image/png" and base64.b64decode(img[0]["data"]) == png,
       "project_files read: a picture comes back as the picture", r)
+
+# project_files writes too: files, folders, deletes; only inside the folder
+r, t = s.call("project_files", path=ppath, action="write", file="notes/new/todo.md", content="# To do\n- one\n")
+check(not r["isError"] and t == "Made notes/new/todo.md (14 bytes)." and open(os.path.join(pf, "notes", "new", "todo.md")).read() == "# To do\n- one\n",
+      "project_files write: a new file, its folders made", t)
+r, t = s.call("project_files", path=ppath, action="write", file="PLAN.md", content="# Plan\n")
+check(not r["isError"] and t.startswith("Wrote PLAN.md") and open(os.path.join(pf, "PLAN.md")).read() == "# Plan\n", "project_files write: one that's there, written whole", t)
+r, t = s.call("project_files", path=ppath, action="mkdir", dir="pictures/covers")
+check(not r["isError"] and os.path.isdir(os.path.join(pf, "pictures", "covers")), "project_files mkdir: a folder and the ones it's in", t)
+r, t = s.call("project_files", path=ppath, action="delete", file="pictures")
+check(r["isError"] and "files in it" in t, "project_files delete: a folder with something in it is refused", t)
+r, t = s.call("project_files", path=ppath, action="delete", file="pictures/covers")
+check(not r["isError"] and not os.path.exists(os.path.join(pf, "pictures", "covers")), "project_files delete: an empty folder", t)
+r, t = s.call("project_files", path=ppath, action="delete", file="notes/new/todo.md")
+check(not r["isError"] and not os.path.exists(os.path.join(pf, "notes", "new", "todo.md")), "project_files delete: a file", t)
+for act, arg, what, f in (("write", "file", "../pf-away/made.txt", "../"), ("write", "file", os.path.join(away, "made.txt"), "an absolute path"),
+                          ("write", "file", "away/made.txt", "a folder linked from outside"), ("write", "file", "link.txt", "a link out of the folder"),
+                          ("delete", "file", "link.txt", "a link out of the folder"), ("delete", "file", "away/secret.txt", "a file through a link"),
+                          ("mkdir", "dir", "away/new", "a folder through a link"), ("write", "file", "pf.w95proj", "the project itself"),
+                          ("write", "file", "other.w95proj", "a project"), ("write", "file", "data.db", "the database"),
+                          ("write", "file", ".git/config", ".git")):
+    kw = {arg: what}
+    if act == "write":
+        kw["content"] = "x"
+    r, t = s.call("project_files", path=ppath, action=act, **kw)
+    check(r["isError"], "project_files %s: %s is refused" % (act, f), t)
+check(sorted(os.listdir(away)) == ["secret.txt"] and open(os.path.join(away, "secret.txt")).read() == "secret\n"
+      and open(ppath).read() == "", "and nothing outside the folder, nor the project, changed")
+
+# test_scripts and run_tests: tests kept with the project (NAME.tests/), run each on its own
+tp = os.path.join(WORK, "tp")
+os.makedirs(tp)
+shutil.copy(os.path.join(HERE, "contacts.w95proj"), os.path.join(tp, "contacts.w95proj"))
+tpath = os.path.join(tp, "contacts.w95proj")
+r, t = s.call("test_scripts", path=tpath, action="list")
+check(not r["isError"] and "no tests yet" in t, "test_scripts list: none yet", t)
+r, t = s.call("test_scripts", path=tpath, action="put", script="Adds a contact", code='Db.insert("Contacts", { Name: "Ann" }); Test.equal(Db.count("Contacts"), 1, "one");')
+check(not r["isError"] and t.startswith("Made contacts.tests/adds-a-contact.js") and os.path.isfile(os.path.join(tp, "contacts.tests", "adds-a-contact.js")),
+      "test_scripts put: a test, its name made a file's", t)
+s.call("test_scripts", path=tpath, action="put", script="fails.js", code='Test.check(false, "wrong");')
+r, t = s.call("test_scripts", path=tpath, action="list")
+check(t.splitlines()[0].startswith("adds-a-contact  (contacts.tests/adds-a-contact.js") and t.splitlines()[1].startswith("fails  "), "test_scripts list: the tests", t)
+r, t = s.call("test_scripts", path=tpath, action="get", script="adds-a-contact.js")
+check(t.startswith('Db.insert("Contacts"'), "test_scripts get: one", t)
+r, t = s.call("run_tests", path=tpath)
+check(r["isError"] and "PASS  adds-a-contact (1 passed" in t and "FAIL  fails (0 passed, 1 failed" in t and "[FAIL] wrong" in t and "1 passed, 1 failed" in t,
+      "run_tests: each test's PASS or FAIL, what failed; an error result", t)
+r, t = s.call("test_scripts", path=tpath, action="remove", script="fails")
+r, t = s.call("run_tests", path=tpath)
+check(not r["isError"] and "1 passed, 0 failed" in t, "test_scripts remove; run_tests all passing", t)
+r, t = s.call("run_tests", path=tpath, test="adds-a-contact")
+check(not r["isError"] and t.count("PASS") == 1, "run_tests test: only that one", t)
 
 r, t = s.call("get_project", path=os.path.join(WORK, "none.w95proj"))
 check(r["isError"] and "doesn't exist" in t, "a project that isn't there: get_project says so")

@@ -247,8 +247,8 @@ Event code is JavaScript, run with the form's elements by name and:
   `update(key, changes)`, `remove(key)`, `get(key)`, `list(from, to, { all })`,
   `removeAll()`. A test run has a calendar of its own. Page `code.md`.
 - Other files in the project's folder (a plan, notes, sample data,
-  pictures): the project_files tool lists and reads them (read only, and
-  only inside that folder).
+  pictures): the project_files tool lists, reads, writes and deletes
+  them, and makes folders (only inside that folder).
 - The app's help (the help_pages tool writes it, NAME.help/ beside the
   project): F1 shows index.md; a menu item's or tool button's action
   `showHelp` (the first page);
@@ -282,8 +282,15 @@ Event code is JavaScript, run with the form's elements by name and:
   markersChanged). `App.audio.analyze(wav, { minGap, margin }, fn)` (a
   Promise too) -> `{ ok, error, duration, noiseFloor, leadIn, runOut,
   gaps: [{ time, start, end, length, depth, score }] ... }` (ms and dBFS);
-  `App.audio.info(wav)`. In run_test `Test.recordFrom("side.wav", speed)`
-  stands in for the device. Pages `forms.md` (Recorder, Waveform), `code.md`
+  `App.audio.info(wav)`. In run_test `Test.makeSide("side.wav", options)`
+  makes a record side (a WAV in `Test.folder`, the test's own real folder)
+  and `Test.recordFrom(path, speed)` stands in for the device.
+- Tests to keep: `test_scripts` puts them in NAME.tests/ beside the project;
+  `run_tests` runs them all (Run > Run Tests), each on a fresh copy of the
+  database, no form open first, 60 s at most, nothing given to it.
+- Other files in the project's folder: `project_files` lists, reads,
+  writes and deletes them and makes folders (never the .w95proj or its
+  database). Pages `forms.md` (Recorder, Waveform), `code.md`
   (App.audio), `testing.md`.
 
 Every function and property code can use, with its arguments:

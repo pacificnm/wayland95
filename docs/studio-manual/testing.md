@@ -101,14 +101,36 @@ A request with no answer gets a `501`. **View > Network** shows what a
 real run sent and got; its **Copy as Test Mocks** gives you those answers
 as `Test.mockApi` lines. See [Apps That Use the Web](web.md#testing-without-the-server).
 
-## Recording in a test
+## A test's own folder: Test.folder
 
-A test run has no recording device: a **Recorder** records a prepared WAV
-instead, played into it as if it came from the device (after the WAV's
-end, silence, so a run-out groove's auto-stop still comes).
+Each test run has a folder of its own, `Test.folder`: a real, empty folder
+made as the test starts and deleted when it passes. When it fails, the
+folder is kept, and the last line of what the test says is where it is
+(`Test.folder kept: /tmp/w95test-...`), to look at what it made.
+
+Inside `Test.folder` the app's code really makes folders:
+`App.system.makeFolder(Test.folder + "/album/sides")` makes them, and
+`App.system.info` says what's really there. Anywhere else a test only
+pretends (`makeFolder` is true and nothing is made), so a test can't change
+your folders. Point the app at a folder inside it and the app's own "make
+the folder" code is tested for real:
 
 ```
-Test.recordFrom("/home/me/tests/side.wav", 8);   // 8 times as fast as it plays
+var album = Db.insert("Albums", { title: "Test", folder: Test.folder + "/album" });
+Test.open("RecordSideForm", { album: album.id });   // it makes album/sides/ itself
+```
+
+## Recording in a test
+
+A test run has no recording device: a **Recorder** records a WAV instead,
+played into it as if it came from the device (after the WAV's end,
+silence, so a run-out groove's auto-stop still comes).
+`Test.makeSide(name, options)` makes the WAV: a made-up side of a record,
+written into `Test.folder`, and gives back its path.
+
+```
+var side = Test.makeSide("side.wav");             // the side below, 26 seconds
+Test.recordFrom(side, 8);                         // 8 times as fast as it plays
 var f = Test.open("RecordForm");
 Test.click(f, "recordButton");
 Test.wait(3000, function () {
@@ -119,8 +141,59 @@ Test.wait(3000, function () {
 });
 ```
 
+The side sounds like a record: surface noise (the lead-in groove, the gaps
+and the run-out), three tracks of tone, a quiet moment inside the second
+that's too short to be a gap, the needle going down, and a pop in the first
+gap. With no options:
+
+| Time | |
+|---|---|
+| 0 to 2 s | the lead-in groove: surface noise, the needle going down at 0.1 s |
+| 2 to 8 s | track 1 (left 440 Hz, right 660 Hz: left and right differ), peaks at -6 dBFS |
+| 8 to 10 s | a gap, with a pop at 9 s |
+| 10 to 16 s | track 2, quiet for 0.4 s at 13 s |
+| 16 to 17.2 s | a gap |
+| 17.2 to 22 s | track 3 |
+| 22 to 26 s | the run-out groove |
+
+`App.audio.analyze` finds its two gaps (one in 8 to 10 s, one in 16 to
+17.2 s), a noise floor of about -60 dBFS, the music starting at 2 s and
+ending at 22 s, and a peak of -6 dBFS.
+
+Its options (times in ms):
+
+| Option | Default | |
+|---|---|---|
+| `length` | 26000 | How long. |
+| `rate` | 44100 | Samples a second. |
+| `bits` | 16 | 16 or 24. |
+| `tracks` | `[[2000, 8000], [10000, 16000], [17200, 22000]]` | The music: `[start, end]` each. The rest is surface noise. |
+| `dips` | `[[13000, 13400]]` | Quiet moments inside a track (noise only, too short for a gap). |
+| `peak` | -6 | The music's peak, dBFS. |
+| `noise` | -60 | The surface noise, dBFS. |
+| `clicks` | `[100, 9000]` | Clicks (the needle going down, a pop), 1 ms long; the first 4 ms. |
+| `mono` | false | Left and right the same, the noise too (a mono input). |
+| `clip` | `[]` | Tracks (by index, from 0) played too loud, clipped at full scale. |
+| `gain` | 0 | dB on the music and the clicks, not the noise: -40 is a gain set far too low. |
+| `seed` | 95 | The noise's seed. |
+
+The same options always make the same file, byte for byte. Four that test
+an input check:
+
+```
+var SIDE  = Test.makeSide("side.wav");
+var MONO  = Test.makeSide("mono.wav",  { mono: true });
+var CLIP  = Test.makeSide("clip.wav",  { clip: [1] });
+var QUIET = Test.makeSide("quiet.wav", { gain: -40 });
+```
+
+`name` is a file's name (`"side.wav"`), not a path: it goes in
+`Test.folder`. A wrong option, or a name with a folder in it, stops the
+test with what's wrong.
+
 `Test.recordFrom(wav, speed)` takes any PCM WAV (16 or 24-bit, mono or
-stereo; it's taken as 44.1 kHz); `speed` (1) plays it faster, so a long side
+stereo; it's taken as 44.1 kHz), Test.makeSide's or one of your own;
+`speed` (1) plays it faster, so a long side
 takes a few seconds. Each `start()` plays it from its beginning. Give it
 before the Recorder starts; call it again to change it. Without it, a
 Recorder's `start()` is false, and says to use it.
@@ -132,6 +205,46 @@ The same from a Terminal, with no test script: `win95apprun --record-from
 side.wav PROJECT` runs the app with its Recorders recording that WAV
 (`--record-speed 4` four times as fast); a made program does it with
 `W95APP_RECORD_FROM=side.wav`.
+
+## Tests kept with the project
+
+The tests you keep go in a folder beside the project named after it:
+`VinylRipper.w95proj`'s in `VinylRipper.tests/`, one script a file
+(`record-side.js`, `split-side.js`...), the way its help pages are in
+`VinylRipper.help/`. An older `VinylRipper.test.js` beside the project is
+one more test.
+
+**Run > Run Tests** runs them all, one after another, and says in the
+Output window which passed and which failed, with what failed:
+
+```
+--- Running 4 tests ---
+PASS  input-test (18 passed, 0 failed, 0 errors)
+FAIL  record-side (16 passed, 1 failed, 0 errors)
+      [FAIL] into the album's sides/A.wav: got "", wanted ".../album/sides/A.wav"
+      Test.folder kept: /tmp/w95test-record-side-Xc81QZ
+PASS  split-side (7 passed, 0 failed, 0 errors)
+PASS  system-check (9 passed, 0 failed, 0 errors)
+3 passed, 1 failed
+```
+
+Each test runs on its own:
+
+- on a **fresh copy of the database** (the project's own isn't changed, and
+  what one test adds isn't there for the next);
+- with **no form open** first: the test opens what it needs with
+  `Test.open` (so mocks can be given before anything asks);
+- for at most **60 seconds**;
+- with nothing given to it: it makes what it needs itself (`Test.folder`,
+  `Test.makeSide`, records with `Db.insert`).
+
+The Assistant and Claude keep tests there with their **test_scripts**
+tool and run them with **run_tests**: "write a test for Record Side and
+keep it" is enough.
+
+From a Terminal, `win95apprun --test-all PROJECT` does the same: a PASS or
+FAIL line for each test, and exit 1 if any failed (for a script or a
+build); `--only record-side` runs one.
 
 ## Running a test
 
@@ -182,6 +295,7 @@ does the Studio's other work too:
 | `win95apprun --qml PROJECT FORM` | What a form compiles to (**View > QML Source**). |
 | `win95apprun --shot PROJECT FORM -o FILE.png` | A picture of a form as it opens, its load event run. |
 | `win95apprun --test SCRIPT PROJECT` | A test, as above. |
+| `win95apprun --test-all PROJECT` | Every test kept with the project (**Run > Run Tests**); `--only NAME` one of them. |
 | `win95apprun --record-from WAV PROJECT` | Run it with its Recorders recording a prepared WAV instead of a device (`--record-speed N`: faster). |
 | `win95apprun --eval SCRIPT PROJECT` | A script with the project's database as `Db`, and `Test.out(text)` to print: for looking at or fixing the data. |
 

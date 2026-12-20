@@ -86,8 +86,10 @@ what Claude finds the next time it reads the project.
 | `run_test` | The app run out of sight, driven the way you'd use it (clicks, typing, choices, the answers to its message boxes), with checks of what it does: what passed, what didn't, and any mistake in its code. |
 | `build_program` | Make Program. |
 | `help_pages` | The app's help pages: list, read, write and remove them ([Help for Your App](help-pages.md)). |
+| `test_scripts` | The tests kept with the app (NAME.tests/): list, read, write and remove them ([Testing Your App](testing.md#tests-kept-with-the-project)). |
+| `run_tests` | Run every kept test, as **Run > Run Tests** does: PASS or FAIL each, with what failed. |
 | `assistant_chats` | The Assistant's earlier conversations about the project, to look back at what was decided. |
-| `project_files` | The other files in the project's folder (a plan, notes, sample data, pictures): list them and read one. It only reads, and only inside that folder. |
+| `project_files` | The other files in the project's folder (a plan, notes, sample data, pictures): list them, read one, write one, delete one, make a folder. Only inside that folder; the project file and its database are changed only with the other tools. |
 | `source_control` | The project's repository: what changed, commit, push and pull, branches, merging, pull requests ([Source Control](source-control.md)). |
 | `run_app` | Start the app on your desktop. |
 

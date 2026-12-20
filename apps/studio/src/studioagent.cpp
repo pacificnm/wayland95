@@ -31,7 +31,7 @@ const int kStreamRetries = 2;    // Ollama failing part way: asked again
 const int kReadsBeforeNudge = 5; // reading in a row, changing nothing: told to get on with it
 // tools that only read
 const QStringList kReading{ QStringLiteral("studio_reference"), QStringLiteral("studio_manual"), QStringLiteral("get_project"),
-                            QStringLiteral("assistant_chats"), QStringLiteral("project_files") };
+                            QStringLiteral("assistant_chats"), QStringLiteral("project_files"), QStringLiteral("test_scripts") };
 const int kProjectChars = 12000; // the project sent with a request, at most
 const int kKeptResults = 6;      // tool results kept whole; older ones are cut short
 const int kCutTo = 400;
@@ -577,12 +577,13 @@ QString StudioAgent::systemPrompt() const
                "- When a tool says something is wrong, read why and call it again fixed. Don't repeat a call that failed unchanged.\n"
                "- After changing the project, call check_project, and fix every problem it lists.\n"
                "- After changing a form, call show_form to look at it.\n"
-               "- To check that it works, call run_test with a short script.\n"
+               "- To check that it works, call run_test with a short script. Tests to keep: test_scripts (NAME.tests/); "
+               "run_tests runs them all. A test makes what it needs: Test.folder, Test.makeSide(\"side.wav\").\n"
                "- studio_reference with topic elements (and element: a type) gives an element's properties and events; "
                "topic fields gives field types and Validation Rules; topic code (element: App.audio, Db...) every function "
                "and property event code can use. Look before guessing a property or function name.\n"
                "- Objects (form, table, element) are JSON objects, not strings.\n"
-               "- Other files in the project's folder (a plan, notes, sample data): project_files lists and reads them. "
+               "- Other files in the project's folder (a plan, notes, sample data): project_files lists, reads, writes and deletes them. "
                "Read one when the user mentions it.\n"
                "- set_code's code is the event's body: plain JavaScript statements, run when the event happens. Don't "
                "write the event's name or a function header around it (not \"form.load: ...\" or \"function clicked() {...}\"). "
@@ -941,7 +942,7 @@ void StudioAgent::toolResult(const QString &name, const QJsonObject &call, const
     QString shown;
     if (failed)
         shown = text.left(600);
-    else if (name == QLatin1String("check_project") || name == QLatin1String("run_test"))
+    else if (name == QLatin1String("check_project") || name == QLatin1String("run_test") || name == QLatin1String("run_tests"))
         shown = text.left(300);
     say(QStringLiteral("tool"), shown, { { QStringLiteral("tool"), line }, { QStringLiteral("ok"), !failed } });
     for (const QString &i : std::as_const(images))

@@ -175,10 +175,17 @@ The Assistant can read its earlier chats itself (the **assistant_chats**
 tool), so you can say "as we decided yesterday about the Bills form..."
 and it looks it up.
 
-It can also read the other files in the project's folder (the
+It can also read and write the other files in the project's folder (the
 **project_files** tool): say "follow PLAN.md" or "use the sample data in
-samples/" and it reads them. It only reads them, and it can't read files
-outside that folder.
+samples/" and it reads them; "write the notes to NOTES.md" or "make a
+samples folder" and it does.
+It can delete a file there too, but nothing outside that folder can be
+read or changed, and the project file and its database only change
+through its other tools.
+
+It keeps the app's tests with the project too (**test_scripts**, in
+NAME.tests/) and runs them all (**run_tests**), as **Run > Run Tests**
+does ([Testing Your App](testing.md#tests-kept-with-the-project)).
 
 ## From a Terminal
 

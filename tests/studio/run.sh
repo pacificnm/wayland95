@@ -86,6 +86,39 @@ expect_true $? "recording a side (meters, pause, clipping, auto-stop on the run-
 out=$(cd "$WORK/rec" && "$RUN" --record-from "$WORK/rec/side.wav" --eval /dev/null recorder.w95proj 2>&1)
 expect_true $? "win95apprun --record-from WAV is taken" "$out"
 
+echo "== Test sound and tests kept with the project"
+# sides.js: Test.makeSide's sides (byte for byte make-side.py's), what App.audio finds in
+# them, Test.folder; then --test-all on a project with tests in NAME.tests/ and NAME.test.js
+mkdir -p "$WORK/sides"
+for v in "side" "mono --mono" "clip --clip" "quiet --quiet"; do set -- $v; python3 "$HERE/make-side.py" "$WORK/sides/py-$1.wav" ${2:-}; done
+{ echo "var OUTSIDE = \"$WORK/sides/outside-made\";"; cat "$HERE/sides.js"; } >"$WORK/sides/sides.js"
+out=$(cd "$WORK/sides" && W95APP_KEEP_TEST_FOLDER=1 timeout 60 "$RUN" --test sides.js --no-start --data "$WORK/sides" "$HERE/contacts.w95proj" 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "Test.makeSide and Test.folder: sides, options, refusals, App.audio.analyze's gaps, floor, lead-in, run-out ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+kept=$(echo "$out" | sed -n 's/^Test.folder kept: //p')
+same=1
+for n in side mono clip quiet; do cmp -s "$WORK/sides/py-$n.wav" "$kept/$n.wav" || same=0; done
+expect_true $([ "$same" = 1 ] && [ -n "$kept" ]; echo $?) "Test.makeSide's four sides are make-side.py's, byte for byte" "kept: $kept"
+expect_true $([ ! -e "$WORK/sides/outside-made" ]; echo $?) "makeFolder outside Test.folder made nothing" ""
+[ -n "$kept" ] && rm -rf "$kept"
+# --test-all: two tests in NAME.tests/ (one fails), NAME.test.js beside it
+mkdir -p "$WORK/all/contacts.tests"; cp "$HERE/contacts.w95proj" "$WORK/all/"
+echo 'Test.check(Test.folder !== "", "a folder"); Test.check(App.form("Main") === null, "no form open first"); Db.insert("Contacts", { Name: "Kept?" }); Test.equal(Db.count("Contacts", { Name: "Kept?" }), 1, "its own database");' >"$WORK/all/contacts.tests/a-passes.js"
+echo 'Test.makeSide("s.wav"); Test.equal(1, 2, "one is two");' >"$WORK/all/contacts.tests/b-fails.js"
+echo 'Db.insert("Contacts", { Name: "Kept?" }); Test.equal(Db.count("Contacts", { Name: "Kept?" }), 1, "a fresh copy of the database each time");' >"$WORK/all/contacts.test.js"
+out=$(cd "$WORK/all" && timeout 200 "$RUN" --test-all contacts.w95proj 2>&1); rc=$?
+echo "$out" | grep -q "^PASS  a-passes (3 passed" && echo "$out" | grep -q "^FAIL  b-fails (0 passed, 1 failed" \
+    && echo "$out" | grep -q "^      \[FAIL\] one is two: got 1, wanted 2" && echo "$out" | grep -q "^      Test.folder kept: " \
+    && echo "$out" | grep -q "^PASS  contacts.test (1 passed" && echo "$out" | grep -q "^2 passed, 1 failed" && [ $rc = 1 ]
+expect_true $? "win95apprun --test-all: a PASS or FAIL line each (what failed, its folder kept), NAME.test.js too, exit 1" "$out (exit $rc)"
+rm -rf $(echo "$out" | sed -n 's/^      Test.folder kept: //p')
+out=$(cd "$WORK/all" && timeout 60 "$RUN" --test-all --only a-passes contacts.w95proj 2>&1); rc=$?
+[ $rc = 0 ] && [ "$(echo "$out" | grep -c '^PASS')" = 1 ]
+expect_true $? "--only NAME: one test" "$out"
+out=$(cd "$WORK/all" && "$RUN" --test-all contacts.w95proj --only nope 2>&1)
+echo "$out" | grep -q "There's no test nope (the tests: a-passes, b-fails, contacts.test)"
+expect_true $? "--only names a test that's there" "$out"
+
 echo "== A database that was there already"
 # import.js makes one (its own keys, a typed-in key, foreign keys, a name with a space,
 # a table with no key), reads it into project tables, and reads and writes through them

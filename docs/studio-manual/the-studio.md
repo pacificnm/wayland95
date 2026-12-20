@@ -104,8 +104,10 @@ to the project; **Cut**, **Copy**, **Paste** (Ctrl+X, C, V), **Delete**
 selected last); **Center in Form** across or down; **Bring to Front**,
 **Send to Back**.
 
-**Run**: **Start** (F5), **End**, and **Check for Problems** (compile the
-project and list what's wrong, without running it).
+**Run**: **Start** (F5), **End**, **Check for Problems** (compile the
+project and list what's wrong, without running it), and **Run Tests**
+(every test kept with the project, PASS or FAIL each in Output:
+[Testing Your App](testing.md#tests-kept-with-the-project)).
 
 **Help**: this manual (**Contents**: F1, and its main chapters, AI Chat,
 Reference and Testing included), **Open the Book Club Sample**, **Build Apps with Claude...**

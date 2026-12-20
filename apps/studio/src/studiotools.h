@@ -16,6 +16,7 @@ class StudioTools : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
+    Q_PROPERTY(bool testing READ testing NOTIFY testingChanged)
 
 public:
     explicit StudioTools(QObject *parent = nullptr);
@@ -76,6 +77,12 @@ public:
     // start the project; its output arrives line by line
     Q_INVOKABLE bool run(const QString &projectPath);
     Q_INVOKABLE void stop();
+    // Run > Run Tests: every test kept with the project (win95apprun --test-all),
+    // what it says to output, then testsFinished; false if it can't start
+    Q_INVOKABLE bool runTests(const QString &projectPath);
+    bool testing() const;
+    // the tests kept with a project: [{ name, file }]
+    Q_INVOKABLE QVariantList tests(const QString &projectPath) const;
 
     // Claude's tools (win95studio-mcp): the command an MCP client starts
     // ("" if it isn't installed), whether Claude Code is, and adding the
@@ -108,6 +115,9 @@ public:
 
 signals:
     void runningChanged();
+    void testingChanged();
+    // the tests ran: how many passed and failed
+    void testsFinished(int passed, int failed);
     void output(const QString &line);
     // a request the running app made: { id, time, source, method, url, status, ms, attempts,
     // error, mocked, requestHeaders, requestBody, responseHeaders, responseBody } (secrets hidden)
@@ -124,6 +134,7 @@ private:
     QVariantMap runTool(const QStringList &arguments) const;
 
     QProcess *m_run = nullptr;
+    QProcess *m_tests = nullptr;
     QByteArray m_pending;
     class QFileSystemWatcher *m_watcher = nullptr;
     class QTimer *m_settle = nullptr;

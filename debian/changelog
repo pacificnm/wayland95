@@ -1,3 +1,9 @@
+wayland95 (0.27.1) trixie; urgency=medium
+
+  * Wayland Studio: the Recorder, the Waveform and App.audio fully documented in the manual (Forms and Elements, Writing Code, Testing Your App, with examples), and the Studio's Claude and Assistant can look up every function and property code can use (studio_reference topic code).
+
+ -- Wayland 95 <wayland95@localhost>  Sun, 20 Dec 2026 13:12:46 -0800
+
 wayland95 (0.27.0) trixie; urgency=medium
 
   * Wayland Studio: a Recorder element (records a USB interface such as a Scarlett into a 24-bit stereo WAV, with level meters, clip lights and auto-stop on the run-out groove), a Waveform element (a WAV or a recording as it grows, playhead, markers, zoom), App.audio.analyze (a recorded side's noise floor and the gaps between its tracks), and test runs that record from a prepared WAV; the Visualizer shows a Recorder; the Toolbox scrolls.

@@ -249,6 +249,9 @@ const char *testPrelude = R"JS(var Test = (function () {
         // what App.system.info says, merged into a made-up healthy computer:
         // Test.systemInfo({ libraries: { mp3lame: { found: false } } })
         systemInfo: function (changes) { App.system.testSet(changes); },
+        // the Recorders record from this WAV (faster than real time: speed, 10 if not
+        // given), then from silence: Test.recordFrom("side-a.wav", { speed: 20 })
+        recordFrom: function (wav, options) { App.testRecordFrom(wav, options && options.speed ? options.speed : 10); },
         mockHttp: function (request, data, options) { App.testMock("", request, data, options); },
         calls: function () { return App.testMockCalls(); },
         messages: function () { return App.testMessages(); },

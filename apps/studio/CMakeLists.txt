@@ -39,6 +39,8 @@ set(win95app_qml
     AppTimer.qml
     AppSlider.qml
     AppVisualizer.qml
+    AppRecorder.qml
+    AppWaveform.qml
     AppEqualizer.qml
     AppFileWindow.qml
     AppSecretsPrompt.qml
@@ -95,6 +97,13 @@ qt_add_qml_module(win95apprt
         runtime/appruntime.cpp
         runtime/appaudio.h
         runtime/appaudio.cpp
+        runtime/audiomath.h
+        runtime/wavfile.h
+        runtime/wavfile.cpp
+        runtime/apprecorder.h
+        runtime/apprecorder.cpp
+        runtime/appwaveform.h
+        runtime/appwaveform.cpp
         runtime/appmpris.h
         runtime/appmpris.cpp
 )

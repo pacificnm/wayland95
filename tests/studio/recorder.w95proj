@@ -1,0 +1,79 @@
+{
+    "app": {
+        "name": "recorder",
+        "startForm": "Form1",
+        "title": "Recorder",
+        "version": "1.0"
+    },
+    "database": {
+        "driver": "sqlite",
+        "file": "recorder.db"
+    },
+    "format": 1,
+    "forms": [
+        {
+            "code": {
+                "general": "property var said: []",
+                "load": ""
+            },
+            "controls": [
+                {
+                    "events": {
+                        "silence": "said.push(\"silence \" + seconds.toFixed(1)); if (rec1.elapsed > 15000) rec1.stop();",
+                        "stopped": "said.push(\"stopped\");"
+                    },
+                    "height": 28,
+                    "name": "rec1",
+                    "props": {
+                        "silenceSeconds": 2
+                    },
+                    "type": "Recorder",
+                    "width": 28,
+                    "x": 360,
+                    "y": 8
+                },
+                {
+                    "height": 40,
+                    "name": "vis1",
+                    "props": {
+                        "player": "rec1",
+                        "style": "Stereo"
+                    },
+                    "type": "Visualizer",
+                    "width": 300,
+                    "x": 8,
+                    "y": 8
+                },
+                {
+                    "height": 96,
+                    "name": "live",
+                    "props": {
+                        "recorder": "rec1"
+                    },
+                    "type": "Waveform",
+                    "width": 384,
+                    "x": 8,
+                    "y": 56
+                },
+                {
+                    "height": 96,
+                    "name": "file",
+                    "props": {
+                        "editable": true
+                    },
+                    "type": "Waveform",
+                    "width": 384,
+                    "x": 8,
+                    "y": 160
+                }
+            ],
+            "height": 300,
+            "name": "Form1",
+            "props": {
+                "title": "Rec"
+            },
+            "width": 400
+        }
+    ],
+    "tables": []
+}

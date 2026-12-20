@@ -1,10 +1,12 @@
 import QtQuick
 import Win95Ui
 
-// Visualizer: what a MediaPlayer on the form is playing, as it plays:
-// Spectrum (bars, low notes to high, with peaks that fall slowly),
-// Oscilloscope (the wave) or Meter (how loud). Player is the MediaPlayer's
-// Name. ForeColor: the bars' and the wave's color (blank: green, yellow
+// Visualizer: what a MediaPlayer on the form is playing, as it plays, or
+// what a Recorder is hearing: Spectrum (bars, low notes to high, with peaks
+// that fall slowly), Oscilloscope (the wave), Meter (how loud) or Stereo
+// (left and right meters, each with its peak held a moment, a scale from
+// -60 dB to 0 and a red light when it reaches full scale). Player is the
+// MediaPlayer's or the Recorder's Name. ForeColor: the bars' and the wave's color (blank: green, yellow
 // and red, as a meter's); BackColor behind them (blank: black).
 //
 //   vis1.player = "player2"   vis1.style = "Oscilloscope"
@@ -29,7 +31,7 @@ AppElement {
         var p = !designMode && form && player !== "" ? form.element(player) : null;
         source = p && p.analyzer !== undefined ? p : null;
         if (player !== "" && !designMode && form && !source)
-            console.warn(form.formName + ", " + objectName + ": there's no MediaPlayer named " + player + " on the form");
+            console.warn(form.formName + ", " + objectName + ": there's no MediaPlayer or Recorder named " + player + " on the form");
     }
     onPlayerChanged: Qt.callLater(attach)
     onFormChanged: Qt.callLater(attach)
@@ -140,6 +142,91 @@ AppElement {
             }
         }
 
+        // Stereo: left and right, across, each with its peak and a clip light
+        Item {
+            id: stereo
+            visible: vis.style === "Stereo"
+            anchors.fill: parent
+            anchors.margins: 1
+            readonly property bool scale: height >= 30
+            readonly property real barH: Math.max(2, (height - (scale ? 12 : 0) - 2) / 2)
+            readonly property real lightW: 10
+            function side(which) {
+                var s = vis.source;
+                if (vis.designMode)
+                    return which === 0 ? { level: 0.72, peak: 0.8 } : { level: 0.66, peak: 0.74 };
+                if (!s)
+                    return { level: 0, peak: 0 };
+                var lv = which === 0 ? s.levelLeft : s.levelRight, pk = which === 0 ? s.peakLeft : s.peakRight;
+                if (lv === undefined) { lv = s.level; pk = s.level; }
+                return { level: lv || 0, peak: pk || 0 };
+            }
+            Repeater {
+                model: 2
+                delegate: Item {
+                    required property int index
+                    readonly property var now: { vis.source ? [vis.source.level, vis.source.peakLeft] : null; return stereo.side(index); }
+                    y: index * (stereo.barH + 2)
+                    width: stereo.width
+                    height: stereo.barH
+                    Text {
+                        width: 10
+                        height: parent.height
+                        text: parent.index === 0 ? "L" : "R"
+                        color: "#c0c0c0"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.min(11, parent.height)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    Item {
+                        id: track
+                        x: 12
+                        width: parent.width - 12 - stereo.lightW - 2
+                        height: parent.height
+                        Rectangle { anchors.fill: parent; color: "#202020" }
+                        Item {
+                            width: Math.round(track.width * parent.parent.now.level)
+                            height: parent.height
+                            clip: true
+                            Rectangle {
+                                width: track.width
+                                height: parent.height
+                                color: vis.foreColor !== "" ? vis.foreColor : "#00c000"
+                                gradient: vis.foreColor !== "" ? null : meterStereo
+                            }
+                        }
+                        Rectangle {
+                            visible: vis.showPeaks && parent.parent.now.peak > 0.01
+                            x: Math.min(track.width - 2, Math.round(track.width * parent.parent.now.peak))
+                            width: 2
+                            height: parent.height
+                            color: vis.peakColor !== "" ? vis.peakColor : "#ffffff"
+                        }
+                    }
+                    Rectangle {
+                        x: parent.width - stereo.lightW
+                        width: stereo.lightW
+                        height: parent.height
+                        color: parent.now.peak >= 0.995 ? "#ff2000" : "#400000"
+                    }
+                }
+            }
+            // the scale: dBFS
+            Repeater {
+                model: stereo.scale ? [-48, -24, -12, -6, -3, 0] : []
+                delegate: Text {
+                    required property var modelData
+                    readonly property real across: 12 + (stereo.width - 12 - stereo.lightW - 2) * (60 + modelData) / 60
+                    x: Math.min(stereo.width - width, Math.max(12, across - width / 2))
+                    y: stereo.height - 11
+                    text: String(modelData)
+                    color: "#c0c0c0"
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 10
+                }
+            }
+        }
+
         // Meter: how loud, across
         Item {
             visible: vis.style === "Meter"
@@ -166,6 +253,14 @@ AppElement {
         GradientStop { position: 0.3; color: "#ffd000" }
         GradientStop { position: 0.55; color: "#00e000" }
         GradientStop { position: 1.0; color: "#008000" }
+    }
+    Gradient {
+        id: meterStereo
+        orientation: Gradient.Horizontal
+        GradientStop { position: 0.0; color: "#008000" }
+        GradientStop { position: 0.8; color: "#00e000" }
+        GradientStop { position: 0.9; color: "#ffd000" }
+        GradientStop { position: 1.0; color: "#ff2000" }
     }
     Gradient {
         id: meterAcross

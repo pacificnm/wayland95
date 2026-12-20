@@ -69,6 +69,20 @@ out=$(cd "$WORK/orm" && timeout 60 "$RUN" --test "$HERE/system.js" --no-start co
 echo "$out" | grep -q "10 passed, 0 failed, 0 errors"
 expect_true $? "App.system.info in a test: libraries, sound devices, drives, paths; Test.systemInfo changes them" "$(echo "$out" | grep -v '^\[pass\]')"
 
+echo "== Recorder, Waveform, App.audio"
+# make-side.py: a made-up side of a record; recorder.js records it (Test.recordFrom), finds
+# its gaps (App.audio.analyze), and draws it (Waveform)
+mkdir "$WORK/rec"; cp "$HERE/recorder.w95proj" "$WORK/rec/"
+python3 "$HERE/make-side.py" "$WORK/rec/side.wav" && python3 "$HERE/make-side.py" "$WORK/rec/clip.wav" --clip
+out=$(cd "$WORK/rec" && "$RUN" --check recorder.w95proj 2>&1)
+expect_true $? "a form with a Recorder, a Visualizer and a live Waveform of it, and a Waveform of a file compiles" "$out"
+out=$(cd "$WORK/rec" && timeout 60 "$RUN" --test "$HERE/recorder.js" recorder.w95proj 2>&1)
+echo "$out" | grep -q "29 passed, 0 failed, 0 errors"
+expect_true $? "the Recorder records a side until its run-out (meters, peaks, stereo); its gaps found; the Waveform's outline and markers" "$(echo "$out" | grep -v '^\[pass\]')"
+out=$(cd "$WORK/rec" && timeout 60 "$RUN" --test "$HERE/recorder-clip.js" recorder.w95proj 2>&1)
+echo "$out" | grep -q "4 passed, 0 failed, 0 errors"
+expect_true $? "the Recorder counts clipped samples" "$(echo "$out" | grep -v '^\[pass\]')"
+
 echo "== A database that was there already"
 # import.js makes one (its own keys, a typed-in key, foreign keys, a name with a space,
 # a table with no key), reads it into project tables, and reads and writes through them
@@ -479,7 +493,7 @@ def value(p):
     if t == "media": return "https://example.com/song.mp3"
     if t == "icon": return "save"
     # (another element: the one of that type this form has)
-    if t == "element": return [e["prefix"] + "1" for e in reg["elements"] if e["type"] == p["of"]][0]
+    if t == "element": return [e["prefix"] + "1" for e in reg["elements"] if e["type"] in p["of"].split("|")][0]
     if t == "graph": return {"type": "Pie", "title": "it's \"quoted\"", "table": "Things", "labelField": "Name",
                              "series": [{"field": "", "aggregate": "count"}], "sort": "valueDesc", "limit": 3}
     if t == "menu": return [{"text": "&File \"x\"", "name": "fileMenu", "items": [

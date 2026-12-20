@@ -249,8 +249,8 @@
       "type": "Visualizer", "component": "AppVisualizer", "prefix": "visualizer", "glyph": "▃▆",
       "size": [152, 48], "sets": [],
       "props": [
-        { "name": "player", "type": "element", "of": "MediaPlayer", "default": "", "label": "Player" },
-        { "name": "style", "type": "enum", "values": ["Spectrum", "Oscilloscope", "Meter"], "default": "Spectrum", "label": "Style" },
+        { "name": "player", "type": "element", "of": "MediaPlayer|Recorder", "default": "", "label": "Player" },
+        { "name": "style", "type": "enum", "values": ["Spectrum", "Oscilloscope", "Meter", "Stereo"], "default": "Spectrum", "label": "Style" },
         { "name": "bars", "type": "int", "default": 20, "label": "Bars" },
         { "name": "showPeaks", "type": "bool", "default": true, "label": "ShowPeaks" },
         { "name": "foreColor", "type": "color", "default": "", "label": "ForeColor" },
@@ -323,6 +323,44 @@
         { "name": "replied", "signal": "replied", "hint": "Claude finished an answer: chat1.lastReply is its text." },
         { "name": "toolUsed", "signal": "toolUsed", "hint": "Claude used a tool: chat1.lastTool is { name, input, result, isError }." },
         { "name": "failed", "signal": "failed", "hint": "Something went wrong (no key, no network, a refusal): chat1.errorString says what." }
+      ]
+    },
+    {
+      "type": "Recorder", "component": "AppRecorder", "prefix": "recorder", "glyph": "●",
+      "size": [28, 28], "sets": [],
+      "props": [
+        { "name": "device", "type": "string", "default": "", "label": "Device" },
+        { "name": "sampleRate", "type": "int", "default": 44100, "label": "SampleRate" },
+        { "name": "ballistics", "type": "enum", "values": ["Peak", "VU"], "default": "Peak", "label": "Ballistics" },
+        { "name": "silenceDb", "type": "real", "default": -50, "label": "SilenceDb" },
+        { "name": "silenceSeconds", "type": "real", "default": 10, "label": "SilenceSeconds" },
+        { "name": "monitor", "type": "bool", "default": false, "label": "Monitor" }
+      ],
+      "events": [
+        { "name": "started", "signal": "started", "hint": "It started recording: rec1.path is the file." },
+        { "name": "stopped", "signal": "stopped", "hint": "It stopped recording: the file is finished, rec1.elapsed ms long." },
+        { "name": "failed", "signal": "failed", "hint": "The device or the file can't be opened: rec1.errorString says why." },
+        { "name": "silence", "signal": "silence", "hint": "It's been quieter than SilenceDb for SilenceSeconds while recording (a record's run-out groove): seconds is how long." }
+      ]
+    },
+    {
+      "type": "Waveform", "component": "AppWaveform", "prefix": "waveform", "glyph": "∿",
+      "size": [320, 96], "sets": [],
+      "props": [
+        { "name": "source", "type": "string", "default": "", "label": "Source" },
+        { "name": "recorder", "type": "element", "of": "Recorder", "default": "", "label": "Recorder" },
+        { "name": "player", "type": "element", "of": "MediaPlayer", "default": "", "label": "Player" },
+        { "name": "editable", "type": "bool", "default": false, "label": "Editable" },
+        { "name": "showTime", "type": "bool", "default": true, "label": "ShowTime" },
+        { "name": "foreColor", "type": "color", "default": "", "label": "ForeColor" },
+        { "name": "backColor", "type": "color", "default": "", "label": "BackColor" },
+        { "name": "markerColor", "type": "color", "default": "", "label": "MarkerColor" },
+        { "name": "playheadColor", "type": "color", "default": "", "label": "PlayheadColor" },
+        { "name": "borderStyle", "type": "enum", "values": ["None", "Single", "Sunken"], "default": "Sunken", "label": "BorderStyle" }
+      ],
+      "events": [
+        { "name": "clicked", "signal": "clicked", "hint": "It was clicked: wave1.clickedTime is where (ms); a Player plays from there." },
+        { "name": "markerMoved", "signal": "markerMoved", "hint": "The person dragged, added or took away a marker (Editable): wave1.markers, wave1.movedMarker." }
       ]
     }
   ]

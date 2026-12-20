@@ -140,6 +140,16 @@ event code, `forms.md` and `data-designer.md` say what everything does.
   on the same form. The equalizer is the MediaPlayer's (`equalizer`,
   `eqPreset`, `eqPreamp`; code: `eqGains`, `setEqGain`, `applyEqPreset`);
   an Equalizer (392x152) shows and changes it.
+- A Recorder, like a Timer, is only seen in the Studio (28x28): it records a
+  device (`device`: part of its name) into a WAV (`rec1.start(path)`,
+  `stop()`), with meters (`levelLeft`, `levelRight`, `peakDb`, `clipped`).
+  A Visualizer whose `player` is a Recorder shows them (style `Stereo`:
+  left and right meters); a Waveform whose `recorder` is it draws the sound
+  as it comes in. A Waveform's `source` is a WAV file instead, with a
+  `player` (a MediaPlayer) for its playing line; code sets its `markers`
+  (`[{ time, label, color }]`). `App.audio.analyze(wav, options, fn)`
+  finds the quiet gaps. In run_test, `Test.recordFrom(wav)` feeds the
+  Recorders a WAV instead of a device.
 - A DataGrid's `columns` can give widths: `["Title:180", "Artist",
   "Length:48"]` (the ones without share what's left).
 

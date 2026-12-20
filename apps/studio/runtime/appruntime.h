@@ -73,6 +73,8 @@ class AppRuntime : public QObject
     Q_PROPERTY(QObject *tray READ tray CONSTANT)
     // App.system: libraries, sound devices, drives, disk room, for a System Check (appsystem.h)
     Q_PROPERTY(QObject *system READ system CONSTANT)
+    // App.audio: work on recorded sound: analyze a WAV (appwaveform.h)
+    Q_PROPERTY(QObject *audio READ audio CONSTANT)
     // the web address of the app's own it was started with ("" if none)
     Q_PROPERTY(QString url READ url CONSTANT)
     // it has help pages (the project's NAME.help/), for App.showHelp() and F1
@@ -104,6 +106,7 @@ public:
     QObject *calendar();
     QObject *tray();
     QObject *system();
+    QObject *audio();
     QString url() const { return m_startUrl; }
     bool hasHelp() const;
     // its help in the Markdown Reader: a page ("" the first, index.md); false if there's none
@@ -113,7 +116,9 @@ public:
     Q_INVOKABLE QStringList testHelpShown() const { return m_helpShown; }
     // (the runner) the address it was started with; one sent later by another start
     void setStartUrl(const QString &url) { m_startUrl = url; }
-    void setTesting(bool on) { m_testing = on; }
+    void setTesting(bool on);
+    // (a test's) the Recorders record from this WAV, `speed` times real time
+    Q_INVOKABLE void testRecordFrom(const QString &wav, qreal speed = 10);
     // (a test's) the next message box's answer (a button's index or text),
     // the next file box's (paths; [] cancels it)
     Q_INVOKABLE void testAnswer(const QVariant &answer) { m_answers.enqueue(answer); }
@@ -196,6 +201,7 @@ private:
     class AppAi *m_ai = nullptr;
     class AppTray *m_tray = nullptr;
     class AppSystem *m_system = nullptr;
+    class AppAudioTools *m_audio = nullptr;
     class AppNotifier *m_notifier = nullptr;
     QString m_startUrl;
     QJSValue m_urlCallback;

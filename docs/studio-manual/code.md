@@ -106,6 +106,7 @@ The program.
 | `App.tray.show(options, function (what) { })`, `App.tray.hide()` | An icon in the taskbar's tray. |
 | `App.calendar.add({ key, title, start, reminder, repeat })` | An event on the desktop's Calendar: a bill's due date, say ([The Calendar](#the-calendar)). |
 | `App.system.info(options, function (info) { })` | What the computer has, for a System Check screen: the libraries it can load, the sound server and its recording and playback devices, the drives service, and room in folders ([Checking the computer](#checking-the-computer-appsystem)). |
+| `App.audio.analyze(wav, options, function (r) { })` | A recording looked at: how loud it is every 50 ms, its noise floor, and the quiet gaps in it, where one song ends and the next begins ([Finding the gaps](#finding-the-gaps-appaudio)). |
 | `App.startAtLogin`, `App.atLogin` | Whether it starts as the person signs in (and set it); whether it was started that way ([Make Installer](running.md#make-installer)). |
 | `App.checkForUpdate(function (r) { })` | Whether there's a newer version, from the installer's **Updates from**: `{ ok, newer, version, url, notes }`. |
 | `App.onUrl(function (url) { })`, `App.url` | The program's own web addresses (`myapp://...`) opened on the computer. |
@@ -141,6 +142,31 @@ App.system.info({ libraries: ["mp3lame", "tag"], paths: ["~/Music/Ripped"] }, fu
 | `App.system.makeFolder(path)` | Make a folder, and the ones it's in. |
 
 In a test, `info` is a made-up healthy computer; `Test.systemInfo({ ... })` changes it.
+
+### Finding the gaps: App.audio
+
+`App.audio.analyze` reads a WAV (off the screen's thread: the form stays
+usable) and says where it's quiet, for splitting a side of a record into
+its songs:
+
+```
+App.audio.analyze(rec1.path, { minGapMs: 800 }, function (r) {
+    if (!r.ok)
+        return statusLabel.text = r.error;
+    wave1.markers = r.gaps.map(function (g, i) { return { time: g.splitMs, label: String(i + 2) }; });
+    wave1.snapTimes = r.gaps.map(function (g) { return g.splitMs; });
+});
+```
+
+| | |
+|---|---|
+| Options | `minGapMs` (800): the shortest quiet stretch that counts; `thresholdDb` (6): how far above the noise floor still counts as quiet; `windowMs` (50). |
+| `r.envelope` | How loud (dB) each 50 ms is, start to end. |
+| `r.noiseFloorDb` | The quiet: the surface noise of a record's lead-in groove, if it has one. |
+| `r.musicDb`, `r.musicStartMs`, `r.musicEndMs` | How loud the music usually is; where it starts and ends (the lead-in and run-out left out). |
+| `r.gaps` | The quiet stretches between: `{ startMs, endMs, lengthMs, splitMs (the quietest moment: where to cut), depthDb (how much quieter than the music), score (0 to 1: how sure it's a gap between songs) }`. |
+| `r.peakDb`, `r.clippedSamples` | The loudest sample, and how many reached full scale. |
+| `r.durationMs`, `sampleRate`, `channels`, `bits` | The file's. `App.audio.info(wav)` says just these, at once. |
 
 ### Files and folders
 
@@ -250,6 +276,8 @@ set, and some have more:
 | MediaPlayer | `play()`, `pause()`, `stop()`, `toggle()`, `seek(ms)`, `source`, `isPlaying`, `position` and `duration` (milliseconds), `volume`, `muted`, `loop`, `hasVideo`, `title`, `errorString`, `clock(ms)` (`"3:05"`); its tags `artist`, `album`, `albumArtist`, `genre`, `trackNumber`, `year`, `coverArt`; what the sound's doing `levels`, `peaks`, `level`, `waveform`; `mediaKeys`; the equalizer `equalizer`, `eqGains`, `eqPreamp`, `eqFrequencies`, `eqPresets`, `eqPresetNow`, `setEqGain(band, dB)`, `applyEqPreset(name)` |
 | Equalizer | `player`, `target` (the MediaPlayer) |
 | Visualizer | `player`, `style`, `bars`, `analyzer` |
+| Recorder | `listen()`, `start(path)`, `pause()`, `resume()`, `stop()`, `resetPeaks()`, `recording`, `paused`, `listening`, `elapsed`, `path`, `errorString`, `device`, `devices`, `deviceName`; its meters `level`, `levelLeft`, `levelRight`, `peakLeft`, `peakRight`, `peakDb`, `peakLeftDb`, `peakRightDb`, `clipped`, `rmsLeftDb`, `rmsRightDb`, `correlation`, `levels`, `peaks`, `waveform` ([Recorder](forms.md#recorder)) |
+| Waveform | `source`, `duration`, `markers`, `addMarker(ms, label, color)`, `removeMarker(i)`, `clearMarkers()`, `movedMarker`, `zoomTo(startMs, endMs)`, `zoomAll()`, `viewStart`, `viewLength`, `position`, `clickedTime`, `selectionStart`, `selectionEnd`, `snapTimes`, `reload()` ([Waveform](forms.md#waveform)) |
 | Slider | `value`, `min`, `max` |
 | Timer | `interval`, `enabled`, `start()`, `stop()`, `restart()`, `running`, `count` |
 

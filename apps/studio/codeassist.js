@@ -79,6 +79,7 @@ var APP = [
     prop("ws", "WebSockets: var ws = App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose }); ws.send({ ... })"),
     prop("ai", "Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: \"string\" } }).then(function (r) { r.data })"),
     fn("notify", "(title, text, options, function (action) { })", "A notification in the corner: options actions ([\"Open\"]), icon, urgent, seconds. The function gets the button's text, \"\" for the notification, null if closed."),
+    prop("audio", "Work on recorded sound: App.audio.analyze(wav, { minGapMs: 800 }, function (r) { r.gaps, r.noiseFloorDb })"),
     prop("system", "What the computer has, for a System Check: App.system.info({ libraries: [\"mp3lame\"], paths: [\"~/Music\"] }, function (info) { })"),
     prop("tray", "An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: [\"Open\", \"-\", \"Quit\"] }, function (what) { }); App.tray.hide()"),
     fn("onUrl", "(function (url) { })", "The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too."),
@@ -111,6 +112,10 @@ var TRAY = [
     fn("show", "(options, function (what) { })", "Show the tray icon: options icon, toolTip, menu ([\"Open\", \"-\", \"Quit\"]), keepRunning (true). what: \"click\", \"middle\" or a menu item's text."),
     fn("hide", "()", "Take the tray icon away."),
     prop("visible", "Whether the tray icon is shown."),
+];
+var AUDIO = [
+    fn("analyze", "(wav, { minGapMs, thresholdDb, windowMs }, function (r) { })", "A WAV, looked at off the screen's thread: r { ok, error, durationMs, sampleRate, channels, bits, peakDb, clippedSamples, windowMs, envelope (dB each 50 ms), noiseFloorDb, musicDb, musicStartMs, musicEndMs, gaps: [{ startMs, endMs, lengthMs, splitMs, depthDb, score }] }"),
+    fn("info", "(wav)", "A WAV's { ok, error, durationMs, sampleRate, channels, bits }."),
 ];
 var SYSTEM = [
     fn("info", "({ libraries, paths }, function (info) { })", "What the computer has: info.qt, libraries (mp3lame, tag, avcodec: { found, version, file }), multimedia { backend, decodes, mp3Encoder }, sound { running, server, pulse, inputs, outputs, defaultInput, defaultOutput }, drives { available, removable }, paths (each { exists, writable, free, total, fsType })."),
@@ -253,8 +258,37 @@ var TYPES = {
                   fn("setEqGain", "(band, dB)", "One band: player1.setEqGain(0, 6) (31 Hz up 6 dB)."),
                   fn("applyEqPreset", "(name)", "A preset's bands: player1.applyEqPreset(\"Rock\").")],
     Equalizer: [prop("player", "The MediaPlayer's Name."), prop("target", "The MediaPlayer itself (its eqGains, eqPreamp, equalizer).")],
-    Visualizer: [prop("player", "The MediaPlayer's Name."), prop("style", "Spectrum, Oscilloscope or Meter."),
+    Visualizer: [prop("player", "The MediaPlayer's or the Recorder's Name."), prop("style", "Spectrum, Oscilloscope, Meter or Stereo."),
                  prop("bars", "How many bars Spectrum has.")],
+    Recorder: [fn("listen", "()", "The meters on, nothing written (to set the gain): false if the device can't be opened."),
+               fn("start", "(path)", "Record into a new WAV (24-bit stereo; ~ for home; its folder is made): false if it can't (rec1.errorString)."),
+               fn("pause", "()", "Stop writing for now."), fn("resume", "()", "Write again after pause()."),
+               fn("stop", "()", "Finish the file and let the device go."), fn("resetPeaks", "()", "The peaks, clip count and loudest-so-far back to nothing."),
+               fn("clock", "(ms)", "Milliseconds as a time: \"3:05\"."),
+               prop("recording", "True while it's recording (paused too)."), prop("paused", "True while it's paused."),
+               prop("listening", "True while the device is open (the meters move)."), prop("elapsed", "How long it has recorded, in milliseconds."),
+               prop("path", "The file it's recording (or last recorded)."), prop("errorString", "What went wrong (\"\" if nothing)."),
+               prop("device", "The device: (part of) its name; \"\" the computer's default."), prop("deviceName", "The device it's using."),
+               prop("devices", "The recording devices' names."),
+               prop("level", "How loud now, 0 to 1 (-60 dBFS to 0)."), prop("levelLeft", "The left channel, 0 to 1."), prop("levelRight", "The right channel, 0 to 1."),
+               prop("peakLeft", "The left channel's peak, held a moment, 0 to 1."), prop("peakRight", "The right channel's peak, 0 to 1."),
+               prop("peakDb", "The loudest sample since start, in dBFS (0 is full scale)."), prop("peakLeftDb", "The left channel's loudest, dBFS."),
+               prop("peakRightDb", "The right channel's loudest, dBFS."), prop("clipped", "Samples at full scale since start (0 is good)."),
+               prop("rmsLeftDb", "The left channel's average loudness since start, dBFS."), prop("rmsRightDb", "The right channel's average loudness, dBFS."),
+               prop("correlation", "How alike the two channels are since start: 1 the same (mono), near 0 or below: a reversed wire."),
+               prop("levels", "A spectrum: each band, low to high, 0 to 1."), prop("peaks", "Where each band last reached."),
+               prop("waveform", "The wave now: 64 points, -1 to 1.")],
+    Waveform: [prop("source", "The WAV it shows."), prop("duration", "How long it is, in milliseconds (once it's read)."),
+               prop("markers", "Lines at times: [{ time: 192000, label: \"A2\", color: \"#0000ff\" }]"),
+               fn("addMarker", "(ms, label, color)", "Add a marker: its index."), fn("removeMarker", "(index)", "Take a marker away."),
+               fn("clearMarkers", "()", "Take them all away."), prop("movedMarker", "The marker the person last moved (markerMoved)."),
+               fn("zoomTo", "(startMs, endMs)", "Show just that part."), fn("zoomAll", "()", "Show all of it."),
+               prop("viewStart", "Where what's shown starts, ms."), prop("viewLength", "How much is shown, ms (0: all)."),
+               prop("position", "The playing line, ms (a Player's own position if it has one)."), prop("clickedTime", "Where it was clicked, ms."),
+               prop("selectionStart", "The selection's start, ms (-1: none; Shift+drag)."), prop("selectionEnd", "The selection's end, ms."),
+               prop("snapTimes", "Times a dragged marker snaps to (the quiet moments): [ms, ...]"),
+               prop("loading", "True while it reads the file."), prop("errorString", "Why it can't show the file."),
+               fn("reload", "()", "Read the file again."), fn("clock", "(ms)", "Milliseconds as a time: \"3:05\".")],
     Slider: [prop("value", "Where it is, from min to max."), prop("min", "The value at the left (or bottom)."),
              prop("max", "The value at the right (or top).")],
     Timer: [prop("interval", "Milliseconds between its timer events."), prop("enabled", "Whether it's running (false stops it)."),
@@ -442,6 +476,8 @@ function membersOf(expr, project) {
             return CALENDAR;
         if (head === "App" && step === "system")
             return SYSTEM;
+        if (head === "App" && step === "audio")
+            return AUDIO;
         if (type === "DataGrid" && step === "currentRow")
             return fieldItems(project.gridTables && project.gridTables[head] || project.table);
         if (type === "DataGrid" && step === "rows")

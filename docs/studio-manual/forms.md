@@ -334,8 +334,8 @@ music player's display shows it:
 
 | Property | What it is |
 |---|---|
-| Player | The MediaPlayer whose sound it shows (a list of the form's). Renaming the MediaPlayer renames it here too. |
-| Style | **Spectrum**: a bar for each band of notes, the low ones on the left. **Oscilloscope**: the wave itself. **Meter**: how loud, across. |
+| Player | The MediaPlayer or Recorder whose sound it shows (a list of the form's). Renaming it renames it here too. |
+| Style | **Spectrum**: a bar for each band of notes, the low ones on the left. **Oscilloscope**: the wave itself. **Meter**: how loud, across. **Stereo**: left and right, across, each with its peak held a moment, a scale in dB (0 is the loudest a recording can be) and a red light that comes on when it gets there. |
 | Bars | How many bars Spectrum has (1 to 64). |
 | ShowPeaks | A line over each bar where it last reached, falling slowly. |
 | ForeColor | The bars' and the wave's color. Blank: green, then yellow and red at the top, as a meter's. |
@@ -349,6 +349,82 @@ The numbers it draws are the MediaPlayer's, for code of your own:
 `player1.levels` (a list of the bands, low to high, each 0 to 1),
 `player1.peaks`, `player1.level` (how loud, 0 to 1) and
 `player1.waveform` (64 points, -1 to 1).
+
+### Recorder
+
+Records sound from a recording device (a USB sound interface such as a
+Focusrite Scarlett, a microphone) into a WAV file: stereo, 24 bits, at
+SampleRate (44100: a CD's, and an MP3's). It writes the file as the sound
+comes in, so if the program stops halfway the file plays to where it got.
+Like a Timer it's only seen in the Studio (a red dot); a **Visualizer**
+whose Player is it shows its meters, and a **Waveform** whose Recorder is
+it draws the sound as it records.
+
+| Property | What it is |
+|---|---|
+| Device | Which device: its name, or part of it (`Scarlett`). Blank: the computer's default (Volume Control > Recording). |
+| SampleRate | Samples a second: 44100 unless you need another. |
+| Ballistics | How the meters move. **Peak**: up at once, falling slowly (to set the gain by). **VU**: averaged, like a tape deck's needle. |
+| SilenceDb, SilenceSeconds | Its **silence** event comes when it's been quieter than SilenceDb (-50 dB) for SilenceSeconds (10) while recording: a record's run-out groove, say. |
+| Monitor | What it hears goes to the speakers too. Leave it off if the device has its own monitoring (a Scarlett's Direct Monitor), or you hear it twice. |
+
+In code:
+
+```
+rec1.listen();                       // the meters move, nothing's written: set the gain
+rec1.start("~/Music/Side A.wav");    // record (the folder is made)
+rec1.pause();  rec1.resume();
+rec1.stop();                         // the file is finished
+```
+
+While it listens or records: `rec1.levelLeft`, `rec1.levelRight` (0 to 1,
+-60 dB to 0), `rec1.peakLeft`, `rec1.peakRight` (held a moment). Since it
+started: `rec1.peakDb` (the loudest sample; 0 is the most a recording can
+take), `rec1.clipped` (samples that reached it: 0 is good),
+`rec1.rmsLeftDb`, `rec1.rmsRightDb` (how loud on average: the difference is
+the balance), `rec1.correlation` (1: both sides the same, mono; near 0 or
+below: a wire the wrong way round). `rec1.elapsed` is how long it has
+recorded (ms), `rec1.devices` the devices' names. Its events: **started**,
+**stopped**, **failed** (`rec1.errorString` says why) and **silence**
+(`seconds`).
+
+```
+// stop at the run-out groove, once the side should be over
+if (rec1.elapsed > expectedMs)
+    rec1.stop();
+```
+
+### Waveform
+
+A sound's outline, left to right, loud parts tall and quiet ones flat:
+a WAV file (**Source**), or what a Recorder is recording (**Recorder**),
+drawn as it comes in. The time runs along the bottom.
+
+| Property | What it is |
+|---|---|
+| Source | The WAV file. The outline is worked out the first time and kept beside it (NAME.wav.peaks), so the next time is quick. |
+| Recorder | A Recorder on the form: the sound as it records. |
+| Player | A MediaPlayer on the form: a red line shows where it's playing, and a click plays from there. |
+| Editable | The person can drag the markers, add one (double-click) and take one away (right-click). |
+| ShowTime | The time along the bottom. |
+| ForeColor, BackColor, MarkerColor, PlayheadColor | Blank: green on black, yellow markers, a red line. |
+| BorderStyle | None, Single, or Sunken. |
+
+The wheel zooms in and out where the mouse is; Shift and the wheel moves
+along. Shift and a drag selects a stretch (`wave1.selectionStart`,
+`selectionEnd`).
+
+**Markers** are lines at times, with labels. Code sets them:
+
+```
+wave1.markers = [{ time: 0, label: "A1" }, { time: 192000, label: "A2" }, { time: 410500, label: "A3", color: "#00ffff" }];
+wave1.addMarker(600000, "A4");
+```
+
+Its events: **clicked** (`wave1.clickedTime`, in ms) and **markerMoved**
+(the person moved, added or took away one: `wave1.markers`,
+`wave1.movedMarker`). `wave1.snapTimes` (a list of ms) are where a dragged
+marker snaps to: the quiet moments from `App.audio.analyze`, say.
 
 ### Equalizer
 

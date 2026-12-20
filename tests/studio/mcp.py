@@ -216,7 +216,7 @@ check(r["isError"] and "Fone isn't a field" in t and "File > About opens AboutFo
 # a Visualizer's Player names a MediaPlayer of the form; a grid's columns may have widths
 r, t = s.call("put_element", path=proj, form="ContactsForm", element={"type": "Visualizer", "name": "vis1", "x": 8, "y": 8,
                                                                       "props": {"player": "phoneBox"}})
-check(not r["isError"] and "vis1: its Player phoneBox is a TextBox, not a MediaPlayer" in t,
+check(not r["isError"] and "vis1: its Player phoneBox is a TextBox, not a MediaPlayer or Recorder" in t,
       "a Visualizer whose Player isn't a MediaPlayer: said after the write", t)
 s.call("remove_element", path=proj, form="ContactsForm", name="vis1")
 r, t = s.call("put_element", path=proj, form="ContactsForm", element={"type": "DataGrid", "name": "widths", "x": 8, "y": 8,

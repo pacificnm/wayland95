@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -473,8 +473,8 @@ New ones are named visualizer1, visualizer2 and so on.
 
 | Property | In code | What it holds | Default |
 |---|---|---|---|
-| Player | `player` | a MediaPlayer's Name |  |
-| Style | `style` | Spectrum / Oscilloscope / Meter | `Spectrum` |
+| Player | `player` | a MediaPlayer\|Recorder's Name |  |
+| Style | `style` | Spectrum / Oscilloscope / Meter / Stereo | `Spectrum` |
 | Bars | `bars` | whole number | `20` |
 | ShowPeaks | `showPeaks` | True or False | True |
 | ForeColor | `foreColor` | colour |  |
@@ -490,8 +490,8 @@ In code:
 
 | | |
 |---|---|
-| `visualizer1.player` | The MediaPlayer's Name. |
-| `visualizer1.style` | Spectrum, Oscilloscope or Meter. |
+| `visualizer1.player` | The MediaPlayer's or the Recorder's Name. |
+| `visualizer1.style` | Spectrum, Oscilloscope, Meter or Stereo. |
 | `visualizer1.bars` | How many bars Spectrum has. |
 
 ## Equalizer
@@ -645,6 +645,109 @@ In code:
 | `chat1.messages` | The conversation as Anthropic's API has it: [{ role, content }]. |
 | `chat1.usage` | Tokens so far: { input, output }. |
 
+## Recorder
+
+New ones are named recorder1, recorder2 and so on.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Device | `device` | text |  |
+| SampleRate | `sampleRate` | whole number | `44100` |
+| Ballistics | `ballistics` | Peak / VU | `Peak` |
+| SilenceDb | `silenceDb` | number | `-50` |
+| SilenceSeconds | `silenceSeconds` | number | `10` |
+| Monitor | `monitor` | True or False | False |
+
+| Event | When |
+|---|---|
+| started | It started recording: rec1.path is the file. |
+| stopped | It stopped recording: the file is finished, rec1.elapsed ms long. |
+| failed | The device or the file can't be opened: rec1.errorString says why. |
+| silence | It's been quieter than SilenceDb for SilenceSeconds while recording (a record's run-out groove): seconds is how long. |
+
+In code:
+
+| | |
+|---|---|
+| `recorder1.listen()` | The meters on, nothing written (to set the gain): false if the device can't be opened. |
+| `recorder1.start(path)` | Record into a new WAV (24-bit stereo; ~ for home; its folder is made): false if it can't (rec1.errorString). |
+| `recorder1.pause()` | Stop writing for now. |
+| `recorder1.resume()` | Write again after pause(). |
+| `recorder1.stop()` | Finish the file and let the device go. |
+| `recorder1.resetPeaks()` | The peaks, clip count and loudest-so-far back to nothing. |
+| `recorder1.clock(ms)` | Milliseconds as a time: "3:05". |
+| `recorder1.recording` | True while it's recording (paused too). |
+| `recorder1.paused` | True while it's paused. |
+| `recorder1.listening` | True while the device is open (the meters move). |
+| `recorder1.elapsed` | How long it has recorded, in milliseconds. |
+| `recorder1.path` | The file it's recording (or last recorded). |
+| `recorder1.errorString` | What went wrong ("" if nothing). |
+| `recorder1.device` | The device: (part of) its name; "" the computer's default. |
+| `recorder1.deviceName` | The device it's using. |
+| `recorder1.devices` | The recording devices' names. |
+| `recorder1.level` | How loud now, 0 to 1 (-60 dBFS to 0). |
+| `recorder1.levelLeft` | The left channel, 0 to 1. |
+| `recorder1.levelRight` | The right channel, 0 to 1. |
+| `recorder1.peakLeft` | The left channel's peak, held a moment, 0 to 1. |
+| `recorder1.peakRight` | The right channel's peak, 0 to 1. |
+| `recorder1.peakDb` | The loudest sample since start, in dBFS (0 is full scale). |
+| `recorder1.peakLeftDb` | The left channel's loudest, dBFS. |
+| `recorder1.peakRightDb` | The right channel's loudest, dBFS. |
+| `recorder1.clipped` | Samples at full scale since start (0 is good). |
+| `recorder1.rmsLeftDb` | The left channel's average loudness since start, dBFS. |
+| `recorder1.rmsRightDb` | The right channel's average loudness, dBFS. |
+| `recorder1.correlation` | How alike the two channels are since start: 1 the same (mono), near 0 or below: a reversed wire. |
+| `recorder1.levels` | A spectrum: each band, low to high, 0 to 1. |
+| `recorder1.peaks` | Where each band last reached. |
+| `recorder1.waveform` | The wave now: 64 points, -1 to 1. |
+
+## Waveform
+
+New ones are named waveform1, waveform2 and so on.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Source | `source` | text |  |
+| Recorder | `recorder` | a Recorder's Name |  |
+| Player | `player` | a MediaPlayer's Name |  |
+| Editable | `editable` | True or False | False |
+| ShowTime | `showTime` | True or False | True |
+| ForeColor | `foreColor` | colour |  |
+| BackColor | `backColor` | colour |  |
+| MarkerColor | `markerColor` | colour |  |
+| PlayheadColor | `playheadColor` | colour |  |
+| BorderStyle | `borderStyle` | None / Single / Sunken | `Sunken` |
+
+| Event | When |
+|---|---|
+| clicked | It was clicked: wave1.clickedTime is where (ms); a Player plays from there. |
+| markerMoved | The person dragged, added or took away a marker (Editable): wave1.markers, wave1.movedMarker. |
+
+In code:
+
+| | |
+|---|---|
+| `waveform1.source` | The WAV it shows. |
+| `waveform1.duration` | How long it is, in milliseconds (once it's read). |
+| `waveform1.markers` | Lines at times: [{ time: 192000, label: "A2", color: "#0000ff" }] |
+| `waveform1.addMarker(ms, label, color)` | Add a marker: its index. |
+| `waveform1.removeMarker(index)` | Take a marker away. |
+| `waveform1.clearMarkers()` | Take them all away. |
+| `waveform1.movedMarker` | The marker the person last moved (markerMoved). |
+| `waveform1.zoomTo(startMs, endMs)` | Show just that part. |
+| `waveform1.zoomAll()` | Show all of it. |
+| `waveform1.viewStart` | Where what's shown starts, ms. |
+| `waveform1.viewLength` | How much is shown, ms (0: all). |
+| `waveform1.position` | The playing line, ms (a Player's own position if it has one). |
+| `waveform1.clickedTime` | Where it was clicked, ms. |
+| `waveform1.selectionStart` | The selection's start, ms (-1: none; Shift+drag). |
+| `waveform1.selectionEnd` | The selection's end, ms. |
+| `waveform1.snapTimes` | Times a dragged marker snaps to (the quiet moments): [ms, ...] |
+| `waveform1.loading` | True while it reads the file. |
+| `waveform1.errorString` | Why it can't show the file. |
+| `waveform1.reload()` | Read the file again. |
+| `waveform1.clock(ms)` | Milliseconds as a time: "3:05". |
+
 ## Menu and tool bar Actions
 
 A menu item or a tool button can do one of these when it's chosen, with no code (the Menu
@@ -694,6 +797,7 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.ws` | WebSockets: var ws = App.ws.connect(url, { onOpen, onMessage: function (m) { m.data }, onClose }); ws.send({ ... }) |
 | `App.ai` | Ask Claude from code, no chat needed: App.ai.ask(prompt, { schema: { name: "string" } }).then(function (r) { r.data }) |
 | `App.notify(title, text, options, function (action) { })` | A notification in the corner: options actions (["Open"]), icon, urgent, seconds. The function gets the button's text, "" for the notification, null if closed. |
+| `App.audio` | Work on recorded sound: App.audio.analyze(wav, { minGapMs: 800 }, function (r) { r.gaps, r.noiseFloorDb }) |
 | `App.system` | What the computer has, for a System Check: App.system.info({ libraries: ["mp3lame"], paths: ["~/Music"] }, function (info) { }) |
 | `App.tray` | An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, function (what) { }); App.tray.hide() |
 | `App.onUrl(function (url) { })` | The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too. |
@@ -750,6 +854,13 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.system.info({ libraries, paths }, function (info) { })` | What the computer has: info.qt, libraries (mp3lame, tag, avcodec: { found, version, file }), multimedia { backend, decodes, mp3Encoder }, sound { running, server, pulse, inputs, outputs, defaultInput, defaultOutput }, drives { available, removable }, paths (each { exists, writable, free, total, fsType }). |
 | `App.system.setInputVolume(id, volume, muted)` | A recording device's volume (0 to 1) and mute, by its id from info.sound.inputs. |
 | `App.system.makeFolder(path)` | Make a folder and the ones it's in (~ for home): true if it's there afterwards. |
+
+## App.audio
+
+| | |
+|---|---|
+| `App.audio.analyze(wav, { minGapMs, thresholdDb, windowMs }, function (r) { })` | A WAV, looked at off the screen's thread: r { ok, error, durationMs, sampleRate, channels, bits, peakDb, clippedSamples, windowMs, envelope (dB each 50 ms), noiseFloorDb, musicDb, musicStartMs, musicEndMs, gaps: [{ startMs, endMs, lengthMs, splitMs, depthDb, score }] } |
+| `App.audio.info(wav)` | A WAV's { ok, error, durationMs, sampleRate, channels, bits }. |
 
 ## App.ai
 
@@ -849,6 +960,7 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.mockApi(api, request, data, options)` | An API's answer from the test instead of its server: `Test.mockApi("shop", "GET /products/*", [...])`; options `{ status, headers, delay }`. An API with mocks answers the rest with 501. |
 | `Test.mockHttp(request, data, options)` | The same for App.http, by the whole address or its path. |
 | `Test.systemInfo(changes)` | What `App.system.info` says in a test: a made-up healthy computer (a stereo USB interface, the libraries found), with these changes merged in: `Test.systemInfo({ libraries: { mp3lame: { found: false } } })`. |
+| `Test.recordFrom(wav, options)` | The Recorders record from this WAV instead of a device, `speed` times real time (10 if not given), then from silence: `Test.recordFrom("side-a.wav", { speed: 20 })`. |
 | `Test.calls()` | What was asked of the mocks: [{ api, method, path, query, body }]. |
 | `Test.check(ok, what)` | A check: passes if `ok` is true. |
 | `Test.equal(got, want, what)` | A check that two values are the same (compared as JSON). |

@@ -10,6 +10,8 @@
 #include <QVariantList>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include "transcriptmodel.h"
+
 #include <functional>
 
 class QNetworkReply;
@@ -59,6 +61,8 @@ class StudioAgent : public QObject
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QVariantList transcript READ transcript NOTIFY transcriptChanged)
+    // the transcript as a list model, row by row (the pane's list)
+    Q_PROPERTY(TranscriptModel *entries READ entries CONSTANT)
 
 public:
     explicit StudioAgent(QObject *parent = nullptr);
@@ -83,12 +87,14 @@ public:
     bool busy() const { return m_busy; }
     QString status() const { return m_status; }
     QVariantList transcript() const { return m_transcript; }
+    TranscriptModel *entries() const { return m_entries; }
 
     // Ollama's models that take tools (asks /api/tags, then /api/show for each)
     Q_INVOKABLE void refreshModels();
     // start a request on the saved project at `projectPath`; false (and why,
     // in the transcript) if it can't start
-    Q_INVOKABLE bool send(const QString &projectPath, const QString &text);
+    // attachments: Attachments' (pictures and files in the project's folder)
+    Q_INVOKABLE bool send(const QString &projectPath, const QString &text, const QVariantList &attachments = {});
     Q_INVOKABLE void stop();
     // forget the conversation
     Q_INVOKABLE void clear();
@@ -125,7 +131,7 @@ private:
     void serverGone();
 
     // --- the loop
-    void begin(const QString &text);
+    void begin(const QString &text, const QVariantList &attachments);
     void ask();
     void readChat();
     bool parseChat();
@@ -175,6 +181,7 @@ private:
     QJsonArray m_messages; // Ollama's messages, the system prompt left out
     QString m_project;
     QVariantList m_transcript;
+    TranscriptModel *m_entries = nullptr;
     bool m_busy = false;
     QString m_status;
 

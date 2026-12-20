@@ -89,7 +89,8 @@ the conversation in about half the memory, for a bigger **Context**.
 
 Type in the box at the bottom and press **Enter** (or **Send**). The
 project is saved first (a new project asks where), because the Assistant
-works on its file.
+works on its file. **Shift+Enter** starts a new line: the box grows to
+six lines, then scrolls.
 
 ```
 Add a table of books: a title (required), an author and a rating from 1 to 5.
@@ -103,6 +104,27 @@ the change is just taken, and **Undo** takes it back.
 
 **Stop** stops it after the tool it's using finishes. Ask again to carry
 on from there.
+
+The conversation stays at its end while the answer comes in. Scroll up to
+read something earlier and it stays where you are; scroll back to the
+end (or press **Ctrl+End** in the box) and it follows again. **Page Up**
+and **Page Down** in the box scroll the conversation too.
+
+### Pictures and files
+
+To show the Assistant a screenshot, copy it (Print Screen, or Copy in a
+picture program) and press **Ctrl+V** in the box. The paperclip beside it
+(**Attach...**) picks files of any kind, and files dragged onto the
+conversation are attached too. Each is kept in the project's folder, in
+`attachments/` beside the `.w95proj` (a pasted picture is
+`screenshot-YYYYMMDD-HHMMSS.png`), and waits above the box until it's
+sent: click one to open it, ✕ to take it off.
+
+Pictures go with what's asked, for Claude to look at, and for a model in
+Ollama that can see pictures (one with *vision*). Every file is named in
+the request by its place in the project's folder, so the Assistant can
+read it with its `project_files` tool, then or later. What you sent shows
+in the conversation, and in the chat kept with the project.
 
 ## How it's kept on track
 
@@ -172,7 +194,9 @@ Each thing it does is a line of JSON; the last is
 one conversation. `--think`, `--steps N`, `--context N` and `--url URL`
 are the options above; they aren't kept. `--chat new` keeps the
 conversation with the project as the window does (its id is the last
-line), and `--chat ID` goes on with a kept one.
+line), and `--chat ID` goes on with a kept one. `--attach FILE` (as
+many as you like) sends a file with the first request, as the paperclip
+does.
 
 ## Things to know
 

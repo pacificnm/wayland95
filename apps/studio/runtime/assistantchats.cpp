@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QUrl>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -35,6 +36,10 @@ QString titleOf(const QVariantList &transcript)
         const QVariantMap e = v.toMap();
         if (e.value(QStringLiteral("kind")).toString() == QLatin1String("user")) {
             QString t = e.value(QStringLiteral("text")).toString().simplified();
+            // (only something attached: its name)
+            const QVariantList attached = e.value(QStringLiteral("attachments")).toList();
+            if (t.isEmpty() && !attached.isEmpty())
+                t = attached.first().toMap().value(QStringLiteral("name")).toString();
             if (t.size() > 70)
                 t = t.left(67).trimmed() + QStringLiteral("...");
             return t;
@@ -157,8 +162,16 @@ QString text(const QVariantMap &chat)
         const QVariantMap e = v.toMap();
         const QString kind = e.value(QStringLiteral("kind")).toString();
         const QString t = e.value(QStringLiteral("text")).toString().trimmed();
-        if (kind == QLatin1String("user"))
+        if (kind == QLatin1String("user")) {
             out << QString() << QStringLiteral("**You:** ") + t;
+            // what was attached (in attachments/, beside this folder)
+            for (const QVariant &a : e.value(QStringLiteral("attachments")).toList()) {
+                const QVariantMap m = a.toMap();
+                const QString link = QStringLiteral("](../%1)").arg(QString::fromUtf8(QUrl::toPercentEncoding(m.value(QStringLiteral("path")).toString(), "/")));
+                out << (m.value(QStringLiteral("image")).toBool() ? QStringLiteral("\n![") : QStringLiteral("\n- 📎 ["))
+                           + m.value(QStringLiteral("name")).toString() + link;
+            }
+        }
         else if (kind == QLatin1String("assistant") && !t.isEmpty())
             out << QString() << QStringLiteral("**%1:** ").arg(who) + t;
         else if (kind == QLatin1String("tool"))

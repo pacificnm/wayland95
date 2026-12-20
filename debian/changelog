@@ -1,3 +1,9 @@
+wayland95 (0.26.0) trixie; urgency=medium
+
+  * Wayland Studio Assistant: the conversation stays put while it streams; a multi-line message box (Shift+Enter); pasted pictures and attached files kept in the project's attachments/ and sent with the request (images to Claude and to Ollama vision models); --attach for --assistant.
+
+ -- Wayland 95 <wayland95@localhost>  Sun, 20 Dec 2026 11:42:25 -0800
+
 wayland95 (0.25.0) trixie; urgency=medium
 
   * File Manager: drag files onto folders to move them (Ctrl copies), Move To Folder... and Copy To Folder... with a Browse for Folder box

@@ -1071,6 +1071,37 @@ P
     has "$out" '"kind":"image"' && has "$out" '"text":"I can'"'"'t see it."'
     expect_true $? "a model that can't see pictures isn't sent one" "$out"
 
+    # --attach: copied into the project's attachments/, named after what's asked; a picture
+    # sent along to a model that sees, only named to one that doesn't
+    python3 -c "
+import struct, zlib, sys
+raw = b''.join(b'\\x00' + b'\\x00\\xa0\\x00' * 8 for _ in range(6))
+c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+open(sys.argv[1], 'wb').write(b'\\x89PNG\\r\\n\\x1a\\n' + c(b'IHDR', struct.pack('>IIBBBBB', 8, 6, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(raw)) + c(b'IEND', b''))" "$WORK/shot.png"
+    echo "a plan" >"$WORK/plan.txt"
+    : >"$A/requests.log"
+    out=$(cd "$A" && timeout 120 env HOME="$A" XDG_CONFIG_HOME="$A/config" "$BUILD/win95studio" --assistant fresh.w95proj \
+              --url "http://127.0.0.1:$(cat "$A/port")" --model mock-vision --attach "$WORK/shot.png" --attach "$WORK/plan.txt" "please hello" 2>>"$A/studio.err")
+    has "$out" '"text":"Hi there."' && has "$out" '"path":"attachments/shot.png"' && cmp -s "$WORK/shot.png" "$A/attachments/shot.png" \
+        && cmp -s "$WORK/plan.txt" "$A/attachments/plan.txt" && python3 - "$A/requests.log" <<'P'
+import json, sys
+r = json.loads(open(sys.argv[1]).readline())
+m = r["messages"][1]
+assert "please hello\n\n(Attached, saved in the project's folder" in m["content"], m["content"][-300:]
+assert "- attachments/shot.png (a picture: it's with this message)" in m["content"] and "- attachments/plan.txt" in m["content"]
+assert len(m["images"]) == 1 and m["images"][0].startswith("iVBORw0KGgo"), m.get("images")
+P
+    expect_true $? "files attached: copied into attachments/, named with what's asked, the picture sent to a model that sees" "$out $(tail -c 300 "$A/requests.log")"
+    : >"$A/requests.log"
+    out=$(cd "$A" && timeout 120 env HOME="$A" XDG_CONFIG_HOME="$A/config" "$BUILD/win95studio" --assistant fresh.w95proj \
+              --url "http://127.0.0.1:$(cat "$A/port")" --model mock-plain --attach "$WORK/shot.png" "please hello" 2>>"$A/studio.err")
+    [ -f "$A/attachments/shot-2.png" ] && python3 - "$A/requests.log" <<'P'
+import json, sys
+m = json.loads(open(sys.argv[1]).readline())["messages"][1]
+assert "images" not in m and "- attachments/shot-2.png (a picture)" in m["content"], m
+P
+    expect_true $? "a picture attached again: its own name; to a model that can't see, only named" "$out $(ls "$A/attachments")"
+
     out=$(assist mock-plain loop)
     [ "$(grep -c '"tool":"put_element Form1 x"' <<<"$out")" -eq 4 ] && has "$out" 'same call 4 times with the same result'
     expect_true $? "the same failing call four times: stopped" "$out"

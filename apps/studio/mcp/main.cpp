@@ -652,6 +652,130 @@ QString describeEvents(const QJsonArray &events)
     return s.isEmpty() ? QStringLiteral("(none)\n") : s;
 }
 
+// what code can use, from the code window's own lists (codeassist.js): its
+// `var NAME = [ fn(...), prop(...) ]` lists and TYPES { Element: [...] }, as
+// { "APP": ["- `App.x(args)`: hint"...], "type:Recorder": [...] }
+QHash<QString, QStringList> codeLists()
+{
+    static QHash<QString, QStringList> lists;
+    if (!lists.isEmpty())
+        return lists;
+    QFile f(QStringLiteral(":/studio-mcp/codeassist.js"));
+    if (!f.open(QIODevice::ReadOnly))
+        return lists;
+    const QString src = QString::fromUtf8(f.readAll());
+    static const QRegularExpression item(QStringLiteral(
+        R"re(\b(fn|prop)\(\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"(?:\s*,\s*"((?:[^"\\]|\\.)*)")?\s*\))re"));
+    auto unquote = [](QString v) {
+        return QJsonDocument::fromJson(QStringLiteral("[\"%1\"]").arg(v).toUtf8()).array().at(0).toString();
+    };
+    auto parse = [&](const QString &body) {
+        QStringList out;
+        auto it = item.globalMatch(body);
+        while (it.hasNext()) {
+            const auto m = it.next();
+            if (m.captured(1) == QLatin1String("fn"))
+                out << QStringLiteral("`%1%2`: %3").arg(unquote(m.captured(2)), unquote(m.captured(3)), unquote(m.captured(4)));
+            else
+                out << QStringLiteral("`%1`: %2").arg(unquote(m.captured(2)), unquote(m.captured(3)));
+        }
+        return out;
+    };
+    // where the [ or { opened at `i` closes (strings skipped)
+    auto closing = [&](qsizetype i) {
+        int depth = 1;
+        for (++i; i < src.size() && depth; ++i) {
+            const QChar c = src.at(i);
+            if (c == QLatin1Char('"')) {
+                for (++i; i < src.size() && src.at(i) != QLatin1Char('"'); ++i)
+                    if (src.at(i) == QLatin1Char('\\'))
+                        ++i;
+            } else if (c == QLatin1Char('[') || c == QLatin1Char('{') || c == QLatin1Char('(')) {
+                ++depth;
+            } else if (c == QLatin1Char(']') || c == QLatin1Char('}') || c == QLatin1Char(')')) {
+                --depth;
+            }
+        }
+        return i;
+    };
+    static const QRegularExpression list(QStringLiteral(R"(^var (\w+) = \[)"), QRegularExpression::MultilineOption);
+    auto lit = list.globalMatch(src);
+    while (lit.hasNext()) {
+        const auto m = lit.next();
+        const qsizetype open = m.capturedEnd() - 1;
+        lists.insert(m.captured(1), parse(src.mid(open, closing(open) - open)));
+    }
+    static const QRegularExpression types(QStringLiteral(R"(^var TYPES = \{)"), QRegularExpression::MultilineOption);
+    const auto tm = types.match(src);
+    if (tm.hasMatch()) {
+        const qsizetype open = tm.capturedEnd() - 1;
+        const QString body = src.mid(open, closing(open) - open);
+        static const QRegularExpression type(QStringLiteral(R"(^    (\w+): \[)"), QRegularExpression::MultilineOption);
+        auto ti = type.globalMatch(body);
+        while (ti.hasNext()) {
+            const auto m = ti.next();
+            const qsizetype o = m.capturedEnd() - 1;
+            int depth = 1;
+            qsizetype i = o + 1;
+            for (; i < body.size() && depth; ++i) {
+                const QChar c = body.at(i);
+                if (c == QLatin1Char('"')) {
+                    for (++i; i < body.size() && body.at(i) != QLatin1Char('"'); ++i)
+                        if (body.at(i) == QLatin1Char('\\'))
+                            ++i;
+                } else if (c == QLatin1Char('[') || c == QLatin1Char('(')) {
+                    ++depth;
+                } else if (c == QLatin1Char(']') || c == QLatin1Char(')')) {
+                    --depth;
+                }
+            }
+            lists.insert(QStringLiteral("type:") + m.captured(1), parse(body.mid(o, i - o)));
+        }
+    }
+    return lists;
+}
+
+// topic "code": everything code can use, by what it's on
+QString codeReference(const QString &only)
+{
+    const QHash<QString, QStringList> lists = codeLists();
+    struct Part { const char *title; const char *key; const char *prefix; };
+    static const Part parts[] = {
+        { "form (the form the code is on)", "FORM", "form." }, { "App", "APP", "App." }, { "App.http", "HTTP", "App.http." },
+        { "App.ws", "WS", "App.ws." }, { "App.ai", "AI", "App.ai." }, { "App.calendar", "CALENDAR", "App.calendar." },
+        { "App.tray", "TRAY", "App.tray." }, { "App.system", "SYSTEM", "App.system." }, { "App.audio", "AUDIO", "App.audio." },
+        { "Db", "DB", "Db." }, { "AppDates", "DATES", "AppDates." },
+    };
+    QString s;
+    for (const Part &p : parts) {
+        const QString title = QString::fromLatin1(p.title);
+        if (!only.isEmpty() && title.section(QLatin1Char(' '), 0, 0).compare(only, Qt::CaseInsensitive) != 0)
+            continue;
+        if (!lists.contains(QLatin1String(p.key)))
+            continue;
+        s += QStringLiteral("## %1\n\n").arg(title);
+        for (const QString &line : lists.value(QLatin1String(p.key)))
+            s += QStringLiteral("- ") + (line.startsWith(QLatin1Char('`')) ? QStringLiteral("`") + QLatin1String(p.prefix) + line.mid(1) : line) + QLatin1Char('\n');
+        s += QLatin1Char('\n');
+    }
+    if (only.isEmpty() || only.compare(QLatin1String("elements"), Qt::CaseInsensitive) == 0) {
+        s += QStringLiteral("## Each element's (element1.x in code)\n\nstudio_reference topic elements has them with each type too.\n\n");
+        for (const QString &type : elementTypes()) {
+            const QStringList l = lists.value(QStringLiteral("type:") + type);
+            if (l.isEmpty())
+                continue;
+            s += QStringLiteral("### %1\n\n").arg(type);
+            for (const QString &line : l)
+                s += QStringLiteral("- ") + line + QLatin1Char('\n');
+            s += QLatin1Char('\n');
+        }
+    }
+    if (s.isEmpty())
+        s = QStringLiteral("Nothing called %1: form, App, App.http, App.ws, App.ai, App.calendar, App.tray, App.system, App.audio, Db, AppDates or elements.").arg(only);
+    return QStringLiteral("# What code can use\n\nEvent code is JavaScript; each element by its Name. A function's "
+                          "last argument may be a function (the answer, later); many also give a Promise.\n\n") + s;
+}
+
 QString elementsReference(const QString &only)
 {
     const QJsonObject reg = registry();
@@ -697,6 +821,13 @@ QString elementsReference(const QString &only)
         for (const QJsonValue &p : e.value(QLatin1String("props")).toArray())
             s += describeProp(p.toObject()) + QLatin1Char('\n');
         s += QStringLiteral("\nEvents:\n") + describeEvents(e.value(QLatin1String("events")).toArray()) + QLatin1Char('\n');
+        const QStringList code = codeLists().value(QStringLiteral("type:") + type);
+        if (!code.isEmpty()) {
+            s += QStringLiteral("In code (%1.x):\n").arg(e.value(QLatin1String("prefix")).toString() + QStringLiteral("1"));
+            for (const QString &line : code)
+                s += QStringLiteral("- ") + line + QLatin1Char('\n');
+            s += QLatin1Char('\n');
+        }
     }
     if (only.isEmpty() || only.compare(QLatin1String("icons"), Qt::CaseInsensitive) == 0) {
         // the names an icon property, or a ToolBar button's "icon", can have
@@ -844,11 +975,13 @@ QList<Tool> tools()
                               "elements), the way to work, laying out forms the Windows 95 way, menus, toolbars and their actions, "
                               "and the code API in brief (topic \"format\", read it first). Topic \"elements\": every element type's "
                               "properties (with types, values and defaults) and events, and the form's (`element` narrows it to one "
-                              "type). Topic \"fields\": the data types, field settings and Validation Rules."),
+                              "type), and what its code can use (methods and properties). Topic \"fields\": the data types, field settings and "
+                              "Validation Rules. Topic \"code\": every function and property code can use: form, App and its parts "
+                              "(App.http, App.ai, App.system, App.audio...), Db, AppDates, each element's (`element` narrows it: App.audio)."),
                schema({ { QStringLiteral("topic"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") },
-                                                               { QStringLiteral("enum"), QJsonArray{ QStringLiteral("format"), QStringLiteral("elements"), QStringLiteral("fields") } },
-                                                               { QStringLiteral("description"), QStringLiteral("format (the default), elements or fields") } } },
-                        { QStringLiteral("element"), prop("string", QStringLiteral("With topic elements: one type, like TextBox (or Icons: the icons' names)")) } },
+                                                               { QStringLiteral("enum"), QJsonArray{ QStringLiteral("format"), QStringLiteral("elements"), QStringLiteral("fields"), QStringLiteral("code") } },
+                                                               { QStringLiteral("description"), QStringLiteral("format (the default), elements, fields or code") } } },
+                        { QStringLiteral("element"), prop("string", QStringLiteral("With topic elements: one type, like TextBox (or Icons: the icons' names). With topic code: App, App.audio, Db, form, elements...")) } },
                       {}),
                [](const QJsonObject &a) {
                    const QString topic = str(a, "topic");
@@ -856,6 +989,8 @@ QList<Tool> tools()
                        return text(elementsReference(str(a, "element")));
                    if (topic == QLatin1String("fields"))
                        return text(fieldsReference());
+                   if (topic == QLatin1String("code"))
+                       return text(codeReference(str(a, "element")));
                    QFile f(QStringLiteral(":/studio-mcp/reference.md"));
                    f.open(QIODevice::ReadOnly);
                    return text(QString::fromUtf8(f.readAll()));

@@ -180,22 +180,65 @@ MediaPlayer and a click plays from there. Markers (`waveform1.markers =
 taken away with a right-click (its `markersChanged` event); dragging across the
 sound selects a stretch; the wheel zooms.
 
-`App.audio.analyze(path, options, function (r) { })` (and a Promise) looks
-through a recorded side, off the main thread:
+`App.audio.analyze(path, options, function (r) { })` looks through a recorded
+side off the main thread (a 20-minute side takes a second or two) and gives its
+answer to the function, and as a Promise: `App.audio.analyze(path).then(function
+(r) { })`. Both `options` and the function can be left out. It never fails with
+an exception: a file it can't read gives `r.ok` false and `r.error`.
 
-| | |
-|---|---|
-| `r.envelope`, `r.windowMs` | Each 50 ms's loudness, in dBFS (RMS). |
-| `r.noiseFloor` | The surface noise of the lead-in groove, dBFS; `r.threshold` is the floor plus `margin` (6 dB). |
-| `r.leadIn`, `r.runOut` | Where the music starts and ends, ms. |
-| `r.gaps` | `[{ time, start, end, length, depth, score }]`: each stretch of at least `minGap` ms (800) within `margin` dB of the floor; `time` is its quietest point, `depth` how far under the music around it (dB), `score` 0 to 1. |
-| `r.duration`, `r.peak`, `r.ok`, `r.error` | |
+Its options:
+| `window` | Milliseconds in each loudness step (50). |
+| `minGap` | The shortest quiet stretch that counts as a gap between tracks, ms (800). |
+| `margin` | How far above the noise floor still counts as quiet, dB (6). |
+| `bridge` | A click or pop shorter than this, ms, doesn't end a gap (100). |
 
-`App.audio.info(path)` is a WAV's `{ ok, sampleRate, channels, bits, frames, duration }`.
+What it gives (times in milliseconds from the start, loudness in dBFS, where 0
+is the loudest a WAV holds and -60 is a quiet run-out groove):
+| `r.ok`, `r.error` | Whether it could read the file; why not. |
+| `r.duration` | The recording's length, ms. |
+| `r.sampleRate`, `r.channels`, `r.bits` | The WAV's format (44100, 2, 24). |
+| `r.peak` | The loudest sample, dBFS. |
+| `r.windowMs`, `r.envelope` | The step (50), and each step's loudness, dBFS (RMS of both channels): a list of numbers, one for each `windowMs`. |
+| `r.noiseFloor` | The surface noise, dBFS: the lead-in groove's when there is one, else the quietest 2 % of the side. |
+| `r.threshold` | `noiseFloor` plus `margin`: quieter than this is quiet. |
+| `r.leadIn` | Where the music starts, ms (0: no lead-in). |
+| `r.runOut` | Where the music ends and the run-out groove starts, ms (`duration`: none). |
+| `r.gaps` | The gaps between tracks, in order: `[{ time, start, end, length, depth, score }]`. |
 
-In a test there's no recording device: `Test.recordFrom("side.wav", 8)` has the
-Recorders record a prepared WAV (here 8 times as fast), and
-`win95apprun --record-from side.wav PROJECT` does the same for a run.
+Each gap: `start` and `end` (ms) are where the quiet begins and ends, `length`
+is `end - start`; `time` is its quietest point, where to cut; `depth` is how
+much quieter it is than the music within 2 seconds either side (dB); `score`,
+0 to 1, is how sure it is a gap between tracks and not a quiet moment in one (a
+long, deep gap scores near 1; half of it from the length, up to 2.5 s, half
+from the depth, up to 30 dB). The lead-in and the run-out aren't gaps.
+
+The tracks of a side from its gaps, keeping the surest when there are more gaps
+than the tracklist has songs:
+
+```
+App.audio.analyze("~/Music/Rips/sides/A.wav", { minGap: 1000 }, function (r) {
+    if (!r.ok) { statusLabel.text = r.error; return; }
+    var gaps = r.gaps.slice().sort(function (a, b) { return b.score - a.score; })
+                     .slice(0, tracks.length - 1)
+                     .sort(function (a, b) { return a.time - b.time; });
+    var cuts = [r.leadIn].concat(gaps.map(function (g) { return g.time; })).concat([r.runOut]);
+    for (var i = 0; i + 1 < cuts.length; i++)
+        console.log(tracks[i] + ": " + (cuts[i] / 1000).toFixed(1) + " s to " + (cuts[i + 1] / 1000).toFixed(1) + " s");
+    waveform1.markers = gaps.map(function (g, i) { return { time: g.time, label: "A" + (i + 2) }; });
+});
+```
+
+`App.audio.info(path)` reads a WAV's format at once (no function):
+`{ ok, error, sampleRate, channels, bits, float, frames, duration }`
+(`duration` in ms; `float` for a 32-bit float WAV).
+```
+var w = App.audio.info("~/Music/Rips/sides/A.wav");
+if (w.ok && w.bits < 24) statusLabel.text = "Recorded at " + w.bits + "-bit";
+```
+`win95apprun --record-from side.wav PROJECT` does the same for a run
+([Testing Your App](testing.md#recording-in-a-test)). Every property, event
+and function of the Recorder and the Waveform, with examples, is in
+[Forms and Elements](forms.md#recorder).
 
 ### Files and folders
 

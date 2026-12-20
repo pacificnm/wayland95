@@ -328,13 +328,14 @@ its own (`3`, not `3/8`).
 ### Visualizer
 
 What a **MediaPlayer** on the form is playing, as it plays, the way a
-music player's display shows it:
+music player's display shows it, or what a **Recorder** is hearing as it
+records (its Player can be either):
 
 ![A Visualizer beside its MediaPlayer](images/visualizer.png)
 
 | Property | What it is |
 |---|---|
-| Player | The MediaPlayer whose sound it shows (a list of the form's). Renaming the MediaPlayer renames it here too. |
+| Player | The MediaPlayer or Recorder whose sound it shows (a list of the form's). Renaming it renames it here too. |
 | Style | **Spectrum**: a bar for each band of notes, the low ones on the left. **Oscilloscope**: the wave itself. **Meter**: how loud, across. |
 | Bars | How many bars Spectrum has (1 to 64). |
 | ShowPeaks | A line over each bar where it last reached, falling slowly. |
@@ -348,7 +349,10 @@ away when it stops. Its event is **clicked** (to change its Style, say).
 The numbers it draws are the MediaPlayer's, for code of your own:
 `player1.levels` (a list of the bands, low to high, each 0 to 1),
 `player1.peaks`, `player1.level` (how loud, 0 to 1) and
-`player1.waveform` (64 points, -1 to 1).
+`player1.waveform` (64 points, -1 to 1). With a Recorder as its Player it
+shows the input while the Recorder is recording (or paused, or taking a
+`start("")` test): `vis1.player = "recorder1"`; Oscilloscope then draws the
+Recorder's `scope` (its 64 points), and Spectrum its `levels`.
 
 ### Equalizer
 
@@ -387,6 +391,159 @@ With the equalizer on, the sound comes out about a tenth of a second
 after the picture (it goes through the filters first): no one hears it
 in music, but a video's lips may look a little early. The Visualizer
 shows the sound as it comes out of the equalizer.
+
+### Recorder
+
+Records sound from a recording device (a USB interface such as a Focusrite
+Scarlett, or the microphone) into a WAV file: **44.1 kHz, 24-bit, stereo**,
+written to the disk as it records (its header is made right every second),
+so if the program or the computer stops, everything up to then is in the
+file and plays. On the form it's a pair of level meters, **L** above **R**,
+from -60 dBFS at the left to 0 at the right, with a peak-hold line, a red
+**CLIP** light for each channel and a dBFS scale under them. Set **Visible**
+to False to record with no meters on show.
+
+| Property | What it is |
+|---|---|
+| Source | The device to record from: its name or description, or a part of it (`Scarlett` finds "Scarlett 2i2 USB Analog Stereo"). Blank: the computer's default input. `recorder1.sources` lists them. |
+| Ballistics | How the meters move: **Peak** (every peak, falling slowly: for setting the gain) or **VU** (averaged, as a tape deck's). |
+| SilenceLevel | dBFS (-45): quieter than this counts as silence for the **silence** event. A record's run-out groove is about -55 to -60 dBFS. |
+| SilenceSeconds | How long it must be quiet (10) before **silence**. |
+| SilenceAfter | Milliseconds of recording before silence counts (0): a side's expected length, so the quiet between tracks doesn't. |
+| Bands | How many bands its spectrum (`levels`) has, for a Visualizer (20). |
+| ShowScale | The dBFS numbers under the meters. |
+| BorderStyle | None, Single or Sunken. |
+
+**Devices with more inputs.** A device with more than two channels (a
+Scarlett set to its **Pro Audio** profile, which shows its inputs one by
+one) is recorded with its **inputs 1 and 2 as left and right**. A mono
+device (one channel) is recorded as both. `recorder1.proAudio` is true for
+the first, and `recorder1.inputChannels` says how many it has.
+
+In code:
+
+| | |
+|---|---|
+| `recorder1.start(path)` | Start recording into that WAV (`~` is the home folder; the folder must be there: `App.system.makeFolder`). False if it can't (`errorString` says why, and **failed** comes). `start("")` records nowhere: the meters and the take's numbers only, for a test recording. |
+| `recorder1.pause()`, `resume()` | Stop writing for a while (the meters go on), then go on in the same file. |
+| `recorder1.stop()` | Finish the WAV (and write its peaks file, `side.wav.peaks`, for a Waveform). |
+| `recorder1.reset()` | The meters and the take's numbers back to nothing. |
+| `status`, `isRecording`, `isPaused` | `"stopped"`, `"recording"` or `"paused"`. |
+| `elapsed` | How much is recorded, in ms (`recorder1.clock(ms)`: `"12:05"`). |
+| `path`, `device`, `errorString` | The file, the device it's recording from, what went wrong. |
+| `sources` | `[{ name, description, channels, isDefault }]`: the recording devices. |
+| `levelLeft`, `levelRight`, `level` | The meters now, 0 to 1 (-60 dBFS to 0). |
+| `dbLeft`, `dbRight` | Each channel's peak now, in dBFS. |
+| `peak`, `peakLeft`, `peakRight` | The loudest sample of the take, dBFS (0 is full scale). |
+| `rmsLeft`, `rmsRight` | The take's average loudness, dBFS. |
+| `correlation` | How alike left and right are over the take: 1 the same (a mono input), near 0 different (stereo), below 0 out of phase. |
+| `clipped` | Samples at full scale in the take; `clipLeft`, `clipRight`: one in the last 2 seconds (the lights). |
+| `levels`, `peaks` | The spectrum, low to high, 0 to 1. |
+| `waveform` | The take so far: 10 points a second, each 0 to 1. |
+| `quietFor` | How long it has been under SilenceLevel, ms. |
+
+Events: **started** (and after a pause), **paused**, **stopped** (the WAV
+is finished; the take's numbers are ready), **silence** (SilenceSeconds
+under SilenceLevel, once SilenceAfter has gone by) and **failed** (no such
+device, a file that can't be written, the device unplugged).
+
+A side of a record, stopping by itself in the run-out groove:
+
+```
+recordButton clicked:
+    App.system.makeFolder("~/Music/Rips/sides");
+    recorder1.source = "Scarlett";
+    recorder1.silenceAfter = 19 * 60 * 1000;   // the side is about 19 minutes
+    if (!recorder1.start("~/Music/Rips/sides/A.wav"))
+        statusLabel.text = recorder1.errorString;
+recorder1 silence:
+    recorder1.stop();
+recorder1 stopped:
+    statusLabel.text = recorder1.clock(recorder1.elapsed) + ", peak " + recorder1.peak.toFixed(1)
+        + " dBFS" + (recorder1.clipped > 0 ? ", " + recorder1.clipped + " clipped: turn the gain down" : "");
+```
+
+A three-second check of the input (a Timer of 3000 ms stops it):
+
+```
+testButton clicked:
+    recorder1.start("");
+    timer1.start();
+timer1 timer:
+    timer1.stop();
+    recorder1.stop();
+recorder1 stopped:
+    var ok = recorder1.peakLeft > -50 && recorder1.peakRight > -50   // sound on both
+          && recorder1.clipped === 0                                // nothing clipped
+          && recorder1.correlation < 0.98;                          // left and right differ
+```
+
+In a test there's no device: `Test.recordFrom("side.wav")` has it record a
+prepared WAV instead ([Testing Your App](testing.md#recording-in-a-test)).
+
+### Waveform
+
+Draws a sound: a WAV file's (its **File**, or with a **DataField** the file
+that field holds), or a **Recorder**'s as it records. The left channel is
+above the middle line and the right below, the times along the bottom.
+The first time a WAV is shown its outline is worked out (off the screen's
+thread: a 20-minute side takes a second or two) and kept beside it as
+`NAME.wav.peaks`, so it opens at once after that; a Recorder writes that
+file itself when it stops. The peaks file is made again if the WAV changes.
+
+| Property | What it is |
+|---|---|
+| File | The WAV to draw (`~` is the home folder). |
+| Recorder | A Recorder on the form: draws what it records, growing as it goes. |
+| Player | A MediaPlayer on the form: a white playhead follows where it is, and a click on the waveform plays from there. |
+| Length | The timeline's length in ms (0: the sound's). With a Recorder, a side's expected length, so it draws in from the left. |
+| Editable | The person can add markers (double-click), drag them, and take them away (right-click). |
+| SnapToQuiet | A marker added or dragged goes to the quietest point within a second. |
+| ShowTimes | The times along the bottom. |
+| Follow | Zoomed in, it scrolls to keep the playhead (or the recording's end) in view. |
+| MarkerColor, SelectionColor, PlayheadColor | Their colors (blank: yellow, blue, white). ForeColor is the sound's (green), BackColor behind it (black). |
+| BorderStyle | None, Single or Sunken. |
+
+The mouse: a click puts the playhead there (and plays the Player from
+there); dragging across selects a stretch; the wheel zooms in and out where
+the pointer is (Shift+wheel scrolls); zoomed in, the bar under it scrolls.
+
+In code:
+
+| | |
+|---|---|
+| `waveform1.markers` | The markers, in time order: `[{ time, label, color }]` (time in ms; `color` its own, else MarkerColor). Set it to show some. |
+| `addMarker(ms, label, color)` | Add one: its index. |
+| `removeMarker(i)`, `moveMarker(i, ms)`, `setMarkerLabel(i, label)`, `clearMarkers()` | Change them. |
+| `select(fromMs, toMs)`, `clearSelection()` | A stretch; `selectionStart`, `selectionEnd` (ms, -1: none). |
+| `position`, `seek(ms)` | The playhead (ms, -1: none); seek moves it and the Player. |
+| `clickedTime` | Where it was clicked (in **clicked**). |
+| `zoomIn()`, `zoomOut()`, `showAll()`, `zoomTo(fromMs, toMs)`, `scrollTo(ms)` | What's shown; `viewStart`, `viewLength` (ms). |
+| `duration`, `soundLength` | The timeline's length, and the sound's own (ms). |
+| `loading`, `ready`, `live`, `errorString` | Being worked out; drawn; drawing a Recorder; why a file can't be drawn. |
+| `timeAt(x)`, `xAt(ms)` | Between a point across it and a time. |
+| `peakAt(ms)` | How loud it is there, 0 to 1. |
+| `quietestNear(ms, range)` | The quietest point within `range` ms (1000) of a time: to snap a split to. |
+
+Events: **clicked** (`clickedTime`), **markersChanged** (the person added,
+moved or took away a marker: `waveform1.markers`), **selectionChanged**
+(`selectionStart`, `selectionEnd`) and **loaded** (the file is drawn:
+`soundLength`).
+
+The gaps in a recorded side, as markers, with a MediaPlayer to listen:
+
+```
+findButton clicked:
+    waveform1.file = "~/Music/Rips/sides/A.wav";
+    player1.source = waveform1.file;
+    App.audio.analyze(waveform1.file).then(function (r) {
+        waveform1.markers = r.gaps.map(function (g, i) { return { time: g.time, label: "A" + (i + 2) }; });
+    });
+waveform1 markersChanged:
+    statusLabel.text = waveform1.markers.length + " splits";
+```
+
+What `App.audio.analyze` gives is in [Writing Code](code.md#recording-and-sound-files-recorder-waveform-appaudio).
 
 ### Slider
 

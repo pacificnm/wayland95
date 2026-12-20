@@ -101,6 +101,38 @@ A request with no answer gets a `501`. **View > Network** shows what a
 real run sent and got; its **Copy as Test Mocks** gives you those answers
 as `Test.mockApi` lines. See [Apps That Use the Web](web.md#testing-without-the-server).
 
+## Recording in a test
+
+A test run has no recording device: a **Recorder** records a prepared WAV
+instead, played into it as if it came from the device (after the WAV's
+end, silence, so a run-out groove's auto-stop still comes).
+
+```
+Test.recordFrom("/home/me/tests/side.wav", 8);   // 8 times as fast as it plays
+var f = Test.open("RecordForm");
+Test.click(f, "recordButton");
+Test.wait(3000, function () {
+    var rec = Test.element(f, "recorder1");
+    Test.check(rec.elapsed > 20000, "24 seconds of the side recorded in 3");
+    Test.equal(rec.clipped, 0, "nothing clipped");
+    Test.check(rec.correlation < 0.98, "left and right differ");
+});
+```
+
+`Test.recordFrom(wav, speed)` takes any PCM WAV (16 or 24-bit, mono or
+stereo; it's taken as 44.1 kHz); `speed` (1) plays it faster, so a long side
+takes a few seconds. Each `start()` plays it from its beginning. Give it
+before the Recorder starts; call it again to change it. Without it, a
+Recorder's `start()` is false, and says to use it.
+
+`Test.click(form, "waveform1", 3000)` clicks a **Waveform** 3 seconds in:
+the playhead goes there, its Player is told, and its **clicked** event runs.
+
+The same from a Terminal, with no test script: `win95apprun --record-from
+side.wav PROJECT` runs the app with its Recorders recording that WAV
+(`--record-speed 4` four times as fast); a made program does it with
+`W95APP_RECORD_FROM=side.wav`.
+
 ## Running a test
 
 **Ask the Assistant or Claude.** "Write a test that adds a book and
@@ -131,6 +163,7 @@ tests and stop when one fails. Its options:
 | `--data FOLDER` | The folder the SQLite database it uses is in (a copy). Without it, the project's own. |
 | `--timeout SECONDS` | How long before it's stopped (20). |
 | `--no-start` | Don't open the start form first (to set up mocks before `Test.open`). |
+| `--record-from WAV` | Its Recorders record this WAV instead of a device (as `Test.recordFrom`); `--record-speed N` plays it N times as fast. |
 
 In a test, `App.testing` is `true`, notifications and the tray are only
 pretended, nothing is put on the desktop's Calendar (a test has a
@@ -149,6 +182,7 @@ does the Studio's other work too:
 | `win95apprun --qml PROJECT FORM` | What a form compiles to (**View > QML Source**). |
 | `win95apprun --shot PROJECT FORM -o FILE.png` | A picture of a form as it opens, its load event run. |
 | `win95apprun --test SCRIPT PROJECT` | A test, as above. |
+| `win95apprun --record-from WAV PROJECT` | Run it with its Recorders recording a prepared WAV instead of a device (`--record-speed N`: faster). |
 | `win95apprun --eval SCRIPT PROJECT` | A script with the project's database as `Db`, and `Test.out(text)` to print: for looking at or fixing the data. |
 
 And the Studio itself:

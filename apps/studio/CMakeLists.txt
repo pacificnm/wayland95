@@ -201,6 +201,11 @@ qt_add_resources(win95studio-mcp "studiomcp"
     PREFIX /studio-mcp
     BASE mcp
     FILES mcp/reference.md)
+# (the code window's lists: what code can use, for studio_reference)
+set_source_files_properties(codeassist.js PROPERTIES QT_RESOURCE_ALIAS codeassist.js)
+qt_add_resources(win95studio-mcp "studiomcpcode"
+    PREFIX /studio-mcp
+    FILES codeassist.js)
 target_compile_definitions(win95studio-mcp PRIVATE
     WAYLAND95_STUDIO_MANUAL="${CMAKE_INSTALL_FULL_DATADIR}/wayland95/studio-manual"
     WAYLAND95_STUDIO_MANUAL_SOURCE="${CMAKE_SOURCE_DIR}/docs/studio-manual")

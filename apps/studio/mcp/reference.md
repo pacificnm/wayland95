@@ -272,5 +272,22 @@ Event code is JavaScript, run with the form's elements by name and:
   Project > Secrets, and a made program asks for it on its first run.
   `App.secret("name")` in code.
 
+- Recording sound: a **Recorder** element (`recorder1.start("~/Music/side.wav")`,
+  `pause()`, `resume()`, `stop()`; its Source a device's name or part of it,
+  like "Scarlett"; a Pro Audio device's inputs 1 and 2 are left and right;
+  `peak`, `clipped`, `correlation`, `elapsed`; events started, paused,
+  stopped, silence, failed) records a 24-bit stereo WAV. A **Waveform**
+  draws a WAV (`file`) or a Recorder as it records (`recorder`), with a
+  MediaPlayer's playhead (`player`) and `markers` [{ time, label }] (event
+  markersChanged). `App.audio.analyze(wav, { minGap, margin }, fn)` (a
+  Promise too) -> `{ ok, error, duration, noiseFloor, leadIn, runOut,
+  gaps: [{ time, start, end, length, depth, score }] ... }` (ms and dBFS);
+  `App.audio.info(wav)`. In run_test `Test.recordFrom("side.wav", speed)`
+  stands in for the device. Pages `forms.md` (Recorder, Waveform), `code.md`
+  (App.audio), `testing.md`.
+
+Every function and property code can use, with its arguments:
+`studio_reference` topic `code` (`element: "App.audio"` for one part), and
+topic `elements` with `element` for one type's.
 `studio_manual` page `code.md` has all of it, with examples. A message
 box doesn't wait: what to do with the answer goes in its function.

@@ -93,6 +93,19 @@ check(one.startswith("## ComboBox") and "## TextBox" not in one, "an element nar
 _, fields = s.call("studio_reference", topic="fields")
 check("`lookup` (Lookup)" in fields and "`starts_with` (text" in fields and "`min_age` (date, datetime)" in fields,
       "topic fields: the data types and the Validation Rules with the types they're for", fields[-600:])
+_, rec = s.call("studio_reference", topic="elements", element="Recorder")
+check(rec.startswith("## Recorder") and "In code (recorder1.x):" in rec and "`start(path)`" in rec and "`correlation`" in rec,
+      "topic elements, one type: what its code can use too (Recorder's start, correlation)", rec[-800:])
+_, codeall = s.call("studio_reference", topic="code")
+check("## App.audio" in codeall and "`App.audio.analyze(" in codeall and "### Waveform" in codeall and "`addMarker(" in codeall
+      and "`Db.select(" in codeall and "## App.system" in codeall,
+      "topic code: everything code can use, by what it's on (App.audio.analyze, a Waveform's addMarker)", codeall[:1500])
+_, audio = s.call("studio_reference", topic="code", element="App.audio")
+check("## App.audio" in audio and "## Db" not in audio, "topic code narrowed to App.audio", audio)
+_, man = s.call("studio_manual", page="forms.md")
+check("### Recorder" in man and "### Waveform" in man and "Pro Audio" in man, "forms.md has the Recorder and the Waveform")
+_, tst = s.call("studio_manual", page="testing.md")
+check("Test.recordFrom" in tst and "--record-from" in tst, "testing.md: recording in a test")
 _, pages = s.call("studio_manual")
 check("code.md" in pages and "forms.md" in pages, "studio_manual lists the manual's pages", pages)
 _, code = s.call("studio_manual", page="code.md")

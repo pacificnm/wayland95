@@ -9,7 +9,7 @@
 #                                  windows popups x11 clipboard qt frames snap places alttab
 #                                  settings shell startitems dialogs notifications clipboardtray session screensaver power
 #                                  capture accessibility windowkeys shellstart timezone network
-#                                  games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio monitors screen
+#                                  games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio monitors screen
 #                                  classic vscode
 #   COMPOSITOR=path tests/run.sh   test another build (tests/selftest.sh)
 #   KEEP=1 tests/run.sh            keep the logs and screenshots even if all pass
@@ -2472,8 +2472,8 @@ suite_files() {
     query maximize home-$SUITE; sleep 0.8
     pointer click:18,33 wait:0.5
     away; shot file-menu
-    # Open, Open Terminal Here, -, New Folder, -, Delete, Rename (18 a row, 8 a line)
-    pointer click:40,142 wait:0.5 key:ctrl+a type:banana key:Return wait:0.8
+    # Open, Open With..., Open Terminal Here, -, New Folder, -, Delete, Rename (18 a row, 8 a line)
+    pointer click:40,160 wait:0.5 key:ctrl+a type:banana key:Return wait:0.8
     [ -d "$FHOME/banana" ] && [ ! -e "$FHOME/Beta" ]
     expect_true $? "File > Rename renames a folder" "$(ls "$FHOME" | tr '\n' ' ') $(tail -3 "$WORK/$SUITE-files.log")"
 
@@ -2490,12 +2490,110 @@ suite_files() {
     away; shot computer
     pointer key:h wait:0.3 key:Return wait:1 key:g wait:0.3 key:Menu wait:0.5
     away; shot item-menu
-    pointer key:Down key:Down key:Down key:Down key:Down key:Return wait:0.5
+    # (from the bottom: Up starts at Properties, then Rename)
+    pointer key:Up key:Up key:Return wait:0.5
     away; shot renaming
     pointer key:ctrl+a type:grape key:Return wait:0.8
     away; shot renamed
     [ -d "$FHOME/grape" ] && [ ! -e "$FHOME/Gamma" ]
     expect_true $? "from My Computer > Home, the right-click menu's Rename renames a folder" "$(ls "$FHOME" | tr '\n' ' ') $(tail -3 "$WORK/$SUITE-files.log")"
+    files_close
+}
+
+# --- the file manager: moving and copying by dragging, and Move/Copy To Folder ---
+# a drag as drag() does, with Ctrl pressed on the way (one w95input: its
+# keyboard's keys are let go when it ends)
+ctrl_drag() { # X1 Y1 X2 Y2
+    local steps=20 i args=("move:$1,$2" "down:left")
+    for i in $(seq 1 $steps); do
+        args+=("move:$(($1 + ($3 - $1) * i / steps)),$(($2 + ($4 - $2) * i / steps))")
+        [ "$i" = 5 ] && args+=("keydown:ctrl")
+    done
+    args+=("wait:0.3" "up:left" "wait:0.2" "keyup:ctrl")
+    pointer "${args[@]}"
+}
+fm_list() { (cd "$FHOME" && find . -mindepth 1 -not -path './.*' | sort | tr '\n' ' '); }
+suite_filemove() {
+    say "filemove: the file manager (win95files): drag onto folders, Move To Folder... and Copy To Folder..."
+    [ -x "$BUILD/win95files" ] || { bad "win95files" "not built"; return; }
+    fresh
+    start_shell || return
+    FHOME=$WORK/home-$SUITE
+    rm -rf "$FHOME"; mkdir -p "$FHOME/Dest" "$FHOME/Other"
+    echo a >"$FHOME/a.txt"; echo b >"$FHOME/b.txt"; echo c >"$FHOME/c.txt"
+
+    # maximized: Dest, Other, a.txt, b.txt, c.txt in a row of large icons
+    # (78 apart, their icons at y 126)
+    files_start "$FHOME" --select a.txt
+    query maximize home-$SUITE; sleep 0.8
+    away; shot start
+
+    # a.txt dragged onto Dest: moved into it, Dest lit while it's over it
+    local args=("move:201,126" "down:left") i
+    for i in $(seq 1 20); do args+=("move:$((201 - 156 * i / 20)),$((126 + (i % 2)))"); done
+    pointer "${args[@]}" wait:0.4
+    shot drag-over
+    pointer up:left wait:1.2
+    [ -f "$FHOME/Dest/a.txt" ] && [ ! -e "$FHOME/a.txt" ]
+    expect_true $? "dragging a file onto a folder moves it there" "$(fm_list) $(tail -3 "$WORK/$SUITE-files.log")"
+    expect_pixel "(the folder under the pointer is drawn selected while the drag is over it)" drag-over 56 152 000080
+
+    # now Dest, Other, b.txt, c.txt: b.txt with Ctrl onto Other: a copy
+    pointer click:201,126 wait:0.3
+    ctrl_drag 201 126 123 126; sleep 1.2
+    [ -f "$FHOME/Other/b.txt" ] && [ -f "$FHOME/b.txt" ]
+    expect_true $? "with Ctrl held, the drop copies instead" "$(fm_list) $(tail -3 "$WORK/$SUITE-files.log")"
+
+    # a folder onto itself, and a file onto the empty space of its own folder: nothing
+    drag 45 126 52 140; sleep 0.5
+    drag 279 126 600 400; sleep 0.8
+    [ -d "$FHOME/Dest" ] && [ -f "$FHOME/c.txt" ] && [ "$(fm_list | wc -w)" = 6 ]
+    expect_true $? "dropping a folder on itself, or a file where it already is, changes nothing" "$(fm_list)"
+    away; shot after-drags
+
+    # Details view: c.txt (the 4th row, at y 184) onto Dest (the 1st, 130)
+    pointer click:340,59 wait:0.6
+    drag 30 184 30 130; sleep 1.2
+    away; shot details
+    [ -f "$FHOME/Dest/c.txt" ] && [ ! -e "$FHOME/c.txt" ]
+    expect_true $? "in the Details view, dragging a file onto a folder moves it" "$(fm_list) $(tail -3 "$WORK/$SUITE-files.log")"
+
+    # the right-click menu: Move To Folder... (V) on b.txt; the Browse for
+    # Folder box opens at this folder (home); O picks Other, Enter moves:
+    # Other has a b.txt, so this one is "Copy of b.txt" there
+    pointer click:340,59 wait:0.6 key:b wait:0.3 key:Menu wait:0.5
+    away; shot item-menu
+    pointer key:v wait:1
+    away; shot browse
+    [ "$(windows_of win95files)" -ge 2 ]; expect_true $? "Move To Folder... opens the Browse for Folder box" "$(query list | tr '\n' ' ')"
+    pointer key:o wait:0.4 key:Return wait:1.5
+    [ -f "$FHOME/Other/b.txt" ] && [ -f "$FHOME/Other/Copy of b.txt" ] && [ ! -e "$FHOME/b.txt" ]
+    expect_true $? "choosing Other and Move moves it there (a name taken there: Copy of)" "$(fm_list) $(tail -3 "$WORK/$SUITE-files.log")"
+
+    # Copy To Folder... (Y) on Other: into Dest, by a new folder made there
+    # (Make New Folder, named "Saved" in place)
+    pointer key:o wait:0.3 key:Menu wait:0.5 key:y wait:1
+    pointer key:d wait:0.4
+    away; shot browse-dest
+    pointer key:alt+m wait:0.5 type:saved key:Return wait:0.5
+    away; shot browse-new-folder
+    pointer key:Return wait:1.5
+    [ -f "$FHOME/Dest/saved/Other/b.txt" ] && [ -f "$FHOME/Other/b.txt" ]
+    expect_true $? "Copy To Folder... into a folder made with Make New Folder copies it there" "$(fm_list) $(tail -3 "$WORK/$SUITE-files.log")"
+    files_close
+
+    # another window (another win95files): c.txt in Dest, dragged out to this folder's empty space
+    files_start "$FHOME"
+    query maximize home-$SUITE; sleep 0.8
+    files_start "$FHOME/Dest"
+    query unmaximize Dest; sleep 0.8
+    away; shot two-windows
+    # (Dest's window at the top left: saved, a.txt, c.txt at y 160, x 88 166 244)
+    pointer click:244,160 wait:0.3
+    drag 244 160 900 400; sleep 1.5
+    away; shot dropped-across
+    [ -f "$FHOME/c.txt" ] && [ ! -e "$FHOME/Dest/c.txt" ]
+    expect_true $? "a file dragged from another window onto this one's empty space moves here" "$(fm_list) $(tail -3 "$WORK/$SUITE-files.log")"
     files_close
 }
 
@@ -5607,7 +5705,7 @@ suite_x11sharp() {
     unset W95INPUT_EXTENT
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studiohelp monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

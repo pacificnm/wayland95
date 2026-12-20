@@ -251,9 +251,16 @@ up next to the shell first, then on `$PATH`.
   plus mounted drives) or the **Recycle Bin** icon. It has Large Icons and
   Details views (click a column header to sort, drag its edge to resize),
   Back/Forward/Up and an editable address bar (Ctrl+L), and cut, copy and
-  paste that Dolphin and Nautilus understand too. Copies run in the
-  background. Delete sends files to the freedesktop Recycle Bin, where you
-  can Restore or Empty them; Shift+Delete deletes permanently. It also has
+  paste that Dolphin and Nautilus understand too. Drag files onto a folder
+  (in either view, or into another File Manager window or its empty
+  space) to move them there; hold Ctrl as you drop to copy instead. The
+  folder under the pointer is drawn selected, and a folder can't be
+  dropped into itself or one of its own. The right-click menu's Move To
+  Folder... and Copy To Folder... (also on the Edit menu) open Browse for
+  Folder: a tree of folders from your home folder and the File System,
+  with Make New Folder (Alt+M; name it in place, F2 renames). Copies run
+  in the background, and a name that's taken becomes "Copy of ...".
+  Delete sends files to the freedesktop Recycle Bin, where you can Restore or Empty them; Shift+Delete deletes permanently. It also has
   rename in place (F2), New Folder (Ctrl+Shift+N), type-to-jump, Show
   Hidden Files (Ctrl+H), Properties and Open Terminal Here. Double-clicking
   a file opens it with `xdg-open` (archives open in Archive Manager). On an

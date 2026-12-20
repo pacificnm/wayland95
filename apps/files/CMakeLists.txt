@@ -12,6 +12,8 @@ qt_add_executable(win95files
     src/fileoperation.cpp
     src/filesearch.h
     src/filesearch.cpp
+    src/foldertree.h
+    src/foldertree.cpp
 )
 
 set_target_properties(win95files PROPERTIES
@@ -31,6 +33,7 @@ qt_add_qml_module(win95files
         MapNetworkFolderDialog.qml
         NetworkPasswordDialog.qml
         FileProgressDialog.qml
+        BrowseForFolderDialog.qml
     RESOURCE_PREFIX /qt/qml
 )
 

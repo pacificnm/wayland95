@@ -246,6 +246,9 @@ Event code is JavaScript, run with the form's elements by name and:
   color })` -> `{ ok, id, error }` (the same key again changes it),
   `update(key, changes)`, `remove(key)`, `get(key)`, `list(from, to, { all })`,
   `removeAll()`. A test run has a calendar of its own. Page `code.md`.
+- Other files in the project's folder (a plan, notes, sample data,
+  pictures): the project_files tool lists and reads them (read only, and
+  only inside that folder).
 - The app's help (the help_pages tool writes it, NAME.help/ beside the
   project): F1 shows index.md; a menu item's or tool button's action
   `showHelp` (the first page);

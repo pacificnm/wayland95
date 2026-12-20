@@ -30,7 +30,7 @@ const int kStreamRetries = 2;    // Ollama failing part way: asked again
 const int kReadsBeforeNudge = 5; // reading in a row, changing nothing: told to get on with it
 // tools that only read
 const QStringList kReading{ QStringLiteral("studio_reference"), QStringLiteral("studio_manual"), QStringLiteral("get_project"),
-                            QStringLiteral("assistant_chats") };
+                            QStringLiteral("assistant_chats"), QStringLiteral("project_files") };
 const int kProjectChars = 12000; // the project sent with a request, at most
 const int kKeptResults = 6;      // tool results kept whole; older ones are cut short
 const int kCutTo = 400;
@@ -61,7 +61,7 @@ QString callSummary(const QString &name, const QJsonObject &a)
         bits << a.value(QLatin1String("table")).toString();
     if (!element.isEmpty())
         bits << element.value(QLatin1String("name")).toString();
-    for (const char *key : { "name", "element", "event", "topic", "page" }) {
+    for (const char *key : { "name", "element", "event", "topic", "page", "file", "dir" }) {
         if (a.value(QLatin1String(key)).isString())
             bits << a.value(QLatin1String(key)).toString();
     }
@@ -560,6 +560,8 @@ QString StudioAgent::systemPrompt() const
                "- studio_reference with topic elements (and element: a type) gives an element's properties and events; "
                "topic fields gives field types and Validation Rules. Look before guessing a property name.\n"
                "- Objects (form, table, element) are JSON objects, not strings.\n"
+               "- Other files in the project's folder (a plan, notes, sample data): project_files lists and reads them. "
+               "Read one when the user mentions it.\n"
                "- set_code's code is the event's body: plain JavaScript statements, run when the event happens. Don't "
                "write the event's name or a function header around it (not \"form.load: ...\" or \"function clicked() {...}\"). "
                "Functions shared by the form's events go in event general.\n"

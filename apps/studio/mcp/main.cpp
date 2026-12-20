@@ -1510,6 +1510,148 @@ QList<Tool> tools()
                    return text(AssistantChats::text(chat).left(60000));
                } };
 
+    t << Tool{ QStringLiteral("project_files"),
+               QStringLiteral("The other files in the project's folder (the folder the .w95proj is in): plans, notes, "
+                              "sample data, pictures. Read one when the user mentions a file there (\"the plan\", "
+                              "PLAN.md, a README, a CSV). action: list (the folder's files, with sizes; dir: a folder "
+                              "inside it), read (file: its path inside the folder, as list gives it; offset and limit: "
+                              "lines, for a long file; a PNG, JPEG, GIF or WebP picture comes back as the picture). "
+                              "Only looks: nothing is changed, and nothing outside the project's folder can be read."),
+               schema({ { QStringLiteral("path"), prop("string", pathHelp) },
+                        { QStringLiteral("action"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") },
+                                                                 { QStringLiteral("enum"), QJsonArray{ QStringLiteral("list"), QStringLiteral("read") } } } },
+                        { QStringLiteral("dir"), prop("string", QStringLiteral("For list: a folder inside the project's folder (default: the folder itself)")) },
+                        { QStringLiteral("file"), prop("string", QStringLiteral("For read: the file, relative to the project's folder, \"PLAN.md\" or \"docs/notes.txt\"")) },
+                        { QStringLiteral("offset"), prop("integer", QStringLiteral("For read: the first line to show, from 1 (default 1)")) },
+                        { QStringLiteral("limit"), prop("integer", QStringLiteral("For read: how many lines, at most (default 2000)")) } },
+                      { QStringLiteral("path"), QStringLiteral("action") }),
+               [](const QJsonObject &a) {
+                   if (str(a, "path").trimmed().isEmpty())
+                       return fail(QStringLiteral("path is needed: the .w95proj file."));
+                   const QString path = resolve(str(a, "path"));
+                   if (!QFileInfo::exists(path))
+                       return fail(QStringLiteral("%1 isn't there.").arg(path));
+                   const QDir root(QFileInfo(path).absolutePath());
+                   const QString rootReal = QFileInfo(root.absolutePath()).canonicalFilePath();
+                   // a path inside the project's folder (links followed), or empty
+                   const auto inside = [&](const QString &rel) -> QString {
+                       const QString p = rel.trimmed();
+                       if (QDir::isAbsolutePath(p) || p.startsWith(QLatin1Char('~')))
+                           return QString();
+                       const QString real = QFileInfo(QDir::cleanPath(root.absoluteFilePath(p))).canonicalFilePath();
+                       if (real.isEmpty() || rootReal.isEmpty())
+                           return QString();
+                       if (real != rootReal && !real.startsWith(rootReal + QLatin1Char('/')))
+                           return QString();
+                       return real;
+                   };
+                   const QString action = str(a, "action");
+                   if (action == QLatin1String("list")) {
+                       const QString dir = str(a, "dir").trimmed();
+                       const QString base = dir.isEmpty() ? rootReal : inside(dir);
+                       if (base.isEmpty() || !QFileInfo(base).isDir())
+                           return fail(QStringLiteral("%1 isn't a folder inside the project's folder.").arg(dir));
+                       static const QStringList skipped{ QStringLiteral(".git"), QStringLiteral("node_modules"),
+                                                         QStringLiteral("build"), QStringLiteral("__pycache__") };
+                       const int kMax = 500;
+                       QStringList lines;
+                       int more = 0;
+                       std::function<void(const QString &, int)> walk = [&](const QString &d, int depth) {
+                           const QFileInfoList entries = QDir(d).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden,
+                                                                              QDir::DirsLast | QDir::Name | QDir::IgnoreCase);
+                           for (const QFileInfo &e : entries) {
+                               const QString rel = QDir(rootReal).relativeFilePath(e.absoluteFilePath());
+                               if (e.isDir()) {
+                                   if (e.isSymLink() || skipped.contains(e.fileName()))
+                                       continue;
+                                   if (depth >= 4) {
+                                       if (lines.size() < kMax)
+                                           lines << rel + QStringLiteral("/  (list it with dir)");
+                                       continue;
+                                   }
+                                   walk(e.absoluteFilePath(), depth + 1);
+                                   continue;
+                               }
+                               if (e.isSymLink() && inside(rel).isEmpty())
+                                   continue; // points outside the folder: read refuses it
+                               if (lines.size() >= kMax) {
+                                   ++more;
+                                   continue;
+                               }
+                               const qint64 size = e.size();
+                               lines << QStringLiteral("%1  %2").arg(rel, size < 1024 ? QStringLiteral("%1 B").arg(size)
+                                                                                     : QStringLiteral("%1 KB").arg((size + 1023) / 1024));
+                           }
+                       };
+                       walk(base, 0);
+                       if (lines.isEmpty())
+                           return text(QStringLiteral("There are no files there."));
+                       if (more)
+                           lines << QStringLiteral("... and %1 more (list a folder with dir).").arg(more);
+                       return text(lines.join(QLatin1Char('\n')));
+                   }
+                   if (action != QLatin1String("read"))
+                       return fail(QStringLiteral("action is list or read."));
+                   const QString file = str(a, "file");
+                   if (file.trimmed().isEmpty())
+                       return fail(QStringLiteral("file is needed: its path inside the project's folder (action list: the files)."));
+                   const QString real = inside(file);
+                   if (real.isEmpty())
+                       return fail(QStringLiteral("%1 isn't a file inside the project's folder (action list: the files). "
+                                                  "Files elsewhere can't be read here: ask the user to paste it, or to put "
+                                                  "it in the project's folder.").arg(file));
+                   const QFileInfo info(real);
+                   if (!info.isFile())
+                       return fail(QStringLiteral("%1 is a folder (action list, dir: %1).").arg(file));
+                   static const QHash<QString, QString> pictures{ { QStringLiteral("png"), QStringLiteral("image/png") },
+                                                                  { QStringLiteral("jpg"), QStringLiteral("image/jpeg") },
+                                                                  { QStringLiteral("jpeg"), QStringLiteral("image/jpeg") },
+                                                                  { QStringLiteral("gif"), QStringLiteral("image/gif") },
+                                                                  { QStringLiteral("webp"), QStringLiteral("image/webp") } };
+                   const QString mime = pictures.value(info.suffix().toLower());
+                   if (!mime.isEmpty() && info.size() > 5 * 1024 * 1024)
+                       return fail(QStringLiteral("%1 is a picture over 5 MB, too big to send.").arg(file));
+                   if (mime.isEmpty() && info.size() > 20 * 1024 * 1024)
+                       return fail(QStringLiteral("%1 is over 20 MB, too big to read.").arg(file));
+                   QFile f(real);
+                   if (!f.open(QIODevice::ReadOnly))
+                       return fail(QStringLiteral("%1 can't be read: %2").arg(file, f.errorString()));
+                   const QByteArray bytes = f.readAll();
+                   if (!mime.isEmpty()) {
+                       Result res = text(QStringLiteral("%1 (%2 KB):").arg(file).arg((bytes.size() + 1023) / 1024));
+                       res.content.append(QJsonObject{ { QStringLiteral("type"), QStringLiteral("image") },
+                                                       { QStringLiteral("data"), QString::fromLatin1(bytes.toBase64()) },
+                                                       { QStringLiteral("mimeType"), mime } });
+                       return res;
+                   }
+                   if (bytes.left(8192).contains('\0'))
+                       return fail(QStringLiteral("%1 isn't text (and isn't a PNG, JPEG, GIF or WebP picture).").arg(file));
+                   QStringList all = QString::fromUtf8(bytes).split(QLatin1Char('\n'));
+                   if (all.size() > 1 && all.last().isEmpty())
+                       all.removeLast(); // the newline that ends the last line
+                   const int offset = qMax(1, a.value(QLatin1String("offset")).toInt(1));
+                   const int limit = qBound(1, a.value(QLatin1String("limit")).toInt(2000), 5000);
+                   if (offset > all.size())
+                       return fail(QStringLiteral("%1 has only %2 lines.").arg(file).arg(all.size()));
+                   const int last = qMin<int>(all.size(), offset + limit - 1);
+                   QString body;
+                   for (int i = offset; i <= last; ++i) {
+                       QString line = all.at(i - 1);
+                       if (line.size() > 2000)
+                           line = line.left(2000) + QStringLiteral("...");
+                       body += line;
+                       body += QLatin1Char('\n');
+                       if (body.size() > 200000) {
+                           body += QStringLiteral("(cut short at line %1)\n").arg(i);
+                           break;
+                       }
+                   }
+                   QString head = QStringLiteral("%1, lines %2-%3 of %4").arg(file).arg(offset).arg(last).arg(all.size());
+                   if (last < all.size())
+                       head += QStringLiteral(" (offset %1 for more)").arg(last + 1);
+                   return text(head + QStringLiteral(":\n") + body);
+               } };
+
     t << Tool{ QStringLiteral("source_control"),
                QStringLiteral("The project's folder as a git repository, through the desktop's Repositories program: what's "
                               "changed, commit, push, pull, branches, merge, history, a pull request, publish to GitHub. "

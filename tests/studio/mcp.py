@@ -76,8 +76,8 @@ tools = s.request("tools/list")["result"]["tools"]
 names = [t["name"] for t in tools]
 want = ["studio_reference", "studio_manual", "new_project", "get_project", "set_app", "put_table", "remove_table",
         "put_form", "remove_form", "put_element", "remove_element", "set_code", "check_project", "show_form",
-        "run_test", "build_program", "help_pages", "assistant_chats", "source_control", "run_app"]
-check(names == want, "tools/list has the 20 tools", names)
+        "run_test", "build_program", "help_pages", "assistant_chats", "project_files", "source_control", "run_app"]
+check(names == want, "tools/list has the 21 tools", names)
 check(all(t["inputSchema"]["type"] == "object" and t["description"] for t in tools), "each with a description and an input schema")
 check("error" in s.request("tools/call", {"name": "nope", "arguments": {}}), "an unknown tool is a JSON-RPC error")
 check(s.request("resources/list").get("error", {}).get("code") == -32601, "a method it doesn't have: -32601")
@@ -383,6 +383,41 @@ check(not r["isError"] and "**You:** add a Bills table" in t and "- ✓ put_tabl
       "assistant_chats: one, as text", t)
 r, t = s.call("assistant_chats", path=gproj, id="../../etc/passwd")
 check(r["isError"], "assistant_chats: an id that isn't one is refused", t)
+
+# project_files: the other files in the project's folder, read only, nothing outside it
+pf, away = os.path.join(WORK, "pf"), os.path.join(WORK, "pf-away")
+os.makedirs(os.path.join(pf, "docs"))
+os.makedirs(away)
+open(os.path.join(pf, "pf.w95proj"), "w").close()
+with open(os.path.join(pf, "PLAN.md"), "w") as f:
+    f.write("# Plan\none\ntwo\nthree\n")
+with open(os.path.join(pf, "docs", "notes.txt"), "w") as f:
+    f.write("a note\n")
+with open(os.path.join(away, "secret.txt"), "w") as f:
+    f.write("secret\n")
+os.symlink(os.path.join(away, "secret.txt"), os.path.join(pf, "link.txt"))
+os.symlink(away, os.path.join(pf, "away"))
+png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC")
+with open(os.path.join(pf, "pic.png"), "wb") as f:
+    f.write(png)
+ppath = os.path.join(pf, "pf.w95proj")
+r, t = s.call("project_files", path=ppath, action="list")
+check(not r["isError"] and t.splitlines() == ["pf.w95proj  0 B", "pic.png  69 B", "PLAN.md  21 B", "docs/notes.txt  7 B"],
+      "project_files list: the folder's files, not a link out of it", t)
+r, t = s.call("project_files", path=ppath, action="read", file="PLAN.md")
+check(not r["isError"] and t == "PLAN.md, lines 1-4 of 4:\n# Plan\none\ntwo\nthree\n", "project_files read: a file, with its lines", t)
+r, t = s.call("project_files", path=ppath, action="read", file="PLAN.md", offset=2, limit=2)
+check(t == "PLAN.md, lines 2-3 of 4 (offset 4 for more):\none\ntwo\n", "project_files read: offset and limit", t)
+r, t = s.call("project_files", path=ppath, action="read", file="docs/notes.txt")
+check(not r["isError"] and "a note" in t, "project_files read: a file in a folder inside", t)
+for what, f in (("../pf-away/secret.txt", "../"), (os.path.join(away, "secret.txt"), "an absolute path"),
+                ("link.txt", "a link out of the folder"), ("away/secret.txt", "a folder linked from outside")):
+    r, t = s.call("project_files", path=ppath, action="read", file=what)
+    check(r["isError"] and "secret" not in t.replace(what, ""), "project_files read: %s is refused" % f, t)
+r, t = s.call("project_files", path=ppath, action="read", file="pic.png")
+img = [c for c in r["content"] if c["type"] == "image"]
+check(not r["isError"] and len(img) == 1 and img[0]["mimeType"] == "image/png" and base64.b64decode(img[0]["data"]) == png,
+      "project_files read: a picture comes back as the picture", r)
 
 r, t = s.call("get_project", path=os.path.join(WORK, "none.w95proj"))
 check(r["isError"] and "doesn't exist" in t, "a project that isn't there: get_project says so")

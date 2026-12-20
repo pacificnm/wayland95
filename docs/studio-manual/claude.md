@@ -87,6 +87,7 @@ what Claude finds the next time it reads the project.
 | `build_program` | Make Program. |
 | `help_pages` | The app's help pages: list, read, write and remove them ([Help for Your App](help-pages.md)). |
 | `assistant_chats` | The Assistant's earlier conversations about the project, to look back at what was decided. |
+| `project_files` | The other files in the project's folder (a plan, notes, sample data, pictures): list them and read one. It only reads, and only inside that folder. |
 | `source_control` | The project's repository: what changed, commit, push and pull, branches, merging, pull requests ([Source Control](source-control.md)). |
 | `run_app` | Start the app on your desktop. |
 

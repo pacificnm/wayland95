@@ -153,6 +153,11 @@ The Assistant can read its earlier chats itself (the **assistant_chats**
 tool), so you can say "as we decided yesterday about the Bills form..."
 and it looks it up.
 
+It can also read the other files in the project's folder (the
+**project_files** tool): say "follow PLAN.md" or "use the sample data in
+samples/" and it reads them. It only reads them, and it can't read files
+outside that folder.
+
 ## From a Terminal
 
 The Assistant runs without the window too, to try models against each

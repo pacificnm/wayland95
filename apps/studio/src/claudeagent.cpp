@@ -23,7 +23,7 @@ const QStringList kLeftOut{ QStringLiteral("new_project"), QStringLiteral("build
 // tools that only look: run without asking
 const QStringList kReading{ QStringLiteral("studio_reference"), QStringLiteral("studio_manual"), QStringLiteral("get_project"),
                             QStringLiteral("check_project"), QStringLiteral("show_form"), QStringLiteral("run_test"),
-                            QStringLiteral("assistant_chats") };
+                            QStringLiteral("assistant_chats"), QStringLiteral("project_files") };
 
 QString shortName(const QString &tool)
 {
@@ -279,6 +279,8 @@ QString ClaudeAgent::systemPrompt() const
                "the Studio. The project file is %1: give that path to every wayland-studio tool that takes one. You "
                "change it only with those tools; every change is saved at once and the Studio shows it.\n"
                "- Read studio_reference (topic format) before your first change if you haven't yet.\n"
+               "- Other files in the project's folder (a plan, notes, sample data, pictures): project_files lists and "
+               "reads them. Read one when the user mentions it.\n"
                "- Tables first, then forms, then the code for their events. After changing the project, call "
                "check_project and fix every problem it lists; after changing a form, look at it with show_form.\n"
                "- To check that it works, call run_test with a short script.\n"

@@ -270,6 +270,12 @@ const char *testPrelude = R"JS(var Test = (function () {
                 throw new Error(e.objectName + " (" + k + ") isn't something to click");
             }
         },
+        // a TabPlayer that's playing, this much later (a test run has no sound, and its time stands still)
+        tabsAdvance: function (f, name, ms) {
+            var e = element(f, name);
+            if (kind(e) !== "TabPlayer") throw new Error(e.objectName + " (" + kind(e) + ") isn't a TabPlayer");
+            e.testAdvance(Math.max(0, Math.round(Number(ms) || 0)));
+        },
         doubleClick: function (f, name, row) {
             var e = element(f, name), k = kind(e);
             usable(e, "double-clicked");
@@ -281,6 +287,10 @@ const char *testPrelude = R"JS(var Test = (function () {
             } else if (k === "DataGrid") {
                 if (row === undefined || row < 0 || row >= e.rows.length) throw new Error(e.objectName + " has no row " + row);
                 e.select(row, true);
+            } else if (k === "TabPlayer") {
+                // (a bar, from 1: it plays from there)
+                if (!e.loaded || !e.clickBar(Math.round(Number(row) || 0))) throw new Error(e.objectName + " has no bar " + row);
+                e.play();
             } else if (k === "ListBox") {
                 e.choose(row);
                 e.doubleClicked();

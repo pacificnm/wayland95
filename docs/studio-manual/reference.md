@@ -849,17 +849,34 @@ New ones are named tabs1, tabs2 and so on.
 | ShowChordDiagrams | `showChordDiagrams` | True or False | True |
 | ShowLyrics | `showLyrics` | True or False | True |
 | SelectBars | `selectBars` | True or False | True |
+| SoundFont | `soundFont` | text |  |
+| ScrollMode | `scrollMode` | Smart / Continuous / Off | `Smart` |
+| Speed | `speed` | whole number | `100` |
+| Transpose | `transpose` | whole number | `0` |
+| TransposeNotation | `transposeNotation` | True or False | False |
+| CountIn | `countIn` | True or False | False |
+| Metronome | `metronome` | True or False | False |
+| MetronomeVolume | `metronomeVolume` | whole number | `60` |
+| Volume | `volume` | whole number | `80` |
+| AutoSwitch | `autoSwitch` | True or False | False |
 | BorderStyle | `borderStyle` | None / Single / Sunken | `Sunken` |
 
 | Event | When |
 |---|---|
 | loaded | The file is read and drawn: tabs1.info, trackList, sections and barCount are known, and tabs1.tracks is [0]. |
-| failed | The file can't be opened: tabs1.error says why. |
+| failed | The file can't be opened, or can't be played (no sound output, no SoundFont): tabs1.error says why. |
 | rendered | It was drawn again (after a change of view, zoom, tracks or size). |
 | beatClicked | A beat was clicked: the cursor is there, tabs1.position { bar, beat, ms, tick }. |
-| positionChanged | The cursor moved: tabs1.position { bar, beat, ms, tick }. |
+| positionChanged | The cursor moved, about 20 times a second while it plays: tabs1.position { bar, beat, ms, tick }. |
 | barChanged | The cursor went into another bar: tabs1.position.bar. |
 | selectionChanged | Bars were selected by dragging across them, or the selection cleared by a click: tabs1.selection { start, end }, or null. |
+| started | It started playing, or went on after a pause. |
+| paused | It was paused: the cursor stays. |
+| stopped | It was stopped: the cursor is at the loop's start, or the beginning. |
+| finished | It played to the end (never while it loops). |
+| loopPassed | It went round the loop: tabs1.loopCount times since it started. |
+| trackSwitched | AutoSwitch showed another track: tabs1.tracks. |
+| soundFontLoaded | The SoundFont is ready: tabs1.soundFontName (tabs1.soundFontError if the one asked for couldn't be read). |
 
 In code:
 
@@ -869,13 +886,13 @@ In code:
 | `tabs1.load(path)` | As setting source, but the same file is read again. |
 | `tabs1.loaded` | True once the file is read. |
 | `tabs1.loading` | True while it's being read. |
-| `tabs1.error` | Why the file can't be opened ("" if nothing's wrong). |
+| `tabs1.error` | Why the file can't be opened, or played ("" if nothing's wrong). |
 | `tabs1.info` | The song: { title, subtitle, artist, album, words, music, tabber, copyright, notices, format, tempo, timeSignature, bars, durationMs, instruments }. |
 | `tabs1.trackList` | The file's tracks: [{ index, name, shortName, family, strings, tuning, tuningName, tuningLabel, capo, program, percussion, hasLyrics }]. |
 | `tabs1.tracks` | The tracks shown, by index: tabs1.tracks = [0, 1]. [0] when a file is loaded. |
 | `tabs1.sections` | The song's sections: [{ bar, letter, text }] (bar from 1). |
 | `tabs1.barCount` | How many bars it has. |
-| `tabs1.duration` | How long it is with its repeats, ms. |
+| `tabs1.duration` | How long it is with its repeats, ms, at the speed set. |
 | `tabs1.viewMode` | "Tab", "Score" or "Tab + Score". |
 | `tabs1.layout` | "Page" (lines that fill the width) or "Horizontal" (one long line). |
 | `tabs1.zoom` | 50 to 200 percent. |
@@ -891,13 +908,41 @@ In code:
 | `tabs1.prevBeat()` | A beat back. |
 | `tabs1.nextLine()` | The cursor a line down. |
 | `tabs1.prevLine()` | A line up. |
-| `tabs1.toStart()` | The cursor to the beginning. |
-| `tabs1.stop()` | The same: the cursor to the beginning. |
+| `tabs1.toStart()` | The cursor to the loop's start, or the beginning. |
+| `tabs1.play()` | Play from the cursor (from the loop's start, if it's looping and the cursor is outside it; after a bar of clicks with countIn). |
+| `tabs1.pause()` | Pause: the cursor stays. |
+| `tabs1.toggle()` | Play or pause. |
+| `tabs1.stop()` | Stop, and the cursor to the loop's start, or the beginning. |
+| `tabs1.isPlaying` | True while it plays. |
+| `tabs1.speed` | 25 to 200 percent; the pitch stays. |
+| `tabs1.transpose` | -12 to 12 semitones, as it sounds (not drums). |
+| `tabs1.transposeNotation` | True: the written notes move by transpose too. |
+| `tabs1.countIn` | A bar of clicks before it plays. |
+| `tabs1.metronome` | A click on each beat. |
+| `tabs1.metronomeVolume` | 0 to 100. |
+| `tabs1.volume` | 0 to 100, of all of it. |
+| `tabs1.scrollMode` | How it follows the cursor as it plays: "Smart" (when the next bar isn't in view), "Continuous" or "Off". |
+| `tabs1.autoSwitch` | When the track shown rests for a bar, show another of the same family that plays (its trackSwitched event). |
+| `tabs1.setLoop(start, end)` | Loop these bars (from 1, both included). |
+| `tabs1.loopBar()` | Loop the bars selected, or the cursor's. |
+| `tabs1.extendLoop(n)` | The loop's end n bars later (-1: earlier; it's never less than a bar). |
+| `tabs1.clearLoop()` | No loop. |
+| `tabs1.loop` | The loop: { start, end } or null. |
+| `tabs1.looping` | Whether it goes round the loop: false plays on, and the loop is kept. |
+| `tabs1.loopCount` | Times round the loop since it started playing. |
+| `tabs1.setTrackVolume(index, volume)` | A track's volume, 0 to 100. |
+| `tabs1.setTrackMute(index, on)` | Mute a track. |
+| `tabs1.setTrackSolo(index, on)` | Solo a track: with any soloed, only those are heard. |
+| `tabs1.resetMix()` | Every track at 100, none muted or soloed. |
+| `tabs1.mix` | The mixer: [{ index, volume, mute, solo }]. |
+| `tabs1.soundFont` | The .sf2 or .sf3 file it plays with ("": the one installed). |
+| `tabs1.soundFontName` | The one in use, its file's name. |
+| `tabs1.soundFontError` | Why the soundFont asked for isn't the one in use ("" if it is). |
+| `tabs1.playNote(midi, ms)` | Sound one note, 60 is middle C (several at once: a chord). |
 | `tabs1.scrollToCursor()` | Bring the cursor into view. |
 | `tabs1.selection` | The bars selected: { start, end } (from 1, both included), or null. |
 | `tabs1.selectBarRange(start, end)` | Select bars. |
 | `tabs1.clearSelection()` | No bars selected. |
-| `tabs1.isPlaying` | Always false: a TabPlayer shows music, it can't play it yet. |
 
 ## Menu and tool bar Actions
 
@@ -1150,7 +1195,8 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.open(name, args)` | Open a form, as App.openForm does, and give it back. |
 | `Test.element(form, name)` | One of a form's elements, by its Name. |
 | `Test.click(form, name, item)` | A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a TabPlayer's bar (from 1); a Waveform at a time (`item`, ms). An element that isn't Visible or Enabled is an error. |
-| `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, double-clicked. |
+| `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, double-clicked; a TabPlayer's bar (from 1): it plays from there. |
+| `Test.tabsAdvance(form, name, ms)` | A TabPlayer that's playing, `ms` later: a test makes no sound, and its time stands still between these. |
 | `Test.type(form, name, text, enter)` | Type into a TextBox (or a DateTimePicker): what's there replaced; Enter after it if `enter`. |
 | `Test.pick(form, name, what)` | A ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value. |
 | `Test.tick(form, name)` | A Timer's timer event, now. |

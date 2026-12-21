@@ -162,9 +162,14 @@ sed "s|^var DIR = .*|var DIR = \"$WORK/tabs\";|" "$HERE/tabplayer.js" >"$WORK/ta
 out=$(cd "$WORK/tabs" && timeout 90 "$RUN" --test tabplayer.js --timeout 60 tabplayer.w95proj 2>&1)
 echo "$out" | grep -q " 0 failed, 0 errors"
 expect_true $? "a TabPlayer: loading, the cursor, clicks, selection, views, tracks, failures, every format ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+# tabplayer-play.js: the same playing (silent, on the test's own clock)
+sed "s|^var DIR = .*|var DIR = \"$WORK/tabs\";|" "$HERE/tabplayer-play.js" >"$WORK/tabs/tabplayer-play.js"
+out=$(cd "$WORK/tabs" && timeout 90 "$RUN" --test tabplayer-play.js --timeout 60 tabplayer.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "a TabPlayer plays: speed, the loop, count-in, the mixer, its events ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
 # tabengine's own tests (tests/studio/tabengine): the readers, the playing order, the layout, damaged files
 if cmake --build "$BUILD" --target tabengine-tests >"$WORK/tabengine.log" 2>&1; then
-    for t in gpfile midifile tablayout readers; do
+    for t in gpfile midifile tablayout readers player; do
         out=$("$BUILD/tests/tst_$t" 2>&1)
         expect_true $? "tabengine: tst_$t ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -A4 '^FAIL')"
     done

@@ -58,7 +58,7 @@ sudo apt-get install qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-w
     libwlroots-0.18-dev libcairo2-dev libpango1.0-dev libdrm-dev libpixman-1-dev \
     libinput-dev libxkbcommon-dev libvterm-dev libxcb1-dev libwayland-dev wayland-protocols \
     zlib1g-dev libfontconfig-dev libsqlite3-dev pkg-config cmake build-essential xwayland \
-    libqt6sql6-sqlite libqt6sql6-mysql libqt6sql6-psql libarchive-dev \
+    libqt6sql6-sqlite libqt6sql6-mysql libqt6sql6-psql libarchive-dev libfluidsynth-dev \
     libzim-dev libxml2-dev qt6-webengine-dev   # Athenaeum (skipped without them)
 
 cmake -B build

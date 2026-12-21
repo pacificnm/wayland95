@@ -1,10 +1,12 @@
 #pragma once
 
+#include "tabengine/Player.h"
 #include "tabengine/TabFile.h"
 #include "tabengine/TabLayout.h"
 
 #include <QQuickPaintedItem>
 #include <QThreadPool>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -12,11 +14,17 @@
 #include <memory>
 #include <vector>
 
+class TabAudio;
+
 // What a TabPlayer element shows: a tab file, read on a worker thread by
 // tabengine and laid out as tab, notation or both. It is as big as the
 // element and paints only the systems in view, from scrollX, scrollY. The
 // cursor is a place this works out (cursorRect, barRects); the element
 // (AppTabPlayer.qml) draws it over the tab, so moving it repaints nothing.
+//
+// It plays the song too: its Player (tabengine) makes the sound, TabAudio puts
+// it out, and a timer here moves the cursor to what's being heard. In a test
+// run there's no sound and no clock: advance() is both.
 //
 // Bars count from 1 here and in code; tabengine's count from 0. Places in the
 // content are in pixels as shown (zoomed).
@@ -32,7 +40,7 @@ class TabPlayerView : public QQuickPaintedItem
     Q_PROPERTY(QVariantList trackList READ trackList NOTIFY stateChanged)
     Q_PROPERTY(QVariantList sections READ sections NOTIFY stateChanged)
     Q_PROPERTY(int barCount READ barCount NOTIFY stateChanged)
-    Q_PROPERTY(qreal duration READ duration NOTIFY stateChanged)
+    Q_PROPERTY(qreal duration READ duration NOTIFY speedChanged)
     // what's shown of it
     Q_PROPERTY(QVariantList tracks READ tracks WRITE setTracks NOTIFY tracksChanged)
     Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY lookChanged)
@@ -52,6 +60,24 @@ class TabPlayerView : public QQuickPaintedItem
     Q_PROPERTY(qreal tempo READ tempo NOTIFY cursorChanged)
     Q_PROPERTY(QRectF cursorRect READ cursorRect NOTIFY cursorChanged)
     Q_PROPERTY(QRectF cursorBarRect READ cursorBarRect NOTIFY cursorChanged)
+    // playing
+    Q_PROPERTY(bool testing READ testing WRITE setTesting NOTIFY soundChanged)
+    Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
+    Q_PROPERTY(int speed READ speed WRITE setSpeed NOTIFY speedChanged)
+    Q_PROPERTY(int transpose READ transpose WRITE setTranspose NOTIFY soundChanged)
+    Q_PROPERTY(bool transposeNotation READ transposeNotation WRITE setTransposeNotation NOTIFY lookChanged)
+    Q_PROPERTY(bool countIn MEMBER m_countIn NOTIFY soundChanged)
+    Q_PROPERTY(bool metronome READ metronome WRITE setMetronome NOTIFY soundChanged)
+    Q_PROPERTY(int metronomeVolume READ metronomeVolume WRITE setMetronomeVolume NOTIFY soundChanged)
+    Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY soundChanged)
+    Q_PROPERTY(bool autoSwitch MEMBER m_autoSwitch NOTIFY soundChanged)
+    Q_PROPERTY(QString soundFont READ soundFont WRITE setSoundFont NOTIFY soundChanged)
+    Q_PROPERTY(QString soundFontName READ soundFontName NOTIFY soundFontChanged)
+    Q_PROPERTY(QString soundFontError READ soundFontError NOTIFY soundFontChanged)
+    Q_PROPERTY(QVariant loop READ loop NOTIFY loopChanged)
+    Q_PROPERTY(bool looping READ looping WRITE setLooping NOTIFY loopChanged)
+    Q_PROPERTY(int loopCount READ loopCount NOTIFY loopPassed)
+    Q_PROPERTY(QVariantList mix READ mix NOTIFY mixChanged)
     Q_PROPERTY(QVariant selection READ selection NOTIFY selectionChanged)
 
 public:
@@ -95,6 +121,45 @@ public:
     QRectF cursorBarRect() const;
     QVariant selection() const;
 
+    bool testing() const { return m_testing; }
+    void setTesting(bool on);
+    bool playing() const { return m_playing; }
+    int speed() const { return m_speed; }
+    void setSpeed(int percent);
+    int transpose() const { return m_transpose; }
+    void setTranspose(int semitones);
+    bool transposeNotation() const { return m_transposeNotation; }
+    void setTransposeNotation(bool on);
+    bool metronome() const { return m_metronome; }
+    void setMetronome(bool on);
+    int metronomeVolume() const { return m_metronomeVolume; }
+    void setMetronomeVolume(int volume);
+    int volume() const { return m_volume; }
+    void setVolume(int volume);
+    QString soundFont() const { return m_soundFont; }
+    void setSoundFont(const QString &path);
+    QString soundFontName() const { return m_soundFontName; }
+    QString soundFontError() const { return m_soundFontError; }
+    QVariant loop() const;
+    bool looping() const { return m_looping; }
+    void setLooping(bool on);
+    int loopCount() const { return m_loopCount; }
+    QVariantList mix() const;
+
+    Q_INVOKABLE void play();
+    Q_INVOKABLE void pause();
+    Q_INVOKABLE void stop(); // to the loop's start, or the beginning
+    Q_INVOKABLE bool toStart();
+    Q_INVOKABLE void setLoop(int from, int to);
+    Q_INVOKABLE void clearLoop();
+    Q_INVOKABLE void setTrackVolume(int track, int volume);
+    Q_INVOKABLE void setTrackMute(int track, bool on);
+    Q_INVOKABLE void setTrackSolo(int track, bool on);
+    Q_INVOKABLE void resetMix();
+    Q_INVOKABLE void playNote(int key, int ms);
+    // (a test run's: this much time goes by)
+    Q_INVOKABLE void advance(int ms);
+
     // Reads a file ("": none): then loaded() or failed().
     Q_INVOKABLE void load(const QString &path);
     // The cursor: each says whether there was somewhere to go.
@@ -121,6 +186,20 @@ signals:
     void loaded();
     void failed();
     void moved();                      // the cursor went somewhere else
+    void speedChanged();
+    void soundChanged();
+    void soundFontChanged();
+    void soundFontLoaded();
+    void playingChanged();
+    void started();
+    void paused();
+    void stopped();
+    void finished();
+    void loopChanged();
+    void loopPassed();
+    void mixChanged();
+    void trackSwitched();
+    void playFailed(const QString &why);
     void laidOut(QPointF scroll);      // drawn anew; the scroll that keeps the same music in view
 
 protected:
@@ -138,6 +217,15 @@ private:
     int playIndexOf(int bar) const;
     tabengine::Tick barTicks(int bar) const;
     double scale() const { return m_zoom / 100.0; }
+    void follow();                     // the cursor to where the music is
+    bool halt();                       // no more playing, the cursor where it was heard; false: it had just ended
+    void applyLoop();
+    void applyTrack(int track);
+    void loadSynth();
+    bool listen();                     // the sound output on; false: there's none
+    void switchTrack();
+    tabengine::Tick startTick() const;
+    const tabengine::Score &drawn() const { return m_transposed ? *m_transposed : *score(); }
     QRectF shown(double x, double y, double w, double h) const;
 
     QThreadPool m_reader;
@@ -158,4 +246,29 @@ private:
     tabengine::Tick m_tick = 0;
     tabengine::TabCursor m_cursor;
     int m_selectFrom = -1, m_selectTo = -1; // from 0
+
+    struct Channel
+    {
+        int volume = 100;
+        bool mute = false, solo = false;
+    };
+    tabengine::Player m_player;
+    std::unique_ptr<TabAudio> m_audio;
+    QThreadPool m_synths;
+    QTimer m_clock;
+    std::shared_ptr<const tabengine::Score> m_transposed; // as drawn, with transposeNotation
+    int m_transposedBy = 0;
+    bool m_testing = false, m_playing = false, m_countIn = false, m_metronome = false, m_autoSwitch = false, m_transposeNotation = false;
+    int m_speed = 100, m_transpose = 0, m_metronomeVolume = 60, m_volume = 80;
+    QString m_soundFont, m_soundFontName, m_soundFontError;
+    int m_synthGeneration = 0;
+    bool m_synthLoading = false, m_synthReady = false, m_playWaits = false;
+    std::vector<std::pair<int, int>> m_notesWaiting;
+    int m_loopFrom = -1, m_loopTo = -1; // bars, from 0
+    bool m_looping = false;
+    int m_loopCount = 0;
+    std::vector<Channel> m_mix;
+    qint64 m_asked = 0;  // the Player's frame when it was last told something: nothing before it counts
+    qint64 m_told = 0;   // when `moved` was last sent, ms
+    int m_lastPlayed = -1;
 };

@@ -87,6 +87,9 @@ fonts-dejavu
 fonts-noto-core
 fonts-noto-color-emoji
 
+# --- sounds the Studio's TabPlayer plays with ---------------------------------
+fluid-soundfont-gm
+
 # --- graphics -------------------------------------------------------------
 mesa-vulkan-drivers
 libgl1-mesa-dri

@@ -83,11 +83,25 @@ Track trackEvents(const Score &score, const ScoreTrack &st, Tick songEnd)
                         velocity += 16;
                     if (note.techniques & (GhostNote | DeadNote))
                         velocity = velocity * 3 / 5;
+                    if (note.techniques & HammerTarget) // not picked
+                        velocity = velocity * 7 / 8;
                     Tick length = beat.length;
                     if (note.techniques & DeadNote)
                         length = std::min<Tick>(length, score.ppq / 8);
+                    else if ((note.techniques & PalmMute) && !st.drums)
+                        length = std::max<Tick>(1, std::min<Tick>(length * 3 / 5, score.ppq / 2));
                     h = {true, note.pitch, channel, std::clamp(velocity, 1, 127), start, start + length,
                          (note.techniques & LetRing) != 0};
+                    if ((note.techniques & Vibrato) && note.bend.empty() && !st.drums) {
+                        // The pitch swings a little, once the note has been held a moment: about five times a second at 120 BPM.
+                        const Tick swing = std::max<Tick>(8, score.ppq * 2 / 5), end = start + beat.length;
+                        for (Tick t = start + std::min<Tick>(beat.length / 4, score.ppq / 4), n = 0; t < end; t += swing / 8, ++n) {
+                            const std::uint16_t value = bendValue(0.25 * std::sin(double(n) * 3.14159265358979 / 4.0));
+                            events.push_back({{t, std::uint8_t(0xE0 | channel), std::uint8_t(value & 0x7F), std::uint8_t(value >> 7)}, 1});
+                        }
+                        const std::uint16_t centre = bendValue(0.0);
+                        events.push_back({{end, std::uint8_t(0xE0 | channel), std::uint8_t(centre & 0x7F), std::uint8_t(centre >> 7)}, 1});
+                    }
                     if (!note.bend.empty() && !st.drums) {
                         for (const BendPoint &p : note.bend) {
                             const std::uint16_t value = bendValue(p.semitones);

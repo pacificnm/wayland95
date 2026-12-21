@@ -3,7 +3,7 @@ import Win95Ui
 
 // TabPlayer: a Guitar Pro (3 to 8) or MusicXML file, shown as tab, as notation
 // or both, with a cursor, the song's title, sections, tempos, chords and
-// lyrics. It shows the music; it doesn't play it yet.
+// lyrics; and played through a SoundFont.
 //
 //   tabs1.source = "~/Music/Tabs/riff.gp"   (or tabs1.load(path), which reads it again)
 //   tabs1.loaded  error  info  trackList  sections  barCount  duration   (after its loaded event)
@@ -11,12 +11,18 @@ import Win95Ui
 //   tabs1.viewMode = "Tab" | "Score" | "Tab + Score"   layout = "Page" | "Horizontal"   zoom = 50 to 200
 //   tabs1.position              the cursor: { bar, beat, ms, tick } (bar and beat from 1)   tempo
 //   tabs1.seekBar(bar)  seekMs(ms)  nextBeat()  prevBeat()  nextLine()  prevLine()  toStart()  stop()
+//   tabs1.play()  pause()  toggle()  stop()   isPlaying   speed = 25 to 200   transpose = -12 to 12
+//   tabs1.countIn  metronome  metronomeVolume  volume  autoSwitch   scrollMode = "Smart" | "Continuous" | "Off"
+//   tabs1.setLoop(start, end)  loopBar()  extendLoop(n)  clearLoop()   loop { start, end }  looping  loopCount
+//   tabs1.setTrackVolume(i, v)  setTrackMute(i, on)  setTrackSolo(i, on)  resetMix()   mix
+//   tabs1.soundFont  soundFontName  soundFontError  playNote(midi, ms)
 //   tabs1.selection             { start, end } bars, or null   selectBarRange(start, end)  clearSelection()
 //   tabs1.zoomIn()  zoomOut()  zoomReset()  scrollToCursor()
 //
-// Keys while it has the keyboard: the arrows, Home, End, Backspace, Ctrl+=,
-// Ctrl+-, Ctrl+0. The mouse: a click puts the cursor on a beat, dragging across
-// bars selects them, the wheel scrolls, Ctrl+wheel zooms.
+// Keys while it has the keyboard: Space (play or pause), the arrows, Home, End,
+// Backspace, Shift+Left and Shift+Right (the loop's end), Ctrl+=, Ctrl+-, Ctrl+0.
+// The mouse: a click puts the cursor on a beat, a double-click plays from it,
+// dragging across bars selects them, the wheel scrolls, Ctrl+wheel zooms.
 AppElement {
     id: player
 
@@ -29,17 +35,34 @@ AppElement {
     property bool showLyrics: true
     property bool selectBars: true
     property string borderStyle: "Sunken"
+    property string soundFont: ""
+    property string scrollMode: "Smart"
+    property alias speed: view.speed
+    property alias transpose: view.transpose
+    property alias transposeNotation: view.transposeNotation
+    property alias countIn: view.countIn
+    property alias metronome: view.metronome
+    property alias metronomeVolume: view.metronomeVolume
+    property alias volume: view.volume
+    property alias autoSwitch: view.autoSwitch
 
     readonly property bool loaded: view.ready
     readonly property bool loading: view.loading
-    readonly property string error: view.error
+    property string playError: "" // (why it can't play)
+    readonly property string error: view.error !== "" ? view.error : playError
     readonly property var info: view.info
     readonly property var trackList: view.trackList
     readonly property var sections: view.sections
     readonly property int barCount: view.barCount
     readonly property real duration: view.duration
     property alias tracks: view.tracks
-    readonly property bool isPlaying: false
+    readonly property bool isPlaying: view.playing
+    readonly property var loop: view.loop
+    property alias looping: view.looping
+    readonly property int loopCount: view.loopCount
+    readonly property var mix: view.mix
+    readonly property string soundFontName: view.soundFontName
+    readonly property string soundFontError: view.soundFontError
     readonly property var position: view.position
     readonly property real tempo: view.tempo
     readonly property var selection: view.selection
@@ -51,6 +74,13 @@ AppElement {
     signal barEntered()
     signal selectionEdited()
     signal beatClicked()
+    signal playStarted()
+    signal playPaused()
+    signal playStopped()
+    signal playFinished()
+    signal wentRound()
+    signal trackSwitched()
+    signal soundFontLoaded()
 
     activeFocusOnTab: !designMode
 
@@ -72,6 +102,7 @@ AppElement {
         if (!designMode && started) {
             lastBar = 1;
             announced = false;
+            playError = "";
             view.load(pathOf(source));
         }
     }
@@ -101,14 +132,77 @@ AppElement {
     function prevBeat() { go(view.moveBeats(-1)); }
     function nextLine() { go(view.moveLines(1)); }
     function prevLine() { go(view.moveLines(-1)); }
-    function toStart() { go(view.seekMs(0)); }
-    function stop() { toStart(); }
+    function toStart() { go(view.toStart()); }
     function go(there) { if (there) scrollToCursor(); }
-    function scrollToCursor() { scrollTo(view.scrollForCursor()); }
+    function scrollToCursor() { heldAt = 0; scrollTo(view.scrollForCursor()); }
+    property bool scrolling: false // (it's this that scrolls, not a person)
     function scrollTo(p) {
+        scrolling = true;
         flick.contentX = Math.max(0, Math.min(p.x, flick.contentWidth - flick.width));
         flick.contentY = Math.max(0, Math.min(p.y, flick.contentHeight - flick.height));
+        scrolling = false;
     }
+
+    // --- playing ----------------------------------------------------------------
+    function play() {
+        if (!view.ready || view.playing)
+            return;
+        playError = "";
+        view.play();
+        if (view.playing && scrollMode !== "Off")
+            scrollToCursor();
+    }
+    function pause() { view.pause(); }
+    function toggle() { if (view.playing) pause(); else play(); }
+    function stop() {
+        view.stop();
+        scrollToCursor();
+    }
+    function testAdvance(ms) { view.advance(ms); } // (Test.tabsAdvance)
+    function playNote(midi, ms) { view.playNote(Math.round(Number(midi)), Math.round(Number(ms)) || 1000); }
+
+    // the page after the cursor as it plays; not for 5 seconds after a person scrolls it
+    property real heldAt: 0
+    function scrolledByHand() { if (!scrolling && view.playing) heldAt = Date.now(); }
+    function follow() {
+        if (scrollMode === "Off" || (heldAt > 0 && Date.now() - heldAt < 5000))
+            return;
+        if (scrollMode === "Continuous") {
+            // eased, so a new line slides in
+            var c = view.cursorRect, across = layout === "Horizontal";
+            var x = across ? c.x - flick.width * 0.3 : flick.contentX, y = across ? flick.contentY : c.y - flick.height * 0.25;
+            scrollTo(Qt.point(across && Math.abs(x - flick.contentX) < flick.width ? flick.contentX + (x - flick.contentX) * 0.15 : x,
+                              !across && Math.abs(y - flick.contentY) < flick.height ? flick.contentY + (y - flick.contentY) * 0.08 : y));
+        } else {
+            scrollTo(view.scrollForCursor());
+        }
+    }
+
+    // --- the loop, and the mixer ----------------------------------------------------
+    function setLoop(start, end) {
+        var a = Math.round(Number(start)), b = Math.round(Number(end === undefined ? start : end));
+        if (!isNaN(a) && !isNaN(b))
+            view.setLoop(a, b);
+    }
+    function loopBar() {
+        var s = view.selection;
+        if (s !== null)
+            view.setLoop(s.start, s.end);
+        else if (view.ready)
+            view.setLoop(view.position.bar, view.position.bar);
+    }
+    function extendLoop(n) {
+        var l = view.loop, on = view.looping, by = n === undefined ? 1 : Math.round(Number(n));
+        if (l === null || !by)
+            return;
+        view.setLoop(l.start, Math.max(l.start, l.end + by));
+        view.looping = on;
+    }
+    function clearLoop() { view.clearLoop(); }
+    function setTrackVolume(i, v) { view.setTrackVolume(Number(i), Math.round(Number(v)) || 0); }
+    function setTrackMute(i, on) { view.setTrackMute(Number(i), on === undefined || !!on); }
+    function setTrackSolo(i, on) { view.setTrackSolo(Number(i), on === undefined || !!on); }
+    function resetMix() { view.resetMix(); }
 
     // --- selection ----------------------------------------------------------------
     function selectBarRange(start, end) { view.select(Math.round(Number(start)) || 0, Math.round(Number(end === undefined ? start : end)) || 0); }
@@ -160,14 +254,21 @@ AppElement {
             event.accepted = true;
             return;
         }
-        if (event.modifiers & Qt.ShiftModifier)
+        if (event.modifiers & Qt.ShiftModifier) {
+            if (event.key !== Qt.Key_Left && event.key !== Qt.Key_Right)
+                return;
+            extendLoop(event.key === Qt.Key_Right ? 1 : -1);
+            event.accepted = true;
             return;
+        }
         switch (event.key) {
+        case Qt.Key_Space: if (!event.isAutoRepeat) toggle(); break;
         case Qt.Key_Right: nextBeat(); break;
         case Qt.Key_Left: prevBeat(); break;
         case Qt.Key_Down: nextLine(); break;
         case Qt.Key_Up: prevLine(); break;
-        case Qt.Key_Home: case Qt.Key_Backspace: toStart(); break;
+        case Qt.Key_Home: seekBar(1); break;
+        case Qt.Key_Backspace: toStart(); break;
         case Qt.Key_End: seekBar(barCount); break;
         default: return;
         }
@@ -197,11 +298,22 @@ AppElement {
                 dark: player.theme === "Dark"
                 chordDiagrams: player.showChordDiagrams
                 lyrics: player.showLyrics
+                testing: !!(player.form && player.form.app && player.form.app.testing)
+                soundFont: player.pathOf(player.soundFont)
                 scrollX: flick.contentX
                 scrollY: flick.contentY
                 onLoaded: { flick.contentX = 0; flick.contentY = 0; player.announced = true; player.opened(); player.rendered(); }
                 onFailed: player.failed()
                 onLaidOut: (p) => { player.scrollTo(p); if (player.announced && ready) player.rendered(); }
+                onCursorChanged: if (playing) player.follow()
+                onStarted: player.playStarted()
+                onPaused: player.playPaused()
+                onStopped: player.playStopped()
+                onFinished: player.playFinished()
+                onLoopPassed: player.wentRound()
+                onTrackSwitched: player.trackSwitched()
+                onSoundFontLoaded: player.soundFontLoaded()
+                onPlayFailed: (why) => { player.playError = why; player.failed(); }
                 onMoved: {
                     player.cursorMoved();
                     if (position.bar !== player.lastBar) {
@@ -237,6 +349,8 @@ AppElement {
                 interactive: false
                 contentWidth: view.contentWidth
                 contentHeight: view.contentHeight
+                onContentXChanged: player.scrolledByHand()
+                onContentYChanged: player.scrolledByHand()
             }
 
             MouseArea {
@@ -246,6 +360,7 @@ AppElement {
                 property real pressY: 0
                 property int pressBar: 0
                 property bool selecting: false
+                property bool doubled: false // (a double-click ends with a release too)
                 onPressed: (m) => {
                     player.forceActiveFocus();
                     pressX = m.x + flick.contentX;
@@ -262,7 +377,13 @@ AppElement {
                     if (bar > 0)
                         view.select(pressBar, bar);
                 }
+                onDoubleClicked: { doubled = true; player.play(); }
                 onReleased: {
+                    if (doubled) {
+                        doubled = false;
+                        selecting = false;
+                        return;
+                    }
                     if (selecting)
                         player.selectionEdited();
                     else
@@ -281,6 +402,8 @@ AppElement {
                     } else {
                         player.scrollTo(Qt.point(flick.contentX, flick.contentY - steps * 80));
                     }
+                    if (view.playing && !(w.modifiers & Qt.ControlModifier))
+                        player.heldAt = Date.now();
                 }
             }
         }

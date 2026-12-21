@@ -26,7 +26,10 @@ project = {
                         "beatClicked": 'note("clicked " + tabs1.position.bar + "." + tabs1.position.beat);',
                         "positionChanged": 'note("at " + tabs1.position.bar + "." + tabs1.position.beat);',
                         "barChanged": 'note("bar " + tabs1.position.bar);',
-                        "selectionChanged": 'note("selected " + JSON.stringify(tabs1.selection));'}},
+                        "selectionChanged": 'note("selected " + JSON.stringify(tabs1.selection));',
+                        "started": 'note("started");', "paused": 'note("paused");', "stopped": 'note("stopped");',
+                        "finished": 'note("finished");', "loopPassed": 'note("round " + tabs1.loopCount);',
+                        "trackSwitched": 'note("switched " + tabs1.tracks);'}},
         ],
     }],
 }

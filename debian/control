@@ -35,6 +35,7 @@ Build-Depends: debhelper-compat (= 13),
                qt6-webengine-dev,
                libssl-dev,
                libpam0g-dev,
+               libfluidsynth-dev,
                zlib1g-dev
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
@@ -78,7 +79,8 @@ Depends: ${shlibs:Depends},
          xdg-desktop-portal,
          sshfs,
          openssh-client
-Recommends: network-manager,
+Recommends: fluid-soundfont-gm | timgm6mb-soundfont,
+            network-manager,
             pipewire-bin,
             pipewire-pulse,
             wireplumber,

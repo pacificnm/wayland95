@@ -754,11 +754,13 @@ What `App.audio.analyze` gives is in [Writing Code](code.md#recording-and-sound-
 
 ### TabPlayer
 
-Shows a guitar tab file: Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`,
+Shows and plays a guitar tab file: Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`,
 `.gpx`, `.gp`) or MusicXML (`.musicxml`, `.xml`, `.mxl`), as tab, as
 standard notation, or both. The song's title, tuning, sections, tempos,
-key signatures, chords and lyrics are drawn with it, and a cursor marks a
-beat. **It shows the music; it doesn't play it yet**, or print it.
+key signatures, chords and lyrics are drawn with it, and a cursor follows
+the music as it plays. Every track is played, through a SoundFont (a file
+of instrument sounds). It doesn't play a recording in place of them, print
+or export yet.
 
 | Property | What it is |
 |---|---|
@@ -770,12 +772,24 @@ beat. **It shows the music; it doesn't play it yet**, or print it.
 | ShowChordDiagrams | The fingering over a chord's name, if the file has one. |
 | ShowLyrics | The words under the notes. |
 | SelectBars | Dragging across bars selects them. |
+| SoundFont | A `.sf2` or `.sf3` file to play with. Blank: the one installed (FluidR3_GM, or TimGM6mb). |
+| ScrollMode | How it follows the cursor: Smart (when the next bar isn't in view), Continuous or Off. Scrolling it yourself holds that off for 5 seconds. |
+| Speed | 25 to 200 percent. The pitch stays. |
+| Transpose | -12 to 12 semitones, as it sounds (not drums). |
+| TransposeNotation | The written notes move too. |
+| CountIn | A bar of clicks before it plays. |
+| Metronome, MetronomeVolume | A click on each beat; 0 to 100. |
+| Volume | 0 to 100, of all of it. |
+| AutoSwitch | When the track shown rests for a bar, show another of the same family that plays. |
 | BorderStyle | None, Single or Sunken. |
 
-The mouse: a click puts the cursor on a beat; dragging selects bars; the
+The mouse: a click puts the cursor on a beat; a double-click plays from
+it; dragging selects bars; the
 wheel scrolls, and Ctrl+wheel zooms. The keys, once it's been clicked:
-**Left** and **Right** a beat, **Up** and **Down** a line, **Home** (or
-**Backspace**) the beginning, **End** the last bar, **Ctrl+=**,
+**Space** plays and pauses, **Left** and **Right** a beat, **Up** and
+**Down** a line, **Home** the beginning, **Backspace** the loop's start (or
+the beginning), **End** the last bar, **Shift+Left** and **Shift+Right**
+move the loop's end, **Ctrl+=**,
 **Ctrl+-** and **Ctrl+0** the zoom.
 
 In code (bars and beats count from 1):
@@ -783,20 +797,32 @@ In code (bars and beats count from 1):
 | | |
 |---|---|
 | `tabs1.source`, `load(path)` | The file to show. It's read without waiting: use it in **loaded**. `load` reads the same file again. |
-| `loaded`, `loading`, `error` | Whether it's read; being read; why it can't be. |
+| `loaded`, `loading`, `error` | Whether it's read; being read; why it can't be, or can't be played. |
 | `info` | `{ title, subtitle, artist, album, words, music, tabber, copyright, notices, format, tempo, timeSignature, bars, durationMs }` (the title is the file's name if it has none) |
 | `trackList` | `[{ index, name, shortName, family, strings, tuning, tuningName, tuningLabel, capo, program, percussion, hasLyrics }]`: `family` as in [App.tabs](code.md#guitar-tabs-apptabs) |
 | `tracks` | The tracks shown: `tabs1.tracks = [0, 1]`. The first one when a file is loaded. |
-| `sections`, `barCount`, `duration` | `[{ bar, letter, text }]`; how many bars; how long it is, with its repeats, in ms. |
+| `sections`, `barCount`, `duration` | `[{ bar, letter, text }]`; how many bars; how long it is, with its repeats, in ms at the speed set. |
 | `position`, `tempo` | The cursor: `{ bar, beat, ms, tick }`; the tempo there. |
 | `seekBar(bar)`, `seekMs(ms)`, `toStart()` | Move the cursor. |
 | `nextBeat()`, `prevBeat()`, `nextLine()`, `prevLine()` | The same as the arrow keys; the beats go round the repeats as they're played. |
 | `selection`, `selectBarRange(start, end)`, `clearSelection()` | The selected bars: `{ start, end }`, or null. |
 | `zoomIn()`, `zoomOut()`, `zoomReset()`, `scrollToCursor()` | The view. |
+| `play()`, `pause()`, `toggle()`, `stop()`, `isPlaying` | Play from the cursor; pause there; stop, back at the loop's start or the beginning. |
+| `speed`, `transpose`, `countIn`, `metronome`, `volume`... | The properties above: they can be changed while it plays. |
+| `setLoop(start, end)`, `loopBar()`, `extendLoop(n)`, `clearLoop()` | The bars to go round: these; the selected ones, or the cursor's; its end n bars later; none. |
+| `loop`, `looping`, `loopCount` | `{ start, end }` or null; whether it goes round it (False plays on, and keeps the loop); times round since it started. |
+| `setTrackVolume(i, v)`, `setTrackMute(i, on)`, `setTrackSolo(i, on)`, `resetMix()`, `mix` | The mixer, a track by its index: 0 to 100; muted; with any soloed, only those are heard. `mix` is `[{ index, volume, mute, solo }]`. |
+| `soundFont`, `soundFontName`, `soundFontError` | The file to play with; the one in use; why it isn't the one asked for. |
+| `playNote(midi, ms)` | Sound one note (60 is middle C); several at once make a chord. |
+
+Opening another file stops it, and clears the loop and the mixer.
 
 Events: **loaded**; **failed** (`error`); **rendered** (drawn again, after
-a change); **beatClicked**, **positionChanged** and **barChanged**
-(`position`); **selectionChanged** (`selection`).
+a change); **beatClicked**, **positionChanged** (about 20 times a second as
+it plays) and **barChanged** (`position`); **selectionChanged**
+(`selection`); **started**, **paused**, **stopped** and **finished**;
+**loopPassed** (`loopCount`); **trackSwitched** (`tracks`);
+**soundFontLoaded**.
 
 A song with a list of its tracks, and one of its sections to go to:
 
@@ -810,6 +836,18 @@ trackList changed:
     tabs1.tracks = [trackList.index];
 sectionList changed:
     tabs1.seekBar(tabs1.sections[sectionList.index].bar);
+```
+
+A speed trainer: the selected bars from half speed, 5 percent faster each
+time round:
+
+```
+practiceButton clicked:
+    tabs1.speed = 50;
+    tabs1.loopBar();
+    tabs1.play();
+tabs1 loopPassed:
+    tabs1.speed = Math.min(100, tabs1.speed + 5);
 ```
 
 ### Slider

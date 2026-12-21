@@ -1,7 +1,11 @@
 #include "apptabplayer.h"
 
 #include "apptabs.h"
+#include "tabaudio.h"
+#include "tabengine/TabInfo.h"
+#include "tabengine/Transpose.h"
 
+#include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontMetricsF>
@@ -11,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <utility>
 
 using namespace tabengine;
 
@@ -79,18 +84,37 @@ TabPlayerView::TabPlayerView(QQuickItem *parent) : QQuickPaintedItem(parent)
     setAntialiasing(true);
     setFillColor(colors(false).paper);
     m_reader.setMaxThreadCount(1);
+    m_synths.setMaxThreadCount(1);
+    m_player.setVolume(m_volume / 100.0);
+    m_clock.setInterval(16);
+    m_clock.setTimerType(Qt::PreciseTimer);
+    connect(&m_clock, &QTimer::timeout, this, &TabPlayerView::follow);
 }
 
 TabPlayerView::~TabPlayerView()
 {
+    m_audio.reset();
     m_reader.clear();
+    m_synths.clear();
     m_reader.waitForDone();
+    m_synths.waitForDone();
 }
 
 // --- the file ------------------------------------------------------------------
 
 void TabPlayerView::clear()
 {
+    const bool was = m_playing;
+    m_playing = m_playWaits = false;
+    m_player.setSong(nullptr);
+    m_asked = m_player.frames();
+    ++m_synthGeneration; // (one being made is for the last song)
+    m_synthLoading = m_synthReady = false;
+    m_transposed.reset();
+    m_mix.clear();
+    m_loopFrom = m_loopTo = m_lastPlayed = -1;
+    m_looping = false;
+    m_loopCount = 0;
     m_file.reset();
     m_info.clear();
     m_trackList.clear();
@@ -104,6 +128,12 @@ void TabPlayerView::clear()
         m_selectFrom = m_selectTo = -1;
         emit selectionChanged();
     }
+    emit loopChanged();
+    emit mixChanged();
+    if (was) {
+        emit playingChanged();
+        emit stopped();
+    }
 }
 
 void TabPlayerView::load(const QString &path)
@@ -115,6 +145,7 @@ void TabPlayerView::load(const QString &path)
     m_loading = !path.isEmpty();
     emit stateChanged();
     emit tracksChanged();
+    emit speedChanged();
     emit layoutChanged();
     emit cursorChanged();
     update();
@@ -166,12 +197,18 @@ void TabPlayerView::load(const QString &path)
                 m_info[QStringLiteral("title")] = file.completeBaseName();
             m_info[QStringLiteral("notices")] = QString::fromStdString(s.notices);
             m_info[QStringLiteral("format")] = QString::fromStdString(read->format);
-            m_info[QStringLiteral("durationMs")] = duration();
+            m_info[QStringLiteral("durationMs")] = std::round(duration() * m_speed / 100.0); // (as written)
             m_tracks = { 0 };
+            m_mix.assign(s.tracks.size(), {});
+            m_player.setSong(std::shared_ptr<const Song>(read, &*read->song));
+            m_player.setSpeed(m_speed / 100.0);
+            loadSynth();
             m_dirty = true;
             relayout();
             emit stateChanged();
             emit tracksChanged();
+            emit speedChanged();
+            emit mixChanged();
             emit cursorChanged();
             emit loaded();
         }, Qt::QueuedConnection);
@@ -202,7 +239,7 @@ qreal TabPlayerView::duration() const
     if (!ready())
         return 0;
     const Tick end = score()->playStarts.back() + barTicks(score()->playOrder.back());
-    return std::round(m_file->song->tempo.secondsAt(end) * 1000.0);
+    return std::round(m_file->song->tempo.secondsAt(end) * 100000.0 / m_speed);
 }
 
 // --- what's shown ----------------------------------------------------------------
@@ -370,7 +407,14 @@ void TabPlayerView::relayout()
         options.marks = options.header = true;
         const SheetView view = m_viewMode == QLatin1String("Score") ? SheetView::Score
                                : m_viewMode == QLatin1String("Tab + Score") ? SheetView::Both : SheetView::Tab;
-        m_layout = layoutSheet(*s, sheetStaves(*s, m_tracks, view), width() / scale() - 2 * kMargin, options);
+        const int by = m_transposeNotation ? m_transpose : 0;
+        if (by == 0) {
+            m_transposed.reset();
+        } else if (!m_transposed || m_transposedBy != by) {
+            m_transposed = std::make_shared<const Score>(transposed(*s, by));
+            m_transposedBy = by;
+        }
+        m_layout = layoutSheet(drawn(), sheetStaves(*s, m_tracks, view), width() / scale() - 2 * kMargin, options);
     }
     placeCursor();
     emit layoutChanged();
@@ -424,9 +468,12 @@ void TabPlayerView::placeCursor()
 
 bool TabPlayerView::goTo(Tick tick)
 {
+    m_player.seek(tick);
+    m_asked = m_player.frames();
     if (tick == m_tick)
         return true;
     m_tick = tick;
+    m_lastPlayed = playIndex();
     placeCursor();
     emit cursorChanged();
     emit moved();
@@ -446,7 +493,7 @@ bool TabPlayerView::seekMs(qreal ms)
     if (!ready() || !std::isfinite(ms))
         return false;
     const Tick end = score()->playStarts.back() + barTicks(score()->playOrder.back()) - 1;
-    return goTo(std::clamp<Tick>(m_file->song->tempo.tickAtSeconds(std::clamp(ms, 0.0, duration()) / 1000.0), 0, end));
+    return goTo(std::clamp<Tick>(m_file->song->tempo.tickAtSeconds(std::clamp(ms, 0.0, duration()) * m_speed / 100000.0), 0, end));
 }
 
 bool TabPlayerView::seekPoint(qreal x, qreal y)
@@ -525,7 +572,7 @@ QVariantMap TabPlayerView::position() const
     const Tick beat = std::max<Tick>(1, Tick(score()->ppq) * 4 / score()->bars[std::size_t(bar)].time.denominator);
     return { { QStringLiteral("bar"), bar + 1 },
              { QStringLiteral("beat"), int((m_tick - score()->playStarts[std::size_t(k)]) / beat) + 1 },
-             { QStringLiteral("ms"), std::round(m_file->song->tempo.secondsAt(m_tick) * 1000.0) },
+             { QStringLiteral("ms"), std::round(m_file->song->tempo.secondsAt(m_tick) * 100000.0 / m_speed) },
              { QStringLiteral("tick"), double(m_tick) } };
 }
 
@@ -570,9 +617,13 @@ QPointF TabPlayerView::scrollForCursor()
         to.setY(top);
     else if (line.bottom() > to.y() + height())
         to.setY(m_cursor.system == 0 || line.height() * 2 > height() ? line.bottom() - height() : line.top());
-    const double x = cursorRect().x(), last = std::min(bar.right(), bar.left() + width());
-    if (x < to.x() + 4 || last > to.x() + width())
-        to.setX(m_cursor.bar == 0 || (!m_horizontal && x < width()) ? 0.0 : std::max(0.0, std::min(bar.left(), x) - width() * 0.1));
+    const double x = cursorRect().x();
+    if (bar.width() > width() * 0.85) { // more than fits: by the cursor itself
+        if (x < to.x() + 4 || x > to.x() + width() * 0.92)
+            to.setX(std::max(0.0, x - width() * 0.1));
+    } else if (bar.left() < to.x() || bar.right() > to.x() + width()) {
+        to.setX(m_cursor.bar == 0 || (!m_horizontal && bar.right() < width()) ? 0.0 : std::max(0.0, bar.left() - width() * 0.08));
+    }
     return to;
 }
 
@@ -598,6 +649,463 @@ void TabPlayerView::select(int from, int to)
     m_selectTo = b;
     emit selectionChanged();
     update();
+}
+
+// --- playing ---------------------------------------------------------------------------
+
+void TabPlayerView::setTesting(bool on)
+{
+    if (on == m_testing)
+        return;
+    m_testing = on;
+    emit soundChanged();
+}
+
+bool TabPlayerView::listen()
+{
+    if (m_testing)
+        return true;
+    if (!m_audio) {
+        m_audio = std::make_unique<TabAudio>(&m_player);
+        connect(m_audio.get(), &TabAudio::failed, this, [this](const QString &why) {
+            if (!m_audio->running())
+                return;
+            m_audio->stop();
+            if (m_playing)
+                pause();
+            emit playFailed(why);
+        }, Qt::QueuedConnection);
+    }
+    QString why;
+    if (!m_audio->start(&why)) {
+        emit playFailed(why);
+        return false;
+    }
+    m_clock.start();
+    return true;
+}
+
+// The SoundFont, with this song's instruments: made on a worker, then handed to the Player.
+void TabPlayerView::loadSynth()
+{
+    const int generation = ++m_synthGeneration;
+    m_synthLoading = true;
+    m_synthReady = false;
+    // (an empty song will do for single notes)
+    const std::shared_ptr<const Song> song = ready() ? std::shared_ptr<const Song>(m_file, &*m_file->song) : std::make_shared<const Song>();
+    m_synths.start([this, generation, song, wanted = m_soundFont, rate = m_player.sampleRate()]() {
+        std::shared_ptr<Synth> synth;
+        QString path = wanted, problem;
+        try {
+            if (!wanted.isEmpty())
+                synth = Synth::make(QFile::encodeName(wanted).toStdString(), *song, rate);
+            if (!synth) {
+                const std::string fallback = defaultSoundFont();
+                if (!wanted.isEmpty())
+                    problem = tr("The SoundFont %1 can't be read.").arg(QFileInfo(wanted).fileName());
+                path = QFile::decodeName(fallback.c_str());
+                synth = Synth::make(fallback, *song, rate);
+            }
+        } catch (const std::exception &) { // out of memory
+            synth.reset();
+        }
+        if (!synth) {
+            path.clear();
+            problem = tr("There's no SoundFont to play with: install the fluid-soundfont-gm package, or choose a .sf2 file.");
+        }
+        QMetaObject::invokeMethod(this, [this, generation, synth, path, problem]() {
+            if (generation != m_synthGeneration)
+                return;
+            m_synthLoading = false;
+            m_synthReady = synth != nullptr;
+            m_soundFontName = path.isEmpty() ? QString() : QFileInfo(path).fileName();
+            m_soundFontError = problem;
+            if (!m_testing) // (a test run keeps time in silence)
+                m_player.setSynth(synth);
+            for (std::size_t t = 0; t < m_mix.size(); ++t)
+                applyTrack(int(t));
+            emit soundFontChanged();
+            if (synth)
+                emit soundFontLoaded();
+            for (const auto &[key, ms] : std::exchange(m_notesWaiting, {}))
+                playNote(key, ms);
+            if (std::exchange(m_playWaits, false)) {
+                if (synth) {
+                    m_player.play(m_countIn);
+                    m_asked = m_player.frames();
+                } else {
+                    pause();
+                    emit playFailed(problem);
+                }
+            }
+        }, Qt::QueuedConnection);
+    });
+}
+
+void TabPlayerView::setSoundFont(const QString &path)
+{
+    if (path == m_soundFont)
+        return;
+    m_soundFont = path;
+    emit soundChanged();
+    if (ready() || m_synthReady || m_synthLoading)
+        loadSynth();
+}
+
+void TabPlayerView::play()
+{
+    if (!ready() || m_playing)
+        return;
+    if (!m_synthReady && !m_synthLoading && !m_testing) {
+        loadSynth(); // (one may have been installed since)
+    }
+    if (!listen())
+        return;
+    m_playing = true;
+    m_loopCount = 0;
+    applyLoop();
+    if (m_testing || m_synthReady)
+        m_player.play(m_countIn);
+    else
+        m_playWaits = true;
+    m_asked = m_player.frames();
+    const Tick from = m_player.state().tick; // (the loop's start, or the beginning again)
+    m_lastPlayed = -1;
+    emit playingChanged();
+    emit started();
+    if (from != m_tick && m_playing) {
+        m_tick = from;
+        placeCursor();
+        emit cursorChanged();
+        emit moved();
+    }
+}
+
+bool TabPlayerView::halt()
+{
+    follow(); // (what's been rendered is a little ahead of what's been heard)
+    if (!m_playing)
+        return false;
+    m_playing = m_playWaits = false;
+    m_player.pause();
+    m_player.seek(m_tick);
+    m_asked = m_player.frames();
+    emit playingChanged();
+    return true;
+}
+
+void TabPlayerView::pause()
+{
+    if (!m_playing)
+        return;
+    if (halt())
+        emit paused();
+}
+
+Tick TabPlayerView::startTick() const
+{
+    if (!ready() || !m_looping || m_loopFrom < 0)
+        return 0;
+    const int k = playIndexOf(m_loopFrom);
+    return k >= 0 ? score()->playStarts[std::size_t(k)] : 0;
+}
+
+bool TabPlayerView::toStart() { return ready() && goTo(startTick()); }
+
+void TabPlayerView::stop()
+{
+    const bool was = m_playing && halt();
+    toStart();
+    if (was)
+        emit stopped();
+}
+
+void TabPlayerView::follow()
+{
+    if (!m_playing) {
+        if (m_audio && m_audio->running() && m_player.silent()) {
+            m_audio->stop();
+            m_clock.stop();
+        }
+        return;
+    }
+    if (m_playWaits)
+        return;
+    const qint64 frame = m_audio && m_audio->running() ? m_audio->heard() : m_player.frames();
+    const Player::State now = m_player.stateAt(std::max(frame, m_asked));
+    const bool round = now.loops > m_loopCount;
+    if (now.tick != m_tick) {
+        m_tick = now.tick;
+        placeCursor();
+        emit cursorChanged();
+    }
+    const int k = playIndex();
+    const bool entered = k != m_lastPlayed;
+    if (entered) {
+        m_lastPlayed = k;
+        if (m_autoSwitch)
+            switchTrack();
+    }
+    if (round) {
+        m_loopCount = now.loops;
+        emit loopPassed();
+    }
+    // Apps hear of it about 20 times a second, and at each bar.
+    const qint64 ms = m_testing ? m_player.frames() / 48 : QDateTime::currentMSecsSinceEpoch();
+    if (entered || round || ms - m_told >= 50 || ms < m_told) {
+        m_told = ms;
+        emit moved();
+    }
+    if (now.finished && m_playing) {
+        m_playing = false;
+        emit playingChanged();
+        emit finished();
+    }
+}
+
+void TabPlayerView::advance(int ms)
+{
+    if (!m_testing)
+        return;
+    std::vector<float> block(480 * 2);
+    for (int at = 0; at < ms && m_playing; at += 10) {
+        m_player.render(block.data(), 480);
+        follow();
+    }
+}
+
+// Another track of the same kind, when the one shown has nothing in this bar.
+void TabPlayerView::switchTrack()
+{
+    const int k = playIndex();
+    if (m_tracks.size() != 1 || k < 0)
+        return;
+    const auto &all = score()->tracks;
+    const std::size_t bar = std::size_t(score()->playOrder[std::size_t(k)]);
+    const auto sounds = [&](const ScoreTrack &t) {
+        if (bar >= t.bars.size())
+            return false;
+        for (const auto &voice : t.bars[bar].voices)
+            if (std::any_of(voice.begin(), voice.end(), [](const ScoreBeat &b) { return !b.notes.empty(); }))
+                return true;
+        return false;
+    };
+    const ScoreTrack &shown = all[std::size_t(m_tracks.front())];
+    if (sounds(shown))
+        return;
+    const std::string family = instrumentFamily(shown);
+    for (std::size_t t = 0; t < all.size(); ++t)
+        if (int(t) != m_tracks.front() && instrumentFamily(all[t]) == family && sounds(all[t])) {
+            m_tracks = { int(t) };
+            emit tracksChanged();
+            relayoutSoon();
+            emit trackSwitched();
+            return;
+        }
+}
+
+void TabPlayerView::setSpeed(int percent)
+{
+    percent = std::clamp(percent, 25, 200);
+    if (percent == m_speed)
+        return;
+    m_speed = percent;
+    m_player.setSpeed(percent / 100.0);
+    emit speedChanged();
+    emit cursorChanged(); // (position.ms)
+}
+
+void TabPlayerView::setTranspose(int semitones)
+{
+    semitones = std::clamp(semitones, -12, 12);
+    if (semitones == m_transpose)
+        return;
+    m_transpose = semitones;
+    m_player.setTranspose(semitones);
+    emit soundChanged();
+    if (m_transposeNotation)
+        relayoutSoon();
+}
+
+void TabPlayerView::setTransposeNotation(bool on)
+{
+    if (on == m_transposeNotation)
+        return;
+    m_transposeNotation = on;
+    emit lookChanged();
+    if (m_transpose != 0)
+        relayoutSoon();
+}
+
+void TabPlayerView::setMetronome(bool on)
+{
+    if (on == m_metronome)
+        return;
+    m_metronome = on;
+    m_player.setMetronome(on, m_metronomeVolume / 100.0);
+    emit soundChanged();
+}
+
+void TabPlayerView::setMetronomeVolume(int volume)
+{
+    volume = std::clamp(volume, 0, 100);
+    if (volume == m_metronomeVolume)
+        return;
+    m_metronomeVolume = volume;
+    m_player.setMetronome(m_metronome, volume / 100.0);
+    emit soundChanged();
+}
+
+void TabPlayerView::setVolume(int volume)
+{
+    volume = std::clamp(volume, 0, 100);
+    if (volume == m_volume)
+        return;
+    m_volume = volume;
+    m_player.setVolume(volume / 100.0);
+    emit soundChanged();
+}
+
+// --- the loop ---
+
+QVariant TabPlayerView::loop() const
+{
+    if (m_loopFrom < 0)
+        return QVariant::fromValue(nullptr);
+    return QVariantMap{ { QStringLiteral("start"), m_loopFrom + 1 }, { QStringLiteral("end"), m_loopTo + 1 } };
+}
+
+void TabPlayerView::setLoop(int from, int to)
+{
+    if (!ready())
+        return;
+    const int a = std::clamp(std::min(from, to), 1, barCount()) - 1, b = std::clamp(std::max(from, to), 1, barCount()) - 1;
+    if (a == m_loopFrom && b == m_loopTo && m_looping)
+        return;
+    m_loopFrom = a;
+    m_loopTo = b;
+    m_looping = true;
+    applyLoop();
+    emit loopChanged();
+    update();
+}
+
+void TabPlayerView::clearLoop()
+{
+    if (m_loopFrom < 0)
+        return;
+    m_loopFrom = m_loopTo = -1;
+    m_looping = false;
+    applyLoop();
+    emit loopChanged();
+    update();
+}
+
+void TabPlayerView::setLooping(bool on)
+{
+    on = on && m_loopFrom >= 0;
+    if (on == m_looping)
+        return;
+    m_looping = on;
+    applyLoop();
+    emit loopChanged();
+    update();
+}
+
+// The loop's bars as they're played: from the pass nearest the cursor, to the
+// next time its last bar comes.
+void TabPlayerView::applyLoop()
+{
+    if (!ready() || !m_looping) {
+        m_player.setLoop(0, 0);
+        return;
+    }
+    const auto &order = score()->playOrder;
+    const int here = std::max(0, playIndex());
+    int from = -1, to = -1;
+    for (int k = 0; k < int(order.size()); ++k) {
+        if (order[std::size_t(k)] != m_loopFrom || (from >= 0 && std::abs(k - here) >= std::abs(from - here)))
+            continue;
+        const auto end = std::find(order.begin() + k, order.end(), m_loopTo);
+        if (end == order.end())
+            continue;
+        from = k;
+        to = int(end - order.begin());
+    }
+    if (from < 0) { // (bars that are never played one after the other)
+        m_player.setLoop(0, 0);
+        return;
+    }
+    const Tick was = m_player.state().tick;
+    m_player.setLoop(score()->playStarts[std::size_t(from)], score()->playStarts[std::size_t(to)] + barTicks(order[std::size_t(to)]));
+    if (m_player.state().tick != was) // it went back into it
+        m_asked = m_player.frames();
+}
+
+// --- the mixer ---
+
+QVariantList TabPlayerView::mix() const
+{
+    QVariantList out;
+    for (std::size_t t = 0; t < m_mix.size(); ++t)
+        out << QVariantMap{ { QStringLiteral("index"), int(t) }, { QStringLiteral("volume"), m_mix[t].volume },
+                            { QStringLiteral("mute"), m_mix[t].mute }, { QStringLiteral("solo"), m_mix[t].solo } };
+    return out;
+}
+
+void TabPlayerView::applyTrack(int track)
+{
+    const Channel &c = m_mix[std::size_t(track)];
+    m_player.setTrack(track, c.volume / 100.0, c.mute, c.solo);
+}
+
+void TabPlayerView::setTrackVolume(int track, int volume)
+{
+    if (track < 0 || track >= int(m_mix.size()))
+        return;
+    m_mix[std::size_t(track)].volume = std::clamp(volume, 0, 100);
+    applyTrack(track);
+    emit mixChanged();
+}
+
+void TabPlayerView::setTrackMute(int track, bool on)
+{
+    if (track < 0 || track >= int(m_mix.size()))
+        return;
+    m_mix[std::size_t(track)].mute = on;
+    applyTrack(track);
+    emit mixChanged();
+}
+
+void TabPlayerView::setTrackSolo(int track, bool on)
+{
+    if (track < 0 || track >= int(m_mix.size()))
+        return;
+    m_mix[std::size_t(track)].solo = on;
+    applyTrack(track);
+    emit mixChanged();
+}
+
+void TabPlayerView::resetMix()
+{
+    m_mix.assign(m_mix.size(), {});
+    for (std::size_t t = 0; t < m_mix.size(); ++t)
+        applyTrack(int(t));
+    emit mixChanged();
+}
+
+void TabPlayerView::playNote(int key, int ms)
+{
+    if (m_testing || key < 0 || key > 127)
+        return;
+    if (!m_synthReady) {
+        m_notesWaiting.emplace_back(key, ms);
+        if (!m_synthLoading)
+            loadSynth();
+        return;
+    }
+    if (listen())
+        m_player.playNote(key, ms / 1000.0);
 }
 
 // --- painting ------------------------------------------------------------------------
@@ -682,14 +1190,25 @@ void TabPlayerView::paint(QPainter *painter)
             continue;
         for (const TabItem &item : system.items)
             draw(item);
-        if (m_selectFrom < 0)
-            continue;
-        // The selected bars: tinted, with an outline round each line's part of them.
-        QRectF area;
-        for (const TabBarBox &bar : system.bars)
-            if (bar.bar >= m_selectFrom && bar.bar <= m_selectTo)
-                area = area.united(QRectF(bar.x0, system.staffTop - 14.0, bar.x1 - bar.x0, system.staffBottom - system.staffTop + 28.0));
-        if (!area.isEmpty()) {
+        // Each line's part of some bars.
+        const auto areaOf = [&](int from, int to) {
+            QRectF area;
+            for (const TabBarBox &bar : system.bars)
+                if (from >= 0 && bar.bar >= from && bar.bar <= to)
+                    area = area.united(QRectF(bar.x0, system.staffTop - 14.0, bar.x1 - bar.x0, system.staffBottom - system.staffTop + 28.0));
+            return area;
+        };
+        // The loop: shaded, with a line at its ends (fainter while it's off).
+        if (const QRectF area = areaOf(m_loopFrom, m_loopTo); !area.isEmpty()) {
+            painter->fillRect(area, QColor(0x20, 0xa0, 0x40, m_looping ? 44 : 18));
+            painter->setPen(QPen(QColor(0x20, 0xa0, 0x40, m_looping ? 255 : 110), 2.0));
+            if (m_layout.barPlace[std::size_t(m_loopFrom)].first == int(&system - m_layout.systems.data()))
+                painter->drawLine(area.topLeft(), area.bottomLeft());
+            if (m_layout.barPlace[std::size_t(m_loopTo)].first == int(&system - m_layout.systems.data()))
+                painter->drawLine(area.topRight(), area.bottomRight());
+        }
+        // The selected bars: tinted, with an outline.
+        if (const QRectF area = areaOf(m_selectFrom, m_selectTo); !area.isEmpty()) {
             QColor tint = c.select;
             tint.setAlpha(40);
             painter->setPen(QPen(c.select, 1.2));

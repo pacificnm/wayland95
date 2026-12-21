@@ -747,6 +747,7 @@ QString codeReference(const QString &only)
         { "App.ws", "WS", "App.ws." }, { "App.ai", "AI", "App.ai." }, { "App.calendar", "CALENDAR", "App.calendar." },
         { "App.tray", "TRAY", "App.tray." }, { "App.system", "SYSTEM", "App.system." }, { "App.audio", "AUDIO", "App.audio." },
         { "App.image", "IMAGE", "App.image." }, { "App.drives", "DRIVES", "App.drives." },
+        { "App.tabs", "TABS", "App.tabs." },
         { "Db", "DB", "Db." }, { "AppDates", "DATES", "AppDates." },
     };
     QString s;
@@ -774,7 +775,7 @@ QString codeReference(const QString &only)
         }
     }
     if (s.isEmpty())
-        s = QStringLiteral("Nothing called %1: form, App, App.http, App.ws, App.ai, App.calendar, App.tray, App.system, App.audio, App.image, App.drives, Db, AppDates or elements.").arg(only);
+        s = QStringLiteral("Nothing called %1: form, App, App.http, App.ws, App.ai, App.calendar, App.tray, App.system, App.audio, App.image, App.drives, App.tabs, Db, AppDates or elements.").arg(only);
     return QStringLiteral("# What code can use\n\nEvent code is JavaScript; each element by its Name. A function's "
                           "last argument may be a function (the answer, later); many also give a Promise.\n\n") + s;
 }
@@ -980,7 +981,7 @@ QList<Tool> tools()
                               "properties (with types, values and defaults) and events, and the form's (`element` narrows it to one "
                               "type), and what its code can use (methods and properties). Topic \"fields\": the data types, field settings and "
                               "Validation Rules. Topic \"code\": every function and property code can use: form, App and its parts "
-                              "(App.http, App.ai, App.system, App.audio, App.drives...), Db, AppDates, each element's (`element` narrows it: App.audio)."),
+                              "(App.http, App.ai, App.system, App.audio, App.drives, App.tabs...), Db, AppDates, each element's (`element` narrows it: App.audio)."),
                schema({ { QStringLiteral("topic"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") },
                                                                { QStringLiteral("enum"), QJsonArray{ QStringLiteral("format"), QStringLiteral("elements"), QStringLiteral("fields"), QStringLiteral("code") } },
                                                                { QStringLiteral("description"), QStringLiteral("format (the default), elements, fields or code") } } },

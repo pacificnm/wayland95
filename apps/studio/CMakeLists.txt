@@ -12,6 +12,10 @@
 
 find_package(Qt6 REQUIRED COMPONENTS Sql)
 
+# --- the tab engine: reads Guitar Pro and MusicXML files (App.tabs) ------------
+add_subdirectory(runtime/tabengine)
+add_subdirectory(../../tests/studio/tabengine ${CMAKE_CURRENT_BINARY_DIR}/tabengine-tests)
+
 # --- the runtime: the Win95App QML module, static like Win95Ui ---------------
 qt_add_library(win95apprt STATIC)
 
@@ -127,9 +131,12 @@ qt_add_qml_module(win95apprt
         runtime/appdrives.cpp
         runtime/appmpris.h
         runtime/appmpris.cpp
+        runtime/apptabs.h
+        runtime/apptabs.cpp
 )
 find_package(Qt6 REQUIRED COMPONENTS Network Multimedia DBus WebSockets)
 target_link_libraries(win95apprt PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Sql Qt6::Network Qt6::Multimedia Qt6::DBus Qt6::WebSockets win95ui)
+target_link_libraries(win95apprt PRIVATE tabengine)
 target_include_directories(win95apprt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/runtime)
 
 # --- the runner ---------------------------------------------------------------

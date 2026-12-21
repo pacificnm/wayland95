@@ -144,6 +144,28 @@ mkdir -p "$WORK/drives"; cp "$HERE/contacts.w95proj" "$HERE/drives.js" "$WORK/dr
 out=$(cd "$WORK/drives" && timeout 90 "$RUN" --test drives.js --no-start --data "$WORK/drives" contacts.w95proj 2>&1)
 echo "$out" | grep -q " 0 failed, 0 errors"
 expect_true $? "App.drives on fake drives: list, watch, copyFiles, cancel, format, eject; writeTextFile, readTextFile, removeEmptyFolders ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+# tabs-readinfo.js: App.tabs.readInfo and readInfoMany on the same little song in every format
+# (tests/studio/fixtures, made by its make-fixtures.py), files that aren't tabs, a cancel, 1,000 files
+mkdir -p "$WORK/tabs"; cp "$HERE/contacts.w95proj" "$HERE/tabs-readinfo.js" "$HERE"/fixtures/riff.* "$HERE/fixtures/piano.xml" "$WORK/tabs/"
+echo "just some words" >"$WORK/tabs/words.gp"; echo "<html><body/></html>" >"$WORK/tabs/page.xml"
+mkdir -p "$WORK/tabs/many"
+for i in $(seq 500); do cp "$HERE/fixtures/riff.gp5" "$WORK/tabs/many/$i.gp5"; cp "$HERE/fixtures/riff.gp" "$WORK/tabs/many/$i.gp"; done
+sed "s|^var DIR = .*|var DIR = \"$WORK/tabs\";|" "$HERE/tabs-readinfo.js" >"$WORK/tabs/tabs-readinfo.js"
+out=$(cd "$WORK/tabs" && timeout 90 "$RUN" --test tabs-readinfo.js --no-start --data "$WORK/tabs" contacts.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "App.tabs on GP3, GP4, GP5, GPX, GP8, MusicXML and .mxl files: readInfo, readInfoMany, cancel ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+rm -rf "$WORK/tabs/many"
+# tabengine's own tests (tests/studio/tabengine): the readers, the playing order, the layout, damaged files
+if cmake --build "$BUILD" --target tabengine-tests >"$WORK/tabengine.log" 2>&1; then
+    for t in gpfile midifile tablayout readers; do
+        out=$("$BUILD/tests/tst_$t" 2>&1)
+        expect_true $? "tabengine: tst_$t ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -A4 '^FAIL')"
+    done
+elif grep -q "tabengine-tests" "$WORK/tabengine.log" && grep -qi "no rule\|unknown target" "$WORK/tabengine.log"; then
+    echo "SKIP  tabengine's own tests: no Qt Test"
+else
+    bad "tabengine's own tests" "$(tail -20 "$WORK/tabengine.log")"
+fi
 # drives-real.js: the same on a real FAT32 filesystem, a disk image UDisks2 sets up as a loop
 # device (no password for your own); skipped where that isn't allowed or mkfs.vfat isn't there
 MKFS=$(command -v mkfs.vfat || ls /sbin/mkfs.vfat /usr/sbin/mkfs.vfat 2>/dev/null | head -1)

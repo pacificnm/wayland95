@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -893,6 +893,7 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.audio` | Sound files: App.audio.analyze("~/Music/side-a.wav", function (r) { r.gaps, r.noiseFloor, r.envelope }) |
 | `App.image` | Pictures: App.image.fit(src, out, { size: 500, maxBytes: 200000 }, function (r) { }): a cover for a car stereo |
 | `App.drives` | USB sticks and memory cards: App.drives.list(), watch(fn), mount(id), unmount(id), eject(id), format(id, { type, label }), copyFiles(jobs, options, progress) |
+| `App.tabs` | Guitar Pro and MusicXML files: App.tabs.readInfo(path, fn), readInfoMany(paths, progressFn, doneFn), cancel(), isTabFile(path), formats, patterns |
 | `App.system` | What the computer has, for a System Check: App.system.info({ libraries: ["mp3lame"], paths: ["~/Music"] }, function (info) { }) |
 | `App.tray` | An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, function (what) { }); App.tray.hide() |
 | `App.onUrl(function (url) { })` | The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too. |
@@ -983,6 +984,17 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.drives.format(id, { type, label }, function (r) { })` | Erase it and make one filesystem, unmounted first (and a Promise): type "vfat" (FAT32, the default), "exfat", "ntfs", "ext4"; a FAT label 11 capitals at most. r { ok, error }. Ask the person first. |
 | `App.drives.copyFiles(jobs, { skipSame, keepTimes, checkRoom }, function (p) { })` | Copy [{ from, to }] to a mounted drive, in order, each to TO.part, synced and renamed (and a Promise). p { index, count, file, bytes, totalBytes }. r { ok, error, copied, skipped, bytes, cancelled, failed: [{ to, error }] }. On FAT, 4 GB files and names with " * : < > ? \ \| refused before anything's copied. |
 | `App.drives.cancel()` | Stop the copy going on: the file being written is removed, the ones done stay. True if there was one. |
+
+## App.tabs
+
+| | |
+|---|---|
+| `App.tabs.formats` | What it reads, by the end of the name: ["gp3", "gp4", "gp5", "gpx", "gp", "musicxml", "xml", "mxl"] |
+| `App.tabs.patterns` | The same as "*.gp *.gpx *.gp5 ...", for App.listFiles(folder, App.tabs.patterns, true) and App.chooseFiles |
+| `App.tabs.isTabFile(path)` | True if the end of its name is one of App.tabs.formats. |
+| `App.tabs.readInfo(path, function (r) { })` | What's in a tab file, read without waiting (and a Promise): r { ok, error, path, format ("GP3" "GP4" "GP5" "GPX" "GP7" "GP8" "MusicXML"), title, subtitle, artist, album, words, music, tabber, copyright, tempo, timeSignature ("4/4", the first bar's), bars, sections: [{ bar (from 1), letter, text }], tracks: [{ index, name, shortName, family ("Guitar" "Bass" "Drums" "Keys" "Vocals" "Strings" "Winds" "Other"), strings, tuning (MIDI notes, lowest string first), tuningName ("E A D G B E"), tuningLabel ("Standard", "Drop D"; "" for one without a name), capo, program, percussion }], instruments ("Guitar, Bass, Drums"), embeddedAudio, embeddedSyncPoints, size, modified }. Only ok, error, path, format, size and modified when ok is false. |
+| `App.tabs.readInfoMany(paths, function (p) { }, function (r) { })` | readInfo of many files, in turn (and a Promise): p { index, count, path, info } as each is read, info being readInfo's r; r { ok, read, failed: [{ path, error }], cancelled } at the end. A file it can't read is in failed and the rest go on; ok is false only when it was cancelled. |
+| `App.tabs.cancel()` | Stop readInfoMany after the current file. True if there was one going on. |
 
 ## App.ai
 

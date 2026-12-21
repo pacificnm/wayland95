@@ -356,6 +356,20 @@ Event code is JavaScript, run with the form's elements by name and:
   `Test.fakeDrive({ label, uuid, fsType, size, mounted, speed })` makes a
   stick (its id; a folder in Test.folder), `Test.unplug(id)`,
   `Test.plug(id)`, and `Test.makeFile("a/01.mp3", bytes)` files to copy.
+- Guitar Pro (.gp3 .gp4 .gp5 .gpx .gp) and MusicXML files:
+  `App.tabs.readInfo(path, fn)` (and a Promise) -> { ok, error, path,
+  format, title, subtitle, artist, album, words, music, tabber, copyright,
+  tempo, timeSignature, bars, sections: [{ bar, letter, text }], tracks:
+  [{ index, name, shortName, family ("Guitar", "Bass", "Drums", "Keys",
+  "Vocals", "Strings", "Winds", "Other"), strings, tuning, tuningName
+  ("E A D G B E"), tuningLabel ("Standard", "Drop D", "" if it has no
+  name), capo, program, percussion }], instruments ("Guitar, Bass"),
+  embeddedAudio, embeddedSyncPoints, size, modified }. A whole folder:
+  `App.tabs.readInfoMany(App.listFiles(folder, App.tabs.patterns, true),
+  function (p) { p.index, p.count, p.path, p.info }, function (r) { r.read,
+  r.failed: [{ path, error }], r.cancelled })`; `App.tabs.cancel()` stops
+  it. Nothing throws. An .xml that isn't music fails with format "".
+  `App.tabs.isTabFile(path)`, `App.tabs.formats`.
 - Tests to keep: `test_scripts` puts them in NAME.tests/ beside the project;
   `run_tests` runs them all (Run > Run Tests), each on a fresh copy of the
   database, no form open first, 60 s at most, nothing given to it.
@@ -372,7 +386,7 @@ Event code is JavaScript, run with the form's elements by name and:
   tables, code blocks. "About PLAN.md: ..." or "Write the plan in
   PLAN.md: ..." (what the Files list's menu starts a question with)
   names the file meant. Page `plans.md`. Pages `forms.md` (Recorder, Waveform), `code.md`
-  (App.audio, App.drives, text files), `testing.md` (fake drives).
+  (App.audio, App.drives, App.tabs, text files), `testing.md` (fake drives).
 
 Every function and property code can use, with its arguments:
 `studio_reference` topic `code` (`element: "App.audio"` for one part), and

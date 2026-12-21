@@ -109,6 +109,7 @@ The program.
 | `App.audio.analyze(path, options, function (r) { })` | A recorded side's loudness, noise floor and the gaps between its tracks, worked out without waiting ([Recording and sound files](#recording-and-sound-files-recorder-waveform-appaudio)). |
 | `App.audio.levelReport`, `App.audio.encodeMp3`, `App.audio.render` | A recording measured (hum, rumble, loudness...); a stretch of it made into an MP3, a WAV or a FLAC, faded, its level and balance set, filtered ([Making sound files](#making-sound-files-encodemp3-and-render)). |
 | `App.drives.list()`, `App.drives.copyFiles(jobs, options, function (p) { })` | The USB sticks and memory cards plugged in; files copied to one with progress, then ejected; formatted ([USB sticks and memory cards](#usb-sticks-and-memory-cards-appdrives)). |
+| `App.tabs.readInfo(path, function (r) { })`, `App.tabs.readInfoMany(paths, ...)` | What's in Guitar Pro and MusicXML files: the title, the artist, the tracks and their tunings ([Guitar tabs](#guitar-tabs-apptabs)). |
 | `App.writeTextFile(path, text)`, `App.readTextFile(path)` | A small text file, such as a playlist, written safely and read back ([Text files](#text-files)). |
 | `App.startAtLogin`, `App.atLogin` | Whether it starts as the person signs in (and set it); whether it was started that way ([Make Installer](running.md#make-installer)). |
 | `App.checkForUpdate(function (r) { })` | Whether there's a newer version, from the installer's **Updates from**: `{ ok, newer, version, url, notes }`. |
@@ -368,6 +369,7 @@ answer goes in its function.
 | `App.writeTextFile(path, text, options)` | A small text file written safely (a playlist, a list of what's on a stick): see [Text files](#text-files). |
 | `App.readTextFile(path)` | A text file read: `{ ok, error, text }`. |
 | `App.drives` | USB sticks and memory cards: list, watch, mount, eject, format, and copy files to them with progress: see [USB sticks and memory cards](#usb-sticks-and-memory-cards-appdrives). |
+| `App.tabs` | Guitar Pro and MusicXML files: read what's in one, or in a whole folder of them: see [Guitar tabs](#guitar-tabs-apptabs). |
 
 The options, all of them optional: `title` (the box's), `folder` (where
 it starts: `~/Music`; blank, the home folder), `filters` (the **Files of
@@ -596,6 +598,80 @@ App.msgBox("This erases everything on " + d.name + ". Format it for the car?", "
 
 In a test, the computer's own drives aren't listed: `Test.fakeDrive()` makes
 one ([Testing](testing.md#usb-sticks-in-a-test)).
+
+### Guitar tabs: App.tabs
+
+An app that keeps a library of songs reads what's in each tab file through
+`App.tabs`: Guitar Pro 3, 4 and 5 (`.gp3`, `.gp4`, `.gp5`), 6 (`.gpx`), 7
+and 8 (`.gp`), and MusicXML (`.musicxml`, `.xml`, and `.mxl`, its
+compressed kind). Files are read in the background, so the window never
+stops, and nothing here throws: `{ ok: false, error }` says what's wrong
+with a file, in words to show the person.
+
+| | |
+|---|---|
+| `App.tabs.formats` | What it reads: `["gp3", "gp4", "gp5", "gpx", "gp", "musicxml", "xml", "mxl"]` |
+| `App.tabs.patterns` | The same as `"*.gp *.gpx *.gp5 ..."`, for `App.listFiles` and `App.chooseFiles` |
+| `App.tabs.isTabFile(path)` | True if the end of its name is one of them (it doesn't look inside) |
+| `App.tabs.readInfo(path, function (r) { })` | What's in a file (below), and a Promise |
+| `App.tabs.readInfoMany(paths, function (p) { }, function (r) { })` | Many files in turn, telling you each as it's read, and a Promise |
+| `App.tabs.cancel()` | Stops `readInfoMany` after the current file (true if there was one going on) |
+
+What `readInfo` says about a file:
+
+| | |
+|---|---|
+| `ok`, `error` | Whether it could be read, and why not. When `ok` is false there's only these, `path`, `format`, `size` and `modified`. |
+| `path`, `size`, `modified` | The file, its size in bytes and when it was changed (`"2026-12-21T09:30:00"`) |
+| `format` | `"GP3"`, `"GP4"`, `"GP5"`, `"GPX"`, `"GP7"`, `"GP8"`, `"MusicXML"`: what it really is, whatever its name says; `""` for a file that's something else |
+| `title`, `subtitle`, `artist`, `album`, `words`, `music`, `tabber`, `copyright` | As typed in the file; `""` where nothing was |
+| `tempo`, `timeSignature`, `bars` | The tempo it starts at (quarter notes a minute), the first bar's time (`"4/4"`), and how many bars are written |
+| `sections` | `[{ bar, letter, text }]`: the rehearsal marks; `bar` counts from 1 |
+| `tracks` | A list (below) |
+| `instruments` | The tracks' families, each once: `"Guitar, Bass, Drums"` |
+| `embeddedAudio`, `embeddedSyncPoints` | Whether a Guitar Pro 8 file has its own recording in it, and how many places tie it to the bars |
+
+Each of `tracks`:
+
+| | |
+|---|---|
+| `index`, `name`, `shortName` | Its place in the file (from 0) and its names |
+| `family` | `"Guitar"`, `"Bass"`, `"Drums"`, `"Keys"`, `"Vocals"`, `"Strings"`, `"Winds"` or `"Other"`, from its sound and its name |
+| `strings`, `tuning` | How many strings, and their MIDI notes, the lowest string first (`[40, 45, 50, 55, 59, 64]`); 0 and `[]` for drums |
+| `tuningName`, `tuningLabel` | The tuning's notes (`"D A D G B E"`) and what it's called (`"Drop D"`; `""` for one without a name) |
+| `capo`, `program`, `percussion` | The capo's fret (0: none), the General MIDI sound (0 to 127, -1 when the file doesn't say), and whether it's drums |
+
+```
+App.tabs.readInfo("~/Tabs/song.gp5", function (r) {
+    if (!r.ok) { App.msgBox(r.error, "Open", "warning"); return; }
+    var guitar = r.tracks.filter(function (t) { return t.family === "Guitar"; })[0];
+    labelTitle.caption = r.artist + " - " + r.title;
+    labelTuning.caption = guitar ? guitar.tuningLabel || guitar.tuningName : "";
+});
+```
+
+A folder of them, with a progress bar and a **Cancel** button (its code is
+`App.tabs.cancel();`):
+
+```
+var files = App.listFiles(folder, App.tabs.patterns, true);
+App.tabs.readInfoMany(files, function (p) {
+    progressBar.value = Math.round(100 * (p.index + 1) / p.count);
+    if (p.info.ok)
+        Db.insert("Songs", { title: p.info.title || App.fileInfo(p.path).baseName, bars: p.info.bars, file: p.path });
+}, function (r) {
+    labelStatus.caption = r.read + " added, " + r.failed.length + " couldn't be read" + (r.cancelled ? " (stopped)" : "");
+});
+```
+
+`p` is `{ index, count, path, info }`: the file's place in the list (from
+0), how many there are, and what `readInfo` says about it. The answer at
+the end is `{ ok, read, failed: [{ path, error }], cancelled }`. A file
+that can't be read is in `failed` and the rest go on; `ok` is false only
+when it was cancelled. An `.xml` file is often something else altogether:
+one with `format` `""` isn't music, so leave it out quietly.
+
+A file over 50 MB is refused.
 
 ### Db
 

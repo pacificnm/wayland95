@@ -198,7 +198,7 @@ def main():
     w("`label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.")
     w("")
     sections = ["The form", "Properties every element has"] + [e["type"] for e in reg["elements"]] + \
-        ["Menu and tool bar Actions", "App", "App.http", "App.ws", "App.calendar", "App.tray", "App.system", "App.audio", "App.image", "App.drives", "App.ai", "Db", "AppDates",
+        ["Menu and tool bar Actions", "App", "App.http", "App.ws", "App.calendar", "App.tray", "App.system", "App.audio", "App.image", "App.drives", "App.tabs", "App.ai", "Db", "AppDates",
          "Also in code", "Test (in a test)"]
     w("**On this page:** " + ", ".join("[%s](#%s)" % (s, anchor(s)) for s in sections) + ".")
     w("")
@@ -279,7 +279,7 @@ def main():
     for title, key, prefix in [("App", "APP", "App."), ("App.http", "HTTP", "App.http."), ("App.ws", "WS", "App.ws."),
                                ("App.calendar", "CALENDAR", "App.calendar."), ("App.tray", "TRAY", "App.tray."),
                                ("App.system", "SYSTEM", "App.system."), ("App.audio", "AUDIO", "App.audio."),
-                               ("App.image", "IMAGE", "App.image."), ("App.drives", "DRIVES", "App.drives."),
+                               ("App.image", "IMAGE", "App.image."), ("App.drives", "DRIVES", "App.drives."), ("App.tabs", "TABS", "App.tabs."),
                                ("App.ai", "AI", "App.ai."), ("Db", "DB", "Db."), ("AppDates", "DATES", "AppDates.")]:
         w("## " + title)
         w("")

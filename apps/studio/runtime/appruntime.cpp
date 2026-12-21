@@ -6,6 +6,7 @@
 #include "appsystem.h"
 #include "appaudiotools.h"
 #include "appdrives.h"
+#include "apptabs.h"
 #include "appfiles.h"
 #include "soundfiles.h"
 #include <QClipboard>
@@ -141,6 +142,13 @@ QObject *AppRuntime::drives()
     if (!m_drives)
         m_drives = new AppDrives(m_engine, m_testing, this);
     return m_drives;
+}
+
+QObject *AppRuntime::tabs()
+{
+    if (!m_tabs)
+        m_tabs = new AppTabs(m_engine, this);
+    return m_tabs;
 }
 
 QStringList AppRuntime::writableFolders()

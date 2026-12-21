@@ -88,6 +88,7 @@ var APP = [
     prop("audio", "Sound files: App.audio.analyze(\"~/Music/side-a.wav\", function (r) { r.gaps, r.noiseFloor, r.envelope })"),
     prop("image", "Pictures: App.image.fit(src, out, { size: 500, maxBytes: 200000 }, function (r) { }): a cover for a car stereo"),
     prop("drives", "USB sticks and memory cards: App.drives.list(), watch(fn), mount(id), unmount(id), eject(id), format(id, { type, label }), copyFiles(jobs, options, progress)"),
+    prop("tabs", "Guitar Pro and MusicXML files: App.tabs.readInfo(path, fn), readInfoMany(paths, progressFn, doneFn), cancel(), isTabFile(path), formats, patterns"),
     prop("system", "What the computer has, for a System Check: App.system.info({ libraries: [\"mp3lame\"], paths: [\"~/Music\"] }, function (info) { })"),
     prop("tray", "An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: [\"Open\", \"-\", \"Quit\"] }, function (what) { }); App.tray.hide()"),
     fn("onUrl", "(function (url) { })", "The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too."),
@@ -140,6 +141,14 @@ var AUDIO = [
 ];
 var IMAGE = [
     fn("fit", "(src, out, { size, format, quality, maxBytes }, function (r) { })", "A picture made to fit, without waiting (and a Promise): inside size x size (500; never bigger), a JPEG (format \"jpg\", or \"png\") at quality (90), lowered until it's under maxBytes (200000). Reads JPEG, PNG, GIF, BMP. r { ok, error, path, width, height, bytes, quality }"),
+];
+var TABS = [
+    prop("formats", "What it reads, by the end of the name: [\"gp3\", \"gp4\", \"gp5\", \"gpx\", \"gp\", \"musicxml\", \"xml\", \"mxl\"]"),
+    prop("patterns", "The same as \"*.gp *.gpx *.gp5 ...\", for App.listFiles(folder, App.tabs.patterns, true) and App.chooseFiles"),
+    fn("isTabFile", "(path)", "True if the end of its name is one of App.tabs.formats."),
+    fn("readInfo", "(path, function (r) { })", "What's in a tab file, read without waiting (and a Promise): r { ok, error, path, format (\"GP3\" \"GP4\" \"GP5\" \"GPX\" \"GP7\" \"GP8\" \"MusicXML\"), title, subtitle, artist, album, words, music, tabber, copyright, tempo, timeSignature (\"4/4\", the first bar's), bars, sections: [{ bar (from 1), letter, text }], tracks: [{ index, name, shortName, family (\"Guitar\" \"Bass\" \"Drums\" \"Keys\" \"Vocals\" \"Strings\" \"Winds\" \"Other\"), strings, tuning (MIDI notes, lowest string first), tuningName (\"E A D G B E\"), tuningLabel (\"Standard\", \"Drop D\"; \"\" for one without a name), capo, program, percussion }], instruments (\"Guitar, Bass, Drums\"), embeddedAudio, embeddedSyncPoints, size, modified }. Only ok, error, path, format, size and modified when ok is false."),
+    fn("readInfoMany", "(paths, function (p) { }, function (r) { })", "readInfo of many files, in turn (and a Promise): p { index, count, path, info } as each is read, info being readInfo's r; r { ok, read, failed: [{ path, error }], cancelled } at the end. A file it can't read is in failed and the rest go on; ok is false only when it was cancelled."),
+    fn("cancel", "()", "Stop readInfoMany after the current file. True if there was one going on."),
 ];
 var DRIVES = [
     fn("list", "()", "The removable drives, at once: [{ id, name, device, label, uuid, fsType (\"vfat\", \"exfat\", \"ntfs\", \"ext4\"; \"\" unformatted), size, free (null unmounted), mounted, mountPath, readOnly, vendor, model, connection (\"usb\", \"sd\") }]"),
@@ -568,6 +577,8 @@ function membersOf(expr, project) {
             return IMAGE;
         if (head === "App" && step === "drives")
             return DRIVES;
+        if (head === "App" && step === "tabs")
+            return TABS;
         if (type === "DataGrid" && step === "currentRow")
             return fieldItems(project.gridTables && project.gridTables[head] || project.table);
         if (type === "DataGrid" && step === "rows")

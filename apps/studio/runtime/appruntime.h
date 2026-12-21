@@ -50,6 +50,8 @@ class QTimer;
 //   App.readTextFile(path)                             { ok, error, text }
 //   App.drives                                         removable drives: list, watch, mount, eject,
 //                                                     format, copyFiles (appdrives.h)
+//   App.tabs                                           Guitar Pro and MusicXML files: what's in one,
+//                                                     or in many in turn (apptabs.h)
 //   App.showHelp()  App.showHelp("paying-a-bill")      the app's help (Project window > Help)
 //                                                     in the Markdown Reader; false if it has none
 //   App.hasHelp  App.helpPages()                       whether it has help; [{ file, title }]
@@ -88,6 +90,8 @@ class AppRuntime : public QObject
     // App.image: pictures: App.image.fit(src, out, options, fn) (appfiles.h)
     // App.drives: removable drives: list, watch, mount, unmount, eject, format, copyFiles (appdrives.h)
     Q_PROPERTY(QObject *drives READ drives CONSTANT)
+    // App.tabs: Guitar Pro and MusicXML files: readInfo, readInfoMany (apptabs.h)
+    Q_PROPERTY(QObject *tabs READ tabs CONSTANT)
     Q_PROPERTY(QObject *image READ image CONSTANT)
     // the web address of the app's own it was started with ("" if none)
     Q_PROPERTY(QString url READ url CONSTANT)
@@ -123,6 +127,7 @@ public:
     QObject *audio();
     QObject *image();
     QObject *drives();
+    QObject *tabs();
     QString url() const { return m_startUrl; }
     bool hasHelp() const;
     // its help in the Markdown Reader: a page ("" the first, index.md); false if there's none
@@ -232,6 +237,7 @@ private:
     class AppFiles *m_files = nullptr;
     class AppFiles *files();
     class AppDrives *m_drives = nullptr;
+    class AppTabs *m_tabs = nullptr;
     // where removeFile and writeTextFile may write besides home: the app's data
     // folder, its database's, the removable drives
     QStringList writableFolders();

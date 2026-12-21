@@ -1,0 +1,15 @@
+# tabengine's own tests: tests/studio/run.sh builds and runs them.
+#   cmake --build build --target tabengine-tests
+find_package(ZLIB REQUIRED)
+find_package(Qt6 COMPONENTS Test QUIET)
+if(NOT Qt6Test_FOUND)
+    return()
+endif()
+add_custom_target(tabengine-tests)
+foreach(t gpfile midifile tablayout readers)
+    add_executable(tst_${t} EXCLUDE_FROM_ALL tst_${t}.cpp)
+    set_target_properties(tst_${t} PROPERTIES CXX_STANDARD 20 AUTOMOC ON RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+    target_compile_definitions(tst_${t} PRIVATE FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/../fixtures")
+    target_link_libraries(tst_${t} PRIVATE tabengine Qt6::Core Qt6::Test ZLIB::ZLIB)
+    add_dependencies(tabengine-tests tst_${t})
+endforeach()

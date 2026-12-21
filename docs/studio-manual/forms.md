@@ -336,7 +336,7 @@ records (its Player can be either):
 | Property | What it is |
 |---|---|
 | Player | The MediaPlayer or Recorder whose sound it shows (a list of the form's). Renaming it renames it here too. |
-| Style | **Spectrum**: a bar for each band of notes, the low ones on the left. **Oscilloscope**: the wave itself. **Meter**: how loud, across. |
+| Style | **Spectrum**: a bar for each band of notes, the low ones on the left. **Oscilloscope**: the wave itself. **Meter**: how loud, across. **Stereo Meter**: the left channel's meter above the right's, each with its peak line (ShowPeaks), red after a clip. |
 | Bars | How many bars Spectrum has (1 to 64). |
 | ShowPeaks | A line over each bar where it last reached, falling slowly. |
 | ForeColor | The bars' and the wave's color. Blank: green, then yellow and red at the top, as a meter's. |
@@ -349,7 +349,13 @@ away when it stops. Its event is **clicked** (to change its Style, say).
 The numbers it draws are the MediaPlayer's, for code of your own:
 `player1.levels` (a list of the bands, low to high, each 0 to 1),
 `player1.peaks`, `player1.level` (how loud, 0 to 1) and
-`player1.waveform` (64 points, -1 to 1). With a Recorder as its Player it
+`player1.waveform` (64 points, -1 to 1). Each channel has its own meter,
+as a Recorder's does: `player1.levelLeft` and `levelRight` (the loudest
+sample now, 0 to 1 for -60 dBFS to 0, falling slowly), `holdLeft` and
+`holdRight` (their peak lines, held 1.5 s), `dbLeft` and `dbRight` (that
+sample in dBFS; -140 when there's nothing) and `clipLeft` and `clipRight`
+(a sample at full scale in the last 2 s). So a form shows the same meters
+for a recording and for an MP3 made from it. With a Recorder as its Player it
 shows the input while the Recorder is recording (or paused, or taking a
 `start("")` test): `vis1.player = "recorder1"`; Oscilloscope then draws the
 Recorder's `scope` (its 64 points), and Spectrum its `levels`.
@@ -483,17 +489,21 @@ prepared WAV instead ([Testing Your App](testing.md#recording-in-a-test)).
 
 ### Waveform
 
-Draws a sound: a WAV file's (its **File**, or with a **DataField** the file
-that field holds), or a **Recorder**'s as it records. The left channel is
-above the middle line and the right below, the times along the bottom.
-The first time a WAV is shown its outline is worked out (off the screen's
-thread: a 20-minute side takes a second or two) and kept beside it as
-`NAME.wav.peaks`, so it opens at once after that; a Recorder writes that
-file itself when it stops. The peaks file is made again if the WAV changes.
+Draws a sound: a file's (its **File**, or with a **DataField** the file
+that field holds: a WAV, an MP3 or a FLAC), or a **Recorder**'s as it
+records. The left channel is above the middle line and the right below,
+the times along the bottom. The first time a file is shown its outline is
+worked out (off the screen's thread: a 20-minute side takes a second or
+two) and kept, so it opens at once after that: a WAV's beside it as
+`NAME.wav.peaks` (a Recorder writes that file itself when it stops), an
+MP3's or a FLAC's in `~/.cache/wayland95/peaks`, so nothing is added to a
+music folder. It's made again if the file changes. An MP3's times are the
+ones its MediaPlayer plays at: the encoder's delay and padding at its ends
+are left out, so a track's own MP3 lines up with its playhead.
 
 | Property | What it is |
 |---|---|
-| File | The WAV to draw (`~` is the home folder). |
+| File | The WAV, MP3 or FLAC to draw (`~` is the home folder). |
 | Recorder | A Recorder on the form: draws what it records, growing as it goes. |
 | Player | A MediaPlayer on the form: a white playhead follows where it is, and a click on the waveform plays from there. |
 | Length | The timeline's length in ms (0: the sound's). With a Recorder, a side's expected length, so it draws in from the left. |
@@ -522,7 +532,7 @@ In code:
 | `duration`, `soundLength` | The timeline's length, and the sound's own (ms). |
 | `loading`, `ready`, `live`, `errorString` | Being worked out; drawn; drawing a Recorder; why a file can't be drawn. |
 | `timeAt(x)`, `xAt(ms)` | Between a point across it and a time. |
-| `peakAt(ms)` | How loud it is there, 0 to 1. |
+| `peakAt(ms, channel)` | How loud it is there, 0 to 1: the louder channel, or `"left"` or `"right"`'s. |
 | `quietestNear(ms, range)` | The quietest point within `range` ms (1000) of a time: to snap a split to. |
 
 Events: **clicked** (`clickedTime`), **markersChanged** (the person added,

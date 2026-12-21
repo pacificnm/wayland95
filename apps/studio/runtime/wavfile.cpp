@@ -1,9 +1,14 @@
 #include "wavfile.h"
 
+#include "sounddecode.h"
+
 #include <QDataStream>
 #include <QDateTime>
 #include <QFileInfo>
+#include <QCryptographicHash>
+#include <QDir>
 #include <QSaveFile>
+#include <QStandardPaths>
 #include <QtEndian>
 
 #include <algorithm>
@@ -223,6 +228,16 @@ const char kMagic[8] = { 'W', '9', '5', 'P', 'E', 'A', 'K', '1' };
 
 } // namespace
 
+QString WavPeaks::cacheFile(const QString &path)
+{
+    if (path.endsWith(QLatin1String(".wav"), Qt::CaseInsensitive))
+        return path + QStringLiteral(".peaks");
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/wayland95/peaks");
+    QDir().mkpath(dir);
+    const QByteArray key = QCryptographicHash::hash(QFileInfo(path).absoluteFilePath().toUtf8(), QCryptographicHash::Sha1).toHex();
+    return dir + QLatin1Char('/') + QString::fromLatin1(key) + QStringLiteral(".peaks");
+}
+
 bool WavPeaks::save(const QString &wav, const WavPeaks &peaks)
 {
     const QFileInfo fi(wav);
@@ -273,30 +288,40 @@ WavPeaks WavPeaks::load(const QString &wav)
         r = WavPeaks();
     }
 
-    WavReader in;
-    if (!in.open(wav)) {
-        r.error = in.errorString();
+    // (a WAV, an MP3 or a FLAC)
+    int step = 1, at = 0;
+    float l = 0, rr = 0;
+    QString error;
+    const bool ok = SoundDecode::decode(wav, [&](int rate) {
+        r.sampleRate = rate;
+        step = qMax(1, rate / r.perSecond);
+        r.left.reserve(qsizetype(fi.size() / 4 / step));
+        r.right.reserve(qsizetype(fi.size() / 4 / step));
+    }, [&](const float *lr, int frames) {
+        for (int i = 0; i < frames; ++i) {
+            l = qMax(l, std::abs(lr[2 * i]));
+            rr = qMax(rr, std::abs(lr[2 * i + 1]));
+            if (++at == step) {
+                r.left.append(quint16(qMin(1.0f, l) * 65535));
+                r.right.append(quint16(qMin(1.0f, rr) * 65535));
+                at = 0;
+                l = rr = 0;
+            }
+        }
+        r.frames += frames;
+        return true;
+    }, &error);
+    if (!ok) {
+        r = WavPeaks();
+        r.error = error;
         return r;
     }
-    r.sampleRate = in.sampleRate();
-    r.frames = in.frames();
-    const int step = qMax(1, in.sampleRate() / r.perSecond);
-    const qsizetype count = qsizetype((in.frames() + step - 1) / step);
-    r.left.reserve(count);
-    r.right.reserve(count);
-    QVector<float> buf(qsizetype(step) * 2);
-    for (;;) {
-        const int got = in.readStereo(buf.data(), step);
-        if (got <= 0)
-            break;
-        float l = 0, rr = 0;
-        for (int i = 0; i < got; ++i) {
-            l = qMax(l, std::abs(buf[2 * i]));
-            rr = qMax(rr, std::abs(buf[2 * i + 1]));
-        }
+    if (at > 0) {
         r.left.append(quint16(qMin(1.0f, l) * 65535));
         r.right.append(quint16(qMin(1.0f, rr) * 65535));
     }
+    r.left.squeeze();
+    r.right.squeeze();
     save(wav, r); // (a folder it can't write in: worked out again next time)
     return r;
 }

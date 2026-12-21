@@ -62,9 +62,11 @@ private:
     QByteArray m_buf;
 };
 
-// A WAV's envelope: the loudest of each channel's samples in each 10 ms
-// (`perSecond` 100), 0 to 65535, kept in PATH.peaks beside it so it's worked
-// out once (it's made again when the WAV's size or time changes).
+// A sound's envelope: the loudest of each channel's samples in each 10 ms
+// (`perSecond` 100), 0 to 65535, kept so it's worked out once (it's made
+// again when the file's size or time changes): a WAV's in PATH.peaks beside
+// it; an MP3's or a FLAC's (SoundDecode's) in the cache folder
+// (~/.cache/wayland95/peaks/), so none are left among the music.
 struct WavPeaks
 {
     int perSecond = 100;
@@ -74,7 +76,7 @@ struct WavPeaks
     QString error;
     qint64 durationMs() const { return sampleRate > 0 ? frames * 1000 / sampleRate : 0; }
 
-    static QString cacheFile(const QString &wav) { return wav + QStringLiteral(".peaks"); }
+    static QString cacheFile(const QString &path);
     // read from the cache, or worked out (and the cache written): slow for a big
     // WAV the first time, so off the main thread
     static WavPeaks load(const QString &wav);

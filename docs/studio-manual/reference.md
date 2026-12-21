@@ -456,6 +456,14 @@ In code:
 | `player1.peaks` | Where each band last reached, falling slowly. |
 | `player1.level` | How loud it is now, 0 to 1. |
 | `player1.waveform` | The wave now: 64 points, -1 to 1. |
+| `player1.levelLeft` | The left meter now, 0 to 1 (-60 dBFS to 0), as a Recorder's. |
+| `player1.levelRight` | The right meter now, 0 to 1. |
+| `player1.holdLeft` | The left meter's peak line (held 1.5 s, then falling). |
+| `player1.holdRight` | The right meter's peak line. |
+| `player1.dbLeft` | The left channel's peak now, dBFS (-140: nothing). |
+| `player1.dbRight` | The right channel's peak now, dBFS. |
+| `player1.clipLeft` | A sample at full scale on the left in the last 2 s. |
+| `player1.clipRight` | One on the right in the last 2 s. |
 | `player1.coverArt` | The file's own picture, as a file:// URL ("" if it hasn't one): coverImage.picture = player1.coverArt |
 | `player1.mediaKeys` | Whether the media keys and the sound menu control it. |
 | `player1.equalizer` | Whether its sound goes through the equalizer. |
@@ -474,7 +482,7 @@ New ones are named visualizer1, visualizer2 and so on.
 | Property | In code | What it holds | Default |
 |---|---|---|---|
 | Player | `player` | a MediaPlayer or Recorder's Name |  |
-| Style | `style` | Spectrum / Oscilloscope / Meter | `Spectrum` |
+| Style | `style` | Spectrum / Oscilloscope / Meter / Stereo Meter | `Spectrum` |
 | Bars | `bars` | whole number | `20` |
 | ShowPeaks | `showPeaks` | True or False | True |
 | ForeColor | `foreColor` | colour |  |
@@ -491,7 +499,7 @@ In code:
 | | |
 |---|---|
 | `visualizer1.player` | The MediaPlayer's (or Recorder's) Name. |
-| `visualizer1.style` | Spectrum, Oscilloscope or Meter. |
+| `visualizer1.style` | Spectrum, Oscilloscope, Meter or Stereo Meter (left and right). |
 | `visualizer1.bars` | How many bars Spectrum has. |
 
 ## Equalizer
@@ -735,7 +743,7 @@ In code:
 
 | | |
 |---|---|
-| `waveform1.file` | The WAV it draws: waveform1.file = "~/Music/side-a.wav". |
+| `waveform1.file` | The sound it draws, a WAV, an MP3 or a FLAC: waveform1.file = "~/Music/side-a.wav". |
 | `waveform1.markers` | The markers, in time order: [{ time, label, color }]. waveform1.markers = [{ time: 185000, label: "A2" }] |
 | `waveform1.addMarker(ms, label, color)` | Add a marker: its index. |
 | `waveform1.removeMarker(i)` | Take a marker away. |
@@ -763,7 +771,7 @@ In code:
 | `waveform1.errorString` | Why the file can't be drawn. |
 | `waveform1.timeAt(x)` | The time at a point across it, ms. |
 | `waveform1.xAt(ms)` | Where a time is across it. |
-| `waveform1.peakAt(ms)` | How loud it is there, 0 to 1. |
+| `waveform1.peakAt(ms, channel)` | How loud it is there, 0 to 1: the louder channel, or channel "left" or "right". |
 | `waveform1.quietestNear(ms, range)` | The quietest point within range ms (1000) of a time: to snap a split to. |
 
 ## Menu and tool bar Actions

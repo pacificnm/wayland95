@@ -160,12 +160,16 @@ qreal WaveformView::timeAt(qreal x) const
     return w > 0 ? qMax<qreal>(0, m_viewStart + x * shownLength() / w) : 0;
 }
 
-qreal WaveformView::peakAt(qreal ms) const
+qreal WaveformView::peakAt(qreal ms, const QString &channel) const
 {
     const qsizetype i = qsizetype(ms * perSecond() / 1000);
     const QVector<quint16> &l = left(), &r = right();
     if (i < 0 || i >= l.size())
         return 0;
+    if (channel.compare(QLatin1String("left"), Qt::CaseInsensitive) == 0)
+        return l.at(i) / 65535.0;
+    if (channel.compare(QLatin1String("right"), Qt::CaseInsensitive) == 0)
+        return r.value(i) / 65535.0;
     return qMax(l.at(i), r.value(i)) / 65535.0;
 }
 

@@ -277,9 +277,14 @@ Event code is JavaScript, run with the form's elements by name and:
   like "Scarlett"; a Pro Audio device's inputs 1 and 2 are left and right;
   `peak`, `clipped`, `correlation`, `elapsed`; events started, paused,
   stopped, silence, failed) records a 24-bit stereo WAV. A **Waveform**
-  draws a WAV (`file`) or a Recorder as it records (`recorder`), with a
-  MediaPlayer's playhead (`player`) and `markers` [{ time, label }] (event
-  markersChanged). `App.audio.analyze(wav, { minGap, margin }, fn)` (a
+  draws a WAV, an MP3 or a FLAC (`file`; an MP3's times are its player's,
+  so a track's own MP3 lines up) or a Recorder as it records (`recorder`),
+  with a MediaPlayer's playhead (`player`) and `markers` [{ time, label }]
+  (event markersChanged); `peakAt(ms, "left"|"right")`. A **MediaPlayer**
+  has a Recorder's stereo meters for what it plays: `levelLeft`,
+  `levelRight` (0 to 1, -60 dBFS to 0), `holdLeft`, `holdRight`, `dbLeft`,
+  `dbRight`, `clipLeft`, `clipRight`; a Visualizer's Style "Stereo Meter"
+  draws them (for a MediaPlayer or a Recorder). `App.audio.analyze(wav, { minGap, margin }, fn)` (a
   Promise too) -> `{ ok, error, duration, noiseFloor, leadIn, runOut,
   gaps: [{ time, start, end, length, depth, score }] ... }` (ms and dBFS);
   `App.audio.info(path)` (WAV, MP3, FLAC: format, duration, bitrate, an

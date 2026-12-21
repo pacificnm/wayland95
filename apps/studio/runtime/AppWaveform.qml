@@ -1,11 +1,13 @@
 import QtQuick
 import Win95Ui
 
-// Waveform: a WAV file's sound, drawn (left channel above the middle, right
-// below), or a Recorder's as it records (Recorder: its Name). The WAV's
-// envelope is worked out once and kept beside it (side.wav.peaks), so a long
-// side opens quickly the next time. With a DataField it shows the file that
-// field holds.
+// Waveform: a sound file drawn (a WAV, an MP3 or a FLAC; left channel above
+// the middle, right below), or a Recorder's as it records (Recorder: its
+// Name). The file's envelope is worked out once and kept (a WAV's beside
+// it, side.wav.peaks; an MP3's or a FLAC's in ~/.cache/wayland95/peaks), so a
+// long side opens quickly the next time. An MP3's times are its player's:
+// its encoder's delay and padding are left out. With a DataField it shows
+// the file that field holds.
 //
 // Player (a MediaPlayer's Name): a playhead moves across it as that plays,
 // and a click there plays from that point. Markers (splits, say) are lines
@@ -14,13 +16,13 @@ import Win95Ui
 // the sound selects a stretch of it. The wheel zooms in and out where the
 // pointer is; zoomed in, the bar under it scrolls.
 //
-//   wave1.file = "~/Music/side-a.wav"            wave1.length = 1200000 (a timeline 20 minutes long)
+//   wave1.file = "~/Music/side-a.wav"  (or "~/Music/Album/01 Song.mp3")   wave1.length = 1200000 (a timeline 20 minutes long)
 //   wave1.markers = [{ time: 185000, label: "A2" }, ...]   (a color of its own: { time, label, color })
 //   wave1.addMarker(ms, label)  removeMarker(i)  moveMarker(i, ms)  setMarkerLabel(i, label)  clearMarkers()
 //   wave1.select(fromMs, toMs)  clearSelection()   wave1.selectionStart  selectionEnd (-1: none)
 //   wave1.position (the playhead, ms)  seek(ms)    wave1.clickedTime (in clicked)
 //   wave1.zoomIn()  zoomOut()  showAll()  zoomTo(fromMs, toMs)  scrollTo(ms)   viewStart  viewLength
-//   wave1.duration  soundLength  loading  ready  errorString   timeAt(x)  xAt(ms)  peakAt(ms)  quietestNear(ms, range)
+//   wave1.duration  soundLength  loading  ready  errorString   timeAt(x)  xAt(ms)  peakAt(ms[, "left" | "right"])  quietestNear(ms, range)
 AppElement {
     id: wave
 
@@ -186,7 +188,7 @@ AppElement {
     }
     function timeAt(x) { return view.timeAt(x); }
     function xAt(ms) { return view.xAt(ms); }
-    function peakAt(ms) { return view.peakAt(ms); }
+    function peakAt(ms, channel) { return view.peakAt(ms, channel === undefined ? "" : String(channel)); }
     function quietestNear(ms, range) { return view.quietestNear(ms, range === undefined ? 1000 : range); }
     function clock(ms) {
         var s = Math.floor(Math.max(0, ms) / 1000), m = Math.floor(s / 60);

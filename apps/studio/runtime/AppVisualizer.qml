@@ -4,12 +4,15 @@ import Win95Ui
 // Visualizer: what a MediaPlayer on the form is playing, as it plays (or
 // what a Recorder is hearing, as it records):
 // Spectrum (bars, low notes to high, with peaks that fall slowly),
-// Oscilloscope (the wave) or Meter (how loud). Player is the MediaPlayer's
+// Oscilloscope (the wave), Meter (how loud) or Stereo Meter (the left and
+// right channels' meters, with their peak lines: levelLeft, levelRight,
+// holdLeft, holdRight; a bar turns red with a clip). Player is the MediaPlayer's
 // (or Recorder's) Name. ForeColor: the bars' and the wave's color (blank: green, yellow
 // and red, as a meter's); BackColor behind them (blank: black).
 //
 //   vis1.player = "player2"   vis1.style = "Oscilloscope"
-//   (the numbers themselves: player1.levels, player1.level, player1.waveform)
+//   (the numbers themselves: player1.levels, player1.level, player1.waveform,
+//    player1.levelLeft, player1.levelRight)
 AppElement {
     id: vis
 
@@ -138,6 +141,45 @@ AppElement {
                     }
                 }
                 ctx.stroke();
+            }
+        }
+
+        // Stereo Meter: L above R, each with its peak line
+        Item {
+            visible: vis.style === "Stereo Meter"
+            anchors.fill: parent
+            anchors.margins: 1
+            Repeater {
+                model: 2
+                delegate: Item {
+                    id: chan
+                    required property int index
+                    readonly property var a: vis.analyzer
+                    readonly property real value: vis.designMode ? (index === 0 ? 0.78 : 0.7) : (!a ? 0 : index === 0 ? a.levelLeft : a.levelRight)
+                    readonly property real hold: vis.designMode ? (index === 0 ? 0.86 : 0.79) : (!a ? 0 : index === 0 ? a.holdLeft : a.holdRight)
+                    readonly property bool clip: !vis.designMode && !!a && (index === 0 ? a.clipLeft : a.clipRight)
+                    y: index * Math.ceil(parent.height / 2)
+                    width: parent.width
+                    height: Math.max(1, Math.floor(parent.height / 2) - (index === 0 ? 1 : 0))
+                    Item {
+                        width: Math.round(parent.width * Math.max(0, Math.min(1, chan.value)))
+                        height: parent.height
+                        clip: true
+                        Rectangle {
+                            width: chan.width
+                            height: parent.height
+                            color: chan.clip ? "#ff2000" : vis.foreColor !== "" ? vis.foreColor : "#00c000"
+                            gradient: chan.clip || vis.foreColor !== "" ? null : meterAcross
+                        }
+                    }
+                    Rectangle {
+                        visible: vis.showPeaks && chan.hold > 0.01
+                        x: Math.min(chan.width - 2, Math.round(chan.width * chan.hold))
+                        width: 2
+                        height: parent.height
+                        color: vis.peakColor !== "" ? vis.peakColor : "#e0e0e0"
+                    }
+                }
             }
         }
 

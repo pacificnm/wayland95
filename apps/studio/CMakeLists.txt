@@ -103,6 +103,8 @@ qt_add_qml_module(win95apprt
         runtime/appaudio.cpp
         runtime/wavfile.h
         runtime/wavfile.cpp
+        runtime/sounddecode.h
+        runtime/sounddecode.cpp
         runtime/apprecorder.h
         runtime/apprecorder.cpp
         runtime/appwaveform.h

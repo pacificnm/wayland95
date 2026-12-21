@@ -250,7 +250,7 @@
       "size": [152, 48], "sets": [],
       "props": [
         { "name": "player", "type": "element", "of": "MediaPlayer|Recorder", "default": "", "label": "Player" },
-        { "name": "style", "type": "enum", "values": ["Spectrum", "Oscilloscope", "Meter"], "default": "Spectrum", "label": "Style" },
+        { "name": "style", "type": "enum", "values": ["Spectrum", "Oscilloscope", "Meter", "Stereo Meter"], "default": "Spectrum", "label": "Style" },
         { "name": "bars", "type": "int", "default": 20, "label": "Bars" },
         { "name": "showPeaks", "type": "bool", "default": true, "label": "ShowPeaks" },
         { "name": "foreColor", "type": "color", "default": "", "label": "ForeColor" },

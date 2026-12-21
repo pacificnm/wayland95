@@ -119,12 +119,11 @@ void AudioAnalyzer::received(const QAudioBuffer &buffer)
     }
     Chunk chunk;
     chunk.startUs = buffer.startTime();
-    chunk.samples.resize(frames);
+    chunk.samples.resize(qsizetype(frames) * 2);
     for (int i = 0; i < frames; ++i) {
-        float sum = 0;
-        for (int c = 0; c < channels; ++c)
-            sum += data[i * channels + c];
-        chunk.samples[i] = sum / channels;
+        // (a mono sound is both; more than two channels: the first two)
+        chunk.samples[2 * i] = data[i * channels];
+        chunk.samples[2 * i + 1] = data[i * channels + (channels > 1 ? 1 : 0)];
     }
     // (a jump back: what was kept is from somewhere else)
     if (!m_chunks.isEmpty() && chunk.startUs < m_chunks.last().startUs)
@@ -143,22 +142,53 @@ void AudioAnalyzer::update(qint64 positionMs, bool playing)
     }
     // the window that ends at what's heard now
     const qint64 endUs = positionMs * 1000;
-    std::vector<float> window(kSize, 0.0f);
+    std::vector<float> left(kSize, 0.0f), right(kSize, 0.0f), window(kSize, 0.0f);
     int filled = 0;
     for (int ci = int(m_chunks.size()) - 1; ci >= 0 && filled < kSize; --ci) {
         const Chunk &c = m_chunks.at(ci);
         if (c.startUs >= endUs)
             continue;
-        // samples of this chunk before endUs, newest first
-        qint64 upto = qMin<qint64>(c.samples.size(), (endUs - c.startUs) * kRate / 1000000);
-        for (qint64 i = upto - 1; i >= 0 && filled < kSize; --i)
-            window[kSize - 1 - filled++] = c.samples.at(int(i));
+        // frames of this chunk before endUs, newest first
+        const qint64 frames = c.samples.size() / 2;
+        qint64 upto = qMin<qint64>(frames, (endUs - c.startUs) * kRate / 1000000);
+        for (qint64 i = upto - 1; i >= 0 && filled < kSize; --i) {
+            const int at = kSize - 1 - filled++;
+            left[at] = c.samples.at(2 * i);
+            right[at] = c.samples.at(2 * i + 1);
+            window[at] = (left[at] + right[at]) / 2;
+        }
     }
     if (filled < kSize / 4) {
         fall();
         return;
     }
+    // (the meters see what's come since the last look: about the last 40 ms)
+    const int recent = qMin(filled, kRate / 25);
+    meters(left.data() + kSize - recent, right.data() + kSize - recent, recent);
     analyze(window.data(), kSize);
+}
+
+void AudioAnalyzer::meters(const float *left, const float *right, int count)
+{
+    const float *in[2] = { left, right };
+    for (int c = 0; c < 2; ++c) {
+        Channel &ch = m_ch[c];
+        float peak = 0;
+        for (int i = 0; i < count; ++i)
+            peak = qMax(peak, std::abs(in[c][i]));
+        // (full scale: -0.01 dBFS, as a 24-bit take's loudest)
+        if (peak >= 0.9989f)
+            ch.clipAt = m_clockMs;
+        ch.db = peak > 0 ? qMax<qreal>(-140, 20 * std::log10(peak)) : -140;
+        const qreal now = qBound<qreal>(0, (ch.db + 60) / 60, 1);
+        ch.meter = now > ch.meter ? now : qMax<qreal>(now, ch.meter - 0.03);
+        if (now >= ch.hold) {
+            ch.hold = now;
+            ch.heldAt = m_clockMs;
+        } else if (m_clockMs - ch.heldAt > 1500) {
+            ch.hold = qMax<qreal>(now, ch.hold - 0.02);
+        }
+    }
 }
 
 void AudioAnalyzer::analyze(const float *samples, int count)
@@ -210,6 +240,13 @@ void AudioAnalyzer::fall()
 {
     bool moving = m_level > 0;
     m_level = qMax<qreal>(0, m_level - 0.04);
+    for (Channel &ch : m_ch) {
+        moving = moving || ch.meter > 0 || ch.hold > 0 || ch.db > -140;
+        ch.db = -140;
+        ch.meter = qMax<qreal>(0, ch.meter - 0.03);
+        if (m_clockMs - ch.heldAt > 1500)
+            ch.hold = qMax<qreal>(ch.meter, ch.hold - 0.02);
+    }
     for (int b = 0; b < m_bands; ++b) {
         moving = moving || m_levels[b] > 0 || m_peaks[b] > 0;
         m_levels[b] = qMax<qreal>(0, m_levels[b] - 0.05);

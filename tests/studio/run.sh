@@ -110,6 +110,15 @@ mkdir -p "$WORK/encode"; cp "$HERE/contacts.w95proj" "$WORK/encode/"
 out=$(cd "$WORK/encode" && timeout 90 "$RUN" --test encode.js --no-start --data "$WORK/encode" contacts.w95proj 2>&1)
 echo "$out" | grep -q " 0 failed, 0 errors"
 expect_true $? "App.audio's levelReport, encodeMp3, render, info for MP3s and FLACs; writeTags, downloadFile, image.fit, removeFile; Db.open ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+# stereo.js: PLAN 11e of Vinyl Ripper: a MediaPlayer's left and right meters (a Stereo Meter
+# Visualizer), and the Waveform drawing MP3s and FLACs (its envelope kept in the cache folder)
+mkdir -p "$WORK/stereo/cache"; python3 "$HERE/stereo-project.py" "$WORK/stereo"
+cp "$HERE/stereo.js" "$WORK/stereo/"
+out=$(cd "$WORK/stereo" && XDG_CACHE_HOME="$WORK/stereo/cache" timeout 90 "$RUN" --test stereo.js --timeout 80 stereo.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "a MediaPlayer's left and right meters; the Waveform of an MP3 and a FLAC ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+ls "$WORK/stereo/cache/wayland95/peaks/"*.peaks >/dev/null 2>&1
+expect_true $? "an MP3's and a FLAC's envelopes are kept in the cache folder" "$(ls -R "$WORK/stereo/cache")"
 # drives.js: PLAN 11d of Vinyl Ripper: App.drives on made-up sticks (Test.fakeDrive): list, watch,
 # copyFiles (copied, skipped, changed, no room, FAT's 4 GB and names, cancel), mount, unmount,
 # format, eject; writeTextFile/readTextFile, removeFile and removeEmptyFolders on a drive

@@ -16,6 +16,8 @@ import Win95Ui
 //   player1.isPlaying  position  duration (ms)    player1.hasVideo  title  errorString
 //   player1.artist  album  albumArtist  genre  trackNumber  year   (the file's tags, once it's loaded)
 //   player1.levels  peaks  level  waveform        what the sound is doing now (a Visualizer draws them)
+//   player1.levelLeft  levelRight  holdLeft  holdRight  dbLeft  dbRight  clipLeft  clipRight
+//                                                 each channel's meter, as a Recorder's (0 to 1: -60 dBFS to 0)
 //   player1.coverArt                              the file's own picture, as a file:// URL (an Image's picture)
 //
 // MediaKeys: the keyboard's play, pause, next and previous keys and the
@@ -150,6 +152,17 @@ AppElement {
     readonly property var peaks: analyzer.peaks
     readonly property real level: analyzer.level
     readonly property var waveform: analyzer.waveform
+    // each channel's meter (0 to 1: the loudest sample now, -60 dBFS to 0,
+    // falling slowly), its peak line, that sample in dBFS, and a clip light
+    // (full scale in the last 2 s): a Recorder's, for what's playing
+    readonly property real levelLeft: analyzer.levelLeft
+    readonly property real levelRight: analyzer.levelRight
+    readonly property real holdLeft: analyzer.holdLeft
+    readonly property real holdRight: analyzer.holdRight
+    readonly property real dbLeft: analyzer.dbLeft
+    readonly property real dbRight: analyzer.dbRight
+    readonly property bool clipLeft: analyzer.clipLeft
+    readonly property bool clipRight: analyzer.clipRight
     AudioAnalyzer {
         id: analyzer
         // the equalizer: the player's own output muted, this one's heard instead
@@ -176,7 +189,8 @@ AppElement {
             }
             var at = player.isPlaying ? lastPosition + Math.min(250, now - seenAt) : lastPosition;
             analyzer.update(at, player.isPlaying);
-            fading = player.isPlaying || analyzer.level > 0;
+            fading = player.isPlaying || analyzer.level > 0 || analyzer.levelLeft > 0 || analyzer.levelRight > 0
+                || analyzer.holdLeft > 0 || analyzer.holdRight > 0 || analyzer.clipLeft || analyzer.clipRight;
         }
     }
 

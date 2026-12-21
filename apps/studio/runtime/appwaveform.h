@@ -65,8 +65,8 @@ public:
     // where a time is across it, and the other way
     Q_INVOKABLE qreal xAt(qreal ms) const;
     Q_INVOKABLE qreal timeAt(qreal x) const;
-    // how loud it is there (0 to 1, the louder channel)
-    Q_INVOKABLE qreal peakAt(qreal ms) const;
+    // how loud it is there (0 to 1, the louder channel; or "left", "right")
+    Q_INVOKABLE qreal peakAt(qreal ms, const QString &channel = QString()) const;
     // the quietest point within `range` ms either side of a time (to snap a marker to)
     Q_INVOKABLE qreal quietestNear(qreal ms, qreal range = 1000) const;
 

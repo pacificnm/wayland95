@@ -23,7 +23,11 @@ class QIODevice;
 // the equalizer when it's on) is kept by its time, and
 // update(position) looks at the bit being heard now: an FFT into `bands`
 // bars (low to high, 0 to 1, falling slowly like a meter's), its loudness,
-// and 64 points of its wave (-1 to 1).
+// and 64 points of its wave (-1 to 1); and each channel's own meter, as a
+// Recorder's are: levelLeft and levelRight (the loudest sample now, -60
+// dBFS to 0 as 0 to 1, falling slowly), holdLeft and holdRight (the
+// meters' peak lines, held 1.5 s), dbLeft and dbRight (that sample, dBFS)
+// and clipLeft and clipRight (one at full scale in the last 2 s).
 //
 // (The player may decode ahead of what's heard, so the sound is matched
 // to the player's position, not to when it arrived.)
@@ -36,6 +40,14 @@ class AudioAnalyzer : public QAudioBufferOutput
     Q_PROPERTY(QList<qreal> peaks READ peaks NOTIFY updated)
     Q_PROPERTY(QList<qreal> waveform READ waveform NOTIFY updated)
     Q_PROPERTY(qreal level READ level NOTIFY updated)
+    Q_PROPERTY(qreal levelLeft READ levelLeft NOTIFY updated)
+    Q_PROPERTY(qreal levelRight READ levelRight NOTIFY updated)
+    Q_PROPERTY(qreal holdLeft READ holdLeft NOTIFY updated)
+    Q_PROPERTY(qreal holdRight READ holdRight NOTIFY updated)
+    Q_PROPERTY(qreal dbLeft READ dbLeft NOTIFY updated)
+    Q_PROPERTY(qreal dbRight READ dbRight NOTIFY updated)
+    Q_PROPERTY(bool clipLeft READ clipLeft NOTIFY updated)
+    Q_PROPERTY(bool clipRight READ clipRight NOTIFY updated)
     Q_PROPERTY(bool equalizer READ equalizer WRITE setEqualizer NOTIFY equalizerChanged)
     Q_PROPERTY(qreal preamp READ preamp WRITE setPreamp NOTIFY equalizerChanged)
     Q_PROPERTY(QList<qreal> gains READ gains WRITE setGains NOTIFY equalizerChanged)
@@ -59,6 +71,14 @@ public:
     QList<qreal> peaks() const { return m_peaks; }
     QList<qreal> waveform() const { return m_wave; }
     qreal level() const { return m_level; }
+    qreal levelLeft() const { return m_ch[0].meter; }
+    qreal levelRight() const { return m_ch[1].meter; }
+    qreal holdLeft() const { return m_ch[0].hold; }
+    qreal holdRight() const { return m_ch[1].hold; }
+    qreal dbLeft() const { return m_ch[0].db; }
+    qreal dbRight() const { return m_ch[1].db; }
+    bool clipLeft() const { return m_clockMs - m_ch[0].clipAt < 2000; }
+    bool clipRight() const { return m_clockMs - m_ch[1].clipAt < 2000; }
 
     bool equalizer() const { return m_eqOn; }
     void setEqualizer(bool on);
@@ -97,6 +117,8 @@ signals:
 private:
     void received(const QAudioBuffer &buffer);
     void analyze(const float *samples, int count);
+    // each channel's meter, from the window's left and right
+    void meters(const float *left, const float *right, int count);
     void fall();
     void design();                       // the filters' coefficients from the gains
     void equalize(float *frames, int count);   // stereo, in place
@@ -105,6 +127,7 @@ private:
     void closeSink();
     void pump();
 
+    // (stereo: L R L R ...)
     struct Chunk { qint64 startUs; QVector<float> samples; };
     QList<Chunk> m_chunks;      // in time order, about the last eight seconds
     int m_bands = 20;
@@ -112,6 +135,8 @@ private:
     QVector<qint64> m_peakHeld;  // when each peak was set (ms of the clock)
     qreal m_level = 0;
     qint64 m_clockMs = 0;
+    struct Channel { qreal meter = 0, hold = 0, db = -140; qint64 heldAt = 0, clipAt = -100000; };
+    Channel m_ch[2];
 
     // the equalizer: a biquad per band, its state per channel
     struct Biquad { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; bool flat = true; };

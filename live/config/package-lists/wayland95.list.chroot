@@ -90,6 +90,10 @@ fonts-noto-color-emoji
 # --- graphics -------------------------------------------------------------
 mesa-vulkan-drivers
 libgl1-mesa-dri
+# Video decoding in the GPU for Chrome, Firefox and players (VA-API):
+# without one, Chrome logs "vaInitialize failed" and decodes on the CPU.
+mesa-va-drivers
+intel-media-va-driver
 
 # --- programs -------------------------------------------------------------
 # Archive Manager's helper for 7z archives with a password (the rest it

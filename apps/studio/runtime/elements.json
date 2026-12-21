@@ -383,6 +383,30 @@
         { "name": "selectionChanged", "signal": "selectionEdited", "hint": "A stretch was selected (dragged across) or the selection cleared: waveform1.selectionStart, selectionEnd (ms; -1: none)." },
         { "name": "loaded", "signal": "loaded", "hint": "The file's sound is drawn: waveform1.soundLength (ms)." }
       ]
+    },
+    {
+      "type": "TabPlayer", "component": "AppTabPlayer", "prefix": "tabs", "glyph": "𝄞",
+      "size": [640, 400], "sets": [],
+      "props": [
+        { "name": "source", "type": "string", "default": "", "label": "Source" },
+        { "name": "viewMode", "type": "enum", "values": ["Tab", "Score", "Tab + Score"], "default": "Tab", "label": "ViewMode" },
+        { "name": "layout", "type": "enum", "values": ["Page", "Horizontal"], "default": "Page", "label": "Layout" },
+        { "name": "zoom", "type": "int", "default": 100, "label": "Zoom" },
+        { "name": "theme", "type": "enum", "values": ["Light", "Dark"], "default": "Light", "label": "Theme" },
+        { "name": "showChordDiagrams", "type": "bool", "default": true, "label": "ShowChordDiagrams" },
+        { "name": "showLyrics", "type": "bool", "default": true, "label": "ShowLyrics" },
+        { "name": "selectBars", "type": "bool", "default": true, "label": "SelectBars" },
+        { "name": "borderStyle", "type": "enum", "values": ["None", "Single", "Sunken"], "default": "Sunken", "label": "BorderStyle" }
+      ],
+      "events": [
+        { "name": "loaded", "signal": "opened", "hint": "The file is read and drawn: tabs1.info, trackList, sections and barCount are known, and tabs1.tracks is [0]." },
+        { "name": "failed", "signal": "failed", "hint": "The file can't be opened: tabs1.error says why." },
+        { "name": "rendered", "signal": "rendered", "hint": "It was drawn again (after a change of view, zoom, tracks or size)." },
+        { "name": "beatClicked", "signal": "beatClicked", "hint": "A beat was clicked: the cursor is there, tabs1.position { bar, beat, ms, tick }." },
+        { "name": "positionChanged", "signal": "cursorMoved", "hint": "The cursor moved: tabs1.position { bar, beat, ms, tick }." },
+        { "name": "barChanged", "signal": "barEntered", "hint": "The cursor went into another bar: tabs1.position.bar." },
+        { "name": "selectionChanged", "signal": "selectionEdited", "hint": "Bars were selected by dragging across them, or the selection cleared by a click: tabs1.selection { start, end }, or null." }
+      ]
     }
   ]
 }

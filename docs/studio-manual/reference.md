@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [TabPlayer](#tabplayer), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -835,6 +835,70 @@ In code:
 | `waveform1.peakAt(ms, channel)` | How loud it is there, 0 to 1: the louder channel, or channel "left" or "right". |
 | `waveform1.quietestNear(ms, range)` | The quietest point within range ms (1000) of a time: to snap a split to. |
 
+## TabPlayer
+
+New ones are named tabs1, tabs2 and so on.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Source | `source` | text |  |
+| ViewMode | `viewMode` | Tab / Score / Tab + Score | `Tab` |
+| Layout | `layout` | Page / Horizontal | `Page` |
+| Zoom | `zoom` | whole number | `100` |
+| Theme | `theme` | Light / Dark | `Light` |
+| ShowChordDiagrams | `showChordDiagrams` | True or False | True |
+| ShowLyrics | `showLyrics` | True or False | True |
+| SelectBars | `selectBars` | True or False | True |
+| BorderStyle | `borderStyle` | None / Single / Sunken | `Sunken` |
+
+| Event | When |
+|---|---|
+| loaded | The file is read and drawn: tabs1.info, trackList, sections and barCount are known, and tabs1.tracks is [0]. |
+| failed | The file can't be opened: tabs1.error says why. |
+| rendered | It was drawn again (after a change of view, zoom, tracks or size). |
+| beatClicked | A beat was clicked: the cursor is there, tabs1.position { bar, beat, ms, tick }. |
+| positionChanged | The cursor moved: tabs1.position { bar, beat, ms, tick }. |
+| barChanged | The cursor went into another bar: tabs1.position.bar. |
+| selectionChanged | Bars were selected by dragging across them, or the selection cleared by a click: tabs1.selection { start, end }, or null. |
+
+In code:
+
+| | |
+|---|---|
+| `tabs1.source` | The tab file it shows, Guitar Pro 3 to 8 or MusicXML: tabs1.source = "~/Music/Tabs/riff.gp". Then its loaded or failed event. |
+| `tabs1.load(path)` | As setting source, but the same file is read again. |
+| `tabs1.loaded` | True once the file is read. |
+| `tabs1.loading` | True while it's being read. |
+| `tabs1.error` | Why the file can't be opened ("" if nothing's wrong). |
+| `tabs1.info` | The song: { title, subtitle, artist, album, words, music, tabber, copyright, notices, format, tempo, timeSignature, bars, durationMs, instruments }. |
+| `tabs1.trackList` | The file's tracks: [{ index, name, shortName, family, strings, tuning, tuningName, tuningLabel, capo, program, percussion, hasLyrics }]. |
+| `tabs1.tracks` | The tracks shown, by index: tabs1.tracks = [0, 1]. [0] when a file is loaded. |
+| `tabs1.sections` | The song's sections: [{ bar, letter, text }] (bar from 1). |
+| `tabs1.barCount` | How many bars it has. |
+| `tabs1.duration` | How long it is with its repeats, ms. |
+| `tabs1.viewMode` | "Tab", "Score" or "Tab + Score". |
+| `tabs1.layout` | "Page" (lines that fill the width) or "Horizontal" (one long line). |
+| `tabs1.zoom` | 50 to 200 percent. |
+| `tabs1.theme` | "Light" or "Dark". |
+| `tabs1.zoomIn()` | The next larger zoom: 50, 75, 90, 100, 110, 125, 150, 200. |
+| `tabs1.zoomOut()` | The next smaller one. |
+| `tabs1.zoomReset()` | 100. |
+| `tabs1.position` | Where the cursor is: { bar, beat, ms, tick } (bar and beat from 1). |
+| `tabs1.tempo` | The tempo there, in quarter notes a minute. |
+| `tabs1.seekBar(bar)` | The cursor to a bar (from 1). |
+| `tabs1.seekMs(ms)` | The cursor to a time. |
+| `tabs1.nextBeat()` | The cursor a beat on, round the repeats as they're played. |
+| `tabs1.prevBeat()` | A beat back. |
+| `tabs1.nextLine()` | The cursor a line down. |
+| `tabs1.prevLine()` | A line up. |
+| `tabs1.toStart()` | The cursor to the beginning. |
+| `tabs1.stop()` | The same: the cursor to the beginning. |
+| `tabs1.scrollToCursor()` | Bring the cursor into view. |
+| `tabs1.selection` | The bars selected: { start, end } (from 1, both included), or null. |
+| `tabs1.selectBarRange(start, end)` | Select bars. |
+| `tabs1.clearSelection()` | No bars selected. |
+| `tabs1.isPlaying` | Always false: a TabPlayer shows music, it can't play it yet. |
+
 ## Menu and tool bar Actions
 
 A menu item or a tool button can do one of these when it's chosen, with no code (the Menu
@@ -1085,7 +1149,7 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.form(name)` | An open form (it has to be open: the start form is, after it loads). |
 | `Test.open(name, args)` | Open a form, as App.openForm does, and give it back. |
 | `Test.element(form, name)` | One of a form's elements, by its Name. |
-| `Test.click(form, name, item)` | A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a Waveform at a time (`item`, ms). An element that isn't Visible or Enabled is an error. |
+| `Test.click(form, name, item)` | A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a TabPlayer's bar (from 1); a Waveform at a time (`item`, ms). An element that isn't Visible or Enabled is an error. |
 | `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, double-clicked. |
 | `Test.type(form, name, text, enter)` | Type into a TextBox (or a DateTimePicker): what's there replaced; Enter after it if `enter`. |
 | `Test.pick(form, name, what)` | A ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value. |

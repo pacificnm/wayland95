@@ -155,6 +155,13 @@ out=$(cd "$WORK/tabs" && timeout 90 "$RUN" --test tabs-readinfo.js --no-start --
 echo "$out" | grep -q " 0 failed, 0 errors"
 expect_true $? "App.tabs on GP3, GP4, GP5, GPX, GP8, MusicXML and .mxl files: readInfo, readInfoMany, cancel ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
 rm -rf "$WORK/tabs/many"
+# tabplayer.js: the TabPlayer element on the same song: loading, the cursor round the repeat, clicks,
+# selection, views and tracks, files that can't be opened, every format
+python3 "$HERE/tabplayer-project.py" "$WORK/tabs" "$WORK/tabs/riff.gp"
+sed "s|^var DIR = .*|var DIR = \"$WORK/tabs\";|" "$HERE/tabplayer.js" >"$WORK/tabs/tabplayer.js"
+out=$(cd "$WORK/tabs" && timeout 90 "$RUN" --test tabplayer.js --timeout 60 tabplayer.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "a TabPlayer: loading, the cursor, clicks, selection, views, tracks, failures, every format ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
 # tabengine's own tests (tests/studio/tabengine): the readers, the playing order, the layout, damaged files
 if cmake --build "$BUILD" --target tabengine-tests >"$WORK/tabengine.log" 2>&1; then
     for t in gpfile midifile tablayout readers; do

@@ -78,7 +78,7 @@ TEST = [
     ("Test.form(name)", "An open form (it has to be open: the start form is, after it loads)."),
     ("Test.open(name, args)", "Open a form, as App.openForm does, and give it back."),
     ("Test.element(form, name)", "One of a form's elements, by its Name."),
-    ("Test.click(form, name, item)", "A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a Waveform at a time (`item`, ms). An element that isn't Visible or Enabled is an error."),
+    ("Test.click(form, name, item)", "A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a TabPlayer's bar (from 1); a Waveform at a time (`item`, ms). An element that isn't Visible or Enabled is an error."),
     ("Test.doubleClick(form, name, row)", "A DataGrid's or ListBox's row, double-clicked."),
     ("Test.type(form, name, text, enter)", "Type into a TextBox (or a DateTimePicker): what's there replaced; Enter after it if `enter`."),
     ("Test.pick(form, name, what)", "A ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value."),

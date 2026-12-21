@@ -370,6 +370,22 @@ Event code is JavaScript, run with the form's elements by name and:
   r.failed: [{ path, error }], r.cancelled })`; `App.tabs.cancel()` stops
   it. Nothing throws. An .xml that isn't music fails with format "".
   `App.tabs.isTabFile(path)`, `App.tabs.formats`.
+- A **TabPlayer** element shows such a file as tab and notation. It can't
+  play it yet: there is no play(), pause(), speed, loop, mixer, metronome,
+  backing track, print or export, so don't write code that calls them.
+  `source` (or `load(path)`), then its event loaded (`info`, `trackList`,
+  `sections`, `barCount`, `duration`) or failed (`error`); `tracks` = [0, 1]
+  the tracks shown (by index; [0] at first); `viewMode` "Tab", "Score" or
+  "Tab + Score"; `layout` "Page" or "Horizontal"; `zoom` 50 to 200
+  (`zoomIn()`, `zoomOut()`, `zoomReset()`); `theme` "Light" or "Dark";
+  `showChordDiagrams`, `showLyrics`. The cursor: `position` { bar, beat, ms,
+  tick } (from 1), `tempo`, `seekBar(bar)`, `seekMs(ms)`, `nextBeat()`,
+  `prevBeat()`, `nextLine()`, `prevLine()`, `toStart()`, `scrollToCursor()`;
+  events positionChanged, barChanged, beatClicked. Bars dragged across:
+  `selection` { start, end } or null (event selectionChanged),
+  `selectBarRange(start, end)`, `clearSelection()`. In a test,
+  `Test.click(form, "tabs1", 12)` clicks bar 12. A file is read without
+  waiting: use it in loaded, not on the line after setting `source`.
 - Tests to keep: `test_scripts` puts them in NAME.tests/ beside the project;
   `run_tests` runs them all (Run > Run Tests), each on a fresh copy of the
   database, no form open first, 60 s at most, nothing given to it.
@@ -385,7 +401,8 @@ Event code is JavaScript, run with the form's elements by name and:
   headings, lists, check lists (`- [ ]`, `- [x]` when a step is done),
   tables, code blocks. "About PLAN.md: ..." or "Write the plan in
   PLAN.md: ..." (what the Files list's menu starts a question with)
-  names the file meant. Page `plans.md`. Pages `forms.md` (Recorder, Waveform), `code.md`
+  names the file meant. Page `plans.md`. Pages `forms.md` (Recorder, Waveform, TabPlayer),
+  `code.md`
   (App.audio, App.drives, App.tabs, text files), `testing.md` (fake drives).
 
 Every function and property code can use, with its arguments:

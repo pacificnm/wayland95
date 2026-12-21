@@ -752,6 +752,66 @@ waveform1 markersChanged:
 
 What `App.audio.analyze` gives is in [Writing Code](code.md#recording-and-sound-files-recorder-waveform-appaudio).
 
+### TabPlayer
+
+Shows a guitar tab file: Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`,
+`.gpx`, `.gp`) or MusicXML (`.musicxml`, `.xml`, `.mxl`), as tab, as
+standard notation, or both. The song's title, tuning, sections, tempos,
+key signatures, chords and lyrics are drawn with it, and a cursor marks a
+beat. **It shows the music; it doesn't play it yet**, or print it.
+
+| Property | What it is |
+|---|---|
+| Source | The file (`~` is the home folder). In the Studio a few bars of its own are drawn instead. |
+| ViewMode | Tab, Score (notation) or Tab + Score (notation over tab). Drums, and tracks with no strings, are always notation. |
+| Layout | Page (lines that fill the width) or Horizontal (one long line, scrolled sideways). |
+| Zoom | 50 to 200 percent. |
+| Theme | Light or Dark. |
+| ShowChordDiagrams | The fingering over a chord's name, if the file has one. |
+| ShowLyrics | The words under the notes. |
+| SelectBars | Dragging across bars selects them. |
+| BorderStyle | None, Single or Sunken. |
+
+The mouse: a click puts the cursor on a beat; dragging selects bars; the
+wheel scrolls, and Ctrl+wheel zooms. The keys, once it's been clicked:
+**Left** and **Right** a beat, **Up** and **Down** a line, **Home** (or
+**Backspace**) the beginning, **End** the last bar, **Ctrl+=**,
+**Ctrl+-** and **Ctrl+0** the zoom.
+
+In code (bars and beats count from 1):
+
+| | |
+|---|---|
+| `tabs1.source`, `load(path)` | The file to show. It's read without waiting: use it in **loaded**. `load` reads the same file again. |
+| `loaded`, `loading`, `error` | Whether it's read; being read; why it can't be. |
+| `info` | `{ title, subtitle, artist, album, words, music, tabber, copyright, notices, format, tempo, timeSignature, bars, durationMs }` (the title is the file's name if it has none) |
+| `trackList` | `[{ index, name, shortName, family, strings, tuning, tuningName, tuningLabel, capo, program, percussion, hasLyrics }]`: `family` as in [App.tabs](code.md#guitar-tabs-apptabs) |
+| `tracks` | The tracks shown: `tabs1.tracks = [0, 1]`. The first one when a file is loaded. |
+| `sections`, `barCount`, `duration` | `[{ bar, letter, text }]`; how many bars; how long it is, with its repeats, in ms. |
+| `position`, `tempo` | The cursor: `{ bar, beat, ms, tick }`; the tempo there. |
+| `seekBar(bar)`, `seekMs(ms)`, `toStart()` | Move the cursor. |
+| `nextBeat()`, `prevBeat()`, `nextLine()`, `prevLine()` | The same as the arrow keys; the beats go round the repeats as they're played. |
+| `selection`, `selectBarRange(start, end)`, `clearSelection()` | The selected bars: `{ start, end }`, or null. |
+| `zoomIn()`, `zoomOut()`, `zoomReset()`, `scrollToCursor()` | The view. |
+
+Events: **loaded**; **failed** (`error`); **rendered** (drawn again, after
+a change); **beatClicked**, **positionChanged** and **barChanged**
+(`position`); **selectionChanged** (`selection`).
+
+A song with a list of its tracks, and one of its sections to go to:
+
+```
+tabs1 loaded:
+    trackList.items = tabs1.trackList.map(function (t) { return t.name; });
+    sectionList.items = tabs1.sections.map(function (s) { return s.bar + "  " + s.letter + " " + s.text; });
+tabs1 failed:
+    form.msgBox(tabs1.error);
+trackList changed:
+    tabs1.tracks = [trackList.index];
+sectionList changed:
+    tabs1.seekBar(tabs1.sections[sectionList.index].bar);
+```
+
 ### Slider
 
 Win95's trackbar: a value from **Min** to **Max**, dragged, clicked on

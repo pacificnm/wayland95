@@ -36,8 +36,9 @@ FocusScope {
     readonly property bool bound: field !== "" && form !== null && !designMode && form.table !== ""
     readonly property var fieldValue: bound ? form.record[field] : undefined
     readonly property var fieldInfo: bound ? form.fieldInfo(field) : ({})
-    readonly property string error: bound && form.errors[field] ? form.errors[field] : ""
-    readonly property string tipText: error !== "" ? error : toolTip
+    readonly property string fieldError: bound && form.errors[field] ? form.errors[field] : ""
+    readonly property string error: fieldError // (a TabPlayer's is why its file can't be opened)
+    readonly property string tipText: fieldError !== "" ? fieldError : toolTip
 
     // form.reset(): these properties go back to what they were when the form
     // opened (an element with a DataField shows the new record instead)
@@ -79,7 +80,7 @@ FocusScope {
     }
 
     Rectangle {
-        visible: element.error !== ""
+        visible: element.fieldError !== ""
         anchors.fill: parent
         anchors.margins: -2
         z: 100

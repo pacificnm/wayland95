@@ -1757,7 +1757,7 @@ Window {
     // the Start menu folder a first installer starts with: Multimedia for
     // an app that plays sound or video, else Accessories
     function installerFolderGuess() {
-        var media = ["MediaPlayer", "Equalizer", "Visualizer", "Recorder", "Waveform"];
+        var media = ["MediaPlayer", "Equalizer", "Visualizer", "Recorder", "Waveform", "TabPlayer"];
         var found = false;
         function walk(v) {
             if (found || v === null || typeof v !== "object")

@@ -46,6 +46,7 @@ set(win95app_qml
     AppEqualizer.qml
     AppRecorder.qml
     AppWaveform.qml
+    AppTabPlayer.qml
     AppFileWindow.qml
     AppSecretsPrompt.qml
 )
@@ -133,6 +134,8 @@ qt_add_qml_module(win95apprt
         runtime/appmpris.cpp
         runtime/apptabs.h
         runtime/apptabs.cpp
+        runtime/apptabplayer.h
+        runtime/apptabplayer.cpp
 )
 find_package(Qt6 REQUIRED COMPONENTS Network Multimedia DBus WebSockets)
 target_link_libraries(win95apprt PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Sql Qt6::Network Qt6::Multimedia Qt6::DBus Qt6::WebSockets win95ui)

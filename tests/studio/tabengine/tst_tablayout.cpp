@@ -350,6 +350,124 @@ private slots:
         QCOMPARE(barAt(l, (box.x0 + box.x1) / 2.0, l.systems[std::size_t(system)].staffTop), 3);
     }
 
+    void tabAndNotationTogether()
+    {
+        const Score s = makeScore(12);
+        const auto staves = sheetStaves(s, {0}, SheetView::Both);
+        QCOMPARE(staves.size(), std::size_t(2));
+        QVERIFY(staves[0].notation && !staves[1].notation); // notation on top
+        const TabLayoutResult l = layoutSheet(s, staves, 700.0, {});
+        const TabStyle style;
+        for (const TabSystem &sys : l.systems) {
+            QVERIFY(sys.staffBottom - sys.staffTop > 4 * style.noteGap + 5 * style.lineGap); // both, and what's between
+            QVERIFY(sys.top + sys.height > sys.staffBottom);
+        }
+        // The fret and the head of a beat are one over the other.
+        const TabBarBox &box = l.systems.front().bars.front();
+        QCOMPARE(items(l, TabItem::Kind::Note).front()->x1, box.xs.front());
+        QVERIFY(std::any_of(l.systems.front().items.begin(), l.systems.front().items.end(),
+                            [&](const TabItem &i) { return i.text == "0" && i.x1 == box.xs.front(); }));
+        // The bar numbers are there once.
+        QCOMPARE(texts(l, "12").size(), std::size_t(1));
+    }
+
+    void horizontalIsOneLine()
+    {
+        const Score s = makeScore(12);
+        SheetOptions options;
+        options.horizontal = true;
+        const TabLayoutResult l = layoutSheet(s, {{0, false}}, 500.0, options);
+        QCOMPARE(l.systems.size(), std::size_t(1));
+        QCOMPARE(l.systems.front().bars.size(), std::size_t(12));
+        QVERIFY(l.width > 500.0);
+        QCOMPARE(l.width, l.systems.front().bars.back().x1);
+    }
+
+    void keySignatures()
+    {
+        SheetOptions options;
+        options.marks = true;
+        const auto count = [&](int key, std::vector<int> pitches, const char *sign) {
+            Score s = oneBar(pitches);
+            s.bars[0].key = key;
+            return texts(layoutSheet(s, {{0, true}}, 900.0, options), sign).size();
+        };
+        const char *sharp = "\u266F", *flat = "\u266D", *natural = "\u266E";
+        QCOMPARE(count(3, {61, 66, 68, 69}, sharp), std::size_t(3)); // A major: only the signature's own
+        QCOMPARE(count(3, {60, 66, 68, 69}, natural), std::size_t(1)); // C natural in it
+        QCOMPARE(count(-3, {63, 68, 70, 72}, flat), std::size_t(3)); // E flat major
+        QCOMPARE(count(-1, {61, 65, 67, 69}, flat), std::size_t(2)); // D flat in F: its B flat, and that
+        QCOMPARE(count(0, {61, 60, 60, 60}, natural), std::size_t(1)); // taken back once
+    }
+
+    void wordsAndMarks()
+    {
+        Score s = makeScore();
+        s.title = "A Song";
+        s.bars[1].section = {"B", "Verse"};
+        s.tempos = {{0, 0.0, 96.0}, {1, 0.5, 120.5}};
+        s.tracks[0].chords = {{"Am", 1, {-1, 0, 2, 2, 1, 0}}};
+        s.tracks[0].bars[0].voices[0][0].chord = 0;
+        s.tracks[0].bars[0].voices[0][1].lyrics = {"la"};
+        SheetOptions options;
+        QVERIFY(texts(layoutSheet(s, {{0, false}}, 900.0, options), "Verse").empty()); // only when asked for
+        const double plain = layoutSheet(s, {{0, false}}, 900.0, options).height;
+        options.marks = options.lyrics = options.chordDiagrams = options.header = true;
+        const TabLayoutResult l = layoutSheet(s, {{0, false}}, 900.0, options);
+        for (const char *want : {"Verse", "B", "= 96", "= 120.5", "Am", "la"})
+            QVERIFY2(!texts(l, want).empty(), want);
+        QCOMPARE(l.header.front().text, std::string("A Song"));
+        QVERIFY(l.systems.front().top > 0.0 && l.height > plain);
+    }
+
+    void tiesAreCurved()
+    {
+        Score s = makeScore();
+        s.tracks[0].bars[0].voices[0][0].notes = {note(1, 5)};
+        s.tracks[0].bars[0].voices[0][1].notes = {note(1, 5, TieDestination)};
+        const TabLayoutResult l = layoutNotation(s, 0, 900.0);
+        const auto arcs = items(l, TabItem::Kind::Arc);
+        QCOMPARE(arcs.size(), std::size_t(1));
+        QVERIFY(arcs[0]->x1 < arcs[0]->x2 && arcs[0]->size < 0.0);
+    }
+
+    void graceNotesComeBefore()
+    {
+        Score s = makeScore();
+        auto &voice = s.tracks[0].bars[0].voices[0];
+        ScoreBeat grace = beat(960, 8, {note(5, 11)});
+        grace.grace = true;
+        voice.insert(voice.begin() + 1, grace);
+        const TabLayoutResult l = layoutTab(s, 0, 900.0);
+        const TabBarBox &box = l.systems.front().bars.front();
+        QCOMPARE(box.ticks.size(), std::size_t(4)); // it has no time of its own
+        const auto found = texts(l, "11");
+        QCOMPARE(found.size(), std::size_t(1));
+        QVERIFY(found[0]->x1 < box.xs[1] && found[0]->x1 > box.xs[0]);
+        QVERIFY(found[0]->size < TabStyle{}.fretSize);
+    }
+
+    void nearestBeat()
+    {
+        const Score s = makeScore();
+        const TabLayoutResult l = layoutTab(s, 0, 900.0);
+        const TabBarBox &box = l.systems.front().bars.front();
+        const TabHit hit = beatAt(l, box.xs[2] + 2.0, l.systems.front().staffTop);
+        QCOMPARE(hit.bar, 0);
+        QCOMPARE(hit.tick, Tick(1920));
+        QCOMPARE(beatAt(l, 5000.0, 10.0).bar, -1);
+    }
+
+    void tracksThatCantBeDrawn()
+    {
+        Score s = makeScore();
+        QVERIFY(layoutSheet(s, {}, 900.0, {}).systems.empty());
+        QVERIFY(layoutSheet(s, {{7, true}, {-1, false}}, 900.0, {}).systems.empty());
+        QVERIFY(sheetStaves(s, {9, -3}, SheetView::Both).empty());
+        s.tracks[0].bars.resize(1); // fewer bars than the song
+        QCOMPARE(layoutSheet(s, sheetStaves(s, {0}, SheetView::Both), 900.0, {}).barPlace.size(), s.bars.size());
+    }
+
     void longSongsAreQuick()
     {
         Score s = makeScore(4);

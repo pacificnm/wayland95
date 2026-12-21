@@ -234,6 +234,8 @@ Test.wait(1000, function () {
 
 `Test.click(form, "waveform1", 3000)` clicks a **Waveform** 3 seconds in:
 the playhead goes there, its Player is told, and its **clicked** event runs.
+`Test.click(form, "tabs1", 12)` clicks bar 12 of a **TabPlayer** (once its
+file is loaded): the cursor goes there, and its **beatClicked** event runs.
 
 The same from a Terminal, with no test script: `win95apprun --record-from
 side.wav PROJECT` runs the app with its Recorders recording that WAV

@@ -11,6 +11,7 @@
 #include <memory>
 
 class QJSEngine;
+namespace tabengine { struct Score; }
 
 // App.tabs: Guitar Pro (3 to 8) and MusicXML files, read by our own tab engine
 // (tabengine/), off the main thread.
@@ -44,6 +45,8 @@ public:
 
     // (the work itself: any thread)
     static QVariantMap readFile(const QString &path);
+    // what readInfo says of a file once it's read: title, tempo, sections, tracks... (the TabPlayer's too)
+    static void describe(const tabengine::Score &score, QVariantMap &info);
 
 private:
     void call(const QJSValue &fn, const QVariantMap &value);

@@ -67,8 +67,13 @@ QVariantMap AppTabs::readFile(const QString &path)
         r[QStringLiteral("error")] = text(read.error);
         return r;
     }
-    const tabengine::Score &s = *read.score;
     r[QStringLiteral("ok")] = true;
+    describe(*read.score, r);
+    return r;
+}
+
+void AppTabs::describe(const tabengine::Score &s, QVariantMap &r)
+{
     r[QStringLiteral("title")] = text(s.title);
     r[QStringLiteral("subtitle")] = text(s.subtitle);
     r[QStringLiteral("artist")] = text(s.artist);
@@ -104,7 +109,6 @@ QVariantMap AppTabs::readFile(const QString &path)
     r[QStringLiteral("instruments")] = text(tabengine::instrumentFamilies(s));
     r[QStringLiteral("embeddedAudio")] = !s.embeddedAudio.empty();
     r[QStringLiteral("embeddedSyncPoints")] = int(s.syncPoints.size());
-    return r;
 }
 
 void AppTabs::call(const QJSValue &fn, const QVariantMap &value)

@@ -234,7 +234,7 @@ const char *testPrelude = R"JS(var Test = (function () {
         // a click as a person would: a Button, CheckBox, OptionButton, Label,
         // Image, Visualizer; a Menu's or ToolBar's item by its Name; a
         // DataGrid's row (from 0), or its heading by the field's name (it sorts);
-        // a Waveform at a time (ms)
+        // a Waveform at a time (ms); a TabPlayer at a bar (from 1)
         click: function (f, name, item, keys) {
             var e = element(f, name), k = kind(e);
             usable(e, "clicked");
@@ -259,6 +259,11 @@ const char *testPrelude = R"JS(var Test = (function () {
                 e.clickedTime = Math.round(Number(item) || 0);
                 e.seek(e.clickedTime);
                 e.clicked();
+            } else if (k === "TabPlayer") {
+                // (a bar, from 1: its first beat)
+                if (!e.loaded) throw new Error(e.objectName + " has no song loaded" + (e.error ? " (" + e.error + ")" : ""));
+                if (!(Number(item) >= 1 && Number(item) <= e.barCount)) throw new Error(e.objectName + " has no bar " + item);
+                if (!e.clickBar(Math.round(Number(item)))) throw new Error(e.objectName + ": bar " + item + " is never played");
             } else if (typeof e.clicked === "function") {
                 e.clicked();
             } else {

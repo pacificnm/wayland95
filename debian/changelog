@@ -1,3 +1,9 @@
+wayland95 (0.30.0) trixie; urgency=medium
+
+  * Studio: App.drives (USB sticks: list, watch, mount, eject, format, copy files with progress), App.writeTextFile/readTextFile, Test.fakeDrive
+
+ -- Wayland 95 <wayland95@localhost>  Sun, 20 Dec 2026 17:46:48 -0800
+
 wayland95 (0.29.0) trixie; urgency=medium
 
   * Studio: MP3 and FLAC encoding with fades, gain, balance, rumble and hum filters and a limiter; App.audio.levelReport (hum, rumble, LUFS); MP3/FLAC info; ID3v2.3 tags with covers; App.downloadFile, App.image.fit, App.removeFile; choosing the database file

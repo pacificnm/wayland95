@@ -33,9 +33,18 @@ public:
     // ":N" while our Xwayland runs (see XWayland), empty otherwise
     static void setX11Display(const QString &display);
 
-    // As the session (WAYLAND95_SESSION): tells D-Bus and systemd where
-    // the display is, so programs they start for us (portals, services)
-    // show up here, then runs the programs in ~/.config/autostart and
+    // As the session: tells D-Bus and systemd where the display is, so
+    // programs they start for us (portals, services) show up here, and
+    // waits until they know. win95shell calls it first thing, before
+    // anything of its own can start a portal: one started without the
+    // display can't open anything (Chromium's "Show in folder" went to
+    // xdg-desktop-portal, which started the File Manager with no display,
+    // and it crashed). A portal that's running already, started without
+    // this session's display, is restarted.
+    static void exportSessionEnvironment();
+
+    // As the session (WAYLAND95_SESSION): exportSessionEnvironment() if
+    // not done yet, then runs the programs in ~/.config/autostart and
     // /etc/xdg/autostart meant for any desktop or for Wayland 95.
     static void startSession();
 
@@ -74,5 +83,6 @@ private:
     static QString s_socketName;
     static QString s_x11Display;
     static bool s_session;
+    static bool s_exported;
     QString m_lastCommand;
 };

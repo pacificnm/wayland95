@@ -8,6 +8,7 @@
 #include <QUrl>
 #include <QtQml/qqmlextensionplugin.h>
 #include <cstdio>
+#include <cstring>
 
 #include "crashhandler.h"
 #include "desktopentry.h"
@@ -31,6 +32,25 @@ int main(int argc, char *argv[])
     // can't know where it is; panels do know (layershell.cpp works it out
     // from their anchors), and items are mapped between them by it
     qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS", "1");
+
+    // --desktop-session (below): the login session's desktop. It tells
+    // systemd and D-Bus where the display is before anything else: the
+    // shell's own start-up starts xdg-desktop-portal, and a portal started
+    // before they know the display opens folders, files and links with
+    // none (the File Manager crashed opening Chromium's "Show in folder")
+    // --restarted: the compositor started us again; that was done already
+    {
+        bool desktopSession = false, again = false;
+        for (int i = 1; i < argc; ++i) {
+            desktopSession = desktopSession || std::strcmp(argv[i], "--desktop-session") == 0;
+            again = again || std::strcmp(argv[i], "--restarted") == 0;
+        }
+        if (desktopSession && !again) {
+            Launcher::setSession(true);
+            Launcher::setSocketName(qEnvironmentVariable("WAYLAND_DISPLAY"));
+            Launcher::exportSessionEnvironment();
+        }
+    }
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("wayland95"));
     app.setOrganizationName(QStringLiteral("win95-wayland"));

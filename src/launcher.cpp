@@ -9,6 +9,7 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QProcess>
@@ -30,6 +31,7 @@ void Launcher::setSocketName(const QString &name)
 }
 
 bool Launcher::s_session = false;
+bool Launcher::s_exported = false;
 
 void Launcher::setSession(bool session)
 {
@@ -53,8 +55,9 @@ namespace {
 // systemd's user manager and D-Bus activation: programs they start get
 // these. Never from the automated tests: their desktops run inside your
 // session, whose systemd this would change (tests/run.sh sets
-// WAYLAND95_NO_SYSTEM_AGENTS)
-void exportEnvironment(const QStringList &assignments)
+// WAYLAND95_NO_SYSTEM_AGENTS). wait: until they know (at most a few
+// seconds), so what starts next gets them
+void exportEnvironment(const QStringList &assignments, bool wait = false)
 {
     if (!Launcher::isSession())
         return;
@@ -63,8 +66,50 @@ void exportEnvironment(const QStringList &assignments)
                           << "(WAYLAND95_NO_SYSTEM_AGENTS)";
         return;
     }
-    QProcess::startDetached(QStringLiteral("dbus-update-activation-environment"),
-                            QStringList{ QStringLiteral("--systemd") } + assignments);
+    const QString program = QStringLiteral("dbus-update-activation-environment");
+    const QStringList arguments = QStringList{ QStringLiteral("--systemd") } + assignments;
+    if (!wait) {
+        QProcess::startDetached(program, arguments);
+        return;
+    }
+    QProcess update;
+    update.start(program, arguments);
+    if (!update.waitForFinished(5000))
+        qWarning().noquote() << "Session:" << program << "didn't finish:" << update.errorString();
+}
+
+// Does a running program have these in its environment? (/proc: our own
+// programs only; a missing one counts as not)
+bool environmentHas(qint64 pid, const QStringList &assignments)
+{
+    QFile file(QStringLiteral("/proc/%1/environ").arg(pid));
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QList<QByteArray> environment = file.readAll().split('\0');
+    return std::all_of(assignments.cbegin(), assignments.cend(), [&environment](const QString &a) {
+        return environment.contains(a.toLocal8Bit());
+    });
+}
+
+// xdg-desktop-portal, if something started it before the session told
+// systemd and D-Bus where the display is: it keeps the environment it was
+// started with, and everything it opens (folders, files, links) would
+// start with no display and fail. Started again, it has the session's.
+void restartStalePortal(const QStringList &assignments)
+{
+    if (qEnvironmentVariableIsSet("WAYLAND95_NO_SYSTEM_AGENTS"))
+        return;
+    const QString unit = QStringLiteral("xdg-desktop-portal.service");
+    QProcess show;
+    show.start(QStringLiteral("systemctl"), { QStringLiteral("--user"), QStringLiteral("show"),
+                                              QStringLiteral("--property=MainPID"), QStringLiteral("--value"), unit });
+    if (!show.waitForFinished(3000))
+        return;
+    const qint64 pid = show.readAllStandardOutput().trimmed().toLongLong();
+    if (pid <= 0 || environmentHas(pid, assignments))
+        return;
+    qInfo().noquote() << "Session: xdg-desktop-portal was started without the session's display; restarting it";
+    QProcess::startDetached(QStringLiteral("systemctl"), { QStringLiteral("--user"), QStringLiteral("restart"), unit });
 }
 
 // the session's fonts and GTK scroll bars (wayland95-session), for programs
@@ -87,15 +132,24 @@ void Launcher::setX11Display(const QString &display)
         exportEnvironment({ QStringLiteral("DISPLAY=") + display });
 }
 
+void Launcher::exportSessionEnvironment()
+{
+    if (!isSession() || s_exported)
+        return;
+    s_exported = true;
+    const QStringList display{ QStringLiteral("WAYLAND_DISPLAY=") + s_socketName,
+                               QStringLiteral("XDG_CURRENT_DESKTOP=Wayland95"),
+                               QStringLiteral("XDG_SESSION_DESKTOP=wayland95"),
+                               QStringLiteral("XDG_SESSION_TYPE=wayland") };
+    exportEnvironment(display + sessionLook(), true);
+    restartStalePortal(display);
+}
+
 void Launcher::startSession()
 {
     if (!isSession())
         return;
-    exportEnvironment(QStringList{ QStringLiteral("WAYLAND_DISPLAY=") + s_socketName,
-                        QStringLiteral("XDG_CURRENT_DESKTOP=Wayland95"),
-                        QStringLiteral("XDG_SESSION_DESKTOP=wayland95"),
-                        QStringLiteral("XDG_SESSION_TYPE=wayland") }
-                      + sessionLook());
+    exportSessionEnvironment();
 
     // XDG autostart: the user's own entries override the system's by name
     const QString config = qEnvironmentVariable("XDG_CONFIG_HOME", QDir::homePath() + QStringLiteral("/.config"));

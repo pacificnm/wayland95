@@ -1655,6 +1655,15 @@ suite_session() {
     expect_true $? "(not one turned off, by Hidden or GNOME's X-GNOME-Autostart-enabled, nor one only for another desktop)" "$(query list | tr '\n' ' ')"
     shell_said "Session: would tell systemd and D-Bus WAYLAND_DISPLAY=$SOCKET"
     expect_true $? "it would tell systemd where the display is (only logged: the tests run inside your session)" "$(grep Session: "$WORK/$SUITE-shell.log")"
+    # ...before the shell starts anything on D-Bus: its own start-up starts
+    # xdg-desktop-portal, and a portal that doesn't know the display opens
+    # folders with no display (the File Manager crashed on Chromium's
+    # "Show in folder")
+    local told on
+    told=$(grep -n "Session: would tell systemd and D-Bus WAYLAND_DISPLAY=" "$WORK/$SUITE-shell.log" | head -1 | cut -d: -f1)
+    on=$(grep -n "win95shell: on WAYLAND_DISPLAY=" "$WORK/$SUITE-shell.log" | head -1 | cut -d: -f1)
+    [ -n "$told" ] && [ -n "$on" ] && [ "$told" -lt "$on" ]
+    expect_true $? "(first thing, before the shell is even a Wayland program: portals it starts know the display)" "$(grep -n "Session:\|win95shell: on" "$WORK/$SUITE-shell.log")"
     query list | sed -n 's/^\([^|]*\)|win95notepad|.*/\1/p' | while read -r t; do query close "$t"; done; sleep 0.5
 
     # the update check (PackageKit's stand-in finds two updates)
@@ -2257,7 +2266,7 @@ suite_shellstart() {
     kill "$PID_Kept"; sleep 1; away; shot kept-closed
     expect_pixel "the window closes after the shell came back: its button goes" kept-closed $(($(task_button 0) - 74)) 769 c0c0c0
     [ "$(grep -c "service-login" "$FAKE_LOG")" = "$sounds" ]; expect_true $? "(no start-up sound again)" "$(grep sound: "$FAKE_LOG")"
-    [ "$(grep -c "Session: would tell systemd" "$WORK/$SUITE-shell.log")" = 1 ]; expect_true $? "(nor the session's start-up again)" "$(grep Session: "$WORK/$SUITE-shell.log")"
+    [ "$(grep -c "Session: would tell systemd and D-Bus WAYLAND_DISPLAY" "$WORK/$SUITE-shell.log")" = 1 ]; expect_true $? "(nor the session's start-up again)" "$(grep Session: "$WORK/$SUITE-shell.log")"
     pointer key:ctrl+Escape wait:0.7; away; shot start
     expect_pixel "(and it has the desktop's keys again: Ctrl+Esc)" start 120 600 c0c0c0
     pointer key:Escape wait:0.4

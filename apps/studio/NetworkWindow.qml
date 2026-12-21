@@ -6,7 +6,10 @@ import "netmocks.js" as NetMocks
 // View > Network: every request the running app makes (its APIs, App.http),
 // as it makes them: when, what, the answer's status and how long it took;
 // the one chosen in full below (headers and bodies, keys and passwords hidden).
-// StudioTools.network brings each one; add(entry).
+// StudioTools.network brings each one; add(entry). Copyable: Ctrl+C in the
+// list copies the chosen request in full, the text below is selectable, and
+// right-click either for Copy, Copy Address, Copy All. The Studio keeps what
+// it shows for the Assistant too (its studio_output tool).
 Window {
     id: net
     title: "Network - " + appName
@@ -84,10 +87,48 @@ Window {
 
     Shortcut { sequence: "Escape"; onActivated: net.close() }
 
+    // every request in full, one after another
+    function allText() {
+        return entries.map(function (e, i) {
+            return "#" + (i + 1) + " " + (e.time || "") + " " + (e.source === "http" ? "App.http" : e.source) + "\n" + details(e);
+        }).join("\n\n========\n\n");
+    }
+    function rowMenu(item, mx, my) {
+        listView.forceActiveFocus();
+        var e = chosen;
+        var p = item.mapToItem(popup, mx, my);
+        popup.popup(p.x, p.y, [
+            { text: "&Copy Request", shortcut: "Ctrl+C", enabled: e !== null, action: function () { StudioTools.copyText(net.details(e)); } },
+            { text: "Copy A&ddress", enabled: e !== null, action: function () { StudioTools.copyText(e.url); } },
+            { text: "Copy &Answer", enabled: e !== null && !!e.responseBody, action: function () { StudioTools.copyText(net.pretty(e.responseBody)); } },
+            { separator: true },
+            { text: "Copy A&ll Requests", enabled: net.entries.length > 0, action: function () { StudioTools.copyText(net.allText()); } },
+        ]);
+    }
+    function detailMenu(mx, my) {
+        detailText.forceActiveFocus();
+        var p = detailText.mapToItem(popup, mx, my);
+        popup.popup(p.x, p.y, [
+            { text: "&Copy", shortcut: "Ctrl+C", enabled: detailText.selectedText !== "", action: function () { detailText.copy(); } },
+            { text: "Copy A&ll", enabled: net.chosen !== null, action: function () { StudioTools.copyText(detailText.text); } },
+            { separator: true },
+            { text: "Select &All", shortcut: "Ctrl+A", action: function () { detailText.forceActiveFocus(); detailText.selectAll(); } },
+        ]);
+    }
+
     // the tool bar: Clear, and how many
     Row {
         x: 6; y: 4; spacing: 4; height: 26
         ToolButton95 { height: 24; text: "Clear"; onClicked: { net.clear(); net.toolNote = ""; } }
+        ToolButton95 {
+            height: 24
+            text: "Copy All"
+            enabled: net.entries.length > 0
+            onClicked: {
+                StudioTools.copyText(net.allText());
+                net.toolNote = "Copied " + net.entries.length + (net.entries.length === 1 ? " request" : " requests") + " in full.";
+            }
+        }
         ToolButton95 {
             height: 24
             text: "Copy as Test Mocks"
@@ -167,10 +208,25 @@ Window {
                     }
                 }
             }
-            MouseArea { anchors.fill: parent; onClicked: net.current = row.index }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: (mouse) => {
+                    net.current = row.index;
+                    listView.forceActiveFocus();
+                    if (mouse.button === Qt.RightButton)
+                        net.rowMenu(row, mouse.x, mouse.y);
+                }
+            }
         }
         Keys.onUpPressed: net.current = Math.max(0, net.current - 1)
         Keys.onDownPressed: net.current = Math.min(net.entries.length - 1, net.current + 1)
+        Keys.onPressed: (event) => {
+            if (event.matches(StandardKey.Copy) && net.chosen) {
+                StudioTools.copyText(net.details(net.chosen));
+                event.accepted = true;
+            }
+        }
     }
     ScrollBar95 { id: listBar; flickable: listView; x: listFrame.x + listFrame.width - width - 2; y: 36; height: listFrame.height - 4 }
 
@@ -190,13 +246,25 @@ Window {
             width: detailView.width
             readOnly: true
             selectByMouse: true
+            selectByKeyboard: true
+            persistentSelection: true // through its right-click menu
+            selectionColor: Theme.selection
+            selectedTextColor: Theme.selectionText
             wrapMode: TextEdit.WrapAnywhere
             textFormat: TextEdit.PlainText
             font.family: Theme.monoFamily
             font.pixelSize: Theme.fontSize
             color: net.chosen ? Theme.text : Theme.shadow
             text: net.details(net.chosen)
+            HoverHandler { cursorShape: Qt.IBeamCursor }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton
+                onClicked: (mouse) => net.detailMenu(mouse.x, mouse.y)
+            }
         }
     }
     ScrollBar95 { id: detailBar; flickable: detailView; x: detailFrame.x + detailFrame.width - width - 2; y: detailFrame.y + 2; height: detailFrame.height - 4 }
+
+    Menu95 { id: popup }
 }

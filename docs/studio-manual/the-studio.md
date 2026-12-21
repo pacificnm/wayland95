@@ -32,7 +32,9 @@
   the form or another of its elements. A table's and its fields'
   properties are in the Data Designer instead.
 - **Output**, at the bottom, once the app has been started: what the app
-  prints (`console.log()`), and what goes wrong in its code.
+  prints (`console.log()`), what goes wrong in its code, and a crash.
+  Select its text and press **Ctrl+C**, or right-click for **Copy All**
+  ([Running and Making Programs](running.md#start)). The Assistant reads it too.
 - **The Assistant**, at the right when it's shown (**Ctrl+Shift+A**):
   ask Claude or a model in Ollama to build or change the app (see
   [The Assistant](assistant.md)).

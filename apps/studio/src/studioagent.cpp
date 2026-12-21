@@ -31,7 +31,8 @@ const int kStreamRetries = 2;    // Ollama failing part way: asked again
 const int kReadsBeforeNudge = 5; // reading in a row, changing nothing: told to get on with it
 // tools that only read
 const QStringList kReading{ QStringLiteral("studio_reference"), QStringLiteral("studio_manual"), QStringLiteral("get_project"),
-                            QStringLiteral("assistant_chats"), QStringLiteral("project_files"), QStringLiteral("test_scripts") };
+                            QStringLiteral("assistant_chats"), QStringLiteral("project_files"), QStringLiteral("test_scripts"),
+                            QStringLiteral("studio_output") };
 const int kProjectChars = 12000; // the project sent with a request, at most
 const int kKeptResults = 6;      // tool results kept whole; older ones are cut short
 const int kCutTo = 400;
@@ -62,7 +63,7 @@ QString callSummary(const QString &name, const QJsonObject &a)
         bits << a.value(QLatin1String("table")).toString();
     if (!element.isEmpty())
         bits << element.value(QLatin1String("name")).toString();
-    for (const char *key : { "name", "element", "event", "topic", "page", "file", "dir" }) {
+    for (const char *key : { "name", "element", "event", "topic", "page", "file", "dir", "pane" }) {
         if (a.value(QLatin1String(key)).isString())
             bits << a.value(QLatin1String(key)).toString();
     }
@@ -582,6 +583,8 @@ QString StudioAgent::systemPrompt() const
                "- studio_reference with topic elements (and element: a type) gives an element's properties and events; "
                "topic fields gives field types and Validation Rules; topic code (element: App.audio, Db...) every function "
                "and property event code can use. Look before guessing a property or function name.\n"
+               "- When the user says the app crashed, failed or showed an error while they ran it, read what the Studio "
+               "showed with studio_output first (the Output window; pane network: the requests it made), then fix the cause.\n"
                "- Objects (form, table, element) are JSON objects, not strings.\n"
                "- Other files in the project's folder (a plan, notes, sample data): project_files lists, reads, writes and deletes them. "
                "Read one when the user mentions it.\n"

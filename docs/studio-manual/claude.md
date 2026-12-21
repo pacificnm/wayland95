@@ -91,6 +91,7 @@ what Claude finds the next time it reads the project.
 | `assistant_chats` | The Assistant's earlier conversations about the project, to look back at what was decided. |
 | `project_files` | The other files in the project's folder (a plan, notes, sample data, pictures): list them, read one, write one, delete one, make a folder. Only inside that folder; the project file and its database are changed only with the other tools. |
 | `source_control` | The project's repository: what changed, commit, push and pull, branches, merging, pull requests ([Source Control](source-control.md)). |
+| `studio_output` | What the Studio's Output window shows for the project (what the app printed, the mistakes in its code, a crash, the problems Check for Problems and Run Tests found), or View > Network's requests, each in full if asked. It reads what a Studio that has the project open shows. |
 | `run_app` | Start the app on your desktop. |
 
 Every change is checked first, the way the Studio checks what you type
@@ -107,6 +108,9 @@ isn't made, and Claude is told why.
   the project's folder.
 - `run_app` starts the app as **Start** does: on the project's own
   database, beside the project.
+- When you started the app from the Studio and something went wrong, say
+  so: `studio_output` gives Claude what the Studio's Output window and
+  Network window show, so you don't have to copy it.
 - `run_test` works on a copy of the project's database, so a test that
   adds or deletes records leaves yours as they were ([Testing Your
   App](testing.md)). It runs out of

@@ -8,6 +8,7 @@
 #include "appcompiler.h"
 #include "assistantchats.h"
 #include "helppages.h"
+#include "panelogs.h"
 #include "projectfiles.h"
 
 #include <QClipboard>
@@ -32,6 +33,8 @@
 #include <QUrl>
 
 #include <pwd.h>
+#include <csignal>
+#include <cstring>
 #include <unistd.h>
 
 StudioTools::StudioTools(QObject *parent)
@@ -558,6 +561,7 @@ bool StudioTools::run(const QString &projectPath)
     m_run = new QProcess(this);
     m_run->setProcessChannelMode(QProcess::MergedChannels);
     m_pending.clear();
+    m_stopping = false;
     connect(m_run, &QProcess::readyRead, this, [this] {
         m_pending += m_run->readAll();
         int end;
@@ -576,6 +580,15 @@ bool StudioTools::run(const QString &projectPath)
         if (!m_pending.isEmpty())
             emit output(QString::fromUtf8(m_pending));
         m_pending.clear();
+        // a crash (not End): which signal, in so many words, for Output
+        // and for the Assistant reading it
+        if (status == QProcess::CrashExit && !m_stopping) {
+            const char *what = code > 0 ? strsignal(code) : nullptr;
+            emit output(QStringLiteral("The app crashed: %1 (signal %2).")
+                            .arg(what ? QString::fromLocal8Bit(what) : QStringLiteral("it was stopped"))
+                            .arg(code));
+        }
+        m_stopping = false;
         emit runningChanged();
         emit finished(status == QProcess::NormalExit ? code : -1);
     });
@@ -660,6 +673,7 @@ void StudioTools::stop()
 {
     if (!m_run || m_run->state() == QProcess::NotRunning)
         return;
+    m_stopping = true;
     m_run->terminate();
     if (!m_run->waitForFinished(1500)) {
         m_run->kill();
@@ -847,6 +861,16 @@ bool StudioTools::ensureGitignore(const QString &folder, const QStringList &line
         text += "# made by Wayland Studio: what's made from the project, and its data\n";
     text += add.join(QLatin1Char('\n')).toUtf8() + '\n';
     return f.write(text) == text.size();
+}
+
+QString StudioTools::savePanes(const QString &projectPath, const QStringList &outputLines,
+                               const QVariantList &networkEntries) const
+{
+    if (projectPath.isEmpty())
+        return QString();
+    const QString out = PaneLogs::writeOutput(projectPath, outputLines, running());
+    const QString net = PaneLogs::writeNetwork(projectPath, networkEntries);
+    return out.isEmpty() ? net : out;
 }
 
 void StudioTools::copyText(const QString &text) const

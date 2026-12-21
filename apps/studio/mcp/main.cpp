@@ -39,6 +39,7 @@
 #include "fieldrules.h"
 #include "assistantchats.h"
 #include "helppages.h"
+#include "panelogs.h"
 #include "testscripts.h"
 #include "repoactions.h"
 
@@ -1722,6 +1723,75 @@ QList<Tool> tools()
                    return text(said.trimmed(), r.exitCode != 0);
                } };
 
+    t << Tool{ QStringLiteral("studio_output"),
+               QStringLiteral("What the Studio showed while the user ran the app (Start, F5) or the tests: pane output (the default) "
+                              "is the Output window: the app's console.log, the mistakes in its code (form, event, line), how it "
+                              "ended (\"The app crashed: Segmentation fault\", an exit code), and what Check for Problems and Run "
+                              "Tests found. pane network is View > Network: each request the app made (time, API, method, "
+                              "address, status, ms), newest last; with request (its number) one in full, headers and bodies "
+                              "(keys and passwords hidden). Read it when the user says the app crashed, failed, showed an error "
+                              "or did something odd while they used it, before guessing why."),
+               schema({ { QStringLiteral("path"), prop("string", pathHelp) },
+                        { QStringLiteral("pane"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") },
+                                                               { QStringLiteral("enum"), QJsonArray{ QStringLiteral("output"), QStringLiteral("network") } },
+                                                               { QStringLiteral("description"), QStringLiteral("output (the default) or network") } } },
+                        { QStringLiteral("lines"), prop("integer", QStringLiteral("pane output: the last this many lines (default 200, at most 500)")) },
+                        { QStringLiteral("request"), prop("integer", QStringLiteral("pane network: one request in full, by its number in the list")) } },
+                      { QStringLiteral("path") }),
+               [](const QJsonObject &a) {
+                   if (str(a, "path").trimmed().isEmpty())
+                       return fail(QStringLiteral("path is needed: the .w95proj file."));
+                   const QString path = resolve(str(a, "path"));
+                   const auto when = [](const QDateTime &t) {
+                       return t.isValid() ? t.toString(QStringLiteral("yyyy-MM-dd hh:mm:ss")) : QStringLiteral("?");
+                   };
+                   const auto studioNote = [](bool found, bool open) {
+                       if (!found)
+                           return QStringLiteral("The Studio hasn't had this project open (since the computer started), so it "
+                                                 "has shown nothing for it. ");
+                       return open ? QString() : QStringLiteral("(The Studio that showed this has closed since.) ");
+                   };
+                   if (str(a, "pane") == QLatin1String("network")) {
+                       const PaneLogs::Network n = PaneLogs::readNetwork(path);
+                       if (!n.found || n.entries.isEmpty())
+                           return text(studioNote(n.found, n.studioOpen)
+                                       + QStringLiteral("View > Network has no requests: the app made none the last time it ran from the Studio "
+                                                        "(it starts empty each run), or hasn't run yet."));
+                       const int request = a.value(QLatin1String("request")).toInt();
+                       if (request > 0) {
+                           if (request > n.entries.size())
+                               return fail(QStringLiteral("There are %1 requests: request is 1 to %1.").arg(n.entries.size()));
+                           return text(PaneLogs::requestText(n.entries.at(request - 1).toObject()));
+                       }
+                       QStringList out;
+                       int failed = 0;
+                       for (int i = 0; i < n.entries.size(); ++i) {
+                           const QJsonObject e = n.entries.at(i).toObject();
+                           const int st = e.value(QLatin1String("status")).toInt();
+                           failed += !st || st >= 400;
+                           out << PaneLogs::requestLine(i + 1, e);
+                       }
+                       return text(studioNote(true, n.studioOpen)
+                                   + QStringLiteral("View > Network, %1 requests (%2 failed), as of %3. request: N for one in full.\n")
+                                         .arg(n.entries.size()).arg(failed).arg(when(n.updated))
+                                   + out.join(QLatin1Char('\n')));
+                   }
+                   if (!str(a, "pane").isEmpty() && str(a, "pane") != QLatin1String("output"))
+                       return fail(QStringLiteral("pane is output or network."));
+                   const PaneLogs::Output o = PaneLogs::readOutput(path);
+                   const int count = std::clamp(a.contains(QLatin1String("lines")) ? a.value(QLatin1String("lines")).toInt() : 200, 1, 500);
+                   if (!o.found || o.lines.isEmpty())
+                       return text(studioNote(o.found, o.studioOpen) + QStringLiteral("The Output window is empty."));
+                   const QStringList shown = o.lines.mid(qMax<qsizetype>(0, o.lines.size() - count));
+                   QString head = studioNote(true, o.studioOpen)
+                                  + QStringLiteral("The Output window as of %1 (the app %2)").arg(when(o.updated),
+                                                                                                o.running ? QStringLiteral("still running")
+                                                                                                          : QStringLiteral("not running"));
+                   if (shown.size() < o.lines.size())
+                       head += QStringLiteral(", its last %1 of %2 lines").arg(shown.size()).arg(o.lines.size());
+                   return text(head + QStringLiteral(":\n") + shown.join(QLatin1Char('\n')));
+               } };
+
     t << Tool{ QStringLiteral("assistant_chats"),
                QStringLiteral("The Assistant's earlier conversations about this project, kept beside it (NAME.chats/): what was "
                               "asked, answered and done before. No id: the list (newest first: id, title, when). An id: that "
@@ -2125,7 +2195,9 @@ QJsonObject replyError(const QJsonValue &id, int code, const QString &message)
 const QString instructions = QStringLiteral(
     "Wayland Studio makes Windows 95-style desktop apps (tables with validation, forms with JavaScript event code) "
     "for Wayland 95. Before building, call studio_reference (topic format), then topics elements and fields as needed. "
-    "Check with check_project and look at every form with show_form before saying an app is done.");
+    "Check with check_project and look at every form with show_form before saying an app is done. When the user "
+    "ran the app from the Studio and it crashed or went wrong, studio_output shows what the Studio's Output and "
+    "Network windows show.");
 
 // one message; a reply if it wants one
 std::optional<QJsonObject> handle(const QJsonObject &msg, const QList<Tool> &all)

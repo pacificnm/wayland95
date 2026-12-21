@@ -25,7 +25,7 @@ const QStringList kLeftOut{ QStringLiteral("new_project"), QStringLiteral("build
 const QStringList kReading{ QStringLiteral("studio_reference"), QStringLiteral("studio_manual"), QStringLiteral("get_project"),
                             QStringLiteral("check_project"), QStringLiteral("show_form"), QStringLiteral("run_test"),
                             QStringLiteral("assistant_chats"), QStringLiteral("project_files"), QStringLiteral("test_scripts"),
-                            QStringLiteral("run_tests") };
+                            QStringLiteral("run_tests"), QStringLiteral("studio_output") };
 
 // a reading tool that only looks with these arguments (project_files and
 // test_scripts also write: asked, as the other changes are)
@@ -312,6 +312,8 @@ QString ClaudeAgent::systemPrompt() const
                "check lists - [ ], tables, code blocks): the Markdown Editor shows your change at once. When they ask "
                "\"About PLAN.md: ...\" or \"Write the plan in PLAN.md: ...\", that file is the one meant. Build from a plan "
                "when they ask, a step at a time, and tick its steps (- [x]) as they're done.\n"
+               "- When the user says the app crashed, failed or showed an error while they ran it, read what the Studio "
+               "showed with studio_output first (the Output window; pane network: the requests the app made), then fix the cause.\n"
                "- Starting the app and making a program are the user's (the Studio's Start and Make Program buttons).\n"
                "- When it's finished, say in a sentence or two what you did.")
         .arg(m_project);

@@ -1686,7 +1686,7 @@ Window {
             lines.splice(0, lines.length - 500);
         outputLines = lines;
         showOutput = true;
-        outputView.positionViewAtEnd();
+        output.follow();
     }
     // the ${secret:...} the project uses, from the keyring: what the Studio's own Tests sign in with
     function loadSecrets() {
@@ -1802,7 +1802,8 @@ Window {
         target: StudioTools
         function onOutput(line) { studio.say(line); }
         function onNetwork(entry) { networkWindow.add(entry); }
-        function onFinished(code) { studio.say("--- ended" + (code !== 0 ? " (exit " + code + ")" : "") + " ---"); }
+        // (a crash says so in the line before: StudioTools)
+        function onFinished(code) { studio.say("--- ended" + (code > 0 ? " (exit " + code + ")" : "") + " ---"); }
         function onTestsFinished(passed, failed) {
             studio.say("--- Tests: " + passed + " passed, " + failed + " failed ---");
             if (failed > 0)
@@ -2629,7 +2630,10 @@ Window {
         onCloseRequested: studio.showAssistant = false
     }
 
-    // Output: what the running app says, and what the compiler finds wrong
+    // Output: what the running app says, and what the compiler finds wrong.
+    // Selectable (drag, Ctrl+A) and copyable (Ctrl+C, or right-click: Copy,
+    // Copy All, Select All, Clear). What it shows is also kept for the
+    // Assistant (StudioTools.savePanes: its studio_output tool).
     Item {
         id: output
         visible: studio.showOutput
@@ -2638,22 +2642,56 @@ Window {
         width: parent.width - 8
         height: studio.outputHeight - 4
 
+        readonly property string allText: studio.outputLines.join("\n")
+        // at the end, unless it was scrolled up to read something
+        property bool following: true
+        property bool settingY: false
+        function follow() {
+            if (following)
+                Qt.callLater(function () {
+                    output.settingY = true;
+                    outputView.contentY = Math.max(0, outputView.contentHeight - outputView.height);
+                    output.settingY = false;
+                });
+        }
+        function menu(mx, my) {
+            outputText.forceActiveFocus();
+            var p = outputText.mapToItem(popup, mx, my);
+            popup.popup(p.x, p.y, [
+                { text: "&Copy", shortcut: "Ctrl+C", enabled: outputText.selectedText !== "", action: function () { outputText.copy(); } },
+                { text: "Copy A&ll", enabled: output.allText !== "", action: function () { StudioTools.copyText(output.allText); } },
+                { separator: true },
+                { text: "Select &All", shortcut: "Ctrl+A", action: function () { outputText.forceActiveFocus(); outputText.selectAll(); } },
+                { text: "Cl&ear", enabled: output.allText !== "", action: function () { studio.outputLines = []; } },
+            ]);
+        }
+
         Rectangle {
             width: parent.width
             height: 18
             color: Theme.titleActiveStart
             Label95 { x: 4; height: parent.height; text: "Output"; color: Theme.titleActiveText; font.bold: true }
-            Label95 {
+            Row {
                 anchors.right: parent.right
                 anchors.rightMargin: 6
                 height: parent.height
-                color: Theme.titleActiveText
-                text: "Clear"
-                MouseArea { anchors.fill: parent; anchors.margins: -3; onClicked: studio.outputLines = [] }
+                spacing: 14
+                Label95 {
+                    height: parent.height
+                    color: Theme.titleActiveText
+                    text: "Copy All"
+                    MouseArea { anchors.fill: parent; anchors.margins: -3; onClicked: StudioTools.copyText(output.allText) }
+                }
+                Label95 {
+                    height: parent.height
+                    color: Theme.titleActiveText
+                    text: "Clear"
+                    MouseArea { anchors.fill: parent; anchors.margins: -3; onClicked: studio.outputLines = [] }
+                }
             }
         }
         Bevel { y: 20; width: parent.width; height: parent.height - 20; style: "sunken"; face: Theme.window }
-        ListView {
+        Flickable {
             id: outputView
             x: 4
             y: 22
@@ -2661,19 +2699,59 @@ Window {
             height: parent.height - 24
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            model: studio.outputLines
-            delegate: Text {
-                required property string modelData
+            contentWidth: width
+            contentHeight: outputText.height
+            onContentYChanged: if (!output.settingY)
+                                   output.following = contentY >= contentHeight - height - 4
+            TextEdit {
+                id: outputText
                 width: outputView.width
-                text: modelData
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
+                readOnly: true
+                selectByMouse: true
+                selectByKeyboard: true
+                persistentSelection: true // through its right-click menu
+                wrapMode: TextEdit.WrapAnywhere
+                textFormat: TextEdit.PlainText
                 color: Theme.text
+                selectionColor: Theme.selection
+                selectedTextColor: Theme.selectionText
                 font.family: Theme.monoFamily
                 font.pixelSize: Theme.fontSize
+                text: output.allText
+                onHeightChanged: output.follow()
+                Keys.onPressed: (event) => {
+                    if (event.key === Qt.Key_End && (event.modifiers & Qt.ControlModifier)) {
+                        output.following = true;
+                        output.follow();
+                        event.accepted = true;
+                    }
+                }
+                HoverHandler { cursorShape: Qt.IBeamCursor }
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.RightButton
+                    onClicked: (mouse) => output.menu(mouse.x, mouse.y)
+                }
             }
         }
         ScrollBar95 { id: outputBar; flickable: outputView; anchors.right: parent.right; anchors.rightMargin: 2; y: 22; height: outputView.height }
+    }
+
+    // what Output and View > Network show, kept for the Assistant (its
+    // studio_output tool) a moment after they change
+    Timer {
+        id: panesTimer
+        interval: 300
+        onTriggered: StudioTools.savePanes(studio.projectPath, studio.outputLines, networkWindow.entries)
+    }
+    onOutputLinesChanged: panesTimer.restart()
+    Connections {
+        target: networkWindow
+        function onEntriesChanged() { panesTimer.restart(); }
+    }
+    Connections {
+        target: StudioTools
+        function onRunningChanged() { panesTimer.restart(); }
     }
 
     // the status bar

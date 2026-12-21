@@ -20,7 +20,25 @@ BooksForm, saveButton.clicked, line 3: ReferenceError: titelBox is not defined
 --- ended ---
 ```
 
+If the app crashes (it stops on its own, without being closed), Output
+says so, and how, before it says it ended:
+
+```
+The app crashed: Segmentation fault (signal 11).
+--- ended ---
+```
+
 **Clear** empties it; **View > Output** hides and shows it.
+
+Its text can be selected and copied, to paste in a message or a bug
+report: drag across it, or click in it and press **Ctrl+A**, then
+**Ctrl+C**. **Copy All** on its title bar copies all of it, and a
+right-click has **Copy**, **Copy All**, **Select All** and **Clear**.
+
+The [Assistant](assistant.md) can read it too: say "it crashed" or "it
+says there's an error" and it looks at what Output shows (and at View >
+Network) before working out why. It reads what the Studio shows for that
+project, the last 500 lines, so leave the Studio open on it.
 
 The app started from the Studio uses the project's database: the same
 records the Data view shows.
@@ -35,6 +53,14 @@ come back, and both bodies (JSON laid out to read). Keys and passwords
 (`${secret:...}`, an API's sign-in, an `Authorization` header) show as
 `••••••`. A request that was tried again (a busy server) says how many
 times. It starts empty each time the app starts; **Clear** empties it.
+
+To copy, choose a request and press **Ctrl+C** (it copies all of it, as
+the lower half shows it), or select part of the lower half and press
+**Ctrl+C**. A right-click on a request has **Copy Request**, **Copy
+Address**, **Copy Answer** (its body) and **Copy All Requests**; on the
+lower half, **Copy**, **Copy All** and **Select All**. **Copy All** on the
+tool bar copies every request in full. Keys and passwords stay hidden in
+what's copied, as they are on the screen.
 
 **Copy as Test Mocks** copies what the app was answered as a test's own
 answers, one `Test.mockApi` (or `Test.mockHttp`) line for each request

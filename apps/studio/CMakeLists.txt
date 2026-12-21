@@ -83,6 +83,8 @@ qt_add_qml_module(win95apprt
         runtime/assistantchats.h
         runtime/helppages.cpp
         runtime/helppages.h
+        runtime/panelogs.cpp
+        runtime/panelogs.h
         runtime/testscripts.cpp
         runtime/testscripts.h
         runtime/testside.cpp

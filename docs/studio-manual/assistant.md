@@ -13,6 +13,11 @@ It uses the same tools Claude does (see
 [Building Apps with Claude](claude.md)), and the Studio checks every
 change before it's made, the same way.
 
+It sees what you see when you run the app: the Output window (what the
+app printed, the mistakes in its code, a crash) and View > Network (each
+request, in full). Say "it crashed when I clicked Save" or "the weather
+doesn't show" and it reads them before working out why.
+
 ## Opening it
 
 **View > Assistant** (**Ctrl+Shift+A**), or **Assistant** on the tool

@@ -68,6 +68,12 @@ with, a number of days, the other field.
 item or a tool button has the Action *Open a form*, and that form was
 deleted (renaming one is followed). Open the Menu Editor and pick one.
 
+**The app closed by itself.** Look at the end of the Output window: a
+crash says so (`The app crashed: Segmentation fault (signal 11).`), and
+what the app printed just before it is above that. Ask the Assistant
+"it crashed, why?": it reads Output and View > Network for itself. To
+send it to someone, right-click Output, **Copy All**.
+
 **My code doesn't run.** Look in the Output window: a mistake is named by
 form, event and line. Names are as they're written: `titleBox`, not
 `TitleBox`. And a message box doesn't wait: what to do with its answer

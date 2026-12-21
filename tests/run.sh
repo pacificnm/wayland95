@@ -4962,7 +4962,7 @@ suite_studiomcp() {
     # Help > Build Apps with Claude: the command, and Add to Claude Code
     pointer click:296,66 wait:0.5
     away; shot help-menu
-    pointer click:340,258 wait:0.6
+    pointer click:340,276 wait:0.6
     away; shot claude
     pointer key:Return wait:1
     grep -qx "mcp add --scope user wayland-studio -- $BUILD/win95studio-mcp" "$WORK/$SUITE-claude.log"
@@ -4971,6 +4971,82 @@ suite_studiomcp() {
     pointer key:Return wait:0.4
     query list | sed -n 's/^\([^|]*\)|win95studio|.*/\1/p' | while read -r t; do query close "$t"; done
     sleep 0.5
+}
+
+# --- Wayland Studio: Output and View > Network, for the Assistant and to copy from ---
+suite_studiopanes() {
+    say "studiopanes: what Output and Network show, read by the Assistant (studio_output), a crash included; selecting and copying in both"
+    [ -x "$BUILD/win95studio" ] && [ -x "$BUILD/win95studio-mcp" ] && [ -x "$BUILD/win95apprun" ] || { bad "win95studio" "not built"; return; }
+    fresh
+    start_shell || return
+    STHOME=$WORK/home-$SUITE
+    rm -rf "$STHOME"; mkdir -p "$STHOME"
+    cp "$REPO/tests/studio/contacts.w95proj" "$STHOME/"
+    local proj=$STHOME/contacts.w95proj said port=$((20000 + $$ % 20000))
+    echo '{"temp": 21}' >"$STHOME/weather.json"
+    ( cd "$STHOME" && exec python3 -m http.server "$port" --bind 127.0.0.1 >"$WORK/$SUITE-http.log" 2>&1 ) &
+    PIDS+=($!)
+    # its load: a console.log, two requests (one not there), a mistake in its code
+    said=$(mcp_call set_code "$(python3 -c 'import json,sys; print(json.dumps({"path": sys.argv[1], "form": "Main", "event": "load", "code":
+        "status(\"Ready\");\nconsole.log(\"hello from the app\");\n"
+        "App.http.get(\"http://127.0.0.1:%s/weather.json\", function (r) { console.log(\"weather \" + r.status); });\n"
+        "App.http.get(\"http://127.0.0.1:%s/missing\", function (r) { console.log(\"missing \" + r.status); nosuch.thing(); });" % (sys.argv[2], sys.argv[2])}))' "$proj" "$port")")
+    case "$said" in "Set the code for Main's load."*) ok "set_code: the app's load" ;; *) bad "set_code: the app's load" "$said" ;; esac
+    said=$(mcp_call studio_output "{\"path\": \"$proj\"}")
+    case "$said" in *"hasn't had this project open"*) ok "studio_output: nothing before the Studio opens it" ;; *) bad "studio_output: nothing before the Studio opens it" "$said" ;; esac
+
+    HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        "$BUILD/win95studio" "$proj" >"$WORK/$SUITE-studio.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
+    sleep 1.5
+    pointer key:F5 wait:3
+    said=$(mcp_call studio_output "{\"path\": \"$proj\"}")
+    case "$said" in *"still running"*"hello from the app"*"line 4: ReferenceError: nosuch is not defined"*) ok "studio_output: the Output window, the running app's mistake by form, event and line" ;;
+        *) bad "studio_output: the Output window, the running app's mistake by form, event and line" "$said" ;; esac
+    said=$(mcp_call studio_output "{\"path\": \"$proj\", \"pane\": \"network\"}")
+    case "$said" in *"2 requests (1 failed)"*"/missing -> 404"*) ok "studio_output pane network: the requests, the failed one's status" ;;
+        *) bad "studio_output pane network: the requests, the failed one's status" "$said" ;; esac
+    said=$(mcp_call studio_output "{\"path\": \"$proj\", \"pane\": \"network\", \"request\": 1}")
+    case "$said" in "GET http://127.0.0.1:$port/"*"--- Answer"*) ok "studio_output request: one in full" ;; *) bad "studio_output request: one in full" "$said" ;; esac
+    # a crash: said so, in Output and to the Assistant
+    pkill -SEGV -f "win95apprun $proj"
+    sleep 1.5
+    said=$(mcp_call studio_output "{\"path\": \"$proj\", \"lines\": 3}")
+    case "$said" in *"not running"*"The app crashed: Segmentation fault (signal 11)."*"--- ended ---"*) ok "a crash: Output says which signal, and the Assistant reads it" ;;
+        *) bad "a crash: Output says which signal, and the Assistant reads it" "$said" ;; esac
+    away; shot crashed
+
+    # copying: a selection in Output and Ctrl+C; its Copy All
+    drag 51 637 205 637
+    pointer key:ctrl+c wait:0.3
+    start_probe B wayland 0000cc || return
+    local n use_b
+    use_b() { query activate B; sleep 0.3; pointer type:c; n=$(pmark B); probe_cmd B paste; }
+    use_b
+    pexpect "Output: Ctrl+C copies what's selected" B "$n" "clipboard qml: hello from the app"
+    query activate "contacts.w95proj - Wayland Studio"; sleep 0.5
+    pointer click:300,660,right wait:0.5
+    away; shot outputmenu
+    pointer key:Escape wait:0.3 click:972,600 wait:0.3
+    use_b
+    pexpect "Output: Copy All" B "$n" "clipboard .*contacts started"
+    # View > Network: Ctrl+C in its list copies the chosen request in full; a selection below too
+    query activate "contacts.w95proj - Wayland Studio"; sleep 0.5
+    pointer click:128,66 wait:0.5 click:153,292 wait:1
+    query list | grep -q "^Network - contacts|"
+    expect_true $? "View > Network opens" "$(query list | tr '\n' ' ')"
+    pointer click:300,178 wait:0.3 key:ctrl+c wait:0.3
+    use_b
+    pexpect "Network: Ctrl+C in the list copies the chosen request" B "$n" "clipboard GET http://127.0.0.1:$port/"
+    query activate "Network - contacts"; sleep 0.5
+    pointer click:300,178,right wait:0.5
+    away; shot rowmenu
+    pointer key:Escape wait:0.3
+    drag 113 381 240 381
+    pointer key:ctrl+c wait:0.3
+    use_b
+    pexpect "Network: a selection in the request below, Ctrl+C" B "$n" "clipboard GET http"
 }
 
 # --- the Icon chooser: a Button's Icon (Properties) and a ToolBar button's (the Menu Editor)
@@ -5816,7 +5892,7 @@ suite_x11sharp() {
     unset W95INPUT_EXTENT
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

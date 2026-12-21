@@ -91,6 +91,10 @@ public:
     Q_INVOKABLE bool claudeCodeInstalled() const;
     Q_INVOKABLE QString addToClaudeCode() const;
     Q_INVOKABLE void copyText(const QString &text) const;
+    // what Output and View > Network show, kept for the Assistant's
+    // studio_output tool (panelogs.h); "" or why not
+    Q_INVOKABLE QString savePanes(const QString &projectPath, const QStringList &outputLines,
+                                  const QVariantList &networkEntries) const;
     // a new repository's .gitignore: these lines added to it (those it hasn't)
     Q_INVOKABLE bool ensureGitignore(const QString &folder, const QStringList &lines) const;
     // the Assistant's conversations, kept beside the project (assistantchats.h)
@@ -147,6 +151,7 @@ private:
     QProcess *m_run = nullptr;
     QProcess *m_tests = nullptr;
     QByteArray m_pending;
+    bool m_stopping = false; // End, not a crash
     class QFileSystemWatcher *m_watcher = nullptr;
     class QTimer *m_settle = nullptr;
     QString m_watched;

@@ -31,6 +31,11 @@ window that has it open reloads it, so the user sees each change.
    ```
 7. `run_app` starts it on the user's desktop for them to try;
    `build_program` makes a program file (no Studio needed to run it).
+8. When the user ran it from the Studio and says it crashed, failed or
+   showed an error, read `studio_output` first: the Output window (what
+   it printed, its code's mistakes by form, event and line, "The app
+   crashed: ..." and how it ended) and, with pane `network`, each
+   request it made (`request`: one in full). Fix the cause it shows.
 
 Every write is checked first and refused, with why, if it's wrong (an
 unknown property, a bad name, a value of the wrong kind). After a write

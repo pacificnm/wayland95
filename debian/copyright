@@ -1,7 +1,32 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: wayland95
+Source: https://github.com/pacificnm/wayland95
 
 Files: *
-Copyright: Wayland 95 contributors
-License: unknown
- The license hasn't been chosen yet.
+Copyright: 2026 Jaimie Garner and the Wayland 95 contributors
+License: GPL-3.0-or-later
+
+Files: apps/studio/runtime/tabengine/* tests/studio/tabengine/*
+Copyright: 2026 Jaimie Garner and the Wayland 95 contributors
+License: GPL-3.0-or-later
+Comment: Started from the song code of Krate, https://github.com/pacificnm/krate
+
+Files: protocols/wlr/* protocols/virtual-keyboard-unstable-v1.xml
+Copyright: the wlroots and Wayland protocol authors named in each file
+License: MIT-or-HPND
+ Each file begins with its own copyright notice and its licence, one of the
+ permissive ones Wayland's protocols use.
+
+License: GPL-3.0-or-later
+ This program is free software: you can redistribute it and/or modify it
+ under the terms of the GNU General Public License as published by the Free
+ Software Foundation, either version 3 of the License, or (at your option)
+ any later version.
+ .
+ This program is distributed in the hope that it will be useful, but WITHOUT
+ ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 is in /usr/share/common-licenses/GPL-3.

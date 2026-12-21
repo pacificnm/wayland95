@@ -2047,6 +2047,14 @@ list, it's encrypted and opened with your logon password:
 If GNOME Keyring or KeePassXC is also installed and running, whichever
 takes `org.freedesktop.secrets` first answers.
 
+## Licence
+
+Free software: the GNU General Public License, version 3 or (at your
+option) any later version, in [LICENSE](LICENSE). The Studio's tab engine
+(`apps/studio/runtime/tabengine/`) started from the song code of
+[Krate](https://github.com/pacificnm/krate), under the same licence. The
+protocol files in `protocols/` have their own notices.
+
 ## What's not here yet
 
 - Touchscreens and drawing tablets (mice, touchpads and keyboards only)

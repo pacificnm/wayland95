@@ -298,6 +298,10 @@ type.
 
 - **New Record**, **Edit** (or double-click a row) and **Delete** change
   the records; **Find** shows only the ones with that text in them.
+- A click on a heading sorts by that field (again: the other way); the
+  boxes under the headings filter by field (`smith`, `>= 18`, `=` for
+  empty, as a [DataGrid's](forms.md#filtering)); drag a heading's edge to
+  widen its column, or double-click it to fit.
 - The record dialog has a row for each field. What the table's rules
   refuse is said in red under it, and the first field refused is
   selected.

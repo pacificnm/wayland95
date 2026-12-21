@@ -289,12 +289,19 @@ New ones are named grid1, grid2 and so on. It has the appearance properties too.
 | Columns | `columns` | list, one per line |  |
 | Search | `search` | text |  |
 | OrderBy | `orderBy` | text |  |
+| Descending | `descending` | True or False | False |
+| AllowSort | `sortable` | True or False | True |
+| ShowFilters | `showFilters` | True or False | False |
+| ResizeColumns | `resizeColumns` | True or False | True |
 | FollowForm | `followForm` | True or False | True |
 
 | Event | When |
 |---|---|
 | rowSelected | A row was chosen: grid.currentId is its id, grid.currentRow the record. |
 | rowActivated | A row was double-clicked. |
+| sorted | A click on a heading (or grid.sortBy) sorted the rows: grid.orderBy, grid.descending. |
+| filtered | A filter box, grid.filters or grid.rowFilter changed the rows shown (grid.rows). |
+| columnResized | A column was made wider or narrower: grid.resizedColumn is its field, grid.columnWidth(field) its width. |
 
 In code:
 
@@ -309,6 +316,27 @@ In code:
 | `grid1.indexOfId(id)` | The row of a record. |
 | `grid1.hasMore` | An API's table read a page at a time: there are more after the rows it shows. |
 | `grid1.loadMore()` | The next page of an API's table (what More... at its end does). |
+| `grid1.search` | Only records with this text in a text field. |
+| `grid1.orderBy` | The field the rows are sorted by ("": the order they were made in). |
+| `grid1.descending` | Sorted the other way: Z to A, largest first. |
+| `grid1.sortBy(field, descending)` | Sort by a field, as a click on its heading does (sorted runs). |
+| `grid1.sortable` | A click on a heading sorts by it (AllowSort). |
+| `grid1.where` | Only the records that match, asked of the database: { Kind: "Friend", Age: { op: ">=", value: 18 } } (Db.select's where). |
+| `grid1.showFilters` | A filter box under each heading (ShowFilters). |
+| `grid1.filters` | The filter boxes' text, by field: { Name: "smith", Age: ">= 18" }. |
+| `grid1.setFilter(field, text)` | A column's filter: "smith" (shows it), "= x", "<> x", "< x", "<= x", "> x", ">= x", "=" (empty), "<>" (not empty); "" none. |
+| `grid1.filterText(field)` | A column's filter, as text ("" none). |
+| `grid1.clearFilters()` | No filters in the boxes. |
+| `grid1.rowFilter` | A function of the record: only the rows it says true for are shown (null: all). |
+| `grid1.refilter()` | The filters again, on the rows read (after what rowFilter reads changes). |
+| `grid1.allRows` | The records read, before the filter boxes and rowFilter (rows: those shown). |
+| `grid1.resizeColumns` | A heading's right edge can be dragged to resize its column (ResizeColumns). |
+| `grid1.columnWidth(field)` | A column's width now, in pixels. |
+| `grid1.setColumnWidth(field, pixels)` | Make a column so wide (columnResized runs). |
+| `grid1.fitColumn(field)` | A column as wide as its heading and the widest of what it shows (what a double-click on the edge does). |
+| `grid1.resetColumnWidths()` | The widths back as Columns gives them. |
+| `grid1.userWidths` | The widths dragged or set, by field: { Title: 180 }. Set it to put saved widths back. |
+| `grid1.resizedColumn` | In columnResized: the column's field. |
 
 ## Menu
 

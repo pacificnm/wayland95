@@ -64,8 +64,10 @@ app's code can, `App` and `Db` included, and `Test`:
 
 | | |
 |---|---|
-| `Test.click(form, name)` | Click a Button, CheckBox, OptionButton, Label or Image. A Menu's or ToolBar's item: `Test.click(f, "menu1", "fileSave")`; a DataGrid's row: `Test.click(f, "grid", 0)`. |
-| `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, double-clicked. |
+| `Test.click(form, name)` | Click a Button, CheckBox, OptionButton, Label or Image. A Menu's or ToolBar's item: `Test.click(f, "menu1", "fileSave")`; a DataGrid's row: `Test.click(f, "grid", 0)`; its heading, by the field's name (it sorts): `Test.click(f, "grid", "Title")`. |
+| `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, double-clicked. A DataGrid heading's edge, by the field's name: `Test.doubleClick(f, "grid", "Title")` (the column fitted). |
+| `Test.filter(form, name, field, text)` | Type into a DataGrid's filter box, under the field's heading (ShowFilters). |
+| `Test.dragColumn(form, name, field, pixels)` | Drag a DataGrid heading's right edge so many pixels right (less than 0: left). |
 | `Test.type(form, name, text, enter)` | Type into a TextBox: what was there is replaced. `true` last presses Enter after it. |
 | `Test.pick(form, name, what)` | Choose a ComboBox's or ListBox's item, by its text or its index (from 0); set a Slider. |
 | `Test.tick(form, name)` | A Timer goes off now. |

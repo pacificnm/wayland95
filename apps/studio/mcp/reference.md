@@ -141,7 +141,16 @@ event code, `forms.md` and `data-designer.md` say what everything does.
   `eqPreset`, `eqPreamp`; code: `eqGains`, `setEqGain`, `applyEqPreset`);
   an Equalizer (392x152) shows and changes it.
 - A DataGrid's `columns` can give widths: `["Title:180", "Artist",
-  "Length:48"]` (the ones without share what's left).
+  "Length:48"]` (the ones without share what's left). A click on a heading
+  sorts by it, a second click the other way (`sortable`, AllowSort;
+  `orderBy` and `descending` the order it opens in); `showFilters` puts a
+  filter box under each heading ("smith", ">= 18", "<> Yes", "=" for
+  empty); a heading's right edge drags to resize its column, and a
+  double-click on it fits it (`resizeColumns`). In code:
+  `grid.sortBy(field, descending)`, `grid.setFilter(field, text)`,
+  `grid.where` (Db.select's, asked of the database), `grid.rowFilter =
+  function (r) { return ... }`, `grid.setColumnWidth(field, px)`,
+  `grid.fitColumn(field)`; events `sorted`, `filtered`, `columnResized`.
 
 ### Laying out a form the Windows 95 way
 

@@ -156,11 +156,18 @@
         { "name": "columns", "type": "list", "default": [], "label": "Columns" },
         { "name": "search", "type": "string", "default": "", "label": "Search" },
         { "name": "orderBy", "type": "string", "default": "", "label": "OrderBy" },
+        { "name": "descending", "type": "bool", "default": false, "label": "Descending" },
+        { "name": "sortable", "type": "bool", "default": true, "label": "AllowSort" },
+        { "name": "showFilters", "type": "bool", "default": false, "label": "ShowFilters" },
+        { "name": "resizeColumns", "type": "bool", "default": true, "label": "ResizeColumns" },
         { "name": "followForm", "type": "bool", "default": true, "label": "FollowForm" }
       ],
       "events": [
         { "name": "rowSelected", "signal": "rowSelected", "hint": "A row was chosen: grid.currentId is its id, grid.currentRow the record." },
-        { "name": "rowActivated", "signal": "rowActivated", "hint": "A row was double-clicked." }
+        { "name": "rowActivated", "signal": "rowActivated", "hint": "A row was double-clicked." },
+        { "name": "sorted", "signal": "sorted", "hint": "A click on a heading (or grid.sortBy) sorted the rows: grid.orderBy, grid.descending." },
+        { "name": "filtered", "signal": "filtered", "hint": "A filter box, grid.filters or grid.rowFilter changed the rows shown (grid.rows)." },
+        { "name": "columnResized", "signal": "columnResized", "hint": "A column was made wider or narrower: grid.resizedColumn is its field, grid.columnWidth(field) its width." }
       ]
     },
     {

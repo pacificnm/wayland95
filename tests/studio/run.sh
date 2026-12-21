@@ -57,6 +57,14 @@ out=$(cd "$WORK/orm" && "$RUN" --eval "$HERE/rules.js" contacts.w95proj 2>&1)
 case "$out" in "ok "*) ok "every Validation Rule takes and refuses what it should (${out#ok })" ;;
                *) bad "every Validation Rule takes and refuses what it should" "$(echo "$out" | head -20)" ;; esac
 
+echo "== A DataGrid's sorting, filters and column widths"
+# grid-tools.js: a click on a heading sorts (again: the other way), the filter boxes
+# (ShowFilters), grid.where and rowFilter, dragging a heading's edge, fitting a column
+mkdir -p "$WORK/gridtools"; cp "$HERE/contacts.w95proj" "$WORK/gridtools/"
+out=$(cd "$WORK/gridtools" && timeout 60 "$RUN" --test "$HERE/grid-tools.js" contacts.w95proj 2>&1)
+echo "$out" | grep -q "36 passed, 0 failed, 0 errors"
+expect_true $? "a DataGrid sorted by its headings, filtered (boxes, where, rowFilter), its columns dragged wider and fitted" "$(echo "$out" | grep -v '^\[pass\]')"
+
 echo "== Date and time defaults"
 # today+7, now+2h; set by the database when the record is made, or whenever it's saved
 out=$(cd "$WORK/orm" && "$RUN" --eval "$HERE/dates.js" contacts.w95proj 2>&1)

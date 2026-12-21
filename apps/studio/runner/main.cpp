@@ -233,7 +233,8 @@ const char *testPrelude = R"JS(var Test = (function () {
         open: function (name, args) { var f = App.openForm(name, args || {}); if (!f) throw new Error("the form " + name + " didn't open"); return f; },
         // a click as a person would: a Button, CheckBox, OptionButton, Label,
         // Image, Visualizer; a Menu's or ToolBar's item by its Name; a
-        // DataGrid's row (from 0); a Waveform at a time (ms)
+        // DataGrid's row (from 0), or its heading by the field's name (it sorts);
+        // a Waveform at a time (ms)
         click: function (f, name, item) {
             var e = element(f, name), k = kind(e);
             usable(e, "clicked");
@@ -246,6 +247,9 @@ const char *testPrelude = R"JS(var Test = (function () {
                 e.toggle();
             } else if (k === "OptionButton") {
                 e.choose();
+            } else if (k === "DataGrid" && typeof item === "string") {
+                if (e.fieldIndex(item) < 0) throw new Error(e.objectName + " has no column " + item);
+                e.clickHeading(item);
             } else if (k === "DataGrid") {
                 if (item === undefined || item < 0 || item >= e.rows.length) throw new Error(e.objectName + " has no row " + item + " (it has " + e.rows.length + ")");
                 e.select(item, false);
@@ -263,7 +267,12 @@ const char *testPrelude = R"JS(var Test = (function () {
         doubleClick: function (f, name, row) {
             var e = element(f, name), k = kind(e);
             usable(e, "double-clicked");
-            if (k === "DataGrid") {
+            if (k === "DataGrid" && typeof row === "string") {
+                // (a heading's right edge: the column fitted to what it shows)
+                if (e.fieldIndex(row) < 0) throw new Error(e.objectName + " has no column " + row);
+                if (!e.resizeColumns) throw new Error(e.objectName + ": its columns can't be resized (ResizeColumns is False)");
+                e.fitColumn(row);
+            } else if (k === "DataGrid") {
                 if (row === undefined || row < 0 || row >= e.rows.length) throw new Error(e.objectName + " has no row " + row);
                 e.select(row, true);
             } else if (k === "ListBox") {
@@ -281,6 +290,26 @@ const char *testPrelude = R"JS(var Test = (function () {
             e.text = String(text);
             e.changed();
             if (enter) e.accepted();
+        },
+        // a DataGrid's filter box under a column's heading (ShowFilters), typed into
+        filter: function (f, name, field, text) {
+            var e = element(f, name);
+            usable(e, "filtered");
+            if (!e.showFilters) throw new Error(e.objectName + " has no filter boxes (ShowFilters is False)");
+            if (e.fieldIndex(field) < 0) throw new Error(e.objectName + " has no column " + field);
+            e.setFilter(field, text);
+        },
+        // a DataGrid heading's right edge dragged `pixels` right (left: less than 0)
+        dragColumn: function (f, name, field, pixels) {
+            var e = element(f, name);
+            usable(e, "resized");
+            if (!e.resizeColumns) throw new Error(e.objectName + ": its columns can't be resized (ResizeColumns is False)");
+            if (e.fieldIndex(field) < 0) throw new Error(e.objectName + " has no column " + field);
+            var before = e.columnWidth(field);
+            e.holdWidths();
+            e.resizeTo(field, before + Number(pixels));
+            e.resizedColumn = field;
+            e.columnResized();
         },
         // a ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value
         pick: function (f, name, what) {

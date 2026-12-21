@@ -645,7 +645,7 @@ set, and some have more:
 | CheckBox | `checked`, `toggle()` |
 | OptionButton | `checked`, `choose()` |
 | ComboBox, ListBox | `items`, `currentIndex`, `text`, `value`, `choose(index)`; ComboBox `openList()` |
-| DataGrid | `rows`, `currentIndex`, `currentRow`, `currentId`, `refresh()`, `select(index)`, `search`, `orderBy`; an API's table read a page at a time: `hasMore`, `loadMore()` |
+| DataGrid | `rows`, `currentIndex`, `currentRow`, `currentId`, `refresh()`, `select(index)`, `search`; an API's table read a page at a time: `hasMore`, `loadMore()`; sorting: `orderBy`, `descending`, `sortBy(field, descending)`; filtering: `setFilter(field, text)`, `filters`, `filterText(field)`, `clearFilters()`, `where`, `rowFilter`, `refilter()`, `allRows`; widths: `columnWidth(field)`, `setColumnWidth(field, px)`, `fitColumn(field)`, `resetColumnWidths()`, `userWidths`, `resizedColumn` ([DataGrid](forms.md#datagrid)) |
 | Menu, ToolBar | `item`, `setEnabled(name, on)`, `setChecked(name, on)`, `setText(name, text)`, `itemNamed(name)` |
 | DateTimePicker | `value`, `text`, `date`, `clear()`, `setToday()`, `step(n)`, `openCalendar()` |
 | Graph | `refresh()`, `setData(labels, series)`, `itemAt(x, y)`, `labels`, `series`, `graphType`, `title`, `legend`, `stacked`, `showValues`, `plotColor`; stock graphs: `tick(label, price, volume)`, `addBar(label, open, high, low, close, volume)`, `indicator(name)`, `maxBars`, `overlays`, `studies` ([Stock graphs](forms.md#stock-graphs)); in clicked: `clickedLabel`, `clickedValue`, `clickedSeries`, `clickedIndex`, `clickedItem` |
@@ -784,6 +784,20 @@ form.msgBox(books.length + " books finished, " + pages + " pages.", "So far");
 
 ```
 grid.search = searchBox.text;
+```
+
+**Show only what's overdue**: a CheckBox `overdueBox`, in its clicked code:
+
+```
+grid.rowFilter = overdueBox.checked
+    ? function (r) { return r.Due < AppDates.stored("today", "Date") && !r.Paid; }
+    : null;
+```
+
+**Sort by a ComboBox**: `sortBox`'s items are the fields' names, in its changed code:
+
+```
+grid.sortBy(sortBox.text, descendingBox.checked);
 ```
 
 **Open a form on a record**: in a grid's rowActivated code,

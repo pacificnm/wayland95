@@ -522,6 +522,7 @@ FocusScope {
             table: designer.dataView && designer.studio.dataReady && designer.table ? designer.table.name : ""
             columns: ["id"].concat(designer.fields.map(function (f) { return f.name; }))
             search: searchField.text
+            showFilters: true
             onRowActivated: recordDialog.edit(currentRow)
         }
         Label95 {

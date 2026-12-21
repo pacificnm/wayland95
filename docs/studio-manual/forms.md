@@ -158,10 +158,14 @@ others.
 The records of a table in rows. **DataTable** (blank: the form's),
 **Columns** (the fields to show, in order; blank: all), **Search** (only
 records with this text in a text field), **OrderBy** (the field to sort
-by), **FollowForm** (choosing a row shows that record in the form, when
-the grid lists the form's own DataTable). Events: **rowSelected**
-(`grid.currentRow` is the record, `grid.currentId` its id),
-**rowActivated** (a row was double-clicked).
+by), **Descending** (sorted the other way: Z to A, largest first),
+**AllowSort** (a click on a heading sorts by it), **ShowFilters** (a
+filter box under each heading), **ResizeColumns** (a heading's edge can
+be dragged), **FollowForm** (choosing a row shows that record in the
+form, when the grid lists the form's own DataTable). Events:
+**rowSelected** (`grid.currentRow` is the record, `grid.currentId` its
+id), **rowActivated** (a row was double-clicked), **sorted**,
+**filtered** and **columnResized** (below).
 
 The grid reads its table when the form opens, and again whenever the
 table changes, whoever changed it.
@@ -170,6 +174,68 @@ A column is as wide as you say: put its width in pixels after its name
 and a colon in **Columns** (`Title:180`, `Length:48`). The columns with
 no width share what's left between them (72 pixels each at least); with
 more than fits, a scroll bar goes across under them.
+
+#### Sorting
+
+A click on a column's heading sorts the rows by it, A to Z or smallest
+first, and a little ▲ in the heading says so; a second click sorts them
+the other way (▼). Numbers sort as numbers, dates in order, and the
+record that was chosen stays chosen. **OrderBy** and **Descending** are
+the order the grid opens in; turn **AllowSort** off for a grid whose
+order is fixed. Each click runs the grid's **sorted** event, with
+`grid.orderBy` and `grid.descending` saying how it's sorted now.
+
+In code, `grid.sortBy("Title")` sorts as a click does,
+`grid.sortBy("Price", true)` the other way, and `grid.sortBy("")` puts
+them back in the order they were made in.
+
+#### Filtering
+
+With **ShowFilters** on, there's a box under each heading: type in one
+and only the rows that match stay, as you type. Several boxes: the rows
+that match them all. **Esc** in a box empties it.
+
+| Type | Shows the rows where the column |
+|---|---|
+| `smith` | has that text in it, any case (what it shows: a Lookup's name, Yes or No) |
+| `= 25`, `= Friend` | is that |
+| `<> 25` | isn't that |
+| `> 25`, `>= 25`, `< 25`, `<= 25` | is more or less (numbers as numbers, dates and text in order) |
+| `=` | is empty |
+| `<>` | isn't empty |
+
+A filter stays on as the table changes: a new record shows if it
+matches. Each change runs the grid's **filtered** event.
+
+From code:
+
+| | |
+|---|---|
+| `grid.setFilter("Age", ">= 18")` | A column's filter, as typing in its box (`""` takes it off). It works with ShowFilters off too. |
+| `grid.filters` | The filters, by field: `{ Name: "smith", Age: ">= 18" }`. Set it to put several at once (`{}`: none). |
+| `grid.filterText("Age")`, `grid.clearFilters()` | A column's filter; none at all. |
+| `grid.where = { Kind: "Friend", Age: { op: ">=", value: 18 } }` | Only these records are read from the database at all (as `Db.select`'s `where`); quicker for a big table. |
+| `grid.rowFilter = function (r) { return r.Total > r.Paid; }` | A test of your own, of each record: only the rows it says `true` for. `null` takes it off; `grid.refilter()` runs it again when what it looks at changes. |
+| `grid.rows`, `grid.allRows` | The records shown; all the records read, before the filters. |
+
+An API's table read a page at a time is filtered in the pages it has
+read: **More...** reads the next. (`grid.search` and `grid.where` are
+asked of the API itself.)
+
+#### Column widths
+
+Drag the right edge of a heading (the pointer turns into a ↔) to make
+its column wider or narrower; the other columns keep their widths.
+Double-click the edge to make the column just as wide as its heading
+and the widest of what it shows. Turn **ResizeColumns** off to keep the
+widths as **Columns** gives them. When a width changes, the grid's
+**columnResized** event runs, with `grid.resizedColumn` the field.
+
+In code: `grid.columnWidth("Title")` is its width now,
+`grid.setColumnWidth("Title", 200)` and `grid.fitColumn("Title")` change
+it, `grid.resetColumnWidths()` puts them back as **Columns** has them,
+and `grid.userWidths` holds the ones changed (`{ Title: 200 }`): set it
+to put widths kept from before back.
 
 ### Menu and ToolBar
 

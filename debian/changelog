@@ -1,3 +1,9 @@
+wayland95 (0.37.0) trixie; urgency=medium
+
+  * Studio: a TabPlayer element shows Guitar Pro and MusicXML files as tab and notation (it doesn't play them yet)
+
+ -- Wayland 95 <wayland95@localhost>  Mon, 21 Dec 2026 15:15:29 -0800
+
 wayland95 (0.36.0) trixie; urgency=medium
 
   * Wayland Studio: App.tabs reads Guitar Pro (GP3 to GP8, GPX) and MusicXML files: title, artist, tempo, sections, tracks and tunings, one file or a whole folder; Wayland 95 is now licensed GPL-3.0 or later

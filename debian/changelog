@@ -1,3 +1,9 @@
+wayland95 (0.34.0) trixie; urgency=medium
+
+  * Wayland Studio: the Assistant reads the Output and Network windows (studio_output), a crash says so in Output, and both windows can be selected and copied
+
+ -- Wayland 95 <wayland95@localhost>  Mon, 21 Dec 2026 06:19:09 -0800
+
 wayland95 (0.33.1) trixie; urgency=medium
 
   * Chrome's "Show in folder" no longer crashes the File Manager: the session tells D-Bus and systemd where the display is before anything starts the desktop portal

@@ -1,3 +1,9 @@
+wayland95 (0.29.0) trixie; urgency=medium
+
+  * Studio: MP3 and FLAC encoding with fades, gain, balance, rumble and hum filters and a limiter; App.audio.levelReport (hum, rumble, LUFS); MP3/FLAC info; ID3v2.3 tags with covers; App.downloadFile, App.image.fit, App.removeFile; choosing the database file
+
+ -- Wayland 95 <wayland95@localhost>  Sun, 20 Dec 2026 15:54:38 -0800
+
 wayland95 (0.28.0) trixie; urgency=medium
 
   * Wayland Studio: tests that make what they need (Test.folder, a real folder of the test's own; Test.makeSide, a made-up side of a record), kept with the project in NAME.tests/ and run by Run > Run Tests or win95apprun --test-all; the Assistant writes, deletes and makes folders in the project's folder, and keeps tests (test_scripts, run_tests).

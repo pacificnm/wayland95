@@ -531,7 +531,8 @@ AppElement {
         var tests = [];
         // (the table's fields, not shownFields: this runs as the grid first reads
         // its rows, which can be while shownFields is being worked out)
-        var fields = grid.info.fields || [];
+        var table = db && source !== "" ? db.tableInfo(source) : null;
+        var fields = table && table.fields ? table.fields : [];
         for (var name in filters) {
             var f = { name: name, type: name === "id" ? "integer" : name === "created_on" || name === "modified_on" ? "datetime" : "" };
             for (var i = 0; i < fields.length; ++i) {

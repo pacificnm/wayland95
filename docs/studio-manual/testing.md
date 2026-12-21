@@ -213,6 +213,46 @@ side.wav PROJECT` runs the app with its Recorders recording that WAV
 (`--record-speed 4` four times as fast); a made program does it with
 `W95APP_RECORD_FROM=side.wav`.
 
+## USB sticks in a test
+
+A test run never sees the computer's own drives: `App.drives.list()` lists
+only made-up ones, so a test can't copy to (or format) a real stick.
+`Test.fakeDrive(options)` makes one and gives its id: a folder in
+`Test.folder` (`Test.folder/media/CAR USB`) that the app sees as a mounted
+USB stick. `mount`, `unmount`, `eject` (it leaves the list), `format` (it's
+emptied and its label set) and `copyFiles` work on it as on a real one;
+copying writes real files there, FAT's rules kept (no file of 4 GB or more,
+no `:` in a name), and its `free` is its size less what's in its folder.
+
+| Option | Default | |
+|---|---|---|
+| `label` | `"CAR USB"` | |
+| `uuid` | made up, FAT-style (`"1A2B-3C4D"`) | the same one each run: give one to match a remembered stick |
+| `fsType` | `"vfat"` | `"exfat"`, `"ntfs"`, `"ext4"`, `""` (unformatted) |
+| `size` | 1 GB | give a small one to see "not enough room" |
+| `mounted` | true | false: the app has to mount it |
+| `speed` | as fast as it can | bytes a second it's written at: a slow stick, to try **Cancel** |
+| `vendor`, `model`, `connection` | `"SanDisk"`, `"Cruzer Blade"`, `"usb"` | |
+
+`Test.unplug(id)` pulls it out and `Test.plug(id)` plugs it back in, and
+`App.drives.watch`'s functions are called each time. `Test.makeFile(name,
+bytes)` makes a file of that size in `Test.folder` to copy (`name` may have
+folders; it's zeros, and takes no room on the disk, so a 5 GB one is fine;
+make it again with another size and it has changed).
+
+```
+var stick = Test.fakeDrive({ uuid: "1234-ABCD" });
+Db.update("Settings", 1, { car_drive_uuid: "1234-ABCD" });
+var mp3 = Test.makeFile("album/01 - Song.mp3", 8000000);
+Test.open("SyncForm");
+Test.click("SyncForm", "buttonSync");
+Test.wait(2000, function () {
+    var m = App.drives.list()[0].mountPath;
+    Test.check(App.fileInfo(m + "/Music/Band/2024 - Album/01 - Song.mp3").exists, "the song is on the stick");
+    Test.check(App.readTextFile(m + "/Music/Band/2024 - Album/Album.m3u").ok, "and its playlist");
+});
+```
+
 ## Tests kept with the project
 
 The tests you keep go in a folder beside the project named after it:

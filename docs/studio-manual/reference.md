@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -804,7 +804,10 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.readTags(path, function (tags) { })` | A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, trackTotal, discNumber, discTotal, year, label, comment, duration, coverArt, error } (an MP3's ID3v2 frames exactly as written) |
 | `App.writeTags(mp3, tags, options, function (r) { })` | An MP3's tags, without waiting (and a Promise): tags { title, artist, albumArtist, album, year, genre, track, trackTotal, disc, discTotal (left out with one disc), label, comment, cover (a JPEG or PNG file) }; options version "2.3" (or "2.4"), encoding "UTF-16", id3v1 (false), replace (true: only these frames). Written to a copy renamed over the file. r { ok, error, path } |
 | `App.downloadFile(url, path, options, function (r) { })` | A web address saved to a file, without waiting (and a Promise): options headers, timeout (ms), retries; to PATH.part, renamed when it's all there; redirects followed, a 429 waited out. r { ok, error, status, path, bytes, contentType } |
-| `App.removeFile(path)` | Delete one file the app made: { ok, error }. Never a folder, and only in your home folder or the app's data folder (in a test, only in Test.folder). |
+| `App.removeFile(path)` | Delete one file the app made: { ok, error }. Never a folder, and only in your home folder, the app's data folder or on a mounted USB stick (in a test, only in Test.folder). |
+| `App.removeEmptyFolders(path)` | The folders under path with nothing left in them removed, deepest first (path stays): { ok, error, removed }. Where removeFile may delete. |
+| `App.writeTextFile(path, text, { encoding, bom })` | A small text file (a playlist), written to PATH.part and renamed, its folders made: { ok, error, path, bytes }. encoding "utf-8" (or "utf-16", "latin1": ? for what it can't hold); bom (false). Where removeFile may delete. |
+| `App.readTextFile(path, { encoding })` | A text file read: { ok, error, path, text }. A BOM says its encoding; else UTF-8, or Latin-1 if it isn't UTF-8. 16 MB at most. |
 | `App.secret(name)` | A secret's value: the keyring's (Project > Secrets), "" if it isn't set. ${secret:name} in an API's sign-in. |
 | `App.setSecret(name, value, function (ok, error) { })` | Keep a value in the keyring, for this program. |
 | `App.forgetSecret(name)` | Take a secret out of the keyring. |
@@ -820,6 +823,7 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.notify(title, text, options, function (action) { })` | A notification in the corner: options actions (["Open"]), icon, urgent, seconds. The function gets the button's text, "" for the notification, null if closed. |
 | `App.audio` | Sound files: App.audio.analyze("~/Music/side-a.wav", function (r) { r.gaps, r.noiseFloor, r.envelope }) |
 | `App.image` | Pictures: App.image.fit(src, out, { size: 500, maxBytes: 200000 }, function (r) { }): a cover for a car stereo |
+| `App.drives` | USB sticks and memory cards: App.drives.list(), watch(fn), mount(id), unmount(id), eject(id), format(id, { type, label }), copyFiles(jobs, options, progress) |
 | `App.system` | What the computer has, for a System Check: App.system.info({ libraries: ["mp3lame"], paths: ["~/Music"] }, function (info) { }) |
 | `App.tray` | An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, function (what) { }); App.tray.hide() |
 | `App.onUrl(function (url) { })` | The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too. |
@@ -895,6 +899,19 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | | |
 |---|---|
 | `App.image.fit(src, out, { size, format, quality, maxBytes }, function (r) { })` | A picture made to fit, without waiting (and a Promise): inside size x size (500; never bigger), a JPEG (format "jpg", or "png") at quality (90), lowered until it's under maxBytes (200000). Reads JPEG, PNG, GIF, BMP. r { ok, error, path, width, height, bytes, quality } |
+
+## App.drives
+
+| | |
+|---|---|
+| `App.drives.list()` | The removable drives, at once: [{ id, name, device, label, uuid, fsType ("vfat", "exfat", "ntfs", "ext4"; "" unformatted), size, free (null unmounted), mounted, mountPath, readOnly, vendor, model, connection ("usb", "sd") }] |
+| `App.drives.watch(function (drives) { })` | Called with the new list whenever one is plugged in, pulled out, mounted or unmounted. .stop() on what it returns. |
+| `App.drives.mount(id, function (r) { })` | Mount it as the person, where the desktop does (/media/YOU/LABEL), and a Promise: r { ok, error, mountPath } |
+| `App.drives.unmount(id, function (r) { })` | What was written synced, then unmounted (and a Promise): r { ok, error } ("busy: ..." while a file's open on it). |
+| `App.drives.eject(id, function (r) { })` | Unmounted and switched off, safe to pull out; it leaves the list (and a Promise): r { ok, error } |
+| `App.drives.format(id, { type, label }, function (r) { })` | Erase it and make one filesystem, unmounted first (and a Promise): type "vfat" (FAT32, the default), "exfat", "ntfs", "ext4"; a FAT label 11 capitals at most. r { ok, error }. Ask the person first. |
+| `App.drives.copyFiles(jobs, { skipSame, keepTimes, checkRoom }, function (p) { })` | Copy [{ from, to }] to a mounted drive, in order, each to TO.part, synced and renamed (and a Promise). p { index, count, file, bytes, totalBytes }. r { ok, error, copied, skipped, bytes, cancelled, failed: [{ to, error }] }. On FAT, 4 GB files and names with " * : < > ? \ \| refused before anything's copied. |
+| `App.drives.cancel()` | Stop the copy going on: the file being written is removed, the ones done stay. True if there was one. |
 
 ## App.ai
 
@@ -1002,6 +1019,10 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.recordFrom(wav, speed)` | The Recorders record from this WAV (a prepared side) instead of a device, `speed` times as fast as it plays (after its end: silence). A test run's Recorder has no device without it. `win95apprun --record-from WAV` does the same for a run. |
 | `Test.folder` | The test's own folder: real, made as it starts, deleted when it passes (kept when it fails, and said). Inside it `App.system.makeFolder` really makes folders; anywhere else a test only pretends. |
 | `Test.makeSide(name, options)` | A made-up side of a record, a WAV in `Test.folder` (`name`: a file's name): its path, for `Test.recordFrom` or `App.audio.analyze`. Options (ms, dBFS): `length` 26000, `rate` 44100, `bits` 16 or 24, `tracks` [[2000, 8000], [10000, 16000], [17200, 22000]], `dips` [[13000, 13400]], `peak` -6, `noise` -60, `clicks` [100, 9000], `mono`, `clip` (track indexes), `gain` (dB, -40: too quiet), `seed` 95; and, for `App.audio.levelReport` and the filters, `hum` ({ freq: 50 or 60, db: -50 }, dBFS RMS), `rumble` (a 10 Hz tone, dBFS RMS: -30), `dc` (an offset: 0.02). The same options, the same bytes. |
+| `Test.makeFile(name, bytes)` | A file of that many bytes in `Test.folder` (`name` may have folders: `"album/01.mp3"`), zeros and sparse, so a 5 GB one takes no room: its path, for `App.drives.copyFiles`. Again with another size changes it. |
+| `Test.fakeDrive(options)` | A made-up USB stick that `App.drives.list()` shows, mounted at a folder in `Test.folder` (`Test.folder/media/CAR USB`): its id. mount, unmount, eject (it leaves the list), format (emptied, its label set) and copyFiles (real files, FAT's rules kept) work on it; `free` is its size less what's in its folder. Options: `label` "CAR USB", `uuid`, `fsType` "vfat", `size` (1 GB), `mounted` (true), `vendor`, `model`, `connection` "usb", `speed` (bytes a second it's written at, to try Cancel; as fast as it can). A test run lists no real drives. |
+| `Test.unplug(id)` | A fake drive pulled out: it leaves the list, and `App.drives.watch`'s functions are called. |
+| `Test.plug(id)` | A fake drive plugged back in (mounted): back in the list, the watchers called. |
 | `Test.calls()` | What was asked of the mocks: [{ api, method, path, query, body }]. |
 | `Test.check(ok, what)` | A check: passes if `ok` is true. |
 | `Test.equal(got, want, what)` | A check that two values are the same (compared as JSON). |

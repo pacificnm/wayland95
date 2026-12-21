@@ -43,7 +43,13 @@ class QTimer;
 //   App.writeTags(mp3, tags, options, fn)              an MP3's ID3v2.3 tags, its cover too (appfiles.h)
 //   App.downloadFile(url, path, options, fn)           a web address saved to a file (appfiles.h)
 //   App.image.fit(src, out, options, fn)               a picture made to fit (500 x 500, under 200 KB)
-//   App.removeFile(path)                               one file deleted, only in home or the app's folder
+//   App.removeFile(path)                               one file deleted, only in home, the app's folder
+//                                                     or on a mounted removable drive
+//   App.removeEmptyFolders(path)                       the empty folders under it removed
+//   App.writeTextFile(path, text, options)             a small text file (a playlist), safely (appfiles.h)
+//   App.readTextFile(path)                             { ok, error, text }
+//   App.drives                                         removable drives: list, watch, mount, eject,
+//                                                     format, copyFiles (appdrives.h)
 //   App.showHelp()  App.showHelp("paying-a-bill")      the app's help (Project window > Help)
 //                                                     in the Markdown Reader; false if it has none
 //   App.hasHelp  App.helpPages()                       whether it has help; [{ file, title }]
@@ -80,6 +86,8 @@ class AppRuntime : public QObject
     // App.audio: sound files: analyze a recorded side for its gaps (appaudiotools.h)
     Q_PROPERTY(QObject *audio READ audio CONSTANT)
     // App.image: pictures: App.image.fit(src, out, options, fn) (appfiles.h)
+    // App.drives: removable drives: list, watch, mount, unmount, eject, format, copyFiles (appdrives.h)
+    Q_PROPERTY(QObject *drives READ drives CONSTANT)
     Q_PROPERTY(QObject *image READ image CONSTANT)
     // the web address of the app's own it was started with ("" if none)
     Q_PROPERTY(QString url READ url CONSTANT)
@@ -114,6 +122,7 @@ public:
     QObject *system();
     QObject *audio();
     QObject *image();
+    QObject *drives();
     QString url() const { return m_startUrl; }
     bool hasHelp() const;
     // its help in the Markdown Reader: a page ("" the first, index.md); false if there's none
@@ -188,6 +197,11 @@ public:
                                       const QJSValue &done = QJSValue());
     // one file deleted: { ok, error }
     Q_INVOKABLE QVariantMap removeFile(const QString &path);
+    // the empty folders under path removed: { ok, error, removed }
+    Q_INVOKABLE QVariantMap removeEmptyFolders(const QString &path);
+    // a text file written safely (a .part renamed): { ok, error, path, bytes }; read: { ok, error, text }
+    Q_INVOKABLE QVariantMap writeTextFile(const QString &path, const QString &text, const QVariantMap &options = QVariantMap());
+    Q_INVOKABLE QVariantMap readTextFile(const QString &path, const QVariantMap &options = QVariantMap());
 
     // each form's QML compiled: what's wrong, as "Form1, button1.clicked,
     // line 2: ..." (empty if all of them are fine)
@@ -217,6 +231,10 @@ private:
     class AppAudioTools *m_audio = nullptr;
     class AppFiles *m_files = nullptr;
     class AppFiles *files();
+    class AppDrives *m_drives = nullptr;
+    // where removeFile and writeTextFile may write besides home: the app's data
+    // folder, its database's, the removable drives
+    QStringList writableFolders();
     class AppNotifier *m_notifier = nullptr;
     QString m_startUrl;
     QJSValue m_urlCallback;

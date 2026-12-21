@@ -110,6 +110,37 @@ mkdir -p "$WORK/encode"; cp "$HERE/contacts.w95proj" "$WORK/encode/"
 out=$(cd "$WORK/encode" && timeout 90 "$RUN" --test encode.js --no-start --data "$WORK/encode" contacts.w95proj 2>&1)
 echo "$out" | grep -q " 0 failed, 0 errors"
 expect_true $? "App.audio's levelReport, encodeMp3, render, info for MP3s and FLACs; writeTags, downloadFile, image.fit, removeFile; Db.open ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+# drives.js: PLAN 11d of Vinyl Ripper: App.drives on made-up sticks (Test.fakeDrive): list, watch,
+# copyFiles (copied, skipped, changed, no room, FAT's 4 GB and names, cancel), mount, unmount,
+# format, eject; writeTextFile/readTextFile, removeFile and removeEmptyFolders on a drive
+mkdir -p "$WORK/drives"; cp "$HERE/contacts.w95proj" "$HERE/drives.js" "$WORK/drives/"
+out=$(cd "$WORK/drives" && timeout 90 "$RUN" --test drives.js --no-start --data "$WORK/drives" contacts.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "App.drives on fake drives: list, watch, copyFiles, cancel, format, eject; writeTextFile, readTextFile, removeEmptyFolders ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+# drives-real.js: the same on a real FAT32 filesystem, a disk image UDisks2 sets up as a loop
+# device (no password for your own); skipped where that isn't allowed or mkfs.vfat isn't there
+MKFS=$(command -v mkfs.vfat || ls /sbin/mkfs.vfat /usr/sbin/mkfs.vfat 2>/dev/null | head -1)
+if [ -n "$MKFS" ] && command -v udisksctl >/dev/null; then
+    truncate -s 64M "$WORK/drives/fat32.img" && "$MKFS" -F 32 -n W95TEST "$WORK/drives/fat32.img" >/dev/null 2>&1
+    DEV=$(timeout 20 udisksctl loop-setup --no-user-interaction -f "$WORK/drives/fat32.img" 2>/dev/null | sed -n 's/.* as \(\/dev\/loop[0-9]*\)\.$/\1/p')
+    truncate -s 40M "$WORK/drives/blank.img"
+    BLANK=$(timeout 20 udisksctl loop-setup --no-user-interaction -f "$WORK/drives/blank.img" 2>/dev/null | sed -n 's/.* as \(\/dev\/loop[0-9]*\)\.$/\1/p')
+    if [ -n "$DEV" ] && [ -n "$BLANK" ]; then
+        { echo "var DEV = \"$DEV\", BLANK = \"$BLANK\";"; cat "$HERE/drives-real.js"; } >"$WORK/drives/real.js"
+        out=$(cd "$WORK/drives" && W95_DRIVES_LOOP=1 timeout 90 "$RUN" --test real.js --no-start --data "$WORK/drives" contacts.w95proj 2>&1)
+        for d in "$DEV" "$BLANK"; do
+            udisksctl unmount --no-user-interaction -b "$d" >/dev/null 2>&1
+            udisksctl loop-delete --no-user-interaction -b "$d" >/dev/null 2>&1
+        done
+        echo "$out" | grep -q " 0 failed, 0 errors"
+        expect_true $? "App.drives on a real FAT32 image (UDisks2): mount, copyFiles, skipped again, writeTextFile, format, eject; a blank one formatted ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+    else
+        for d in $DEV $BLANK; do udisksctl loop-delete --no-user-interaction -b "$d" >/dev/null 2>&1; done
+        echo "SKIP  App.drives on a real FAT32 image: udisksctl loop-setup isn't allowed here"
+    fi
+else
+    echo "SKIP  App.drives on a real FAT32 image: no mkfs.vfat or udisksctl"
+fi
 # --test-all: two tests in NAME.tests/ (one fails), NAME.test.js beside it
 mkdir -p "$WORK/all/contacts.tests"; cp "$HERE/contacts.w95proj" "$WORK/all/"
 echo 'Test.check(Test.folder !== "", "a folder"); Test.check(App.form("Main") === null, "no form open first"); Db.insert("Contacts", { Name: "Kept?" }); Test.equal(Db.count("Contacts", { Name: "Kept?" }), 1, "its own database");' >"$WORK/all/contacts.tests/a-passes.js"

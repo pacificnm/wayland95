@@ -304,7 +304,7 @@ QString ClaudeAgent::systemPrompt() const
                "- Tables first, then forms, then the code for their events. After changing the project, call "
                "check_project and fix every problem it lists; after changing a form, look at it with show_form.\n"
                "- To check that it works, call run_test with a short script. Tests to keep go in the project with test_scripts "
-               "(NAME.tests/), and run_tests runs them all; a test makes what it needs (Test.folder, Test.makeSide).\n"
+               "(NAME.tests/), and run_tests runs them all; a test makes what it needs (Test.folder, Test.makeSide, Test.fakeDrive, Test.makeFile).\n"
                "- project_files reads, writes and deletes the other files in the project's folder, and makes folders there.\n"
                "- Starting the app and making a program are the user's (the Studio's Start and Make Program buttons).\n"
                "- When it's finished, say in a sentence or two what you did.")

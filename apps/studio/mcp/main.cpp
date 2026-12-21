@@ -745,6 +745,7 @@ QString codeReference(const QString &only)
         { "form (the form the code is on)", "FORM", "form." }, { "App", "APP", "App." }, { "App.http", "HTTP", "App.http." },
         { "App.ws", "WS", "App.ws." }, { "App.ai", "AI", "App.ai." }, { "App.calendar", "CALENDAR", "App.calendar." },
         { "App.tray", "TRAY", "App.tray." }, { "App.system", "SYSTEM", "App.system." }, { "App.audio", "AUDIO", "App.audio." },
+        { "App.image", "IMAGE", "App.image." }, { "App.drives", "DRIVES", "App.drives." },
         { "Db", "DB", "Db." }, { "AppDates", "DATES", "AppDates." },
     };
     QString s;
@@ -772,7 +773,7 @@ QString codeReference(const QString &only)
         }
     }
     if (s.isEmpty())
-        s = QStringLiteral("Nothing called %1: form, App, App.http, App.ws, App.ai, App.calendar, App.tray, App.system, App.audio, Db, AppDates or elements.").arg(only);
+        s = QStringLiteral("Nothing called %1: form, App, App.http, App.ws, App.ai, App.calendar, App.tray, App.system, App.audio, App.image, App.drives, Db, AppDates or elements.").arg(only);
     return QStringLiteral("# What code can use\n\nEvent code is JavaScript; each element by its Name. A function's "
                           "last argument may be a function (the answer, later); many also give a Promise.\n\n") + s;
 }
@@ -978,7 +979,7 @@ QList<Tool> tools()
                               "properties (with types, values and defaults) and events, and the form's (`element` narrows it to one "
                               "type), and what its code can use (methods and properties). Topic \"fields\": the data types, field settings and "
                               "Validation Rules. Topic \"code\": every function and property code can use: form, App and its parts "
-                              "(App.http, App.ai, App.system, App.audio...), Db, AppDates, each element's (`element` narrows it: App.audio)."),
+                              "(App.http, App.ai, App.system, App.audio, App.drives...), Db, AppDates, each element's (`element` narrows it: App.audio)."),
                schema({ { QStringLiteral("topic"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") },
                                                                { QStringLiteral("enum"), QJsonArray{ QStringLiteral("format"), QStringLiteral("elements"), QStringLiteral("fields"), QStringLiteral("code") } },
                                                                { QStringLiteral("description"), QStringLiteral("format (the default), elements, fields or code") } } },
@@ -1477,7 +1478,10 @@ QList<Tool> tools()
                               "folder: App.system.makeFolder really makes folders only inside it), Test.makeSide(\"side.wav\", "
                               "{ length, rate, bits, tracks: [[start, end] ms], dips, peak, noise, clicks, mono, clip: [track index], "
                               "gain (dB), seed }) a made-up record side in Test.folder (its path; by default 26 s with gaps at "
-                              "8-10 s and 16-17.2 s), Test.recordFrom(wav, speed) (the Recorders record it). Tests to keep: "
+                              "8-10 s and 16-17.2 s), Test.recordFrom(wav, speed) (the Recorders record it), Test.makeFile(\"album/01.mp3\", "
+                              "bytes) a file of that size in Test.folder (sparse), Test.fakeDrive({ label: \"CAR USB\", uuid, fsType: "
+                              "\"vfat\", size: 1e9, mounted, speed }) a made-up USB stick App.drives lists (its id; mounted at a "
+                              "folder in Test.folder; a test lists no real drives), Test.unplug(id), Test.plug(id). Tests to keep: "
                               "test_scripts, run_tests. "
                               "Message boxes and readTags answer after the code that asked goes on: "
                               "Test.wait(200, ...) before checking what they did. It ends when nothing is left to wait for, at "
@@ -1627,7 +1631,8 @@ QList<Tool> tools()
                               "win95apprun --test-all. Each is a run_test script, run on its own: on a fresh copy of the database, "
                               "with no form open first (Test.open opens one; mocks go first), for at most 60 s. A test makes "
                               "what it needs itself: Test.folder (its own folder, real), Test.makeSide(\"side.wav\", options) (a "
-                              "made-up record side, for a Recorder: Test.recordFrom). action: list, get (script), put (script "
+                              "made-up record side, for a Recorder: Test.recordFrom), Test.fakeDrive(options) (a made-up USB stick "
+                              "for App.drives), Test.makeFile(name, bytes). action: list, get (script), put (script "
                               "and code: written whole), remove (script)."),
                schema({ { QStringLiteral("path"), prop("string", pathHelp) },
                         { QStringLiteral("action"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") },

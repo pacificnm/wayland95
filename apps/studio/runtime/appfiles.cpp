@@ -14,7 +14,14 @@
 #include <QPainter>
 #include <QSaveFile>
 #include <QThread>
+#include <QStringDecoder>
+#include <QStringEncoder>
 #include <QUrl>
+
+#include <cerrno>
+#include <cstring>
+#include <functional>
+#include <unistd.h>
 
 #include <memory>
 
@@ -255,6 +262,59 @@ QVariantMap AppFiles::fitFile(const QString &src, const QString &out, const QVar
 
 // --- deleting ------------------------------------------------------------------------------
 
+namespace {
+// where a path really is: its nearest folder that's there with links
+// followed, and the rest of it as it's written
+QString realPath(const QString &p)
+{
+    QString path = QDir::cleanPath(QFileInfo(p).absoluteFilePath());
+    QString rest;
+    while (!path.isEmpty() && path != QLatin1String("/")) {
+        const QFileInfo fi(path);
+        if (fi.exists() && !fi.isSymLink()) {
+            const QString c = fi.canonicalFilePath();
+            return rest.isEmpty() ? c : c + QLatin1Char('/') + rest;
+        }
+        if (fi.isSymLink()) {
+            // the link itself, in its folder as it really is
+            const QString folder = QFileInfo(fi.absolutePath()).canonicalFilePath();
+            const QString self = QDir(folder).filePath(fi.fileName());
+            return rest.isEmpty() ? self : self + QLatin1Char('/') + rest;
+        }
+        rest = rest.isEmpty() ? fi.fileName() : fi.fileName() + QLatin1Char('/') + rest;
+        path = fi.absolutePath();
+    }
+    return QLatin1Char('/') + rest;
+}
+
+QVariantMap done(const QString &path, const QVariantMap &more = {})
+{
+    QVariantMap m = more;
+    m.insert(QStringLiteral("ok"), true);
+    m.insert(QStringLiteral("error"), QString());
+    m.insert(QStringLiteral("path"), path);
+    return m;
+}
+} // namespace
+
+QString AppFiles::mayChange(const QString &real, const QString &shown, const QStringList &allowed, const QString &what) const
+{
+    if (m_testing) {
+        bool ok = inside(real, AppSystem::testFolder());
+        for (const QString &a : allowed)
+            ok = ok || inside(real, a);
+        if (!ok)
+            return QStringLiteral("in a test, only a file in Test.folder can be %1: %2").arg(what, shown);
+        return QString();
+    }
+    bool ok = inside(real, QDir::homePath());
+    for (const QString &a : allowed)
+        ok = ok || inside(real, a);
+    if (!ok)
+        return QStringLiteral("%1 isn't in your home folder, the app's or on a removable drive: it isn't %2").arg(shown, what);
+    return QString();
+}
+
 QVariantMap AppFiles::removeFile(const QString &path, const QStringList &allowed) const
 {
     const QString p = expand(path);
@@ -268,18 +328,125 @@ QVariantMap AppFiles::removeFile(const QString &path, const QStringList &allowed
     // where it really is: its folder with links followed, and its own name
     const QString folder = QFileInfo(fi.absolutePath()).canonicalFilePath();
     const QString real = QDir(folder).filePath(fi.fileName());
-    if (m_testing) {
-        if (!inside(real, AppSystem::testFolder()))
-            return failed(QStringLiteral("in a test, only a file in Test.folder can be deleted: %1").arg(p), p);
-    } else {
-        bool ok = inside(real, QDir::homePath());
-        for (const QString &a : allowed)
-            ok = ok || inside(real, a);
-        if (!ok)
-            return failed(QStringLiteral("%1 isn't in your home folder or the app's: it isn't deleted").arg(p), p);
-    }
+    const QString why = mayChange(real, p, allowed, QStringLiteral("deleted"));
+    if (!why.isEmpty())
+        return failed(why, p);
     QFile f(p);
     if (!f.remove())
         return failed(QStringLiteral("%1 can't be deleted: %2").arg(p, f.errorString()), p);
-    return { { QStringLiteral("ok"), true }, { QStringLiteral("error"), QString() }, { QStringLiteral("path"), p } };
+    return done(p);
+}
+
+QVariantMap AppFiles::removeEmptyFolders(const QString &path, const QStringList &allowed) const
+{
+    const QString p = expand(path);
+    if (p.isEmpty())
+        return failed(QStringLiteral("which folder? (a path)"));
+    const QFileInfo fi(p);
+    if (!fi.isDir())
+        return failed(QStringLiteral("there's no such folder: %1").arg(p), p);
+    const QString real = fi.canonicalFilePath();
+    const QString why = mayChange(real, p, allowed, QStringLiteral("changed"));
+    if (!why.isEmpty())
+        return failed(why, p);
+    QStringList removed;
+    // (deepest first: a folder whose folders were all empty is empty then too)
+    std::function<bool(const QString &)> clear = [&](const QString &dir) -> bool {
+        bool empty = true;
+        const QFileInfoList entries = QDir(dir).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+        for (const QFileInfo &e : entries) {
+            if (e.isDir() && !e.isSymLink()) {
+                if (clear(e.absoluteFilePath()) && QDir().rmdir(e.absoluteFilePath()))
+                    removed << e.absoluteFilePath();
+                else
+                    empty = false;
+            } else {
+                empty = false;
+            }
+        }
+        return empty;
+    };
+    clear(p);
+    return done(p, { { QStringLiteral("removed"), removed } });
+}
+
+QVariantMap AppFiles::writeTextFile(const QString &path, const QString &text, const QVariantMap &options,
+                                    const QStringList &allowed) const
+{
+    const QString p = expand(path);
+    if (p.isEmpty() || !QDir::isAbsolutePath(p))
+        return failed(QStringLiteral("where? (a whole path, such as ~/Music/list.m3u)"), p);
+    if (QFileInfo(p).isDir())
+        return failed(QStringLiteral("%1 is a folder").arg(p), p);
+    const QString why = mayChange(realPath(p), p, allowed, QStringLiteral("written"));
+    if (!why.isEmpty())
+        return failed(why, p);
+    const QString name = options.value(QStringLiteral("encoding"), QStringLiteral("utf-8")).toString().toLower();
+    QByteArray data;
+    bool bom = options.value(QStringLiteral("bom"), false).toBool();
+    if (name == QLatin1String("utf-8") || name == QLatin1String("utf8")) {
+        data = text.toUtf8();
+    } else if (name == QLatin1String("utf-16") || name == QLatin1String("utf-16le") || name == QLatin1String("utf16")) {
+        QStringEncoder enc(QStringConverter::Utf16LE);
+        data = enc.encode(text);
+        data.prepend("\xFF\xFE", 2); // (always with its BOM)
+        bom = false;
+    } else if (name == QLatin1String("latin1") || name == QLatin1String("latin-1") || name == QLatin1String("iso-8859-1")) {
+        for (const QChar c : text)
+            data.append(c.unicode() < 256 ? char(c.unicode()) : '?');
+    } else {
+        return failed(QStringLiteral("the encoding is \"utf-8\", \"utf-16\" or \"latin1\", not \"%1\"").arg(name), p);
+    }
+    if (bom)
+        data.prepend("\xEF\xBB\xBF", 3);
+    QDir().mkpath(QFileInfo(p).absolutePath());
+    const QString part = p + QStringLiteral(".part");
+    QFile f(part);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return failed(QStringLiteral("%1 can't be written: %2").arg(p, f.errorString()), p);
+    if (f.write(data) != data.size() || !f.flush() || ::fsync(f.handle()) != 0) {
+        const QString e = f.errorString();
+        f.close();
+        f.remove();
+        return failed(QStringLiteral("%1 can't be written: %2").arg(p, e), p);
+    }
+    f.close();
+    if (::rename(QFile::encodeName(part).constData(), QFile::encodeName(p).constData()) != 0) {
+        const QString e = QString::fromLocal8Bit(std::strerror(errno));
+        QFile::remove(part);
+        return failed(QStringLiteral("%1 can't be written: %2").arg(p, e), p);
+    }
+    return done(p, { { QStringLiteral("bytes"), data.size() } });
+}
+
+QVariantMap AppFiles::readTextFile(const QString &path, const QVariantMap &options) const
+{
+    const QString p = expand(path);
+    QFile f(p);
+    if (p.isEmpty() || !QFileInfo(p).isFile())
+        return failed(QStringLiteral("there's no such file: %1").arg(p), p);
+    if (f.size() > 16 * 1024 * 1024)
+        return failed(QStringLiteral("%1 is too big for readTextFile (16 MB at most)").arg(p), p);
+    if (!f.open(QIODevice::ReadOnly))
+        return failed(QStringLiteral("%1 can't be read: %2").arg(p, f.errorString()), p);
+    const QByteArray data = f.readAll();
+    const QString name = options.value(QStringLiteral("encoding")).toString().toLower();
+    QString text;
+    if (data.startsWith("\xEF\xBB\xBF")) {
+        text = QString::fromUtf8(data.mid(3));
+    } else if (data.startsWith("\xFF\xFE")) {
+        QStringDecoder dec(QStringConverter::Utf16LE);
+        text = dec.decode(data.mid(2));
+    } else if (data.startsWith("\xFE\xFF")) {
+        QStringDecoder dec(QStringConverter::Utf16BE);
+        text = dec.decode(data.mid(2));
+    } else if (name == QLatin1String("latin1") || name == QLatin1String("latin-1") || name == QLatin1String("iso-8859-1")) {
+        text = QString::fromLatin1(data);
+    } else {
+        QStringDecoder dec(QStringConverter::Utf8, QStringConverter::Flag::Stateless);
+        text = dec.decode(data);
+        if (dec.hasError())
+            text = QString::fromLatin1(data);
+    }
+    return done(p, { { QStringLiteral("text"), text } });
 }

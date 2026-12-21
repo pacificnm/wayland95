@@ -13,6 +13,8 @@
 #include <QSet>
 #include <QtQml/qqml.h>
 
+#include <unistd.h>
+
 namespace {
 
 const QString Service = QStringLiteral("org.freedesktop.UDisks2");
@@ -22,6 +24,7 @@ const QString BlockIface = QStringLiteral("org.freedesktop.UDisks2.Block");
 const QString FilesystemIface = QStringLiteral("org.freedesktop.UDisks2.Filesystem");
 const QString EncryptedIface = QStringLiteral("org.freedesktop.UDisks2.Encrypted");
 const QString DriveIface = QStringLiteral("org.freedesktop.UDisks2.Drive");
+const QString LoopIface = QStringLiteral("org.freedesktop.UDisks2.Loop");
 
 // (see the class comment)
 QDBusConnection bus()
@@ -138,6 +141,7 @@ void Drives::load()
             const bool was = m_available || !m_drives.isEmpty();
             m_available = false;
             m_drives.clear();
+            m_blanks.clear();
             if (was)
                 emit drivesChanged();
             return;
@@ -166,14 +170,20 @@ void Drives::load()
         }
         arg.endMap();
 
-        QVariantList list;
+        QVariantList list, blanks;
         for (auto it = objects.cbegin(); it != objects.cend(); ++it) {
             const QVariantMap block = it->value(BlockIface);
             if (block.isEmpty())
                 continue;
             const bool fs = it->contains(FilesystemIface);
             const bool crypto = it->contains(EncryptedIface);
-            if (!fs && !crypto)
+            // a stick with nothing on it (no filesystem, no partitions): kept
+            // apart (blankDrives), for formatting
+            const bool blank = !fs && !crypto && !it->contains(QStringLiteral("org.freedesktop.UDisks2.PartitionTable"))
+                               && !it->value(QStringLiteral("org.freedesktop.UDisks2.Partition")).value(QStringLiteral("IsContainer")).toBool()
+                               && block.value(QStringLiteral("IdUsage")).toString().isEmpty()
+                               && block.value(QStringLiteral("Size")).toLongLong() > 0;
+            if (!fs && !crypto && !blank)
                 continue;
             if (block.value(QStringLiteral("HintIgnore")).toBool())
                 continue;
@@ -181,12 +191,20 @@ void Drives::load()
             const QString drivePath = objectPath(block.value(QStringLiteral("Drive")));
             const QVariantMap drive = objects.value(drivePath).value(DriveIface);
             const QString bus = drive.value(QStringLiteral("ConnectionBus")).toString();
+            // (W95_DRIVES_LOOP: a disk image you set up yourself, `udisksctl
+            // loop-setup -f FILE`, counts as one you plugged in: for testing
+            // without a USB stick, as the Disk Image Writer's tests do)
+            static const bool loops = qEnvironmentVariableIsSet("W95_DRIVES_LOOP");
+            const bool myLoop = loops && it->contains(LoopIface)
+                                && it->value(LoopIface).value(QStringLiteral("SetupByUID")).toUInt() == uint(getuid());
             const bool removable = drive.value(QStringLiteral("Removable")).toBool() || drive.value(QStringLiteral("MediaRemovable")).toBool()
                 || drive.value(QStringLiteral("Ejectable")).toBool() || bus == QLatin1String("usb") || bus == QLatin1String("sdio")
-                || bus == QLatin1String("ieee1394");
+                || bus == QLatin1String("ieee1394") || myLoop;
             // the computer's own disks (the system, its EFI partition) are
             // My Computer's mounted drives already; these are the plug-in ones
             if (!removable && block.value(QStringLiteral("HintSystem")).toBool())
+                continue;
+            if (blank && !removable)
                 continue;
             if (crypto && !fs) {
                 // a locked one; skip it if it's unlocked (its cleartext is listed)
@@ -222,6 +240,20 @@ void Drives::load()
                                               + drive.value(QStringLiteral("Model")).toString()).trimmed();
             m[QStringLiteral("removable")] = removable;
             m[QStringLiteral("canEject")] = removable;
+            m[QStringLiteral("label")] = block.value(QStringLiteral("IdLabel")).toString();
+            m[QStringLiteral("readOnly")] = block.value(QStringLiteral("ReadOnly")).toBool();
+            m[QStringLiteral("vendor")] = drive.value(QStringLiteral("Vendor")).toString().trimmed();
+            m[QStringLiteral("model")] = drive.value(QStringLiteral("Model")).toString().trimmed();
+            const QString media = drive.value(QStringLiteral("Media")).toString();
+            m[QStringLiteral("connection")] = myLoop ? QStringLiteral("loop")
+                : bus == QLatin1String("sdio") || media.startsWith(QLatin1String("flash_sd")) || media.startsWith(QLatin1String("flash_mmc"))
+                    ? QStringLiteral("sd")
+                : bus == QLatin1String("ieee1394") ? QStringLiteral("firewire")
+                : bus;
+            if (blank) {
+                blanks << m;
+                continue;
+            }
             list << m;
         }
         std::sort(list.begin(), list.end(), [](const QVariant &a, const QVariant &b) {
@@ -236,8 +268,9 @@ void Drives::load()
             after << v.toMap().value(QStringLiteral("id")).toString();
         const QVariantList old = m_drives;
         const bool wasLoaded = m_loaded;
-        const bool changed = !m_available || list != m_drives;
+        const bool changed = !m_available || list != m_drives || blanks != m_blanks;
         m_drives = list;
+        m_blanks = blanks;
         m_available = true;
         m_loaded = true;
         if (changed)
@@ -260,6 +293,14 @@ void Drives::load()
 QVariantMap Drives::drive(const QString &id) const
 {
     for (const QVariant &v : m_drives)
+        if (v.toMap().value(QStringLiteral("id")) == id)
+            return v.toMap();
+    return {};
+}
+
+QVariantMap Drives::blankDrive(const QString &id) const
+{
+    for (const QVariant &v : m_blanks)
         if (v.toMap().value(QStringLiteral("id")) == id)
             return v.toMap();
     return {};
@@ -352,7 +393,9 @@ void Drives::unmount(const QString &id, const Done &done)
 
 void Drives::eject(const QString &id, const Done &done)
 {
-    const QVariantMap d = drive(id);
+    QVariantMap d = drive(id);
+    if (d.isEmpty())
+        d = blankDrive(id);
     if (d.isEmpty()) {
         done(false, QStringLiteral("That drive isn't plugged in any more."));
         return;
@@ -404,6 +447,52 @@ void Drives::eject(const QString &id, const Done &done)
         });
     };
     (*next)();
+}
+
+void Drives::format(const QString &id, const QString &type, const QString &label, const Done &done)
+{
+    QVariantMap d = drive(id);
+    if (d.isEmpty())
+        d = blankDrive(id);
+    if (d.isEmpty()) {
+        done(false, QStringLiteral("That drive isn't plugged in any more."));
+        return;
+    }
+    const QString name = d.value(QStringLiteral("name")).toString();
+    if (!d.value(QStringLiteral("removable")).toBool()) {
+        done(false, QStringLiteral("%1 isn't a removable drive: it isn't formatted here.").arg(name));
+        return;
+    }
+    auto go = [this, id, type, label, name, done]() {
+        QVariantMap options;
+        if (!label.isEmpty())
+            options.insert(QStringLiteral("label"), label);
+        // (a partition's type made to match: FAT32's for vfat)
+        options.insert(QStringLiteral("update-partition-type"), true);
+        QDBusMessage msg = QDBusMessage::createMethodCall(Service, id, BlockIface, QStringLiteral("Format"));
+        msg << type << options;
+        msg.setInteractiveAuthorizationAllowed(true);
+        auto *watcher = new QDBusPendingCallWatcher(bus().asyncCall(msg, 30 * 60 * 1000), this);
+        connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, done, name](QDBusPendingCallWatcher *w) {
+            w->deleteLater();
+            const QDBusMessage reply = w->reply();
+            m_reload.start();
+            if (reply.type() == QDBusMessage::ReplyMessage)
+                done(true, QString());
+            else
+                done(false, explain(reply.errorName(), reply.errorMessage(), name));
+        });
+    };
+    if (!d.value(QStringLiteral("mounted")).toBool()) {
+        go();
+        return;
+    }
+    unmount(id, [go, done](bool ok, const QString &err) {
+        if (ok)
+            go();
+        else
+            done(false, err);
+    });
 }
 
 std::function<void(bool, const QString &)> Drives::wrap(const QJSValue &done)

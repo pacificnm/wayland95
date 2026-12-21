@@ -35,7 +35,8 @@ class Drives : public QObject
     Q_PROPERTY(bool available READ available NOTIFY drivesChanged)
     // [{ id (the filesystem's UDisks2 object), name, device, size,
     //    sizeText, fsType, uuid, mounted, mountPath, encrypted, drive (its
-    //    drive's object), driveName, canEject }], by name
+    //    drive's object), driveName, canEject, removable, label, readOnly,
+    //    vendor, model, connection ("usb", "sd", "firewire", "loop"...) }], by name
     Q_PROPERTY(QVariantList drives READ drives NOTIFY drivesChanged)
 
 public:
@@ -45,6 +46,10 @@ public:
     bool available() const { return m_available; }
     QVariantList drives() const { return m_drives; }
     QVariantMap drive(const QString &id) const;
+    // removable drives with no filesystem (nor partitions) on them, as
+    // `drives` has them (fsType ""): not in `drives`, only to format
+    QVariantList blankDrives() const { return m_blanks; }
+    QVariantMap blankDrive(const QString &id) const;
     // the one mounted at path (or a folder inside it), or {}
     QVariantMap driveAt(const QString &path) const;
 
@@ -55,6 +60,10 @@ public:
     // unmounts every filesystem on its drive, then powers it off (or
     // ejects the medium): done(ok, "" | what went wrong)
     void eject(const QString &id, const Done &done);
+    // a removable drive's filesystem erased and made again: type "vfat",
+    // "exfat", "ntfs", "ext4"; unmounted first (UDisks2 Block.Format, with
+    // the desktop's password box if polkit asks): done(ok, "" | what went wrong)
+    void format(const QString &id, const QString &type, const QString &label, const Done &done);
 
     Q_INVOKABLE void mount(const QString &id, const QJSValue &done);
     Q_INVOKABLE void unmount(const QString &id, const QJSValue &done);
@@ -87,6 +96,7 @@ private:
     bool m_available = false;
     bool m_loaded = false;
     QVariantList m_drives;
+    QVariantList m_blanks;
     QTimer m_reload;
     QSet<QString> m_ejected; // drives (their objects) ejected here: gone on purpose
 };

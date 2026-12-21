@@ -157,6 +157,26 @@ public:
         }
         return path;
     }
+    // Test.makeFile(name, bytes): a file of that size in the test's folder (zeros,
+    // and sparse: a 5 GB one takes no room), for copying: its path
+    Q_INVOKABLE QString makeFile(const QString &name, double bytes)
+    {
+        const QString file = QDir::cleanPath(name.trimmed());
+        if (file.isEmpty() || file.startsWith(QLatin1Char('/')) || file.startsWith(QLatin1String("..")) || file == QLatin1String(".")) {
+            if (engine)
+                engine->throwError(QStringLiteral("Test.makeFile: the name is a file's name in Test.folder, like \"a.mp3\" or \"album/01.mp3\""));
+            return QString();
+        }
+        const QString path = QDir(folder).filePath(file);
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate) || !f.resize(qint64(qMax(0.0, bytes)))) {
+            if (engine)
+                engine->throwError(QStringLiteral("Test.makeFile(\"%1\"): %2").arg(file, f.errorString()));
+            return QString();
+        }
+        return path;
+    }
     // where in the script an error came from: the innermost frame that's
     // the script's own, not the Test helper it went through
     static int scriptLine(const QJSValue &error)
@@ -297,6 +317,14 @@ const char *testPrelude = R"JS(var Test = (function () {
         folder: D.folder,
         // a made-up side of a record, a WAV in Test.folder: its path
         makeSide: function (name, options) { return D.makeSide(String(name), options || {}); },
+        // a file of `bytes` (zeros; sparse, so a 5 GB one is fine) in Test.folder: its path
+        makeFile: function (name, bytes) { return D.makeFile(String(name), Number(bytes) || 0); },
+        // a made-up USB stick App.drives lists, mounted at a folder in Test.folder:
+        // { label: "CAR USB", uuid, fsType: "vfat", size: 1e9, mounted: true, speed (bytes/s) } -> its id
+        fakeDrive: function (options) { return App.drives.testFake(options || {}); },
+        // a fake drive pulled out, or plugged back in (App.drives.watch's functions are called)
+        unplug: function (id) { if (!App.drives.testPlug(String(id), false)) throw new Error("Test.unplug: no plugged-in fake drive " + id); },
+        plug: function (id) { if (!App.drives.testPlug(String(id), true)) throw new Error("Test.plug: no unplugged fake drive " + id); },
         mockHttp: function (request, data, options) { App.testMock("", request, data, options); },
         calls: function () { return App.testMockCalls(); },
         messages: function () { return App.testMessages(); },

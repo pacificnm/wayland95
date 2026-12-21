@@ -578,7 +578,7 @@ QString StudioAgent::systemPrompt() const
                "- After changing the project, call check_project, and fix every problem it lists.\n"
                "- After changing a form, call show_form to look at it.\n"
                "- To check that it works, call run_test with a short script. Tests to keep: test_scripts (NAME.tests/); "
-               "run_tests runs them all. A test makes what it needs: Test.folder, Test.makeSide(\"side.wav\").\n"
+               "run_tests runs them all. A test makes what it needs: Test.folder, Test.makeSide(\"side.wav\"), Test.fakeDrive() (a USB stick), Test.makeFile(name, bytes).\n"
                "- studio_reference with topic elements (and element: a type) gives an element's properties and events; "
                "topic fields gives field types and Validation Rules; topic code (element: App.audio, Db...) every function "
                "and property event code can use. Look before guessing a property or function name.\n"

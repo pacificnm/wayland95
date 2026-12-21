@@ -119,6 +119,8 @@ qt_add_qml_module(win95apprt
         runtime/levelreport.cpp
         runtime/appfiles.h
         runtime/appfiles.cpp
+        runtime/appdrives.h
+        runtime/appdrives.cpp
         runtime/appmpris.h
         runtime/appmpris.cpp
 )

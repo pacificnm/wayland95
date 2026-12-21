@@ -108,6 +108,8 @@ The program.
 | `App.system.info(options, function (info) { })` | What the computer has, for a System Check screen: the libraries it can load, the sound server and its recording and playback devices, the drives service, and room in folders ([Checking the computer](#checking-the-computer-appsystem)). |
 | `App.audio.analyze(path, options, function (r) { })` | A recorded side's loudness, noise floor and the gaps between its tracks, worked out without waiting ([Recording and sound files](#recording-and-sound-files-recorder-waveform-appaudio)). |
 | `App.audio.levelReport`, `App.audio.encodeMp3`, `App.audio.render` | A recording measured (hum, rumble, loudness...); a stretch of it made into an MP3, a WAV or a FLAC, faded, its level and balance set, filtered ([Making sound files](#making-sound-files-encodemp3-and-render)). |
+| `App.drives.list()`, `App.drives.copyFiles(jobs, options, function (p) { })` | The USB sticks and memory cards plugged in; files copied to one with progress, then ejected; formatted ([USB sticks and memory cards](#usb-sticks-and-memory-cards-appdrives)). |
+| `App.writeTextFile(path, text)`, `App.readTextFile(path)` | A small text file, such as a playlist, written safely and read back ([Text files](#text-files)). |
 | `App.startAtLogin`, `App.atLogin` | Whether it starts as the person signs in (and set it); whether it was started that way ([Make Installer](running.md#make-installer)). |
 | `App.checkForUpdate(function (r) { })` | Whether there's a newer version, from the installer's **Updates from**: `{ ok, newer, version, url, notes }`. |
 | `App.onUrl(function (url) { })`, `App.url` | The program's own web addresses (`myapp://...`) opened on the computer. |
@@ -341,6 +343,10 @@ answer goes in its function.
 | `App.downloadFile(url, path, options, function (r) { })` | A web address saved to a file. |
 | `App.image.fit(src, out, options, function (r) { })` | A picture made small enough for a car stereo. |
 | `App.removeFile(path)` | One file deleted: `{ ok, error }`. |
+| `App.removeEmptyFolders(path)` | The folders under `path` with nothing left in them removed: `{ ok, error, removed }`. |
+| `App.writeTextFile(path, text, options)` | A small text file written safely (a playlist, a list of what's on a stick): see [Text files](#text-files). |
+| `App.readTextFile(path)` | A text file read: `{ ok, error, text }`. |
+| `App.drives` | USB sticks and memory cards: list, watch, mount, eject, format, and copy files to them with progress: see [USB sticks and memory cards](#usb-sticks-and-memory-cards-appdrives). |
 
 The options, all of them optional: `title` (the box's), `folder` (where
 it starts: `~/Music`; blank, the home folder), `filters` (the **Files of
@@ -404,8 +410,171 @@ App.downloadFile(album.cover_url, folder + "/cover-original", { headers: { "User
 
 `App.removeFile(path)` deletes one file and says `{ ok, error }`. It won't
 delete a folder, the app's database, or anything outside the person's home
-folder and the app's data folder; in a test, only what's in `Test.folder`.
-(`App.fileInfo(path).size` says how big a file is first.)
+folder, the app's data folder and a mounted USB stick or memory card; in a
+test, only what's in `Test.folder` (and its fake drives). (`App.fileInfo(path).size`
+says how big a file is first.)
+
+`App.removeEmptyFolders(path)` removes the folders under `path` that have
+nothing left in them, deepest first, so an artist's folder whose albums
+were all removed goes too. `path` itself stays. It's allowed where
+`removeFile` is: `{ ok, error, removed: [the folders' paths] }`.
+
+#### Text files
+
+`App.writeTextFile(path, text, options)` writes a small text file, such as
+an M3U playlist or a list of what the app put on a stick, and says `{ ok,
+error, path, bytes }`. It writes `PATH.part`, makes sure it's on the disk,
+then renames it over the old one, so a stick pulled out halfway never
+leaves half a playlist. The folders it's in are made. It writes where
+`removeFile` may delete (home, the app's data folder, a mounted stick; in a
+test, `Test.folder`). The options:
+
+| Option | Default | |
+|---|---|---|
+| `encoding` | `"utf-8"` | `"utf-8"`; `"utf-16"` (with its byte-order mark); `"latin1"`, one byte a letter, where a letter it can't hold becomes `?` (for an old player's `.m3u`) |
+| `bom` | false | UTF-8's byte-order mark first, for a player that wants one |
+
+Lines are what the text has: join them with `"\r\n"` for a car stereo or a
+Windows program.
+
+`App.readTextFile(path, { encoding })` reads one back: `{ ok, error, path,
+text }`. A byte-order mark says what it's in (and isn't part of the text);
+otherwise it's read as UTF-8, or as Latin-1 if it isn't valid UTF-8 (or
+`encoding: "latin1"` says so). 16 MB at most.
+
+```
+var lines = ["#EXTM3U"];
+tracks.forEach(function (t) {
+    lines.push("#EXTINF:" + Math.round(t.length_ms / 1000) + "," + t.artist + " - " + t.title);
+    lines.push(t.file_name);
+});
+var r = App.writeTextFile(albumFolder + "/" + album.title + ".m3u", lines.join("\r\n") + "\r\n");
+if (!r.ok) App.msgBox(r.error, "Sync", "warning");
+```
+
+### USB sticks and memory cards: App.drives
+
+An app that copies files to a stick (a car's music, photos for a picture
+frame) finds the drives plugged in, mounts one, copies to it with a
+progress bar, and ejects it, through `App.drives`. It uses the same drive
+service (UDisks2) as the taskbar's drives tray, so a stick mounts where the
+desktop mounts it (`/media/<you>/<label>`) and no password is asked.
+Nothing here touches a drive that isn't removable, or the disk the system
+runs from.
+
+Everything that takes a while answers to a function and a Promise, and
+never throws: `{ ok: false, error }` says what went wrong, in words to show
+the person ("not enough room on CAR USB: needs 1.2 GB, has 800 MB", "the
+drive was unplugged", "busy: ..."). The function, when there is one, goes
+last.
+
+| | |
+|---|---|
+| `App.drives.list()` | The removable drives, at once (see below). |
+| `App.drives.watch(function (drives) { })` | Called with the new list whenever one is plugged in, pulled out, mounted or unmounted (and when the list is first read, a moment after the app starts). `.stop()` on what it returns stops it. |
+| `App.drives.mount(id)` | `{ ok, error, mountPath }`. One already mounted answers its `mountPath`; one that isn't formatted (`fsType` `""`) can't be: format it first. |
+| `App.drives.unmount(id)` | `{ ok, error }`. What was written reaches the drive first; `"busy: ..."` while a program has a file open on it. |
+| `App.drives.eject(id)` | `{ ok, error }`: unmounted, then switched off, as the drives tray's **Safe to remove**. It's gone from the list. |
+| `App.drives.format(id, { type, label })` | `{ ok, error }`: erases the drive and makes one new filesystem. Left unmounted. |
+| `App.drives.copyFiles(jobs, options, function (p) { })` | Copies files to a mounted drive, with progress (below). |
+| `App.drives.cancel()` | Stops the copy going on (true if there was one). |
+
+Each drive in the list:
+
+| | |
+|---|---|
+| `id` | What the other functions take. |
+| `name` | What to call it: its label, or "USB Drive (32 GB)". |
+| `device` | `"/dev/sdb1"` |
+| `label`, `uuid` | The filesystem's. The `uuid` stays the same until it's formatted: an app remembers "the car's stick" by it. |
+| `fsType` | `"vfat"` (FAT32), `"exfat"`, `"ntfs"`, `"ext4"`...; `""` for a stick that isn't formatted |
+| `size`, `free` | In bytes; `free` is `null` when it isn't mounted. |
+| `mounted`, `mountPath` | Whether it's mounted, and where (`""` when it isn't). |
+| `readOnly` | A memory card with its lock switch on. |
+| `vendor`, `model` | The stick's maker and model. |
+| `connection` | `"usb"`, `"sd"` (a card reader) |
+
+```
+function showDrives(drives) {
+    comboDrive.items = drives.map(function (d) { return d.name + " (" + d.fsType + ")"; });
+    form.drives = drives;
+    var car = drives.filter(function (d) { return d.uuid === Settings.car_drive_uuid; })[0];
+    if (car && !car.mounted) App.drives.mount(car.id);
+}
+showDrives(App.drives.list());
+form.watcher = App.drives.watch(showDrives);   // form.watcher.stop() when the form closes
+```
+
+#### Copying to a drive
+
+`App.drives.copyFiles(jobs, options, function (p) { })` copies files in the
+order given (so each album's tracks reach the stick in track order: some
+car stereos play them in the order they were written). `jobs` is a list of
+`{ from, to }`, where `to` is a whole path on a mounted drive; the folders
+it's in are made. Each file is written to `to + ".part"`, made sure of, then
+renamed, so a stick pulled out halfway never has half a song under the
+song's name.
+
+| Option | Default | |
+|---|---|---|
+| `skipSame` | true | A `to` that's there with the same size and modified time is skipped |
+| `keepTimes` | true | The copy keeps the original's modified time (FAT keeps times to 2 seconds, which `skipSame` allows for) |
+| `checkRoom` | true | Refuses at the start if the drive hasn't room for all of it (less what's skipped) |
+
+`p`, a few times a second: `{ index, count, file, bytes, totalBytes }`:
+the job being copied (from 0), how many jobs, its `to`, the bytes copied so
+far and the bytes there are to copy (what's skipped isn't counted). The last
+one has `bytes` equal to `totalBytes`.
+
+The answer: `{ ok, error, copied, skipped, bytes, cancelled, failed: [{ to,
+error }] }`. A file that can't be copied is in `failed` and the rest go on;
+if the drive is pulled out it stops ("the drive was unplugged").
+
+On a FAT drive (`fsType` `"vfat"`) it refuses, before anything is copied, a
+file of 4 GB or more (FAT32 can't hold one) and a name FAT can't hold (one
+with `" * : < > ? \ |` in it, or that ends in a dot or a space): change
+`AC/DC: Live` to `AC_DC - Live` first.
+
+`App.drives.cancel()` stops it: the file being written is removed (its
+`.part`), the ones already copied stay, and the answer has `cancelled` true
+(and `error` `"cancelled"`).
+
+```
+labelStatus.caption = "Copying...";
+App.drives.copyFiles(jobs, { skipSame: true }, function (p) {
+    progressBar.value = p.totalBytes ? Math.round(100 * p.bytes / p.totalBytes) : 100;
+    labelStatus.caption = "Copying " + (p.index + 1) + " of " + p.count;
+}).then(function (r) {
+    if (!r.ok) { App.msgBox(r.error, "Sync", "warning"); return; }
+    labelStatus.caption = r.copied + " copied, " + r.skipped + " already there";
+    return App.drives.eject(driveId).then(function (e) {
+        labelStatus.caption = e.ok ? "It's safe to remove the stick." : e.error;
+    });
+});
+```
+
+#### Formatting
+
+`App.drives.format(id, { type: "vfat", label: "BMW MUSIC" })` erases the
+drive and makes one new filesystem, after unmounting it (`"busy: ..."` if a
+program has a file open on it). `type` is `"vfat"` (FAT32 on a stick of 512
+MB or more: what car stereos read; the default), `"exfat"`, `"ntfs"` or
+`"ext4"`. A FAT label is 11 letters at most, in capitals (it's made
+capitals), without `" * + , . / : ; < = > ? [ \ ] |`. If the computer wants
+an administrator's password for it, the desktop asks. **It erases
+everything on the drive**, so ask first:
+
+```
+App.msgBox("This erases everything on " + d.name + ". Format it for the car?", "Format", "warning", ["Format", "Cancel"], function (b) {
+    if (b !== "Format") return;
+    App.drives.format(d.id, { type: "vfat", label: "BMW MUSIC" }).then(function (r) {
+        if (r.ok) App.drives.mount(d.id); else App.msgBox(r.error, "Format", "warning");
+    });
+});
+```
+
+In a test, the computer's own drives aren't listed: `Test.fakeDrive()` makes
+one ([Testing](testing.md#usb-sticks-in-a-test)).
 
 ### Db
 

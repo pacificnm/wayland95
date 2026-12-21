@@ -5,6 +5,7 @@
 #include "appcalendar.h"
 #include "appsystem.h"
 #include "appaudiotools.h"
+#include "appdrives.h"
 #include "appfiles.h"
 #include "soundfiles.h"
 #include <QClipboard>
@@ -135,6 +136,26 @@ QJSValue AppRuntime::downloadFile(const QString &url, const QString &path, const
     return files()->downloadFile(url, path, options, done);
 }
 
+QObject *AppRuntime::drives()
+{
+    if (!m_drives)
+        m_drives = new AppDrives(m_engine, m_testing, this);
+    return m_drives;
+}
+
+QStringList AppRuntime::writableFolders()
+{
+    // (a test: Test.folder, where its fake drives are, and a disk image's drive)
+    if (m_testing)
+        return static_cast<AppDrives *>(drives())->mountPaths();
+    QStringList allowed { QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1Char('/') + name() };
+    const QString db = m_db ? m_db->databaseFile() : QString();
+    if (!db.isEmpty())
+        allowed << QFileInfo(db).absolutePath();
+    allowed << static_cast<AppDrives *>(drives())->mountPaths();
+    return allowed;
+}
+
 QVariantMap AppRuntime::removeFile(const QString &path)
 {
     // (never the database itself)
@@ -142,10 +163,26 @@ QVariantMap AppRuntime::removeFile(const QString &path)
     if (!db.isEmpty() && QFileInfo(AppSystem::expand(path)).absoluteFilePath() == QFileInfo(db).absoluteFilePath())
         return { { QStringLiteral("ok"), false }, { QStringLiteral("error"), QStringLiteral("%1 is the app's database: it isn't deleted").arg(path) },
                  { QStringLiteral("path"), path } };
-    QStringList allowed { QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1Char('/') + name() };
-    if (!db.isEmpty())
-        allowed << QFileInfo(db).absolutePath();
-    return files()->removeFile(path, allowed);
+    return files()->removeFile(path, writableFolders());
+}
+
+QVariantMap AppRuntime::removeEmptyFolders(const QString &path)
+{
+    return files()->removeEmptyFolders(path, writableFolders());
+}
+
+QVariantMap AppRuntime::writeTextFile(const QString &path, const QString &text, const QVariantMap &options)
+{
+    const QString db = m_db ? m_db->databaseFile() : QString();
+    if (!db.isEmpty() && QFileInfo(AppSystem::expand(path)).absoluteFilePath() == QFileInfo(db).absoluteFilePath())
+        return { { QStringLiteral("ok"), false }, { QStringLiteral("error"), QStringLiteral("%1 is the app's database: it isn't written").arg(path) },
+                 { QStringLiteral("path"), path } };
+    return files()->writeTextFile(path, text, options, writableFolders());
+}
+
+QVariantMap AppRuntime::readTextFile(const QString &path, const QVariantMap &options)
+{
+    return files()->readTextFile(path, options);
 }
 
 QObject *AppRuntime::calendar()

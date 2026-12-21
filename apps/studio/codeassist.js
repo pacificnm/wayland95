@@ -68,7 +68,10 @@ var APP = [
     fn("readTags", "(path, function (tags) { })", "A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, trackTotal, discNumber, discTotal, year, label, comment, duration, coverArt, error } (an MP3's ID3v2 frames exactly as written)"),
     fn("writeTags", "(mp3, tags, options, function (r) { })", "An MP3's tags, without waiting (and a Promise): tags { title, artist, albumArtist, album, year, genre, track, trackTotal, disc, discTotal (left out with one disc), label, comment, cover (a JPEG or PNG file) }; options version \"2.3\" (or \"2.4\"), encoding \"UTF-16\", id3v1 (false), replace (true: only these frames). Written to a copy renamed over the file. r { ok, error, path }"),
     fn("downloadFile", "(url, path, options, function (r) { })", "A web address saved to a file, without waiting (and a Promise): options headers, timeout (ms), retries; to PATH.part, renamed when it's all there; redirects followed, a 429 waited out. r { ok, error, status, path, bytes, contentType }"),
-    fn("removeFile", "(path)", "Delete one file the app made: { ok, error }. Never a folder, and only in your home folder or the app's data folder (in a test, only in Test.folder)."),
+    fn("removeFile", "(path)", "Delete one file the app made: { ok, error }. Never a folder, and only in your home folder, the app's data folder or on a mounted USB stick (in a test, only in Test.folder)."),
+    fn("removeEmptyFolders", "(path)", "The folders under path with nothing left in them removed, deepest first (path stays): { ok, error, removed }. Where removeFile may delete."),
+    fn("writeTextFile", "(path, text, { encoding, bom })", "A small text file (a playlist), written to PATH.part and renamed, its folders made: { ok, error, path, bytes }. encoding \"utf-8\" (or \"utf-16\", \"latin1\": ? for what it can't hold); bom (false). Where removeFile may delete."),
+    fn("readTextFile", "(path, { encoding })", "A text file read: { ok, error, path, text }. A BOM says its encoding; else UTF-8, or Latin-1 if it isn't UTF-8. 16 MB at most."),
     fn("secret", "(name)", "A secret's value: the keyring's (Project > Secrets), \"\" if it isn't set. ${secret:name} in an API's sign-in."),
     fn("setSecret", "(name, value, function (ok, error) { })", "Keep a value in the keyring, for this program."),
     fn("forgetSecret", "(name)", "Take a secret out of the keyring."),
@@ -84,6 +87,7 @@ var APP = [
     fn("notify", "(title, text, options, function (action) { })", "A notification in the corner: options actions ([\"Open\"]), icon, urgent, seconds. The function gets the button's text, \"\" for the notification, null if closed."),
     prop("audio", "Sound files: App.audio.analyze(\"~/Music/side-a.wav\", function (r) { r.gaps, r.noiseFloor, r.envelope })"),
     prop("image", "Pictures: App.image.fit(src, out, { size: 500, maxBytes: 200000 }, function (r) { }): a cover for a car stereo"),
+    prop("drives", "USB sticks and memory cards: App.drives.list(), watch(fn), mount(id), unmount(id), eject(id), format(id, { type, label }), copyFiles(jobs, options, progress)"),
     prop("system", "What the computer has, for a System Check: App.system.info({ libraries: [\"mp3lame\"], paths: [\"~/Music\"] }, function (info) { })"),
     prop("tray", "An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: [\"Open\", \"-\", \"Quit\"] }, function (what) { }); App.tray.hide()"),
     fn("onUrl", "(function (url) { })", "The program's own addresses (Project > Properties > Address: myapp://...) as they're opened, the one it started with too."),
@@ -134,6 +138,16 @@ var AUDIO = [
 ];
 var IMAGE = [
     fn("fit", "(src, out, { size, format, quality, maxBytes }, function (r) { })", "A picture made to fit, without waiting (and a Promise): inside size x size (500; never bigger), a JPEG (format \"jpg\", or \"png\") at quality (90), lowered until it's under maxBytes (200000). Reads JPEG, PNG, GIF, BMP. r { ok, error, path, width, height, bytes, quality }"),
+];
+var DRIVES = [
+    fn("list", "()", "The removable drives, at once: [{ id, name, device, label, uuid, fsType (\"vfat\", \"exfat\", \"ntfs\", \"ext4\"; \"\" unformatted), size, free (null unmounted), mounted, mountPath, readOnly, vendor, model, connection (\"usb\", \"sd\") }]"),
+    fn("watch", "(function (drives) { })", "Called with the new list whenever one is plugged in, pulled out, mounted or unmounted. .stop() on what it returns."),
+    fn("mount", "(id, function (r) { })", "Mount it as the person, where the desktop does (/media/YOU/LABEL), and a Promise: r { ok, error, mountPath }"),
+    fn("unmount", "(id, function (r) { })", "What was written synced, then unmounted (and a Promise): r { ok, error } (\"busy: ...\" while a file's open on it)."),
+    fn("eject", "(id, function (r) { })", "Unmounted and switched off, safe to pull out; it leaves the list (and a Promise): r { ok, error }"),
+    fn("format", "(id, { type, label }, function (r) { })", "Erase it and make one filesystem, unmounted first (and a Promise): type \"vfat\" (FAT32, the default), \"exfat\", \"ntfs\", \"ext4\"; a FAT label 11 capitals at most. r { ok, error }. Ask the person first."),
+    fn("copyFiles", "(jobs, { skipSame, keepTimes, checkRoom }, function (p) { })", "Copy [{ from, to }] to a mounted drive, in order, each to TO.part, synced and renamed (and a Promise). p { index, count, file, bytes, totalBytes }. r { ok, error, copied, skipped, bytes, cancelled, failed: [{ to, error }] }. On FAT, 4 GB files and names with \" * : < > ? \\ | refused before anything's copied."),
+    fn("cancel", "()", "Stop the copy going on: the file being written is removed, the ones done stay. True if there was one."),
 ];
 var AI = [
     fn("ask", "(prompt, options, function (r) { })", "A question for Claude, without waiting: options system, model, maxTokens, temperature, schema (the answer's shape: { name: \"string\", price: \"number\", tags: [\"string\"] } or a JSON schema) -> { ok, text, data, error, stopReason, usage }"),
@@ -501,6 +515,8 @@ function membersOf(expr, project) {
             return AUDIO;
         if (head === "App" && step === "image")
             return IMAGE;
+        if (head === "App" && step === "drives")
+            return DRIVES;
         if (type === "DataGrid" && step === "currentRow")
             return fieldItems(project.gridTables && project.gridTables[head] || project.table);
         if (type === "DataGrid" && step === "rows")

@@ -295,18 +295,37 @@ Event code is JavaScript, run with the form's elements by name and:
   track, trackTotal, disc, discTotal, label, comment, cover }, { version:
   "2.3", id3v1 }, fn)`; `App.downloadFile(url, path, { headers }, fn)`;
   `App.image.fit(src, out, { size: 500, maxBytes: 200000 }, fn)`;
-  `App.removeFile(path)` (one file, home or the app's folder only).
+  `App.removeFile(path)` (one file, home, the app's folder or a mounted
+  stick only); `App.removeEmptyFolders(path)`.
   `Db.databaseFile`, `Db.open(path, { copy, remember })`,
   `Db.missingDatabaseFile`. In run_test `Test.makeSide("side.wav", options)`
   makes a record side (a WAV in `Test.folder`, the test's own real folder)
   and `Test.recordFrom(path, speed)` stands in for the device.
+
+- USB sticks and text files: `App.drives.list()` -> [{ id, name, device,
+  label, uuid, fsType ("vfat" is FAT32), size, free, mounted, mountPath,
+  readOnly, vendor, model, connection }]; `App.drives.watch(fn)` (`.stop()`);
+  `mount(id)` -> { ok, error, mountPath }, `unmount(id)`, `eject(id)`,
+  `format(id, { type: "vfat", label: "BMW MUSIC" })` (erases it: ask first),
+  all Promises (a function last too) that never throw: { ok: false, error }.
+  `App.drives.copyFiles([{ from, to }], { skipSame, keepTimes, checkRoom },
+  progressFn)` copies in order to a mounted drive (TO.part, synced,
+  renamed; p { index, count, file, bytes, totalBytes }) -> { ok, error,
+  copied, skipped, bytes, cancelled, failed }; on FAT, 4 GB files and names
+  with `" * : < > ? \ |` are refused up front; `App.drives.cancel()`.
+  `App.writeTextFile(path, text, { encoding: "utf-8" | "utf-16" | "latin1",
+  bom })` (a .part renamed: playlists, a manifest) and
+  `App.readTextFile(path)` -> { ok, error, text }. In run_test
+  `Test.fakeDrive({ label, uuid, fsType, size, mounted, speed })` makes a
+  stick (its id; a folder in Test.folder), `Test.unplug(id)`,
+  `Test.plug(id)`, and `Test.makeFile("a/01.mp3", bytes)` files to copy.
 - Tests to keep: `test_scripts` puts them in NAME.tests/ beside the project;
   `run_tests` runs them all (Run > Run Tests), each on a fresh copy of the
   database, no form open first, 60 s at most, nothing given to it.
 - Other files in the project's folder: `project_files` lists, reads,
   writes and deletes them and makes folders (never the .w95proj or its
   database). Pages `forms.md` (Recorder, Waveform), `code.md`
-  (App.audio), `testing.md`.
+  (App.audio, App.drives, text files), `testing.md` (fake drives).
 
 Every function and property code can use, with its arguments:
 `studio_reference` topic `code` (`element: "App.audio"` for one part), and

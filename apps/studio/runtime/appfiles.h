@@ -23,7 +23,15 @@ class QJSEngine;
 //       (200000): r { ok, error, path, width, height, bytes, quality }. Reads JPEG, PNG, GIF
 //       (its first frame), BMP, and WebP where Qt has its plugin
 //   App.removeFile(path) -> { ok, error }: one file, never a folder; only in the person's home
-//       folder or the app's data folder (and in a test, only in Test.folder)
+//       folder, the app's data folder or on a mounted removable drive (and in a test, only in
+//       Test.folder)
+//   App.removeEmptyFolders(path) -> { ok, error, removed: [paths] }: the folders under path
+//       (not path itself) with nothing left in them, deepest first; where removeFile may delete
+//   App.writeTextFile(path, text, { encoding: "utf-8", bom: false }) -> { ok, error, path, bytes }
+//       written to PATH.part, fsync'd and renamed (its folders made); encoding "utf-8", "utf-16"
+//       (with a BOM), "latin1" (a character it can't hold becomes "?"); where removeFile may delete
+//   App.readTextFile(path, { encoding }) -> { ok, error, path, text }: a BOM says the encoding;
+//       otherwise UTF-8, or Latin-1 if it isn't valid UTF-8; 16 MB at most
 class AppFiles : public QObject
 {
     Q_OBJECT
@@ -39,11 +47,17 @@ public:
     QJSValue downloadFile(const QString &url, const QString &path, const QJSValue &options, const QJSValue &done);
     // `allowed`: folders a file may be deleted from (besides home), such as the app's data folder
     QVariantMap removeFile(const QString &path, const QStringList &allowed) const;
+    QVariantMap removeEmptyFolders(const QString &path, const QStringList &allowed) const;
+    QVariantMap writeTextFile(const QString &path, const QString &text, const QVariantMap &options,
+                              const QStringList &allowed) const;
+    QVariantMap readTextFile(const QString &path, const QVariantMap &options) const;
 
     // (the work itself: any thread)
     static QVariantMap fitFile(const QString &src, const QString &out, const QVariantMap &options);
 
 private:
+    // "" if `real` (links followed) may be changed: in home or `allowed` (in a test: Test.folder)
+    QString mayChange(const QString &real, const QString &shown, const QStringList &allowed, const QString &what) const;
     QJSValue offThread(std::function<QVariantMap()> work, const QJSValue &fn);
 
     QJSEngine *m_engine;

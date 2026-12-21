@@ -300,7 +300,13 @@ Event code is JavaScript, run with the form's elements by name and:
   `pause()`, `resume()`, `stop()`; its Source a device's name or part of it,
   like "Scarlett"; a Pro Audio device's inputs 1 and 2 are left and right;
   `peak`, `clipped`, `correlation`, `elapsed`; events started, paused,
-  stopped, silence, failed) records a 24-bit stereo WAV. A **Waveform**
+  stopped, silence, failed) records a 24-bit stereo WAV. `start()` on a
+  device that isn't plugged in is false (failed, `failure` "noDevice");
+  pulled out while recording, it stops, keeps the WAV so far, and fails
+  with `failure` "unplugged". `available` (its Source is plugged in now)
+  and `sources` are kept up to date; `App.system.sound()` reads the
+  devices now and `App.system.watch(function (sound) { })` is called when
+  one is plugged in or pulled out (don't keep a list read once). A **Waveform**
   draws a WAV, an MP3 or a FLAC (`file`; an MP3's times are its player's,
   so a track's own MP3 lines up) or a Recorder as it records (`recorder`),
   with a MediaPlayer's playhead (`player`) and `markers` [{ time, label }]
@@ -329,7 +335,9 @@ Event code is JavaScript, run with the form's elements by name and:
   `Db.databaseFile`, `Db.open(path, { copy, remember })`,
   `Db.missingDatabaseFile`. In run_test `Test.makeSide("side.wav", options)`
   makes a record side (a WAV in `Test.folder`, the test's own real folder)
-  and `Test.recordFrom(path, speed)` stands in for the device.
+  and `Test.recordFrom(path, speed)` stands in for the device;
+  `Test.unplugInput("Scarlett")` / `Test.plugInput("Scarlett")` pull the
+  made-up device out and plug it back in.
 
 - USB sticks and text files: `App.drives.list()` -> [{ id, name, device,
   label, uuid, fsType ("vfat" is FAT32), size, free, mounted, mountPath,

@@ -17,7 +17,12 @@ import Win95Ui
 //   rec1.peakLeft  peakRight  peak  rmsLeft  rmsRight (dBFS, the take)  correlation (1: left and right the same)
 //   rec1.clipped (samples at full scale)  clipLeft  clipRight (one in the last 2 s)
 //   rec1.levels  peaks (the spectrum: a Visualizer shows it)  waveform (the take, 10 points a second, 0 to 1)
-//   rec1.sources ([{ name, description, channels, isDefault }])  device (the one recording)
+//   rec1.sources ([{ name, description, channels, isDefault }], kept up to date)  device (the one recording)
+//   rec1.available (the Source is plugged in now)  failure ("noDevice", "unplugged", "noSound", "format", "file")
+//
+// A device that isn't there: start() is false, failure "noDevice". Pulled out
+// while it records: it stops, the WAV so far kept and finished, then failed
+// with failure "unplugged".
 //
 // Its silence event: SilenceSeconds under SilenceLevel dBFS, once it has
 // recorded SilenceAfter ms: the run-out groove, to stop by itself.
@@ -50,6 +55,8 @@ AppElement {
     readonly property real elapsed: core.elapsed
     readonly property string path: core.path
     readonly property string errorString: core.errorString
+    readonly property string failure: core.failure
+    readonly property bool available: core.available
     readonly property string device: core.device
     readonly property var sources: core.sources
     readonly property bool proAudio: core.proAudio

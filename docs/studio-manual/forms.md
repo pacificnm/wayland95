@@ -613,7 +613,9 @@ In code:
 | `status`, `isRecording`, `isPaused` | `"stopped"`, `"recording"` or `"paused"`. |
 | `elapsed` | How much is recorded, in ms (`recorder1.clock(ms)`: `"12:05"`). |
 | `path`, `device`, `errorString` | The file, the device it's recording from, what went wrong. |
-| `sources` | `[{ name, description, channels, isDefault }]`: the recording devices. |
+| `failure` | What went wrong, for code to tell apart: `"noDevice"`, `"unplugged"`, `"noSound"`, `"format"`, `"file"`; `""` if nothing. |
+| `sources` | `[{ name, description, channels, isDefault }]`: the recording devices, kept up to date as they're plugged in and pulled out. |
+| `available` | Whether its Source (blank: a default) is plugged in now. |
 | `levelLeft`, `levelRight`, `level` | The meters now, 0 to 1 (-60 dBFS to 0). |
 | `dbLeft`, `dbRight` | Each channel's peak now, in dBFS. |
 | `peak`, `peakLeft`, `peakRight` | The loudest sample of the take, dBFS (0 is full scale). |
@@ -628,6 +630,24 @@ Events: **started** (and after a pause), **paused**, **stopped** (the WAV
 is finished; the take's numbers are ready), **silence** (SilenceSeconds
 under SilenceLevel, once SilenceAfter has gone by) and **failed** (no such
 device, a file that can't be written, the device unplugged).
+
+**A device that isn't there.** The Recorder asks the sound server which
+devices are plugged in each time it starts, so `start()` on one that has
+been pulled out is false: **failed** comes with `failure` `"noDevice"` and
+`errorString` "No such device: ...", and no WAV is made. Pulled out while
+it records, it stops: the WAV so far is finished and kept (its peaks file
+too), **stopped** comes, then **failed** with `failure` `"unplugged"`. (The
+sound server would otherwise carry on from another device, the built-in
+microphone, without a word.) A device that stops sending sound for 3
+seconds stops it the same way, `failure` `"noSound"`.
+
+```
+recorder1 failed:
+    if (recorder1.failure === "unplugged")
+        statusLabel.text = "The Scarlett was unplugged. " + recorder1.clock(recorder1.elapsed) + " was kept: plug it back in to record again.";
+    else
+        statusLabel.text = recorder1.errorString;
+```
 
 A side of a record, stopping by itself in the run-out groove:
 
@@ -661,7 +681,8 @@ recorder1 stopped:
 ```
 
 In a test there's no device: `Test.recordFrom("side.wav")` has it record a
-prepared WAV instead ([Testing Your App](testing.md#recording-in-a-test)).
+prepared WAV instead, and `Test.unplugInput("Scarlett")` pulls the made-up
+one out ([Testing Your App](testing.md#recording-in-a-test)).
 
 ### Waveform
 

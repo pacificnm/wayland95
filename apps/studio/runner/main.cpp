@@ -361,6 +361,10 @@ const char *testPrelude = R"JS(var Test = (function () {
         systemInfo: function (changes) { App.system.testSet(changes); },
         // the Recorders record from this WAV (its path; `speed` times as fast as it plays)
         recordFrom: function (wav, speed) { App.audio.testInput(String(wav), speed > 0 ? speed : 1); },
+        // one of the made-up recording devices ("Scarlett", "Built-in") pulled out, or plugged back
+        // in: a Recorder recording from it stops (failed, "unplugged"), App.system.watch's functions are called
+        unplugInput: function (name) { if (!App.system.testPlugInput(String(name), false)) throw new Error("Test.unplugInput: no made-up recording device " + name); },
+        plugInput: function (name) { if (!App.system.testPlugInput(String(name), true)) throw new Error("Test.plugInput: no made-up recording device " + name); },
         // the test's own folder: real, made as it starts, gone when it passes (kept, and said, when it fails)
         folder: D.folder,
         // a made-up side of a record, a WAV in Test.folder: its path

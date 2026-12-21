@@ -733,7 +733,7 @@ New ones are named recorder1, recorder2 and so on. It has the appearance propert
 | paused | It was paused (recorder1.resume() goes on). |
 | stopped | It stopped: the WAV (recorder1.path) is finished; recorder1.peak, clipped, rmsLeft, rmsRight and correlation are the take's. |
 | silence | SilenceSeconds under SilenceLevel dBFS, after SilenceAfter ms of recording: the run-out groove (recorder1.stop() to stop by itself). |
-| failed | It can't record (no such device, a file that can't be written, unplugged): recorder1.errorString says why. |
+| failed | It can't record, or stopped: recorder1.failure is "noDevice" (start() with no such device), "unplugged" (pulled out while recording; the WAV so far is kept, after its stopped event), "noSound", "format" or "file"; recorder1.errorString says why. |
 
 In code:
 
@@ -752,7 +752,9 @@ In code:
 | `recorder1.path` | The WAV it's recording into. |
 | `recorder1.errorString` | What went wrong ("" if nothing). |
 | `recorder1.device` | The device it's recording from. |
-| `recorder1.sources` | The recording devices: [{ name, description, channels, isDefault }]. |
+| `recorder1.sources` | The recording devices: [{ name, description, channels, isDefault }], kept up to date as they're plugged in and pulled out. |
+| `recorder1.available` | Whether its Source (blank: a default) is plugged in now. |
+| `recorder1.failure` | What went wrong, for code to tell apart: "noDevice" (start() with no such device), "unplugged" (pulled out while recording: the WAV so far is kept), "noSound", "format", "file"; "" if nothing. |
 | `recorder1.levelLeft` | The left meter now, 0 to 1 (-60 dBFS to 0). |
 | `recorder1.levelRight` | The right meter now, 0 to 1. |
 | `recorder1.level` | The louder of the two. |
@@ -945,6 +947,8 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | | |
 |---|---|
 | `App.system.info({ libraries, paths }, function (info) { })` | What the computer has: info.qt, libraries (mp3lame, tag, avcodec: { found, version, file }), multimedia { backend, decodes, mp3Encoder }, sound { running, server, pulse, inputs, outputs, defaultInput, defaultOutput }, drives { available, removable }, paths (each { exists, writable, free, total, fsType }). |
+| `App.system.sound()` | info.sound, now (PipeWire's list once it has answered; read it again before recording, the device may have been pulled out): { running, server, pulse, inputs, outputs, defaultInput, defaultOutput }. |
+| `App.system.watch(function (sound) { })` | Called with info.sound whenever a recording or playback device is plugged in or pulled out, or the default changes: refill a device list. .stop() on what it returns. |
 | `App.system.setInputVolume(id, volume, muted)` | A recording device's volume (0 to 1) and mute, by its id from info.sound.inputs. |
 | `App.system.makeFolder(path)` | Make a folder and the ones it's in (~ for home): true if it's there afterwards. |
 
@@ -1090,6 +1094,8 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.fakeDrive(options)` | A made-up USB stick that `App.drives.list()` shows, mounted at a folder in `Test.folder` (`Test.folder/media/CAR USB`): its id. mount, unmount, eject (it leaves the list), format (emptied, its label set) and copyFiles (real files, FAT's rules kept) work on it; `free` is its size less what's in its folder. Options: `label` "CAR USB", `uuid`, `fsType` "vfat", `size` (1 GB), `mounted` (true), `vendor`, `model`, `connection` "usb", `speed` (bytes a second it's written at, to try Cancel; as fast as it can). A test run lists no real drives. |
 | `Test.unplug(id)` | A fake drive pulled out: it leaves the list, and `App.drives.watch`'s functions are called. |
 | `Test.plug(id)` | A fake drive plugged back in (mounted): back in the list, the watchers called. |
+| `Test.unplugInput(name)` | One of a test run's made-up recording devices ("Scarlett", "Built-in") pulled out: a Recorder recording from it stops (the WAV so far kept, **failed** with `failure` "unplugged"), `start()` on it is false ("noDevice"), and it leaves `App.system.info`'s and the Recorders' lists; `App.system.watch`'s functions are called. |
+| `Test.plugInput(name)` | A made-up recording device plugged back in: back in the lists, the watchers called. |
 | `Test.calls()` | What was asked of the mocks: [{ api, method, path, query, body }]. |
 | `Test.check(ok, what)` | A check: passes if `ok` is true. |
 | `Test.equal(got, want, what)` | A check that two values are the same (compared as JSON). |

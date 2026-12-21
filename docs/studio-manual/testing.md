@@ -208,6 +208,30 @@ takes a few seconds. Each `start()` plays it from its beginning. Give it
 before the Recorder starts; call it again to change it. Without it, a
 Recorder's `start()` is false, and says to use it.
 
+A test run's recording devices are made up: "Scarlett 2i2 USB Analog
+Stereo" (the default) and "Built-in Audio Analog Stereo", in a Recorder's
+`sources` and in `App.system.info`. `Test.unplugInput("Scarlett")` pulls
+the Scarlett out, at once: a Recorder recording from it stops (the WAV so
+far kept; **stopped**, then **failed** with `failure` `"unplugged"`), a
+Recorder's `start()` on it is false (`failure` `"noDevice"`), it leaves
+both lists (the default moves to the built-in one), and
+`App.system.watch`'s functions are called. `Test.plugInput("Scarlett")`
+plugs it back in.
+
+```
+Test.recordFrom(Test.makeSide("side.wav"), 8);
+var f = Test.open("RecordForm"), rec = Test.element(f, "recorder1");
+Test.click(f, "recordButton");
+Test.wait(1000, function () {
+    Test.unplugInput("Scarlett");
+    Test.equal(rec.failure, "unplugged", "pulled out: it stops");
+    Test.check(App.audio.info(rec.path).duration > 5000, "what was recorded is kept");
+    Test.click(f, "recordButton");
+    Test.equal(rec.status, "stopped", "Record does nothing with no Scarlett");
+    Test.done();
+});
+```
+
 `Test.click(form, "waveform1", 3000)` clicks a **Waveform** 3 seconds in:
 the playhead goes there, its Player is told, and its **clicked** event runs.
 

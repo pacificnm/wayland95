@@ -5,6 +5,7 @@
 #include <cmath>
 #include <optional>
 
+#include <QAudioDevice>
 #include <QAudioFormat>
 #include <QElapsedTimer>
 #include <QList>
@@ -15,8 +16,41 @@
 #include <QVector>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+class AudioMixer;
 class QAudioSource;
 class QIODevice;
+class QMediaDevices;
+
+// The recording devices, watched: changed() when one is plugged in or pulled
+// out. PipeWire's own list (pw-dump --monitor, AudioMixer) says: Qt
+// Multimedia's keeps a device that's been pulled out (it drops it without
+// saying, and QMediaDevices goes on with the list it had), and a stream on
+// one that's gone is quietly moved to another. In a test run, the made-up
+// ones, and Test.unplugInput's changes.
+class RecordingDevices : public QObject
+{
+    Q_OBJECT
+public:
+    static RecordingDevices *instance();
+    // whether a device (its id: PipeWire's node.name) is plugged in now
+    static bool has(const QByteArray &id);
+    // PipeWire's default recording device's id ("" not known)
+    static QByteArray defaultId();
+    // (a test's) one of the made-up devices pulled out, or plugged back in: false if none is called that
+    static bool setTestUnplugged(const QString &name, bool unplugged);
+    static bool testUnplugged(const QString &description);
+    // the made-up devices, the default first
+    static QStringList testDevices();
+signals:
+    void changed();
+private:
+    RecordingDevices();
+    void look();
+    bool pipewire() const; // (PipeWire has answered: its list, not Qt's)
+    QByteArray m_seen;
+    AudioMixer *m_mixer = nullptr;
+    QMediaDevices *m_qt = nullptr;
+};
 
 // A Recorder element's sound: a recording device (a PipeWire source, by
 // its name) into a 44.1 kHz, 24-bit stereo WAV, written as it records (the
@@ -32,6 +66,11 @@ class QIODevice;
 //   levels, peaks (bands)             the spectrum, as a MediaPlayer's; scope: the wave now (64 points)
 //   waveform                          the take so far, 10 points a second, 0 to 1
 //   silence()                         silenceSeconds under silenceLevel dBFS (after silenceAfter ms)
+//
+// A device that goes while it records (unplugged), or stops sending sound,
+// stops it: the WAV so far is finished and kept, failed comes, failure is
+// "unplugged" (or "noSound"). start() on one that isn't there is false,
+// failure "noDevice". available: whether the source is plugged in now.
 //
 // A device with more than two channels (a Scarlett's "Pro Audio" profile)
 // gives its first two, inputs 1 and 2, as left and right; a mono one gives
@@ -51,6 +90,10 @@ class AudioRecorder : public QObject
     Q_PROPERTY(bool paused READ paused NOTIFY stateChanged)
     Q_PROPERTY(QString path READ path NOTIFY stateChanged)
     Q_PROPERTY(QString errorString READ errorString NOTIFY stateChanged)
+    // what went wrong: "" , "noDevice", "unplugged", "noSound", "format", "file", "test"
+    Q_PROPERTY(QString failure READ failure NOTIFY stateChanged)
+    // whether the source (or, "", a default) is plugged in now
+    Q_PROPERTY(bool available READ available NOTIFY sourcesChanged)
     Q_PROPERTY(int inputChannels READ inputChannels NOTIFY stateChanged)
     Q_PROPERTY(bool proAudio READ proAudio NOTIFY stateChanged)
     Q_PROPERTY(int sampleRate READ sampleRate CONSTANT)
@@ -106,6 +149,8 @@ public:
     bool paused() const { return m_running && m_paused; }
     QString path() const { return m_path; }
     QString errorString() const { return m_error; }
+    QString failure() const { return m_failure; }
+    bool available() const;
     int inputChannels() const { return m_inChannels; }
     bool proAudio() const { return m_inChannels > 2; }
     int sampleRate() const { return 44100; }
@@ -174,15 +219,22 @@ signals:
 
 private:
     bool openDevice();
+    QAudioDevice findDevice() const;
+    QString findTestDevice() const;
+    bool deviceThere() const;
+    void finishTake();
+    void lost(const QString &failure, const QString &error);
     void closeInput();
     void readDevice();
     void feedTick();
     void process(const float *lr, int frames);
     void tick();
     void spectrum();
-    void fail(const QString &error);
+    void fail(const QString &error, const QString &failure = QString());
 
-    QString m_source, m_device, m_path, m_error;
+    QString m_source, m_device, m_path, m_error, m_failure;
+    QByteArray m_deviceId;
+    QElapsedTimer m_lastData; // (a device that stops sending sound)
     bool m_running = false, m_paused = false;
     int m_inChannels = 0;
     QAudioFormat m_format;

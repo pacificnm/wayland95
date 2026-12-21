@@ -136,6 +136,69 @@ function waveformChecks(r) {
         player.source = OUT;
         Test.click(f, "fileWave", 3000);
         Test.equal([wave.clickedTime, wave.position], [3000, 3000], "clicked: the playhead there (and the Player told)");
-        Test.done();
+        unplugChecks();
+    });
+}
+
+// --- the device pulled out (Test.unplugInput, a pretend unplug): while it
+// records, and before it starts; App.system's lists and its watchers
+function unplugChecks() {
+    var heard = [];
+    var watch = App.system.watch(function (sound) {
+        heard.push(sound.inputs.map(function (d) { return d.description; }));
+    });
+    var names = function (list) { return list.map(function (d) { return d.description; }); };
+    var took = OUT.replace(/\.wav$/, "-unplugged.wav"), none = OUT.replace(/\.wav$/, "-none.wav");
+    Test.recordFrom(SIDE, 8);
+    rec.source = "Scarlett";
+    Test.check(rec.available, "available: the Scarlett is plugged in");
+    f.said = [];
+    Test.equal(rec.start(took), true, "recording from the Scarlett");
+    Test.wait(600, function () {
+        Test.check(rec.elapsed > 2000, "... for a while (" + rec.elapsed + " ms)");
+        Test.unplugInput("Scarlett");
+        Test.equal([rec.status, rec.failure], ["stopped", "unplugged"], "pulled out while recording: it stops, failure \"unplugged\"");
+        Test.check(/Scarlett.*unplugged/.test(rec.errorString), "... errorString says so: " + rec.errorString);
+        Test.equal([said("stopped").length, said("failed").length], [1, 1], "... its stopped event, then failed");
+        var info = App.audio.info(took);
+        Test.check(info.ok && near(info.duration, rec.elapsed, 30) && info.duration > 2000,
+                   "the WAV so far is kept, finished (" + info.duration + " ms, elapsed " + rec.elapsed + ")");
+        Test.check(App.fileInfo(took + ".peaks").exists, "... its peaks file too");
+        Test.equal(rec.available, false, "available: false");
+        Test.equal(names(rec.sources), ["Built-in Audio Analog Stereo"], "sources: without it");
+
+        f.said = [];
+        Test.equal(rec.start(none), false, "start() with it gone: false (and nothing crashes)");
+        Test.equal(rec.failure, "noDevice", "... failure \"noDevice\"");
+        Test.check(/^No such device/.test(rec.errorString) && /Scarlett/.test(rec.errorString), "... errorString: " + rec.errorString);
+        Test.equal([said("failed").length, said("started").length], [1, 0], "... failed, not started");
+        Test.equal(App.fileInfo(none).exists, false, "... and no WAV made");
+
+        App.system.info(function (sys) {
+            Test.equal(names(sys.sound.inputs), ["Built-in Audio Analog Stereo"], "App.system.info: the Scarlett isn't in sound.inputs");
+            Test.equal(sys.sound.defaultInput.description, "Built-in Audio Analog Stereo", "... the default input moved to the one left");
+            Test.equal(names(App.system.sound().inputs), ["Built-in Audio Analog Stereo"], "App.system.sound(): the same, at once");
+            Test.wait(100, function () {
+                Test.equal(heard, [["Built-in Audio Analog Stereo"]], "App.system.watch: called once, without it");
+                Test.plugInput("Scarlett");
+                Test.wait(100, function () {
+                    Test.equal(heard.length, 2, "... and again when it's plugged back in");
+                    Test.check(heard.length === 2 && heard[1].indexOf("Scarlett 2i2 USB Analog Stereo") >= 0, "... with it");
+                    Test.check(rec.available, "available again");
+                    f.said = [];
+                    Test.equal(rec.start(none), true, "start() records again");
+                    rec.stop();
+                    Test.equal([rec.failure, said("failed").length], ["", 0], "... failure cleared");
+                    watch.stop();
+                    Test.unplugInput("Built-in");
+                    Test.wait(100, function () {
+                        Test.equal(heard.length, 2, "a stopped watch isn't called");
+                        Test.plugInput("Built-in");
+                        rec.source = "";
+                        Test.done();
+                    });
+                });
+            });
+        });
     });
 }

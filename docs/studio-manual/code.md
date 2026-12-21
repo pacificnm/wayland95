@@ -141,10 +141,31 @@ App.system.info({ libraries: ["mp3lame", "tag"], paths: ["~/Music/Ripped"] }, fu
 | `info.sound` | `{ running, server ("PipeWire"), pulse, inputs, outputs, defaultInput, defaultOutput }`; each device `{ id, description, nodeName, channels, audioPosition ("FL,FR"), volume (0 to 1), muted, isDefault, minRate, maxRate, formats, rate44100, bits24 }`. |
 | `info.drives` | `{ available (UDisks2 answers), removable: [{ name, fsType, uuid, mounted, mountPath, size }] }`. |
 | `info.paths[path]` | `{ exists, writable, free, total, fsType }` (a folder not made yet: the disk it would be on). |
+| `App.system.sound()` | `info.sound`, at once: the devices as they are now. |
+| `App.system.watch(function (sound) { })` | Called with `info.sound` whenever a recording or playback device is plugged in or pulled out, or the default one changes; `.stop()` on what it gives back stops it. |
 | `App.system.setInputVolume(id, volume, muted)` | A recording device's volume and mute. |
 | `App.system.makeFolder(path)` | Make a folder, and the ones it's in. |
 
-In a test, `info` is a made-up healthy computer; `Test.systemInfo({ ... })` changes it.
+The device lists are the sound server's (PipeWire's) as they are when you
+ask: a list read when the window opened is out of date as soon as someone
+pulls the USB cable. Read it again before you record (`App.system.sound()`),
+or keep a list filled with `App.system.watch`:
+
+```
+var devices = App.system.watch(function (sound) {
+    inputCombo.items = sound.inputs.map(function (d) { return d.description; });
+    recordButton.enabled = recorder1.available;   // the Recorder's Source is plugged in
+});
+// devices.stop() when the form closes
+```
+
+A Recorder checks for itself too: `start()` on a device that isn't there is
+false (**failed**, `failure` `"noDevice"`), and one pulled out while it
+records stops it, keeping what it had recorded ([Recorder](forms.md#recorder)).
+
+In a test, `info` is a made-up healthy computer; `Test.systemInfo({ ... })`
+changes it, and `Test.unplugInput("Scarlett")` pulls its USB interface out
+([Testing Your App](testing.md#recording-in-a-test)).
 
 ### Recording and sound files: Recorder, Waveform, App.audio
 

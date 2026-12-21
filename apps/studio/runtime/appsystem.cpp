@@ -4,6 +4,7 @@ namespace {
 QString g_testFolder; // (Test.folder)
 }
 
+#include "apprecorder.h"
 #include "audiomixer.h"
 #include "drives.h"
 
@@ -11,6 +12,7 @@ QString g_testFolder; // (Test.folder)
 #include <QDir>
 #include <QFileInfo>
 #include <QJSEngine>
+#include <QJsonDocument>
 #include <QLibrary>
 #include <QLibraryInfo>
 #include <QMediaDevices>
@@ -177,24 +179,102 @@ void AppSystem::info(const QJSValue &options, const QJSValue &callback)
         return;
     }
     if (!m_mixer) {
-        Drives::instance(); // (UDisks2 answers while PipeWire does)
-        m_mixer = new AudioMixer(this);
-        m_wait = new QTimer(this);
-        m_wait->setSingleShot(true);
-        m_wait->setInterval(3000); // PipeWire not answering by then: it isn't running
-        connect(m_wait, &QTimer::timeout, this, &AppSystem::finish);
-        connect(m_mixer, &AudioMixer::changed, this, [this] {
-            if (m_wait->isActive()) {
-                m_wait->stop();
-                // (a moment more for the rest of the graph's first dump)
-                QTimer::singleShot(300, this, &AppSystem::finish);
-            }
-        });
-        m_wait->start();
+        startMixer();
         return;
     }
     if (!m_wait->isActive())
         QMetaObject::invokeMethod(this, &AppSystem::finish, Qt::QueuedConnection);
+}
+
+void AppSystem::startMixer()
+{
+    Drives::instance(); // (UDisks2 answers while PipeWire does)
+    m_mixer = new AudioMixer(this);
+    m_wait = new QTimer(this);
+    m_wait->setSingleShot(true);
+    m_wait->setInterval(3000); // PipeWire not answering by then: it isn't running
+    connect(m_wait, &QTimer::timeout, this, &AppSystem::finish);
+    connect(m_mixer, &AudioMixer::changed, this, [this] {
+        if (m_wait->isActive()) {
+            m_wait->stop();
+            // (a moment more for the rest of the graph's first dump)
+            QTimer::singleShot(300, this, &AppSystem::finish);
+        } else if (m_settle) {
+            m_settle->start();
+        }
+    });
+    m_wait->start();
+}
+
+QVariantMap AppSystem::sound()
+{
+    if (m_testing)
+        return fake({}).value(QStringLiteral("sound")).toMap();
+    if (!m_mixer)
+        startMixer();
+    return gatherSound();
+}
+
+namespace {
+// the devices, as a watcher tells them apart: which, and the default (not their volumes)
+QByteArray devicesOf(const QVariantMap &sound)
+{
+    QVariantList list;
+    for (const QString key : { QStringLiteral("inputs"), QStringLiteral("outputs") })
+        for (const QVariant &v : sound.value(key).toList()) {
+            const QVariantMap d = v.toMap();
+            list << QVariantList { key, d.value(QStringLiteral("nodeName")), d.value(QStringLiteral("description")),
+                                   d.value(QStringLiteral("isDefault")) };
+        }
+    return QJsonDocument::fromVariant(list).toJson(QJsonDocument::Compact);
+}
+} // namespace
+
+QObject *AppSystem::watch(const QJSValue &fn)
+{
+    auto *w = new AppSystemWatch(this);
+    w->fn = fn;
+    QJSEngine::setObjectOwnership(w, QJSEngine::CppOwnership);
+    m_watchers << w;
+    if (!m_settle) {
+        m_settle = new QTimer(this);
+        m_settle->setSingleShot(true);
+        m_settle->setInterval(m_testing ? 0 : 300);
+        connect(m_settle, &QTimer::timeout, this, &AppSystem::devicesMoved);
+        connect(RecordingDevices::instance(), &RecordingDevices::changed, m_settle, qOverload<>(&QTimer::start));
+        if (!m_testing && !m_mixer)
+            startMixer();
+        // (before PipeWire's first answer there's nothing to tell apart yet)
+        if (m_testing || !m_wait->isActive())
+            m_seen = devicesOf(sound());
+    }
+    return w;
+}
+
+void AppSystem::devicesMoved()
+{
+    m_watchers.removeAll(nullptr);
+    const QVariantMap now = sound();
+    const QByteArray seen = devicesOf(now);
+    if (m_seen.isNull() || seen == m_seen) {
+        m_seen = seen;
+        return;
+    }
+    m_seen = seen;
+    const auto watchers = m_watchers;
+    for (const QPointer<QObject> &w : watchers) {
+        auto *watch = qobject_cast<AppSystemWatch *>(w.data());
+        if (!watch || !watch->fn.isCallable())
+            continue;
+        const QJSValue e = watch->fn.call({ m_engine->toScriptValue(now) });
+        if (e.isError())
+            qWarning().noquote() << "App.system.watch:" << e.toString();
+    }
+}
+
+bool AppSystem::testPlugInput(const QString &name, bool plugged)
+{
+    return RecordingDevices::setTestUnplugged(name, !plugged);
 }
 
 void AppSystem::finish()
@@ -241,34 +321,7 @@ QVariantMap AppSystem::gather(const QVariantMap &options) const
         { QStringLiteral("mp3Encoder"), mp3.isSupported(QMediaFormat::Encode) },
     });
 
-    // the sound server
-    const QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
-    QVariantMap sound;
-    const bool running = m_mixer && m_mixer->available();
-    sound.insert(QStringLiteral("running"), running || (m_mixer && !m_mixer->inputs().isEmpty()));
-    sound.insert(QStringLiteral("server"), QFileInfo::exists(runtimeDir + QStringLiteral("/pipewire-0"))
-                                               ? QStringLiteral("PipeWire") : QString());
-    sound.insert(QStringLiteral("pulse"), QFileInfo::exists(runtimeDir + QStringLiteral("/pulse/native")));
-    QVariantList inputs = devices(m_mixer ? m_mixer->inputs() : QVariantList(), QMediaDevices::audioInputs(),
-                                  QMediaDevices::defaultAudioInput().id());
-    QVariantList outputs = devices(m_mixer ? m_mixer->outputs() : QVariantList(), QMediaDevices::audioOutputs(),
-                                   QMediaDevices::defaultAudioOutput().id());
-    sound.insert(QStringLiteral("inputs"), inputs);
-    sound.insert(QStringLiteral("outputs"), outputs);
-    // the default one: PipeWire's, else (none configured yet) the one Qt picks
-    auto defaultOf = [](const QVariantList &list) {
-        for (const QVariant &v : list)
-            if (v.toMap().value(QStringLiteral("isDefault")).toBool())
-                return v.toMap();
-        for (const QVariant &v : list)
-            if (v.toMap().value(QStringLiteral("qtDefault")).toBool())
-                return v.toMap();
-        return list.isEmpty() ? QVariantMap() : list.first().toMap();
-    };
-    const QVariantMap defaultInput = defaultOf(inputs), defaultOutput = defaultOf(outputs);
-    sound.insert(QStringLiteral("defaultInput"), defaultInput);
-    sound.insert(QStringLiteral("defaultOutput"), defaultOutput);
-    info.insert(QStringLiteral("sound"), sound);
+    info.insert(QStringLiteral("sound"), gatherSound());
 
     // UDisks2
     Drives *drives = Drives::instance();
@@ -311,6 +364,50 @@ QVariantMap AppSystem::gather(const QVariantMap &options) const
     }
     info.insert(QStringLiteral("paths"), paths);
     return info;
+}
+
+QVariantMap AppSystem::gatherSound() const
+{
+    const QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    QVariantMap sound;
+    const bool running = m_mixer && m_mixer->available();
+    sound.insert(QStringLiteral("running"), running || (m_mixer && !m_mixer->inputs().isEmpty()));
+    sound.insert(QStringLiteral("server"), QFileInfo::exists(runtimeDir + QStringLiteral("/pipewire-0"))
+                                               ? QStringLiteral("PipeWire") : QString());
+    sound.insert(QStringLiteral("pulse"), QFileInfo::exists(runtimeDir + QStringLiteral("/pulse/native")));
+    // (PipeWire's list; before it has answered, Qt's: no ids, volumes or mutes to set)
+    const bool answered = m_mixer && (m_mixer->available() || !m_mixer->inputs().isEmpty());
+    auto qtOnly = [](const QList<QAudioDevice> &list, const QByteArray &defaultId) {
+        QVariantList out;
+        for (const QAudioDevice &a : list)
+            out << QVariantMap { { QStringLiteral("id"), -1 }, { QStringLiteral("name"), a.description() },
+                                 { QStringLiteral("nodeName"), QString::fromUtf8(a.id()) },
+                                 { QStringLiteral("description"), a.description() }, { QStringLiteral("volume"), 1.0 },
+                                 { QStringLiteral("muted"), false }, { QStringLiteral("isDefault"), a.id() == defaultId },
+                                 { QStringLiteral("audioChannels"), a.preferredFormat().channelCount() } };
+        return out;
+    };
+    const QByteArray qtIn = QMediaDevices::defaultAudioInput().id(), qtOut = QMediaDevices::defaultAudioOutput().id();
+    QVariantList inputs = devices(answered ? m_mixer->inputs() : qtOnly(QMediaDevices::audioInputs(), qtIn),
+                                  QMediaDevices::audioInputs(), qtIn);
+    QVariantList outputs = devices(answered ? m_mixer->outputs() : qtOnly(QMediaDevices::audioOutputs(), qtOut),
+                                   QMediaDevices::audioOutputs(), qtOut);
+    sound.insert(QStringLiteral("inputs"), inputs);
+    sound.insert(QStringLiteral("outputs"), outputs);
+    // the default one: PipeWire's, else (none configured yet) the one Qt picks
+    auto defaultOf = [](const QVariantList &list) {
+        for (const QVariant &v : list)
+            if (v.toMap().value(QStringLiteral("isDefault")).toBool())
+                return v.toMap();
+        for (const QVariant &v : list)
+            if (v.toMap().value(QStringLiteral("qtDefault")).toBool())
+                return v.toMap();
+        return list.isEmpty() ? QVariantMap() : list.first().toMap();
+    };
+    const QVariantMap defaultInput = defaultOf(inputs), defaultOutput = defaultOf(outputs);
+    sound.insert(QStringLiteral("defaultInput"), defaultInput);
+    sound.insert(QStringLiteral("defaultOutput"), defaultOutput);
+    return sound;
 }
 
 QVariantMap AppSystem::fake(const QVariantMap &options) const
@@ -362,6 +459,31 @@ QVariantMap AppSystem::fake(const QVariantMap &options) const
         { QStringLiteral("paths"), paths },
     };
     mergeInto(info, m_testChanges);
+    // (Test.unplugInput: those pulled out aren't there; the default moves to another)
+    QVariantMap sound = info.value(QStringLiteral("sound")).toMap();
+    QVariantList inputs;
+    bool gone = false, hasDefault = false;
+    for (const QVariant &v : sound.value(QStringLiteral("inputs")).toList()) {
+        if (RecordingDevices::testUnplugged(v.toMap().value(QStringLiteral("description")).toString()))
+            gone = true;
+        else {
+            inputs << v;
+            hasDefault = hasDefault || v.toMap().value(QStringLiteral("isDefault")).toBool();
+        }
+    }
+    if (gone) {
+        if (!hasDefault && !inputs.isEmpty()) {
+            QVariantMap first = inputs.first().toMap();
+            first.insert(QStringLiteral("isDefault"), true);
+            inputs[0] = first;
+        }
+        sound.insert(QStringLiteral("inputs"), inputs);
+        sound.insert(QStringLiteral("defaultInput"), inputs.isEmpty() ? QVariantMap() : inputs.first().toMap());
+        for (const QVariant &v : inputs)
+            if (v.toMap().value(QStringLiteral("isDefault")).toBool())
+                sound.insert(QStringLiteral("defaultInput"), v.toMap());
+        info.insert(QStringLiteral("sound"), sound);
+    }
     return info;
 }
 

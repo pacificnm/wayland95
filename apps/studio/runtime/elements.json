@@ -357,7 +357,7 @@
         { "name": "paused", "signal": "paused", "hint": "It was paused (recorder1.resume() goes on)." },
         { "name": "stopped", "signal": "stopped", "hint": "It stopped: the WAV (recorder1.path) is finished; recorder1.peak, clipped, rmsLeft, rmsRight and correlation are the take's." },
         { "name": "silence", "signal": "silence", "hint": "SilenceSeconds under SilenceLevel dBFS, after SilenceAfter ms of recording: the run-out groove (recorder1.stop() to stop by itself)." },
-        { "name": "failed", "signal": "failed", "hint": "It can't record (no such device, a file that can't be written, unplugged): recorder1.errorString says why." }
+        { "name": "failed", "signal": "failed", "hint": "It can't record, or stopped: recorder1.failure is \"noDevice\" (start() with no such device), \"unplugged\" (pulled out while recording; the WAV so far is kept, after its stopped event), \"noSound\", \"format\" or \"file\"; recorder1.errorString says why." }
       ]
     },
     {

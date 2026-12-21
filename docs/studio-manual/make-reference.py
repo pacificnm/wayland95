@@ -99,6 +99,8 @@ TEST = [
     ("Test.fakeDrive(options)", "A made-up USB stick that `App.drives.list()` shows, mounted at a folder in `Test.folder` (`Test.folder/media/CAR USB`): its id. mount, unmount, eject (it leaves the list), format (emptied, its label set) and copyFiles (real files, FAT's rules kept) work on it; `free` is its size less what's in its folder. Options: `label` \"CAR USB\", `uuid`, `fsType` \"vfat\", `size` (1 GB), `mounted` (true), `vendor`, `model`, `connection` \"usb\", `speed` (bytes a second it's written at, to try Cancel; as fast as it can). A test run lists no real drives."),
     ("Test.unplug(id)", "A fake drive pulled out: it leaves the list, and `App.drives.watch`'s functions are called."),
     ("Test.plug(id)", "A fake drive plugged back in (mounted): back in the list, the watchers called."),
+    ("Test.unplugInput(name)", "One of a test run's made-up recording devices (\"Scarlett\", \"Built-in\") pulled out: a Recorder recording from it stops (the WAV so far kept, **failed** with `failure` \"unplugged\"), `start()` on it is false (\"noDevice\"), and it leaves `App.system.info`'s and the Recorders' lists; `App.system.watch`'s functions are called."),
+    ("Test.plugInput(name)", "A made-up recording device plugged back in: back in the lists, the watchers called."),
     ("Test.calls()", "What was asked of the mocks: [{ api, method, path, query, body }]."),
     ("Test.check(ok, what)", "A check: passes if `ok` is true."),
     ("Test.equal(got, want, what)", "A check that two values are the same (compared as JSON)."),

@@ -1,5 +1,7 @@
 #include "apprecorder.h"
 
+#include "audiomixer.h"
+
 #include <QAudioDevice>
 #include <QAudioSource>
 #include <QFileInfo>
@@ -19,6 +21,22 @@ constexpr float kClip = 0.999f;        // (-0.01 dBFS)
 QString g_testInput;
 qreal g_testSpeed = 1.0;
 bool g_testing = false;
+QStringList g_testUnplugged; // (Test.unplugInput: the made-up devices pulled out)
+
+const QString kTestUsb = QStringLiteral("Scarlett 2i2 USB Analog Stereo");
+const QString kTestMic = QStringLiteral("Built-in Audio Analog Stereo");
+
+// Whether Qt can open a stream of n channels. With PulseAudio it makes the
+// channel map from the count's usual layout (1 to 8), and a count with none
+// (Qt says every device can take 32) leaves pa_stream_new with nothing, which
+// Qt doesn't look at: PulseAudio's assert then ends the whole app.
+QAudioFormat::ChannelConfig layoutFor(int n)
+{
+    if (n == 1)
+        return QAudioFormat::ChannelConfigMono;
+    const QAudioFormat::ChannelConfig c = QAudioFormat::defaultChannelConfigForChannelCount(n);
+    return qPopulationCount(quint32(c)) == n ? c : QAudioFormat::ChannelConfigUnknown;
+}
 
 void fft(std::vector<std::complex<float>> &a)
 {
@@ -57,6 +75,112 @@ QVariantMap fakeSource(const QString &name, int channels, bool isDefault)
 
 } // namespace
 
+// ---------------------------------------------------------------- RecordingDevices
+
+RecordingDevices *RecordingDevices::instance()
+{
+    static RecordingDevices *d = new RecordingDevices;
+    return d;
+}
+
+RecordingDevices::RecordingDevices()
+{
+    if (g_testing)
+        return;
+    m_mixer = new AudioMixer(this);
+    m_qt = new QMediaDevices(this);
+    connect(m_mixer, &AudioMixer::changed, this, &RecordingDevices::look);
+    connect(m_qt, &QMediaDevices::audioInputsChanged, this, &RecordingDevices::look);
+    look();
+}
+
+bool RecordingDevices::pipewire() const
+{
+    return m_mixer && (m_mixer->available() || !m_mixer->inputs().isEmpty());
+}
+
+void RecordingDevices::look()
+{
+    QByteArray now;
+    if (pipewire()) {
+        for (const QVariant &v : m_mixer->inputs()) {
+            const QVariantMap d = v.toMap();
+            now += '\n' + d.value(QStringLiteral("nodeName")).toString().toUtf8() + '\t'
+                   + d.value(QStringLiteral("description")).toString().toUtf8()
+                   + (d.value(QStringLiteral("isDefault")).toBool() ? "\t*" : "");
+        }
+    } else {
+        now = QMediaDevices::defaultAudioInput().id();
+        for (const QAudioDevice &d : QMediaDevices::audioInputs())
+            now += '\n' + d.id() + '\t' + d.description().toUtf8();
+    }
+    if (now == m_seen)
+        return;
+    const bool first = m_seen.isNull();
+    m_seen = now;
+    if (!first)
+        emit changed();
+}
+
+bool RecordingDevices::has(const QByteArray &id)
+{
+    RecordingDevices *self = instance();
+    if (self->pipewire()) {
+        for (const QVariant &v : self->m_mixer->inputs())
+            if (v.toMap().value(QStringLiteral("nodeName")).toString().toUtf8() == id)
+                return true;
+        return false;
+    }
+    for (const QAudioDevice &d : QMediaDevices::audioInputs())
+        if (d.id() == id)
+            return true;
+    return false;
+}
+
+QByteArray RecordingDevices::defaultId()
+{
+    RecordingDevices *self = instance();
+    if (self->pipewire())
+        for (const QVariant &v : self->m_mixer->inputs())
+            if (v.toMap().value(QStringLiteral("isDefault")).toBool())
+                return v.toMap().value(QStringLiteral("nodeName")).toString().toUtf8();
+    return QByteArray();
+}
+
+QStringList RecordingDevices::testDevices()
+{
+    QStringList list;
+    for (const QString &d : { kTestUsb, kTestMic })
+        if (!g_testUnplugged.contains(d))
+            list << d;
+    return list;
+}
+
+bool RecordingDevices::testUnplugged(const QString &description)
+{
+    return g_testUnplugged.contains(description);
+}
+
+bool RecordingDevices::setTestUnplugged(const QString &name, bool unplugged)
+{
+    QString which;
+    for (const QString &d : { kTestUsb, kTestMic })
+        if (which.isEmpty() && (d == name || (!name.isEmpty() && d.contains(name, Qt::CaseInsensitive))))
+            which = d;
+    if (which.isEmpty())
+        return false;
+    if (unplugged == g_testUnplugged.contains(which))
+        return true;
+    if (unplugged)
+        g_testUnplugged << which;
+    else
+        g_testUnplugged.removeAll(which);
+    emit instance()->changed();
+    return true;
+}
+
+// ---------------------------------------------------------------- AudioRecorder
+
 void AudioRecorder::setTestInput(const QString &wav, qreal speed)
 {
     g_testInput = wav;
@@ -78,6 +202,11 @@ AudioRecorder::AudioRecorder(QObject *parent)
     m_feedTimer.setInterval(20);
     connect(&m_feedTimer, &QTimer::timeout, this, &AudioRecorder::feedTick);
     m_clock.start();
+    connect(RecordingDevices::instance(), &RecordingDevices::changed, this, [this] {
+        emit sourcesChanged();
+        if (m_running && !deviceThere())
+            lost(QStringLiteral("unplugged"), QStringLiteral("%1 was unplugged: the recording so far is kept").arg(m_device));
+    });
 }
 
 AudioRecorder::~AudioRecorder()
@@ -98,17 +227,46 @@ QVariantList AudioRecorder::sources() const
 {
     QVariantList list;
     if (g_testing || !g_testInput.isEmpty()) {
-        list << fakeSource(QStringLiteral("Scarlett 2i2 USB Analog Stereo"), 2, true)
-             << fakeSource(QStringLiteral("Built-in Audio Analog Stereo"), 2, false);
+        const QStringList there = RecordingDevices::testDevices();
+        for (const QString &d : there)
+            list << fakeSource(d, 2, d == there.first());
         return list;
     }
     const QAudioDevice def = QMediaDevices::defaultAudioInput();
     for (const QAudioDevice &d : QMediaDevices::audioInputs())
-        list << QVariantMap { { QStringLiteral("name"), QString::fromUtf8(d.id()) },
+        if (RecordingDevices::has(d.id()))
+            list << QVariantMap { { QStringLiteral("name"), QString::fromUtf8(d.id()) },
                               { QStringLiteral("description"), d.description() },
-                              { QStringLiteral("channels"), d.maximumChannelCount() },
+                              { QStringLiteral("channels"), d.preferredFormat().channelCount() },
                               { QStringLiteral("isDefault"), d.id() == def.id() } };
     return list;
+}
+
+bool AudioRecorder::available() const
+{
+    if (g_testing || !g_testInput.isEmpty())
+        return !findTestDevice().isEmpty();
+    return !findDevice().isNull();
+}
+
+// (a test run's) the made-up device the source names: "" if it isn't plugged in
+QString AudioRecorder::findTestDevice() const
+{
+    const QStringList there = RecordingDevices::testDevices();
+    if (m_source.isEmpty())
+        return there.value(0);
+    for (const QString &d : there)
+        if (d == m_source || d.contains(m_source, Qt::CaseInsensitive))
+            return d;
+    return QString();
+}
+
+// whether the device it's recording from is still plugged in
+bool AudioRecorder::deviceThere() const
+{
+    if (m_feed)
+        return !RecordingDevices::testUnplugged(m_device);
+    return m_deviceId.isEmpty() || RecordingDevices::has(m_deviceId);
 }
 
 QString AudioRecorder::state() const
@@ -216,9 +374,10 @@ void AudioRecorder::reset()
     emit envelopeGrown();
 }
 
-void AudioRecorder::fail(const QString &error)
+void AudioRecorder::fail(const QString &error, const QString &failure)
 {
     m_error = error;
+    m_failure = failure;
     m_writer.close();
     closeInput();
     const bool was = m_running;
@@ -235,15 +394,30 @@ bool AudioRecorder::start(const QString &path)
         stop();
     reset();
     m_error.clear();
+    m_failure.clear();
+    m_deviceId.clear();
     m_path = path;
+    // (the device first: nothing's made for one that isn't there)
+    if (!g_testInput.isEmpty() && findTestDevice().isEmpty()) {
+        fail(m_source.isEmpty() ? QStringLiteral("No such device: there's no recording device plugged in")
+                                : QStringLiteral("No such device: there's no recording device called %1 (is it plugged in?)").arg(m_source),
+             QStringLiteral("noDevice"));
+        return false;
+    }
+    if (g_testInput.isEmpty() && !g_testing && findDevice().isNull()) {
+        fail(m_source.isEmpty() ? QStringLiteral("No such device: there's no recording device plugged in")
+                                : QStringLiteral("No such device: there's no recording device called %1 (is it plugged in?)").arg(m_source),
+             QStringLiteral("noDevice"));
+        return false;
+    }
     if (!path.isEmpty()) {
         const QString folder = QFileInfo(path).absolutePath();
         if (!QFileInfo(folder).isDir()) {
-            fail(QStringLiteral("The folder %1 isn't there").arg(folder));
+            fail(QStringLiteral("The folder %1 isn't there").arg(folder), QStringLiteral("file"));
             return false;
         }
         if (!m_writer.open(path, kRate, 2)) {
-            fail(m_writer.errorString());
+            fail(m_writer.errorString(), QStringLiteral("file"));
             return false;
         }
         QFile::remove(WavPeaks::cacheFile(path));
@@ -254,34 +428,48 @@ bool AudioRecorder::start(const QString &path)
         if (!m_feed->reader.open(g_testInput)) {
             const QString e = m_feed->reader.errorString();
             m_feed.reset();
-            fail(e);
+            fail(e, QStringLiteral("test"));
             return false;
         }
         m_feed->speed = g_testSpeed;
         m_feed->clock.start();
         m_inChannels = qMin(2, m_feed->reader.channels());
-        m_device = m_source.isEmpty() ? QStringLiteral("Scarlett 2i2 USB Analog Stereo") : m_source;
+        m_device = findTestDevice();
         m_feedTimer.start();
     } else if (g_testing) {
-        fail(QStringLiteral("A test run has no recording device: give the Recorder a prepared WAV with Test.recordFrom(\"side.wav\")"));
+        fail(QStringLiteral("A test run has no recording device: give the Recorder a prepared WAV with Test.recordFrom(\"side.wav\")"), QStringLiteral("test"));
         return false;
     } else if (!openDevice()) {
         return false;
     }
     m_running = true;
     m_paused = false;
+    m_lastData.start();
     m_tick.start();
     emit stateChanged();
     emit started();
     return true;
 }
 
-bool AudioRecorder::openDevice()
+QAudioDevice AudioRecorder::findDevice() const
 {
+    // (asked each time: Qt's list is the sound server's now)
+    // (Qt's list, less what PipeWire says isn't there any more)
+    QList<QAudioDevice> inputs;
+    for (const QAudioDevice &d : QMediaDevices::audioInputs())
+        if (RecordingDevices::has(d.id()))
+            inputs << d;
     QAudioDevice dev;
-    const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
     if (m_source.isEmpty()) {
-        dev = QMediaDevices::defaultAudioInput();
+        const QByteArray want = RecordingDevices::defaultId();
+        for (const QAudioDevice &d : inputs)
+            if (d.id() == want)
+                dev = d;
+        const QAudioDevice qtDefault = QMediaDevices::defaultAudioInput();
+        if (dev.isNull() && !qtDefault.isNull() && RecordingDevices::has(qtDefault.id()))
+            dev = qtDefault;
+        if (dev.isNull() && !inputs.isEmpty())
+            dev = inputs.first();
     } else {
         for (const QAudioDevice &d : inputs)
             if (QString::fromUtf8(d.id()) == m_source || d.description() == m_source)
@@ -291,43 +479,60 @@ bool AudioRecorder::openDevice()
                                  || QString::fromUtf8(d.id()).contains(m_source, Qt::CaseInsensitive)))
                 dev = d;
     }
+    return dev;
+}
+
+bool AudioRecorder::openDevice()
+{
+    const QAudioDevice dev = findDevice();
     if (dev.isNull()) {
         m_writer.close();
-        fail(m_source.isEmpty() ? QStringLiteral("There's no recording device")
-                                : QStringLiteral("There's no recording device called %1").arg(m_source));
+        fail(m_source.isEmpty() ? QStringLiteral("No such device: there's no recording device plugged in")
+                                : QStringLiteral("No such device: there's no recording device called %1 (is it plugged in?)").arg(m_source),
+             QStringLiteral("noDevice"));
         return false;
     }
-    // (Pro Audio: every channel, the first two kept)
-    const int channels = dev.maximumChannelCount() > 2 ? qMin(dev.maximumChannelCount(), 32) : qMax(1, qMin(2, dev.maximumChannelCount()));
+    // The device's own channels (Qt's maximumChannelCount is always 32 with
+    // PulseAudio; preferredFormat has the device's): Pro Audio's every
+    // channel, the first two kept. Only a count Qt can make a channel map
+    // for (layoutFor): two, if it can't.
+    int channels = dev.preferredFormat().channelCount();
+    if (channels <= 0)
+        channels = 2;
+    if (layoutFor(channels) == QAudioFormat::ChannelConfigUnknown)
+        channels = 2;
     QAudioFormat f;
     f.setSampleRate(kRate);
     f.setChannelCount(channels);
+    f.setChannelConfig(layoutFor(channels));
     const QList<QAudioFormat::SampleFormat> formats = dev.supportedSampleFormats();
     f.setSampleFormat(formats.contains(QAudioFormat::Float) ? QAudioFormat::Float
                       : formats.contains(QAudioFormat::Int32) ? QAudioFormat::Int32 : QAudioFormat::Int16);
     if (!dev.isFormatSupported(f) && channels != 2) {
         f.setChannelCount(2);
+        f.setChannelConfig(layoutFor(2));
     }
     if (!dev.isFormatSupported(f)) {
         m_writer.close();
-        fail(QStringLiteral("%1 doesn't record at 44.1 kHz").arg(dev.description()));
+        fail(QStringLiteral("%1 doesn't record at 44.1 kHz").arg(dev.description()), QStringLiteral("format"));
         return false;
     }
     m_format = f;
     m_inChannels = f.channelCount();
     m_device = dev.description();
+    m_deviceId = dev.id();
     m_input = new QAudioSource(dev, f, this);
     m_input->setBufferSize(f.bytesForDuration(200000));
     m_io = m_input->start();
     if (!m_io || m_input->error() != QAudio::NoError) {
         m_writer.close();
-        fail(QStringLiteral("%1 didn't start recording").arg(dev.description()));
+        fail(QStringLiteral("%1 didn't start recording").arg(dev.description()), QStringLiteral("noDevice"));
         return false;
     }
     connect(m_io, &QIODevice::readyRead, this, &AudioRecorder::readDevice);
     connect(m_input, &QAudioSource::stateChanged, this, [this](QAudio::State s) {
         if (s == QAudio::StoppedState && m_input && m_input->error() != QAudio::NoError && m_running)
-            fail(QStringLiteral("%1 stopped (unplugged?)").arg(m_device));
+            lost(QStringLiteral("unplugged"), QStringLiteral("%1 stopped recording (unplugged?): the recording so far is kept").arg(m_device));
     });
     return true;
 }
@@ -349,6 +554,14 @@ void AudioRecorder::readDevice()
     if (!m_io)
         return;
     const QByteArray data = m_io->readAll();
+    // (pulled out: PipeWire moves the stream to another device, which isn't
+    // what's being recorded; that sound isn't kept)
+    if (m_running && !deviceThere()) {
+        lost(QStringLiteral("unplugged"), QStringLiteral("%1 was unplugged: the recording so far is kept").arg(m_device));
+        return;
+    }
+    if (!data.isEmpty())
+        m_lastData.restart();
     const int bps = m_format.bytesPerSample();
     const int ch = m_format.channelCount();
     if (bps <= 0 || ch <= 0)
@@ -502,6 +715,14 @@ void AudioRecorder::spectrum()
 void AudioRecorder::tick()
 {
     m_ms = m_clock.elapsed();
+    if (m_running && !deviceThere()) {
+        lost(QStringLiteral("unplugged"), QStringLiteral("%1 was unplugged: the recording so far is kept").arg(m_device));
+        return;
+    }
+    if (m_running && m_input && m_lastData.elapsed() > 3000) {
+        lost(QStringLiteral("noSound"), QStringLiteral("%1 stopped sending sound: the recording so far is kept").arg(m_device));
+        return;
+    }
     if (m_blockFrames > 0) {
         m_dbL = toDb(m_blockL);
         m_dbR = toDb(m_blockR);
@@ -567,6 +788,32 @@ void AudioRecorder::stop()
 {
     if (!m_running)
         return;
+    finishTake();
+    emit updated();
+    emit waveformChanged();
+    emit envelopeGrown();
+    emit stateChanged();
+    emit stopped();
+}
+
+// the device gone while it records: stopped as stop() does, the WAV so far kept, and failed
+void AudioRecorder::lost(const QString &failure, const QString &error)
+{
+    if (!m_running)
+        return;
+    finishTake();
+    m_error = error;
+    m_failure = failure;
+    emit updated();
+    emit waveformChanged();
+    emit envelopeGrown();
+    emit stateChanged();
+    emit stopped();
+    emit failed();
+}
+
+void AudioRecorder::finishTake()
+{
     // (the last bit of the envelope)
     if (m_envFrames > 0) {
         m_envL.append(quint16(qMin(1.0f, m_envMaxL) * 65535));
@@ -593,9 +840,4 @@ void AudioRecorder::stop()
         v = 0;
     for (qreal &v : m_bandPeaks)
         v = 0;
-    emit updated();
-    emit waveformChanged();
-    emit envelopeGrown();
-    emit stateChanged();
-    emit stopped();
 }

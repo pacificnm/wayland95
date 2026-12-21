@@ -123,6 +123,8 @@ var TRAY = [
 ];
 var SYSTEM = [
     fn("info", "({ libraries, paths }, function (info) { })", "What the computer has: info.qt, libraries (mp3lame, tag, avcodec: { found, version, file }), multimedia { backend, decodes, mp3Encoder }, sound { running, server, pulse, inputs, outputs, defaultInput, defaultOutput }, drives { available, removable }, paths (each { exists, writable, free, total, fsType })."),
+    fn("sound", "()", "info.sound, now (PipeWire's list once it has answered; read it again before recording, the device may have been pulled out): { running, server, pulse, inputs, outputs, defaultInput, defaultOutput }."),
+    fn("watch", "(function (sound) { })", "Called with info.sound whenever a recording or playback device is plugged in or pulled out, or the default changes: refill a device list. .stop() on what it returns."),
     fn("setInputVolume", "(id, volume, muted)", "A recording device's volume (0 to 1) and mute, by its id from info.sound.inputs."),
     fn("makeFolder", "(path)", "Make a folder and the ones it's in (~ for home): true if it's there afterwards."),
 ];
@@ -347,7 +349,9 @@ var TYPES = {
                prop("status", "\"stopped\", \"recording\" or \"paused\"."), prop("isRecording", "True while it records."), prop("isPaused", "True while it's paused."),
                prop("elapsed", "How much it has recorded, in ms."), prop("path", "The WAV it's recording into."),
                prop("errorString", "What went wrong (\"\" if nothing)."), prop("device", "The device it's recording from."),
-               prop("sources", "The recording devices: [{ name, description, channels, isDefault }]."),
+               prop("sources", "The recording devices: [{ name, description, channels, isDefault }], kept up to date as they're plugged in and pulled out."),
+               prop("available", "Whether its Source (blank: a default) is plugged in now."),
+               prop("failure", "What went wrong, for code to tell apart: \"noDevice\" (start() with no such device), \"unplugged\" (pulled out while recording: the WAV so far is kept), \"noSound\", \"format\", \"file\"; \"\" if nothing."),
                prop("levelLeft", "The left meter now, 0 to 1 (-60 dBFS to 0)."), prop("levelRight", "The right meter now, 0 to 1."), prop("level", "The louder of the two."),
                prop("dbLeft", "The left channel's peak now, dBFS."), prop("dbRight", "The right channel's peak now, dBFS."),
                prop("peak", "The loudest sample of the take, dBFS."), prop("peakLeft", "The left channel's loudest, dBFS."), prop("peakRight", "The right channel's loudest, dBFS."),

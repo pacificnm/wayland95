@@ -19,6 +19,8 @@ import Win95Ui
 // grid.where (Db.select's, asked of the database) and grid.rowFilter (a function
 // of the record). Widths: drag a heading's right edge (ResizeColumns),
 // double-click it to fit; grid.setColumnWidth(field, px), grid.fitColumn(field).
+// Pages: RowsPerPage (0: all on one) and a bar at the foot to page through them;
+// grid.page, grid.pageCount, grid.goToPage(n), nextPage()...
 AppElement {
     id: grid
 
@@ -41,6 +43,10 @@ AppElement {
     property var userWidths: ({})
     // the column last resized (columnResized)
     property string resizedColumn: ""
+    // so many rows to a page, and the bar at the foot to page through them (0: all on one)
+    property int rowsPerPage: 0
+    // the page shown, from 1
+    property int page: 1
     signal rowSelected()
     signal rowActivated()
     signal loaded()
@@ -91,6 +97,8 @@ AppElement {
     readonly property int headerHeight: rowHeight + 2
     readonly property int filterHeight: showFilters ? rowHeight + 4 : 0
     readonly property int topHeight: headerHeight + filterHeight
+    readonly property bool pages: rowsPerPage > 0
+    readonly property int pagerHeight: pages ? rowHeight + 10 : 0
 
     // the columns' widths for `avail` pixels: those given, and the rest shared
     function widthsFor(avail) {
@@ -107,7 +115,7 @@ AppElement {
         // database, which reads the rows; rows read before that would change
         // under this, a binding loop)
         var fields = shownFields;
-        var w = width - 4, h = height - 4 - topHeight, tall = rows.length * rowHeight;
+        var w = width - 4, h = height - 4 - topHeight - pagerHeight, tall = rows.length * rowHeight;
         var v = tall > h, widths = widthsFor(w - (v ? barSize : 0));
         var total = widths.reduce(function (a, b) { return a + b; }, 0);
         var hNeeded = total > w - (v ? barSize : 0) + 0.5;
@@ -122,8 +130,11 @@ AppElement {
     readonly property var columnWidths: layout.widths
     readonly property real rowsWidth: layout.total
 
-    // the rows read, before the filter boxes and rowFilter; rows: those shown
+    // the rows read, before the filter boxes and rowFilter; matching: those
+    // that get through them; rows: those shown (with pages, the page's)
     property var allRows: []
+    property var matching: []
+    readonly property int pageCount: pages ? Math.max(1, Math.ceil(matching.length / rowsPerPage)) : 1
     property var rows: []
     property int currentIndex: -1
     readonly property var currentRow: currentIndex >= 0 && currentIndex < rows.length ? rows[currentIndex] : null
@@ -143,9 +154,12 @@ AppElement {
         ? "Offline: the copy from " + offline.since + (offline.queued ? " (" + offline.queued + (offline.queued === 1 ? " change" : " changes") + " waiting)" : "")
         : offline.queued ? offline.queued + (offline.queued === 1 ? " change" : " changes") + " waiting to be sent" : ""
     property int asking: 0
-    function refresh() {
+    // refresh(how): which page after: "keep" (the one it's on, the default), "first",
+    // "seek" (the chosen record's, else the first)
+    function refresh(how) {
         if (!db || source === "") {
             allRows = [];
+            matching = [];
             rows = [];
             currentIndex = -1;
             hasMore = false;
@@ -168,19 +182,17 @@ AppElement {
                 grid.loading = false;
                 grid.loadError = r.ok ? "" : r.error;
                 grid.allRows = r.ok ? r.rows : [];
-                grid.rows = grid.filteredRows(grid.allRows);
                 grid.hasMore = grid.paged && r.more;
                 grid.offline = grid.info.offline ? grid.db.offlineState(grid.source) : ({});
-                grid.currentIndex = grid.indexOfId(keep);
+                grid.show(keep, how);
                 grid.follow();
                 grid.loaded();
             });
             return;
         }
         allRows = db.select(source, options);
-        rows = filteredRows(allRows);
         hasMore = paged && db.hasMore(source);
-        currentIndex = indexOfId(keep);
+        show(keep, how);
         follow();
         loaded();
     }
@@ -189,7 +201,7 @@ AppElement {
         if (!hasMore)
             return;
         shownRows = Math.max(shownRows, pageSize) + pageSize;
-        refresh();
+        refresh("keep");
     }
     function indexOfId(id) {
         if (id === null || id === undefined)
@@ -201,11 +213,17 @@ AppElement {
         return -1;
     }
     readonly property bool following: followForm && form !== null && !designMode && source !== "" && source === form.table
-    // the form's record is the row that's marked
-    function follow() {
+    // the form's record is the row that's marked (`toPage`: the form moved to
+    // another record, so its page, with RowsPerPage)
+    function follow(toPage) {
         if (!following)
             return;
         var i = indexOfId(form.recordId);
+        if (i < 0 && toPage && rowsPerPage > 0 && matchIndex(form.recordId) >= 0) {
+            // (on another page: that page)
+            showPage(Math.floor(matchIndex(form.recordId) / rowsPerPage) + 1);
+            i = indexOfId(form.recordId);
+        }
         if (i !== currentIndex) {
             currentIndex = i;
             if (i >= 0)
@@ -224,6 +242,62 @@ AppElement {
             rowActivated();
     }
 
+    // --- pages ---------------------------------------------------------------
+
+    function matchIndex(id) {
+        if (id === null || id === undefined)
+            return -1;
+        for (var i = 0; i < matching.length; ++i) {
+            if (String(matching[i].id) === String(id))
+                return i;
+        }
+        return -1;
+    }
+    // the rows read, through the filters, onto the page: `how` which page
+    // ("keep" the one it's on, "first"; else the record `keep`'s, or the first)
+    function show(keep, how) {
+        matching = filteredRows(allRows);
+        var p = page;
+        how = how || "keep";
+        if (how === "first") {
+            p = 1;
+        } else if (how !== "keep") {
+            var at = matchIndex(keep);
+            p = at >= 0 && rowsPerPage > 0 ? Math.floor(at / rowsPerPage) + 1 : 1;
+        }
+        showPage(p, keep);
+    }
+    property bool settingPage: false
+    function showPage(p, keep) {
+        if (keep === undefined)
+            keep = currentId;
+        // (from rowsPerPage itself: in its own changed handler the bindings on it can be behind)
+        var per = rowsPerPage, count = per > 0 ? Math.max(1, Math.ceil(matching.length / per)) : 1;
+        p = Math.max(1, Math.min(count, Math.floor(Number(p) || 1)));
+        settingPage = true;
+        page = p;
+        settingPage = false;
+        rows = per > 0 ? matching.slice((p - 1) * per, p * per) : matching;
+        currentIndex = indexOfId(keep);
+    }
+    // another page (from 1); the chosen record stays chosen only if it's on it
+    function goToPage(p) {
+        var before = page;
+        showPage(p);
+        if (page !== before)
+            view.positionViewAtBeginning();
+    }
+    function nextPage() { goToPage(page + 1); }
+    function previousPage() { goToPage(page - 1); }
+    function firstPage() { goToPage(1); }
+    function lastPage() { goToPage(pageCount); }
+    // what the bar at the foot says: "Page 2 of 7" and which rows
+    readonly property string pageText: matching.length === 0 ? "No rows"
+        : (page - 1) * rowsPerPage + 1 + "-" + Math.min(matching.length, page * rowsPerPage) + " of " + matching.length
+            + (hasMore ? "+" : "")
+    onPageChanged: if (!settingPage) goToPage(page)
+    onRowsPerPageChanged: show(currentId, "seek")
+
     // --- sorting -------------------------------------------------------------
 
     // sorted by a field ("" the order they were made in), descending the other way
@@ -238,7 +312,7 @@ AppElement {
         descending = down;
         settingOrder = false;
         shownRows = 0;
-        refresh();
+        refresh("seek");
         sorted();
     }
     // a click on a heading: by it, and a second click the other way
@@ -323,9 +397,7 @@ AppElement {
     }
     // the filters again, on the rows read (no reading)
     function refilter() {
-        var keep = currentId;
-        rows = filteredRows(allRows);
-        currentIndex = indexOfId(keep);
+        show(currentId, "seek");
         follow();
         filtered();
     }
@@ -376,25 +448,25 @@ AppElement {
     FontMetrics { id: headingMetrics; font.family: grid.family; font.pixelSize: grid.pixelSize }
     FontMetrics { id: cellMetrics; font.family: grid.family; font.pixelSize: grid.pixelSize; font.bold: grid.fontBold; font.italic: grid.fontItalic }
 
-    onSourceChanged: { shownRows = 0; refresh(); }
-    onSearchChanged: { shownRows = 0; refresh(); }
-    onOrderByChanged: if (!settingOrder) { shownRows = 0; refresh(); }
-    onDescendingChanged: if (!settingOrder) { shownRows = 0; refresh(); }
-    onWhereChanged: { shownRows = 0; refresh(); }
+    onSourceChanged: { shownRows = 0; refresh("first"); }
+    onSearchChanged: { shownRows = 0; refresh("seek"); }
+    onOrderByChanged: if (!settingOrder) { shownRows = 0; refresh("seek"); }
+    onDescendingChanged: if (!settingOrder) { shownRows = 0; refresh("seek"); }
+    onWhereChanged: { shownRows = 0; refresh("seek"); }
     onFiltersChanged: refilter()
     onRowFilterChanged: refilter()
-    onDbChanged: refresh()
-    Component.onCompleted: refresh()
+    onDbChanged: refresh("first")
+    Component.onCompleted: refresh("first")
     Connections {
         target: grid.db
         function onChanged(table) {
             if (table === grid.source)
-                grid.refresh();
+                grid.refresh("keep");
         }
     }
     Connections {
         target: grid.following ? grid.form : null
-        function onCurrent() { grid.follow(); }
+        function onCurrent() { grid.follow(true); }
     }
 
     Bevel {
@@ -408,7 +480,7 @@ AppElement {
         x: 2
         y: 2
         width: parent.width - 4 - (grid.layout.vertical ? grid.barSize : 0)
-        height: parent.height - 4 - (grid.layout.horizontal ? grid.barSize : 0)
+        height: parent.height - 4 - (grid.layout.horizontal ? grid.barSize : 0) - grid.pagerHeight
         clip: true
 
         // the headings, moving sideways with the rows (and the filter boxes under them)
@@ -554,7 +626,7 @@ AppElement {
             // More...: the API's next page
             footer: Item {
                 width: view.width
-                height: grid.hasMore || grid.loading || grid.loadError !== "" || grid.offlineText !== "" ? grid.rowHeight + 4 : 0
+                height: (grid.hasMore && grid.page === grid.pageCount) || grid.loading || grid.loadError !== "" || grid.offlineText !== "" ? grid.rowHeight + 4 : 0
                 visible: height > 0
                 Text {
                     id: moreText
@@ -645,12 +717,105 @@ AppElement {
         orientation: Qt.Horizontal
         x: 2
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 2
+        anchors.bottomMargin: 2 + grid.pagerHeight
         width: inside.width
     }
 
+    // RowsPerPage: the bar at the foot, |< < Page [2] of 7 > >|
+    component PageButton: Item {
+        id: pageButton
+        property string glyph
+        property bool bar: false        // |< or >|
+        property bool barRight: false
+        signal pressed()
+        width: 20
+        height: parent ? parent.height : 18
+        readonly property bool down: pageMouse.pressed && pageMouse.containsMouse
+        opacity: enabled ? 1 : 0.45
+        Bevel { anchors.fill: parent; style: pageButton.down ? "pressed" : "raised" }
+        Row {
+            anchors.centerIn: parent
+            anchors.horizontalCenterOffset: pageButton.down ? 1 : 0
+            anchors.verticalCenterOffset: pageButton.down ? 1 : 0
+            spacing: 0
+            layoutDirection: pageButton.barRight ? Qt.RightToLeft : Qt.LeftToRight
+            Rectangle { visible: pageButton.bar; width: 1; height: 7; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: pageButton.glyph; font.pixelSize: 7; color: Theme.text }
+        }
+        MouseArea {
+            id: pageMouse
+            anchors.fill: parent
+            enabled: pageButton.enabled
+            onClicked: pageButton.pressed()
+        }
+    }
+    Item {
+        id: pager
+        visible: grid.pages
+        x: 2
+        width: parent.width - 4
+        height: grid.pagerHeight
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 2
+        Rectangle { anchors.fill: parent; color: Theme.face }
+        Rectangle { width: parent.width; height: 1; color: Theme.shadow }
+        Row {
+            x: 3
+            y: 4
+            height: parent.height - 6
+            spacing: 2
+            PageButton { glyph: "◀"; bar: true; enabled: !grid.designMode && grid.page > 1; onPressed: grid.firstPage() }
+            PageButton { glyph: "◀"; enabled: !grid.designMode && grid.page > 1; onPressed: grid.previousPage() }
+            Text {
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                leftPadding: 4
+                text: "Page"
+                color: Theme.text
+                font.family: grid.family
+                font.pixelSize: grid.pixelSize
+            }
+            TextField95 {
+                id: pageBox
+                width: 36
+                height: parent.height
+                enabled: !grid.designMode
+                text: grid.page
+                onAccepted: { grid.goToPage(parseInt(text, 10) || 1); text = Qt.binding(function () { return grid.page; }); }
+                onEscaped: text = Qt.binding(function () { return grid.page; })
+            }
+            Text {
+                height: parent.height
+                verticalAlignment: Text.AlignVCenter
+                rightPadding: 4
+                text: "of " + grid.pageCount
+                color: Theme.text
+                font.family: grid.family
+                font.pixelSize: grid.pixelSize
+            }
+            PageButton { glyph: "▶"; enabled: !grid.designMode && grid.page < grid.pageCount; onPressed: grid.nextPage() }
+            PageButton { glyph: "▶"; bar: true; barRight: true; enabled: !grid.designMode && grid.page < grid.pageCount; onPressed: grid.lastPage() }
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: 1
+            text: grid.pageText
+            color: Theme.shadow
+            font.family: grid.family
+            font.pixelSize: grid.pixelSize
+        }
+    }
+
     Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_Down && currentIndex === rows.length - 1 && hasMore) {
+        if (pages && (event.key === Qt.Key_PageDown || (event.key === Qt.Key_Down && currentIndex === rows.length - 1)) && page < pageCount) {
+            nextPage();
+            select(0, false);
+        } else if (pages && (event.key === Qt.Key_PageUp || (event.key === Qt.Key_Up && currentIndex === 0)) && page > 1) {
+            previousPage();
+            select(rows.length - 1, false);
+        } else if (event.key === Qt.Key_Down && currentIndex === rows.length - 1 && hasMore) {
             loadMore();
             select(Math.min(rows.length - 1, currentIndex + 1), false);
         } else if (event.key === Qt.Key_Down)

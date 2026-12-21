@@ -160,6 +160,7 @@
         { "name": "sortable", "type": "bool", "default": true, "label": "AllowSort" },
         { "name": "showFilters", "type": "bool", "default": false, "label": "ShowFilters" },
         { "name": "resizeColumns", "type": "bool", "default": true, "label": "ResizeColumns" },
+        { "name": "rowsPerPage", "type": "int", "default": 0, "label": "RowsPerPage" },
         { "name": "followForm", "type": "bool", "default": true, "label": "FollowForm" }
       ],
       "events": [
@@ -167,6 +168,7 @@
         { "name": "rowActivated", "signal": "rowActivated", "hint": "A row was double-clicked." },
         { "name": "sorted", "signal": "sorted", "hint": "A click on a heading (or grid.sortBy) sorted the rows: grid.orderBy, grid.descending." },
         { "name": "filtered", "signal": "filtered", "hint": "A filter box, grid.filters or grid.rowFilter changed the rows shown (grid.rows)." },
+        { "name": "pageChanged", "signal": "pageChanged", "hint": "Another page is shown (RowsPerPage): grid.page, of grid.pageCount." },
         { "name": "columnResized", "signal": "columnResized", "hint": "A column was made wider or narrower: grid.resizedColumn is its field, grid.columnWidth(field) its width." }
       ]
     },

@@ -150,7 +150,11 @@ event code, `forms.md` and `data-designer.md` say what everything does.
   `grid.sortBy(field, descending)`, `grid.setFilter(field, text)`,
   `grid.where` (Db.select's, asked of the database), `grid.rowFilter =
   function (r) { return ... }`, `grid.setColumnWidth(field, px)`,
-  `grid.fitColumn(field)`; events `sorted`, `filtered`, `columnResized`.
+  `grid.fitColumn(field)`. `rowsPerPage` (0: all) shows them a page at a
+  time with a pager bar at the foot: `grid.page`, `grid.pageCount`,
+  `grid.goToPage(n)`, `nextPage()`, `previousPage()`; `grid.rows` is the
+  page's, `grid.matching` every page's. Events `sorted`, `filtered`,
+  `columnResized`, `pageChanged`.
 
 ### Laying out a form the Windows 95 way
 

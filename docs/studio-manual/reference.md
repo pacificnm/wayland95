@@ -293,6 +293,7 @@ New ones are named grid1, grid2 and so on. It has the appearance properties too.
 | AllowSort | `sortable` | True or False | True |
 | ShowFilters | `showFilters` | True or False | False |
 | ResizeColumns | `resizeColumns` | True or False | True |
+| RowsPerPage | `rowsPerPage` | whole number | `0` |
 | FollowForm | `followForm` | True or False | True |
 
 | Event | When |
@@ -301,13 +302,14 @@ New ones are named grid1, grid2 and so on. It has the appearance properties too.
 | rowActivated | A row was double-clicked. |
 | sorted | A click on a heading (or grid.sortBy) sorted the rows: grid.orderBy, grid.descending. |
 | filtered | A filter box, grid.filters or grid.rowFilter changed the rows shown (grid.rows). |
+| pageChanged | Another page is shown (RowsPerPage): grid.page, of grid.pageCount. |
 | columnResized | A column was made wider or narrower: grid.resizedColumn is its field, grid.columnWidth(field) its width. |
 
 In code:
 
 | | |
 |---|---|
-| `grid1.rows` | The records it lists. |
+| `grid1.rows` | The records it lists (with RowsPerPage: the page's). |
 | `grid1.currentIndex` | The row chosen (-1 none). |
 | `grid1.currentRow` | The record chosen (null if none). |
 | `grid1.currentId` | Its id. |
@@ -329,7 +331,7 @@ In code:
 | `grid1.clearFilters()` | No filters in the boxes. |
 | `grid1.rowFilter` | A function of the record: only the rows it says true for are shown (null: all). |
 | `grid1.refilter()` | The filters again, on the rows read (after what rowFilter reads changes). |
-| `grid1.allRows` | The records read, before the filter boxes and rowFilter (rows: those shown). |
+| `grid1.allRows` | The records read, before the filter boxes and rowFilter (rows: those shown; matching: those that get through, on every page). |
 | `grid1.resizeColumns` | A heading's right edge can be dragged to resize its column (ResizeColumns). |
 | `grid1.columnWidth(field)` | A column's width now, in pixels. |
 | `grid1.setColumnWidth(field, pixels)` | Make a column so wide (columnResized runs). |
@@ -337,6 +339,15 @@ In code:
 | `grid1.resetColumnWidths()` | The widths back as Columns gives them. |
 | `grid1.userWidths` | The widths dragged or set, by field: { Title: 180 }. Set it to put saved widths back. |
 | `grid1.resizedColumn` | In columnResized: the column's field. |
+| `grid1.rowsPerPage` | So many rows to a page, with a bar at the foot to page through them (0: all on one page). |
+| `grid1.page` | The page shown, from 1 (set it to go to another). |
+| `grid1.pageCount` | How many pages there are. |
+| `grid1.goToPage(n)` | Show page n (from 1). |
+| `grid1.nextPage()` | The next page. |
+| `grid1.previousPage()` | The page before. |
+| `grid1.firstPage()` | The first page. |
+| `grid1.lastPage()` | The last page. |
+| `grid1.matching` | The records that get through the filters, on every page (rows: the page's). |
 
 ## Menu
 

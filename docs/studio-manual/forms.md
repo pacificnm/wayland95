@@ -161,11 +161,12 @@ records with this text in a text field), **OrderBy** (the field to sort
 by), **Descending** (sorted the other way: Z to A, largest first),
 **AllowSort** (a click on a heading sorts by it), **ShowFilters** (a
 filter box under each heading), **ResizeColumns** (a heading's edge can
-be dragged), **FollowForm** (choosing a row shows that record in the
+be dragged), **RowsPerPage** (so many rows to a page; 0, the default:
+all of them in one list), **FollowForm** (choosing a row shows that record in the
 form, when the grid lists the form's own DataTable). Events:
 **rowSelected** (`grid.currentRow` is the record, `grid.currentId` its
 id), **rowActivated** (a row was double-clicked), **sorted**,
-**filtered** and **columnResized** (below).
+**filtered**, **columnResized** and **pageChanged** (below).
 
 The grid reads its table when the form opens, and again whenever the
 table changes, whoever changed it.
@@ -236,6 +237,38 @@ In code: `grid.columnWidth("Title")` is its width now,
 it, `grid.resetColumnWidths()` puts them back as **Columns** has them,
 and `grid.userWidths` holds the ones changed (`{ Title: 200 }`): set it
 to put widths kept from before back.
+
+#### Pages
+
+Set **RowsPerPage** (25, say) to show the rows a page at a time, with a
+bar at the foot of the grid:
+
+- **|◀** and **◀** go to the first page and the one before, **▶** and
+  **▶|** to the next and the last.
+- Type a page's number in the box and press **Enter** to go to it.
+- At the right, which rows these are: `26-50 of 112`.
+- **Page Down** and **Page Up** turn the pages, and **↓** on a page's
+  last row goes on to the next.
+
+The pages are of the rows that get through the filters: a filter, a
+search or a sort starts again on the page the chosen record is on (the
+first, if it's not there). When the table changes, the grid stays on
+its page. With **FollowForm**, the grid goes to the page of the record
+the form moves to. Each change of page runs the grid's **pageChanged**
+event.
+
+In code:
+
+| | |
+|---|---|
+| `grid.page` | The page shown, from 1. Set it to go to another: `grid.page = 3`. |
+| `grid.pageCount` | How many pages there are. |
+| `grid.goToPage(n)`, `nextPage()`, `previousPage()`, `firstPage()`, `lastPage()` | Go to a page. |
+| `grid.rowsPerPage` | RowsPerPage; `0` puts all of them in one list again. |
+| `grid.rows`, `grid.matching` | The page's records; those of every page. |
+
+An API's table read a page at a time from its server keeps its
+**More...** after the last page's rows: it reads the server's next page.
 
 ### Menu and ToolBar
 

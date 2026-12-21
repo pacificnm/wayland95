@@ -1406,9 +1406,22 @@ Window {
         if (JSON.stringify(now) !== JSON.stringify(helpList))
             helpList = now;
     }
-    onProjectPathChanged: refreshHelp()
+    onProjectPathChanged: {
+        refreshHelp();
+        openFolders = {};
+        selectedFile = "";
+        refreshFiles();
+    }
     // (the Markdown Editor and the Assistant write them: looked at again now and then)
-    Timer { interval: 2000; repeat: true; running: studio.active && studio.projectPath !== ""; onTriggered: studio.refreshHelp() }
+    Timer {
+        interval: 2000
+        repeat: true
+        running: studio.active && studio.projectPath !== ""
+        onTriggered: {
+            studio.refreshHelp();
+            studio.refreshFiles();
+        }
+    }
     function helpTitle() { return (project.app.title || project.app.name || "App") + " Help"; }
     function openHelpPage(file, reader) {
         var problem = StudioTools.openMarkdown(StudioTools.helpFolder(projectPath) + "/" + file, !!reader, reader ? helpTitle() : "");
@@ -1452,6 +1465,193 @@ Window {
             StudioTools.removeHelpPage(studio.projectPath, file);
             studio.refreshHelp();
         });
+    }
+
+    // ------------------------------------------------ the project's files
+    // what's in the project's folder (plans, specs, notes, sample data), in
+    // the Project window's Files list. Markdown files open in the Markdown
+    // Editor, which reads them again when the Assistant writes them
+    // (project_files); other files in their own program.
+    property var openFolders: ({})  // folders shown open (relative path -> true)
+    property var fileList: []       // the list's rows: [{ name, file, folder, depth }]
+    property string selectedFile: ""
+    function refreshFiles() {
+        var out = [];
+        if (projectPath !== "") {
+            var walk = function (dir, depth) {
+                StudioTools.projectFiles(projectPath, dir).forEach(function (f) {
+                    out.push({ name: f.name, file: f.file, folder: f.folder, depth: depth });
+                    if (f.folder && openFolders[f.file] && depth < 8)
+                        walk(f.file, depth + 1);
+                });
+            };
+            walk("", 0);
+        }
+        if (JSON.stringify(out) !== JSON.stringify(fileList))
+            fileList = out;
+    }
+    function toggleFolder(file) {
+        var o = Object.assign({}, openFolders);
+        if (o[file])
+            delete o[file];
+        else
+            o[file] = true;
+        openFolders = o;
+        refreshFiles();
+    }
+    function showFolder(file) {
+        if (file === "" || openFolders[file])
+            return;
+        var o = Object.assign({}, openFolders);
+        // (and the folders it's in)
+        var parts = file.split("/");
+        for (var i = 1; i <= parts.length; ++i)
+            o[parts.slice(0, i).join("/")] = true;
+        openFolders = o;
+    }
+    function isMarkdown(file) { return /\.(md|markdown)$/i.test(file); }
+    // the project needs a folder first (a new one: saved)
+    function withFolder(then) {
+        if (projectPath !== "")
+            then();
+        else
+            saveAs(then);
+    }
+    // a Markdown file in the Markdown Editor (read: its Reading View), anything else in its own program
+    function openProjectFile(file, read) {
+        var path = StudioTools.projectFilePath(projectPath, file);
+        if (path === "" || !Win95Fs.exists(path))
+            return;
+        selectedFile = file;
+        if (isMarkdown(file)) {
+            var problem = read ? StudioTools.readMarkdown(path) : StudioTools.openMarkdown(path, false, "");
+            if (problem !== "")
+                msgBox.show("Wayland Studio", problem, "warning", ["OK"], null);
+        } else {
+            Qt.openUrlExternally(Win95Fs.toUrl(path));
+        }
+    }
+    // File > New Plan, New Spec, New Markdown File: in `dir` ("" the project's folder),
+    // named after its title, opened in the Markdown Editor
+    function newProjectFile(kind, dir) {
+        withFolder(function () {
+            var what = kind === "plan" ? "Plan" : kind === "spec" ? "Spec" : "Markdown File";
+            var app = project.app.title || project.app.name || "";
+            var guess = kind === "plan" ? (app + " Plan").trim() : kind === "spec" ? (app + " Spec").trim() : "";
+            dialogs.askText("New " + what, "Its title (the file is named after it):", guess, function (title) {
+                if (title.trim() === "")
+                    return;
+                var made = StudioTools.newMarkdownFile(studio.projectPath, dir || "", title, kind);
+                if (!made.ok) {
+                    msgBox.show("New " + what, made.error, "warning", ["OK"], null);
+                    return;
+                }
+                studio.showFolder(dir || "");
+                studio.refreshFiles();
+                studio.openProjectFile(made.file, false);
+                // (the Assistant open: ready to write it)
+                if (studio.showAssistant && kind !== "")
+                    assistant.prompt("Write the " + kind + " in " + made.file + ": ");
+            });
+        });
+    }
+    function newProjectFolder(dir) {
+        withFolder(function () {
+            dialogs.askText("New Folder", "The folder's name:", "", function (name) {
+                if (name.trim() === "")
+                    return;
+                var file = (dir ? dir + "/" : "") + name.trim();
+                var problem = StudioTools.newProjectFolder(studio.projectPath, file);
+                if (problem !== "") {
+                    msgBox.show("New Folder", problem, "warning", ["OK"], null);
+                    return;
+                }
+                studio.showFolder(dir || "");
+                studio.selectedFile = file;
+                studio.refreshFiles();
+            });
+        });
+    }
+    function renameProjectFile(file) {
+        var name = file.split("/").pop();
+        dialogs.askText("Rename", "The new name for " + name + ":", name, function (newName) {
+            if (newName.trim() === "" || newName.trim() === name)
+                return;
+            var done = StudioTools.renameProjectFile(studio.projectPath, file, newName);
+            if (!done.ok) {
+                msgBox.show("Rename", done.error, "warning", ["OK"], null);
+                return;
+            }
+            if (studio.openFolders[file]) {
+                var o = Object.assign({}, studio.openFolders);
+                delete o[file];
+                o[done.file] = true;
+                studio.openFolders = o;
+            }
+            studio.selectedFile = done.file;
+            studio.refreshFiles();
+        });
+    }
+    function removeProjectFile(file, folder) {
+        msgBox.show("Wayland Studio", "Move " + file + (folder ? " and everything in it" : "") + " to the Trash?",
+                    "question", ["Yes", "No"], function (i) {
+            if (i !== 0)
+                return;
+            var problem = StudioTools.removeProjectFile(studio.projectPath, file);
+            if (problem !== "")
+                msgBox.show("Wayland Studio", problem, "warning", ["OK"], null);
+            if (studio.selectedFile === file)
+                studio.selectedFile = "";
+            studio.refreshFiles();
+        });
+    }
+    // the Assistant opened, asked about a file
+    function askAssistantAbout(file) {
+        if (!showAssistant)
+            toggleAssistant();
+        assistant.prompt("About " + file + ": ");
+    }
+    // the Files heading's menu, and a folder's (dir: what it makes things in)
+    function newFileItems(dir) {
+        return [
+            { text: "New &Plan...", action: function () { studio.newProjectFile("plan", dir); } },
+            { text: "New &Spec...", action: function () { studio.newProjectFile("spec", dir); } },
+            { text: "New &Markdown File...", action: function () { studio.newProjectFile("", dir); } },
+            { text: "New &Folder...", action: function () { studio.newProjectFolder(dir); } },
+        ];
+    }
+    function filesMenu() {
+        return newFileItems("").concat([
+            { separator: true },
+            { text: "Open the Project's Fol&der", enabled: projectPath !== "", action: function () {
+                Qt.openUrlExternally(Win95Fs.toUrl(studio.projectDir));
+            } },
+            { text: "Re&fresh", enabled: projectPath !== "", action: studio.refreshFiles },
+        ]);
+    }
+    function projectFileMenu(f) {
+        var file = f.file;
+        var rest = [
+            { separator: true },
+            { text: "&Rename...", action: function () { studio.renameProjectFile(file); } },
+            { text: "De&lete", action: function () { studio.removeProjectFile(file, f.folder); } },
+        ];
+        if (f.folder)
+            return [{ text: openFolders[file] ? "&Close" : "&Open", action: function () { studio.toggleFolder(file); } },
+                    { separator: true }].concat(newFileItems(file), [
+                    { text: "Open in the File &Manager", action: function () {
+                        Qt.openUrlExternally(Win95Fs.toUrl(StudioTools.projectFilePath(studio.projectPath, file)));
+                    } }], rest);
+        if (isMarkdown(file))
+            return [
+                { text: "&Edit", action: function () { studio.openProjectFile(file, false); } },
+                { text: "&View", action: function () { studio.openProjectFile(file, true); } },
+                { text: "Ask the &Assistant About It", action: function () { studio.askAssistantAbout(file); } },
+            ].concat(rest);
+        return [
+            { text: "&Open", action: function () { studio.openProjectFile(file, false); } },
+            { text: "Ask the &Assistant About It", action: function () { studio.askAssistantAbout(file); } },
+        ].concat(rest);
     }
 
     function removeCurrent() {
@@ -1743,6 +1943,8 @@ Window {
             { text: "Add &Form", action: addForm },
             { text: "Add &Table", action: addTable },
             { text: "Add &Help Page...", action: addHelpPage },
+            { text: "New Pla&n...", action: function () { studio.newProjectFile("plan", ""); } },
+            { text: "New Spe&c...", action: function () { studio.newProjectFile("spec", ""); } },
             { text: "Add Form for " + (viewKind === "table" ? viewName : "a Table"), enabled: viewKind === "table", action: addFormForTable },
             { text: "&Remove " + (viewKind !== "" ? viewName : ""), enabled: viewKind !== "", action: removeCurrent },
             { separator: true },
@@ -1890,6 +2092,7 @@ Window {
             { text: "&Forms and Elements", action: function () { studio.openManual("forms.md"); } },
             { text: "&Writing Code", action: function () { studio.openManual("code.md"); } },
             { text: "An &AI Chat in Your App", action: function () { studio.openManual("ai-chat.md"); } },
+            { text: "&Plans and Specs", action: function () { studio.openManual("plans.md"); } },
             { text: "&Reference", action: function () { studio.openManual("reference.md"); } },
             { text: "&Testing Your App", action: function () { studio.openManual("testing.md"); } },
             { separator: true },
@@ -2153,7 +2356,8 @@ Window {
         x: studio.rightEdge - studio.rightWidth - 4
         y: studio.topEdge
         width: studio.rightWidth
-        height: 190
+        // (room for the Files list)
+        height: Math.max(190, Math.round((studio.bottomEdge - studio.topEdge) * 0.45))
 
         readonly property var entries: {
             studio.revision;
@@ -2165,6 +2369,10 @@ Window {
             studio.project.tables.forEach(function (t) { out.push({ kind: "table", name: t.name, note: t.source === "api" ? "  (" + t.api + " API)" : "" }); });
             out.push({ kind: "head", label: "Help", help: true });
             studio.helpList.forEach(function (h) { out.push({ kind: "help", name: h.file, note: "", label: h.title }); });
+            out.push({ kind: "head", label: "Files", files: true });
+            studio.fileList.forEach(function (f) {
+                out.push({ kind: "file", name: f.name, note: "", file: f.file, folder: f.folder, depth: f.depth });
+            });
             return out;
         }
 
@@ -2196,18 +2404,54 @@ Window {
                 id: entry
                 required property var modelData
                 readonly property bool head: modelData.kind === "head"
-                readonly property bool current: !head && studio.viewKind === modelData.kind && studio.viewName === modelData.name
+                readonly property bool isFile: modelData.kind === "file"
+                readonly property bool current: isFile ? studio.selectedFile === modelData.file
+                    : !head && studio.viewKind === modelData.kind && studio.viewName === modelData.name
+                // (a file's indent, by how deep it is)
+                readonly property int indent: isFile ? 6 + modelData.depth * 14 : 0
                 width: explorerList.width
                 height: 18
-                color: current ? Theme.selection : "transparent"
+                color: current && !isFile ? Theme.selection : "transparent"
+                // a folder's [+] / [-]
+                Rectangle {
+                    visible: entry.isFile && entry.modelData.folder
+                    x: entry.indent
+                    y: 4
+                    width: 9
+                    height: 9
+                    color: Theme.window
+                    border.color: Theme.shadow
+                    Rectangle { x: 2; y: 4; width: 5; height: 1; color: Theme.text }
+                    Rectangle {
+                        visible: !studio.openFolders[entry.modelData.file]
+                        x: 4; y: 2; width: 1; height: 5; color: Theme.text
+                    }
+                }
+                FileIcon95 {
+                    visible: entry.isFile
+                    x: entry.indent + 12
+                    y: 1
+                    size: 16
+                    kind: entry.isFile ? (entry.modelData.folder ? "folder"
+                                          : Win95Fs.iconKind(StudioTools.projectFilePath(studio.projectPath, entry.modelData.file))) : "file"
+                }
+                Rectangle {
+                    visible: entry.isFile && entry.current
+                    x: fileLabel.x - 2
+                    width: Math.min(fileLabel.implicitWidth + 4, parent.width - x)
+                    height: parent.height
+                    color: Theme.selection
+                }
                 Label95 {
-                    x: entry.head ? 4 : 22
+                    id: fileLabel
+                    x: entry.isFile ? entry.indent + 31 : entry.head ? 4 : 22
                     width: parent.width - x - 4
                     height: parent.height
                     elide: Text.ElideRight
                     font.bold: entry.head
                     color: entry.current ? Theme.selectionText : Theme.text
                     text: entry.head ? entry.modelData.label
+                          : entry.isFile ? entry.modelData.name
                           : entry.modelData.kind === "help" ? entry.modelData.label + (entry.modelData.name === "index.md" ? "  (F1)" : "")
                           : entry.modelData.name + entry.modelData.note
                 }
@@ -2226,8 +2470,20 @@ Window {
                             ]);
                             return;
                         }
+                        if (entry.modelData.files && event.button === Qt.RightButton) {
+                            popup.popup(p0.x, p0.y, studio.filesMenu());
+                            return;
+                        }
                         if (entry.head)
                             return;
+                        if (entry.isFile) {
+                            studio.selectedFile = entry.modelData.file;
+                            if (event.button === Qt.RightButton)
+                                popup.popup(p0.x, p0.y, studio.projectFileMenu(entry.modelData));
+                            else if (entry.modelData.folder && event.x < entry.indent + 12)
+                                studio.toggleFolder(entry.modelData.file);
+                            return;
+                        }
                         if (entry.modelData.kind === "help") {
                             var file = entry.modelData.file || entry.modelData.name;
                             if (event.button === Qt.RightButton)
@@ -2265,7 +2521,14 @@ Window {
                             { text: "&Remove", action: studio.removeCurrent },
                         ]);
                     }
-                    onDoubleClicked: {
+                    onDoubleClicked: (event) => {
+                        if (entry.isFile) {
+                            if (!entry.modelData.folder)
+                                studio.openProjectFile(entry.modelData.file, false);
+                            else if (event.x >= entry.indent + 12)
+                                studio.toggleFolder(entry.modelData.file);
+                            return;
+                        }
                         if (entry.modelData.kind === "form")
                             studio.setMode("code");
                         else if (entry.modelData.kind === "help")

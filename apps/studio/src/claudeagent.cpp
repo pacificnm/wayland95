@@ -306,6 +306,12 @@ QString ClaudeAgent::systemPrompt() const
                "- To check that it works, call run_test with a short script. Tests to keep go in the project with test_scripts "
                "(NAME.tests/), and run_tests runs them all; a test makes what it needs (Test.folder, Test.makeSide, Test.fakeDrive, Test.makeFile).\n"
                "- project_files reads, writes and deletes the other files in the project's folder, and makes folders there.\n"
+               "- Plans and specs: Markdown files in the project's folder (PLAN.md, specs/library.md) that the user keeps in "
+               "the Studio's Files list and edits in the Markdown Editor while you work. Read the file again before you change it "
+               "(they may have edited it), write it whole with project_files, and keep its Markdown plain (headings, lists, "
+               "check lists - [ ], tables, code blocks): the Markdown Editor shows your change at once. When they ask "
+               "\"About PLAN.md: ...\" or \"Write the plan in PLAN.md: ...\", that file is the one meant. Build from a plan "
+               "when they ask, a step at a time, and tick its steps (- [x]) as they're done.\n"
                "- Starting the app and making a program are the user's (the Studio's Start and Make Program buttons).\n"
                "- When it's finished, say in a sentence or two what you did.")
         .arg(m_project);

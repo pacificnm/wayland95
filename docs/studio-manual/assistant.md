@@ -178,7 +178,9 @@ and it looks it up.
 It can also read and write the other files in the project's folder (the
 **project_files** tool): say "follow PLAN.md" or "use the sample data in
 samples/" and it reads them; "write the notes to NOTES.md" or "make a
-samples folder" and it does.
+samples folder" and it does. Plans and specs you write together this
+way are listed under **Files** in the Project window ([Plans and
+Specs](plans.md)).
 It can delete a file there too, but nothing outside that folder can be
 read or changed, and the project file and its database only change
 through its other tools.

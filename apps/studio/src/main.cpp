@@ -18,6 +18,8 @@
 #include "attachments.h"
 #include "appsecrets.h"
 #include "studiotools.h"
+#include "projectfiles.h"
+#include <QJsonArray>
 #include <QFile>
 
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
@@ -187,6 +189,40 @@ static int makeInstaller(const QStringList &args)
     return 0;
 }
 
+// win95studio --project-files PROJECT ACTION [ARG...]: the Project window's
+// Files list, without a window (for the tests). ACTION: list [DIR],
+// new DIR TITLE KIND, mkdir DIR, rename FILE NAME, delete FILE, path FILE.
+// What it gives back, as JSON.
+static int projectFiles(const QStringList &args)
+{
+    if (args.size() < 4) {
+        std::cerr << "usage: win95studio --project-files PROJECT list|new|mkdir|rename|delete|path [ARG...]\n";
+        return 2;
+    }
+    const QString project = QFileInfo(args.at(2)).absoluteFilePath();
+    const QString action = args.at(3);
+    const auto arg = [&](int i) { return args.size() > 4 + i ? args.at(4 + i) : QString(); };
+    QJsonValue out;
+    if (action == QLatin1String("list"))
+        out = QJsonValue::fromVariant(ProjectFiles::list(project, arg(0)));
+    else if (action == QLatin1String("new"))
+        out = QJsonValue::fromVariant(ProjectFiles::newMarkdown(project, arg(0), arg(1), arg(2)));
+    else if (action == QLatin1String("mkdir"))
+        out = ProjectFiles::makeFolder(project, arg(0));
+    else if (action == QLatin1String("rename"))
+        out = QJsonValue::fromVariant(ProjectFiles::rename(project, arg(0), arg(1)));
+    else if (action == QLatin1String("delete"))
+        out = ProjectFiles::remove(project, arg(0));
+    else if (action == QLatin1String("path"))
+        out = ProjectFiles::absolute(project, arg(0));
+    else {
+        std::cerr << "win95studio: no action " << action.toStdString() << "\n";
+        return 2;
+    }
+    std::cout << QJsonDocument(QJsonArray{ out }).toJson(QJsonDocument::Compact).toStdString() << "\n";
+    return 0;
+}
+
 // usage: win95studio [PROJECT.w95proj]
 int main(int argc, char *argv[])
 {
@@ -204,6 +240,8 @@ int main(int argc, char *argv[])
     }
     if (args.size() > 1 && args.at(1) == QLatin1String("--make-installer"))
         return makeInstaller(args);
+    if (args.size() > 1 && args.at(1) == QLatin1String("--project-files"))
+        return projectFiles(args);
     const QString initialProject = args.size() > 1 ? QFileInfo(args.at(1)).absoluteFilePath() : QString();
 
     QQmlApplicationEngine engine;

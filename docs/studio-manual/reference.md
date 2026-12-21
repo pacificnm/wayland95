@@ -1,4 +1,4 @@
-[Contents](index.md) | Previous: [Help for Your App](help-pages.md) | Next: [Testing Your App](testing.md)
+[Contents](index.md) | Previous: [Plans and Specs](plans.md) | Next: [Testing Your App](testing.md)
 
 # Reference
 
@@ -1031,4 +1031,4 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.done()` | The test is over (it also ends by itself when nothing's left to wait for). |
 | `App.testHelpShown()` | The help pages App.showHelp (F1) would have shown. |
 
-[Contents](index.md) | Previous: [Help for Your App](help-pages.md) | Next: [Testing Your App](testing.md)
+[Contents](index.md) | Previous: [Plans and Specs](plans.md) | Next: [Testing Your App](testing.md)

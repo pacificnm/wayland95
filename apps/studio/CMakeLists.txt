@@ -150,6 +150,8 @@ qt_add_executable(win95studio
     src/main.cpp
     src/studiotools.h
     src/studiotools.cpp
+    src/projectfiles.h
+    src/projectfiles.cpp
     src/codehighlighter.h
     src/codehighlighter.cpp
     src/studioagent.h

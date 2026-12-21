@@ -892,6 +892,39 @@ grep -q '^qml: T help true 2 true' "$WORK/help/run.out" \
 expect_true $? "a program carries its help (pages and pictures, nothing else) and shows it in the Markdown Reader, titled for the app" \
     "$(cat "$WORK/help/build.out" "$WORK/help/run.out" "$WORK/help/reader.out" 2>&1)"
 
+echo "== The Files list (plans and specs in the project's folder)"
+F=$WORK/files
+mkdir -p "$F/p/notes" "$F/p/p.chats" "$F/p/p.help" "$F/outside"
+echo '{"format":1,"app":{"name":"p"},"database":{"driver":"sqlite","file":"p.db"},"tables":[],"forms":[]}' >"$F/p/p.w95proj"
+touch "$F/p/p.db" "$F/p/p.db-wal" "$F/p/.hidden" "$F/p/PLAN.md" "$F/p/notes/a.txt"
+ln -s "$F/outside" "$F/p/notes/out"
+files() { (cd "$F/p" && HOME=$F XDG_DATA_HOME=$F/share "$STUDIO" --project-files p.w95proj "$@" 2>&1); }
+out=$(files list)
+echo "$out" | python3 -c '
+import json, sys
+names = [e["name"] for e in json.load(sys.stdin)[0]]
+sys.exit(0 if names == ["notes", "p.help", "PLAN.md"] else 1)'
+expect_true $? "the folder's files: folders first; not the project, its database, its chats or hidden files" "$out"
+out=$(files list notes)
+[ "$out" = "$(printf '[[{"file":"notes/a.txt"')$(echo "$out" | cut -c24-)" ] && ! echo "$out" | grep -q '"out"'
+expect_true $? "a folder's files, as paths in the project's folder; a link that leads outside it left out" "$out"
+out=$(files new "" "Vinyl Ripper Plan" plan)
+grep -qx '# Vinyl Ripper Plan' "$F/p/vinyl-ripper-plan.md" && grep -qx '## Steps' "$F/p/vinyl-ripper-plan.md" \
+    && grep -qx -- '- \[ \] The first step' "$F/p/vinyl-ripper-plan.md" && echo "$out" | grep -q '"file":"vinyl-ripper-plan.md"'
+expect_true $? "New Plan: named after its title, started with Goal, Steps (a check list) and Open questions" "$out $(cat "$F/p/vinyl-ripper-plan.md")"
+out=$(files new specs "Library" spec)
+grep -qx '## Forms' "$F/p/specs/library.md" && echo "$out" | grep -q '"file":"specs/library.md"'
+expect_true $? "New Spec in a folder (made), with its headings" "$out"
+out=$(files new "" "vinyl ripper plan" plan; files new .. "Escape" plan; files new notes/out "Escape" plan)
+[ "$(echo "$out" | grep -c '"ok":false')" = 3 ] && [ ! -e "$F/escape.md" ] && [ ! -e "$F/outside/escape.md" ]
+expect_true $? "not over a file that's there, and not outside the project's folder (a link followed)" "$out"
+out=$(files rename PLAN.md p.db; files rename notes/a.txt ../a.txt; files delete p.w95proj; files delete p.db; files delete ..)
+[ "$(echo "$out" | grep -c 'ok":false\|"\(The\|\.\.\| \)')" -ge 5 ] && [ -e "$F/p/p.w95proj" ] && [ -e "$F/p/p.db" ] && [ -e "$F/p/PLAN.md" ] && [ -e "$F/p/notes/a.txt" ]
+expect_true $? "the project and its database aren't renamed or deleted, and nothing goes outside" "$out"
+out=$(files rename PLAN.md plan.md; files mkdir ideas/later; files delete notes)
+[ -e "$F/p/plan.md" ] && [ -d "$F/p/ideas/later" ] && [ ! -e "$F/p/notes" ] && ls "$F/share/Trash/files" | grep -q '^notes'
+expect_true $? "rename, a new folder, and Delete moves to the Trash (a folder with what's in it)" "$out $(ls -R "$F/share" 2>&1)"
+
 echo "== A program"
 mkdir "$WORK/program"
 "$RUN" --build "$HERE/selftest.w95proj" -o "$WORK/program/selftest" >"$WORK/program/build.out" 2>&1

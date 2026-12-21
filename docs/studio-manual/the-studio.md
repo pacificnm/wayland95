@@ -18,13 +18,15 @@
 - **The middle**: what's open. A form, in the form designer (**Object**)
   or its code (**Code**); or a table, in the Data Designer (**Design**)
   or its records (**Data**).
-- **The Project window**, top right: the project's **Forms**, **Tables**
-  and **Help** pages. Click a form or a table to open it; right-click it
+- **The Project window**, top right: the project's **Forms**, **Tables**,
+  **Help** pages, and **Files** (what else is in its folder: plans,
+  specs, notes; see [Plans and Specs](plans.md)). Click a form or a table to open it; right-click it
   for what can be done with it (a form: **View Object**, **View Code**,
   **Startup Form**, **Remove**; a table: **Design**, **Data**, **Add a
   Form for It**, **Remove**). The form the program starts with says
   *(startup)*. Double-click a help page to edit it in the Markdown Editor
-  (see [Help for Your App](help-pages.md)).
+  (see [Help for Your App](help-pages.md)), and a Markdown file under
+  **Files** to edit it there too.
 - **The Properties window**, under it: everything about what's selected,
   a name on the left and a value on the right. The list at its top picks
   the form or another of its elements. A table's and its fields'
@@ -89,6 +91,8 @@ to the project; **Cut**, **Copy**, **Paste** (Ctrl+X, C, V), **Delete**
 | Add Form | A new form. |
 | Add Table | A new table, in the Data Designer. |
 | Add Help Page... | A page of the app's help, in the Markdown Editor ([Help for Your App](help-pages.md)). |
+| New Plan... | A plan (Goal, Steps, Open questions) in the project's folder, in the Markdown Editor ([Plans and Specs](plans.md)). |
+| New Spec... | A spec (Purpose, Data, Forms, Rules...) in the project's folder, in the Markdown Editor. |
 | Add Form for (a table) | For the table that's open: a form with an element for each of its fields, a grid, and New, Save and Delete. |
 | Remove | The form or table that's open. |
 | Database... | Where the data is kept: SQLite, MySQL or PostgreSQL ([Where the data is kept](data-designer.md#where-the-data-is-kept)). |
@@ -142,6 +146,9 @@ after the project:
 
 - `name.help/`: the app's help pages ([Help for Your App](help-pages.md)).
 - `name.chats/`: the Assistant's conversations ([The Assistant](assistant.md#chats-are-kept-with-the-project)).
+
+Anything else you keep there (plans, specs, notes, sample data) is listed
+under **Files** in the Project window ([Plans and Specs](plans.md)).
 
 Keep the whole folder in a repository (**File > Source Control**) and
 all of it is kept together. The Studio asks before

@@ -183,7 +183,7 @@ def main():
     lists, types = js_lists(os.path.join(REPO, "apps/studio/codeassist.js"))
     L = []
     w = L.append
-    w("[Contents](index.md) | Previous: [Help for Your App](help-pages.md) | Next: [Testing Your App](testing.md)")
+    w("[Contents](index.md) | Previous: [Plans and Specs](plans.md) | Next: [Testing Your App](testing.md)")
     w("")
     w("# Reference")
     w("")
@@ -304,7 +304,7 @@ def main():
     for sig, d in TEST:
         w("| `%s` | %s |" % (cell(sig), cell(d)))
     w("")
-    w("[Contents](index.md) | Previous: [Help for Your App](help-pages.md) | Next: [Testing Your App](testing.md)")
+    w("[Contents](index.md) | Previous: [Plans and Specs](plans.md) | Next: [Testing Your App](testing.md)")
     text = "\n".join(L) + "\n"
     if "--check" in sys.argv:
         now = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""

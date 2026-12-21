@@ -978,6 +978,14 @@ Item {
     }
 
     function focusInput() { input.edit.forceActiveFocus(); }
+    // something to ask started in the box (the Files list: "About PLAN.md: "),
+    // unless something's being written there already
+    function prompt(text) {
+        if (input.text.trim() === "")
+            input.text = text;
+        input.edit.cursorPosition = input.text.length;
+        focusInput();
+    }
 
     // puts text on the clipboard
     TextEdit {

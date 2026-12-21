@@ -8,6 +8,7 @@
 #include "appcompiler.h"
 #include "assistantchats.h"
 #include "helppages.h"
+#include "projectfiles.h"
 
 #include <QClipboard>
 #include <QColor>
@@ -778,13 +779,39 @@ QString StudioTools::writeHelpPage(const QString &projectPath, const QString &pa
 }
 bool StudioTools::removeHelpPage(const QString &projectPath, const QString &page) const { return HelpPages::remove(projectPath, page); }
 
+QVariantList StudioTools::projectFiles(const QString &projectPath, const QString &dir) const { return ProjectFiles::list(projectPath, dir); }
+QString StudioTools::projectFilePath(const QString &projectPath, const QString &file) const { return ProjectFiles::absolute(projectPath, file); }
+QString StudioTools::markdownName(const QString &title) const { return ProjectFiles::markdownName(title); }
+QVariantMap StudioTools::newMarkdownFile(const QString &projectPath, const QString &dir, const QString &title, const QString &kind) const
+{
+    return ProjectFiles::newMarkdown(projectPath, dir, title, kind);
+}
+QString StudioTools::newProjectFolder(const QString &projectPath, const QString &dir) const { return ProjectFiles::makeFolder(projectPath, dir); }
+QVariantMap StudioTools::renameProjectFile(const QString &projectPath, const QString &file, const QString &newName) const
+{
+    return ProjectFiles::rename(projectPath, file, newName);
+}
+QString StudioTools::removeProjectFile(const QString &projectPath, const QString &file) const { return ProjectFiles::remove(projectPath, file); }
+
+QString StudioTools::readMarkdown(const QString &file) const
+{
+    QString editor = QCoreApplication::applicationDirPath() + QStringLiteral("/win95markdown");
+    if (!QFileInfo(editor).isExecutable())
+        editor = QStandardPaths::findExecutable(QStringLiteral("win95markdown"));
+    if (editor.isEmpty())
+        return QStringLiteral("Markdown files open in the Markdown Editor (win95markdown), which isn't installed.");
+    if (!QProcess::startDetached(editor, { QStringLiteral("--read"), file }))
+        return QStringLiteral("The Markdown Editor didn't start.");
+    return QString();
+}
+
 QString StudioTools::openMarkdown(const QString &file, bool reader, const QString &title) const
 {
     QString editor = QCoreApplication::applicationDirPath() + QStringLiteral("/win95markdown");
     if (!QFileInfo(editor).isExecutable())
         editor = QStandardPaths::findExecutable(QStringLiteral("win95markdown"));
     if (editor.isEmpty())
-        return QStringLiteral("Help pages are written in the Markdown Editor (win95markdown), which isn't installed.");
+        return QStringLiteral("Markdown files open in the Markdown Editor (win95markdown), which isn't installed.");
     QStringList args;
     if (reader)
         args << QStringLiteral("--reader");

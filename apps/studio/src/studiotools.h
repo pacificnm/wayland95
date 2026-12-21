@@ -106,8 +106,19 @@ public:
     Q_INVOKABLE QString readHelpPage(const QString &projectPath, const QString &page) const;
     Q_INVOKABLE QString writeHelpPage(const QString &projectPath, const QString &page, const QString &markdown) const;
     Q_INVOKABLE bool removeHelpPage(const QString &projectPath, const QString &page) const;
+    // the Files list: what's in the project's folder (projectfiles.h)
+    Q_INVOKABLE QVariantList projectFiles(const QString &projectPath, const QString &dir = QString()) const;
+    Q_INVOKABLE QString projectFilePath(const QString &projectPath, const QString &file) const;
+    Q_INVOKABLE QString markdownName(const QString &title) const;
+    Q_INVOKABLE QVariantMap newMarkdownFile(const QString &projectPath, const QString &dir, const QString &title,
+                                            const QString &kind) const;
+    Q_INVOKABLE QString newProjectFolder(const QString &projectPath, const QString &dir) const;
+    Q_INVOKABLE QVariantMap renameProjectFile(const QString &projectPath, const QString &file, const QString &newName) const;
+    Q_INVOKABLE QString removeProjectFile(const QString &projectPath, const QString &file) const;
     // a file in the Markdown Editor (reader: only to read, as the app shows it); "" or why not
     Q_INVOKABLE QString openMarkdown(const QString &file, bool reader = false, const QString &title = QString()) const;
+    // a file in the Markdown Editor's Reading View (it can be edited there too); "" or why not
+    Q_INVOKABLE QString readMarkdown(const QString &file) const;
 
     // watch the open project's file ("": none): projectFileChanged when
     // another program (win95studio-mcp, an editor) writes it

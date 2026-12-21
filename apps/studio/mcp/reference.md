@@ -324,7 +324,17 @@ Event code is JavaScript, run with the form's elements by name and:
   database, no form open first, 60 s at most, nothing given to it.
 - Other files in the project's folder: `project_files` lists, reads,
   writes and deletes them and makes folders (never the .w95proj or its
-  database). Pages `forms.md` (Recorder, Waveform), `code.md`
+  database).
+- Plans and specs: Markdown files in the project's folder (`PLAN.md`,
+  `specs/library.md`). The user lists them in the Studio's Project
+  window (Files), makes them with Project > New Plan / New Spec, and
+  edits them in the Markdown Editor, which reads a file again when
+  `project_files` writes it. Read the file before changing it (the user
+  may have edited it), write it whole, and keep the Markdown plain:
+  headings, lists, check lists (`- [ ]`, `- [x]` when a step is done),
+  tables, code blocks. "About PLAN.md: ..." or "Write the plan in
+  PLAN.md: ..." (what the Files list's menu starts a question with)
+  names the file meant. Page `plans.md`. Pages `forms.md` (Recorder, Waveform), `code.md`
   (App.audio, App.drives, text files), `testing.md` (fake drives).
 
 Every function and property code can use, with its arguments:

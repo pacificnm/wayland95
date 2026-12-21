@@ -235,7 +235,7 @@ const char *testPrelude = R"JS(var Test = (function () {
         // Image, Visualizer; a Menu's or ToolBar's item by its Name; a
         // DataGrid's row (from 0), or its heading by the field's name (it sorts);
         // a Waveform at a time (ms)
-        click: function (f, name, item) {
+        click: function (f, name, item, keys) {
             var e = element(f, name), k = kind(e);
             usable(e, "clicked");
             if (k === "MenuBar" || k === "ToolBar") {
@@ -252,7 +252,8 @@ const char *testPrelude = R"JS(var Test = (function () {
                 e.clickHeading(item);
             } else if (k === "DataGrid") {
                 if (item === undefined || item < 0 || item >= e.rows.length) throw new Error(e.objectName + " has no row " + item + " (it has " + e.rows.length + ")");
-                e.select(item, false);
+                // (keys held: "ctrl", "shift")
+                e.clickRow(item, keys || "");
             } else if (k === "Waveform") {
                 // (a time on it, ms: the playhead goes there)
                 e.clickedTime = Math.round(Number(item) || 0);
@@ -290,6 +291,24 @@ const char *testPrelude = R"JS(var Test = (function () {
             e.text = String(text);
             e.changed();
             if (enter) e.accepted();
+        },
+        // a DataGrid's row right-clicked (on the page, from 0), and an item of its menu
+        // chosen by its text or name (none: the menu only opens, menuOpening runs)
+        rightClick: function (f, name, row, item) {
+            var e = element(f, name), k = kind(e);
+            usable(e, "right-clicked");
+            if (k !== "DataGrid") throw new Error(e.objectName + " (" + k + ") has no right-click menu here");
+            if (row < 0 || row >= e.rows.length) throw new Error(e.objectName + " has no row " + row);
+            if (!e.menuItems || e.menuItems.length === 0) throw new Error(e.objectName + " has no MenuItems");
+            e.rightClickRow(row);
+            e.menuOpening();
+            if (item === undefined || item === null)
+                return;
+            var plain = function (t) { return String(t).replace(/&&/g, "\u0001").replace(/&/g, "").replace(/\u0001/g, "&"); };
+            var found = e.menuEntries().filter(function (m) { return !m.separator && (m.name === item || plain(m.text) === item || m.text === item); })[0];
+            if (!found) throw new Error(e.objectName + "'s menu has no item " + item);
+            if (!found.enabled) throw new Error(e.objectName + "'s menu: " + item + " isn't enabled");
+            e.chooseMenuItem(found.name);
         },
         // a DataGrid's filter box under a column's heading (ShowFilters), typed into
         filter: function (f, name, field, text) {

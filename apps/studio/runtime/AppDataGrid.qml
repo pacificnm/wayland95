@@ -21,6 +21,10 @@ import Win95Ui
 // double-click it to fit; grid.setColumnWidth(field, px), grid.fitColumn(field).
 // Pages: RowsPerPage (0: all on one) and a bar at the foot to page through them;
 // grid.page, grid.pageCount, grid.goToPage(n), nextPage()...
+// Selection: MultiSelect lets Ctrl+click and Shift+click (and Shift+arrows,
+// Ctrl+A) choose several; grid.selectedIds, grid.selectedRows, selectionChanged.
+// MenuItems: a right-click menu on the rows ("Edit", "-", "Delete"):
+// menuOpening, then menuItemClicked with grid.menuItem.
 AppElement {
     id: grid
 
@@ -47,6 +51,21 @@ AppElement {
     property int rowsPerPage: 0
     // the page shown, from 1
     property int page: 1
+    // Ctrl+click and Shift+click choose several rows
+    property bool multiSelect: false
+    // the rows chosen, by id (with MultiSelect, any number; without, the one)
+    property var selectedIds: []
+    // where a Shift+click's range starts: a record's id
+    property var anchorId: null
+    // the right-click menu's items: "Edit", "&View", "-" (a line), or { text, name, enabled }
+    property var menuItems: []
+    // in menuItemClicked: the item chosen (its name, else its text without &)
+    property string menuItem: ""
+    // items turned off with setMenuEnabled(item, false), by name
+    property var menuOff: ({})
+    signal selectionChanged()
+    signal menuOpening()
+    signal menuItemClicked()
     signal rowSelected()
     signal rowActivated()
     signal loaded()
@@ -229,17 +248,150 @@ AppElement {
             if (i >= 0)
                 view.positionViewAtIndex(i, ListView.Contain);
         }
+        // (the form's record is the one chosen, unless several are)
+        if (i >= 0 && (!multiSelect || selectedIds.length <= 1))
+            setSelection([rows[i].id], rows[i].id);
+        else if (i < 0 && !multiSelect)
+            setSelection([]);
     }
     function select(i, activate) {
         if (i < 0 || i >= rows.length)
             return;
         currentIndex = i;
+        setSelection(rows[i].id !== undefined ? [rows[i].id] : [], rows[i].id);
         view.positionViewAtIndex(i, ListView.Contain);
         if (following && String(form.recordId) !== String(rows[i].id))
             form.loadRecord(rows[i].id);
         rowSelected();
         if (activate)
             rowActivated();
+    }
+
+    // --- selection -----------------------------------------------------------
+
+    readonly property var selectedSet: {
+        var set = {};
+        selectedIds.forEach(function (id) { set[String(id)] = true; });
+        return set;
+    }
+    readonly property int selectionCount: selectedIds.length
+    // the records chosen, in the order the grid has them (on any page)
+    readonly property var selectedRows: {
+        var set = selectedSet;
+        return matching.filter(function (r) { return set[String(r.id)] === true; });
+    }
+    function isSelected(id) { return selectedSet[String(id)] === true; }
+    function sameIds(a, b) {
+        if (a.length !== b.length)
+            return false;
+        for (var i = 0; i < a.length; ++i) {
+            if (String(a[i]) !== String(b[i]))
+                return false;
+        }
+        return true;
+    }
+    function setSelection(ids, anchor) {
+        if (anchor !== undefined)
+            anchorId = anchor;
+        if (sameIds(ids, selectedIds))
+            return;
+        selectedIds = ids;
+        selectionChanged();
+    }
+    // the rows of these ids chosen (only one without MultiSelect)
+    function selectIds(ids) {
+        ids = (ids || []).filter(function (id) { return grid.matchIndex(id) >= 0; });
+        if (!multiSelect)
+            ids = ids.slice(0, 1);
+        var last = ids.length > 0 ? ids[ids.length - 1] : null;
+        // (on another page: that page)
+        if (last !== null && indexOfId(last) < 0 && rowsPerPage > 0)
+            showPage(Math.floor(matchIndex(last) / rowsPerPage) + 1, last);
+        setSelection(ids, last);
+        if (last !== null && indexOfId(last) >= 0)
+            currentIndex = indexOfId(last);
+    }
+    function setSelected(id, on) {
+        var ids = selectedIds.filter(function (x) { return String(x) !== String(id); });
+        if (on && matchIndex(id) >= 0)
+            ids = multiSelect ? ids.concat([id]) : [id];
+        setSelection(ids);
+    }
+    function selectAll() {
+        if (!multiSelect)
+            return;
+        setSelection(matching.filter(function (r) { return r.id !== undefined; }).map(function (r) { return r.id; }));
+    }
+    function clearSelection() { setSelection([], null); }
+    // a click on row i, as the keys held say: "ctrl" adds or takes it away, "shift"
+    // chooses from the last one clicked to it (MultiSelect); else it alone
+    function clickRow(i, keys) {
+        if (i < 0 || i >= rows.length)
+            return;
+        var id = rows[i].id;
+        keys = String(keys || "");
+        if (multiSelect && keys.indexOf("shift") >= 0 && anchorId !== null && matchIndex(anchorId) >= 0) {
+            var a = matchIndex(anchorId), b = matchIndex(id), lo = Math.min(a, b), hi = Math.max(a, b);
+            var ids = matching.slice(lo, hi + 1).map(function (r) { return r.id; });
+            if (keys.indexOf("ctrl") >= 0)
+                ids = selectedIds.filter(function (x) { return ids.every(function (y) { return String(y) !== String(x); }); }).concat(ids);
+            currentIndex = i;
+            view.positionViewAtIndex(i, ListView.Contain);
+            setSelection(ids);
+            rowSelected();
+        } else if (multiSelect && keys.indexOf("ctrl") >= 0) {
+            currentIndex = i;
+            setSelection(isSelected(id) ? selectedIds.filter(function (x) { return String(x) !== String(id); })
+                                        : selectedIds.concat([id]), id);
+            rowSelected();
+        } else {
+            select(i, false);
+        }
+    }
+    // the menu's items as Menu95 has them
+    function menuEntry(it) {
+        if (it === "-" || (it && it.separator))
+            return { separator: true };
+        var text = typeof it === "string" ? it : String(it.text || it.name || "");
+        var name = typeof it === "string" || !it.name ? text.replace(/&&/g, "\u0001").replace(/&/g, "").replace(/\u0001/g, "&") : it.name;
+        return { text: text, name: name, enabled: !(typeof it === "object" && it.enabled === false) && menuOff[name] !== true };
+    }
+    function menuEntries() {
+        return (menuItems || []).map(menuEntry);
+    }
+    function setMenuEnabled(name, on) {
+        var off = Object.assign({}, menuOff);
+        if (on)
+            delete off[name];
+        else
+            off[name] = true;
+        menuOff = off;
+    }
+    // the right-click menu, at x, y in the grid (menuOpening runs first)
+    function openMenu(x, y) {
+        if (designMode || !menuItems || menuItems.length === 0 || !form || !form.popupMenu)
+            return false;
+        menuOpening();
+        var entries = menuEntries().map(function (e) {
+            if (e.separator)
+                return e;
+            return { text: e.text, enabled: e.enabled, action: function () { grid.chooseMenuItem(e.name); } };
+        });
+        var p = grid.mapToItem(form.popupMenu, x, y);
+        form.popupMenu.popup(p.x, p.y, entries);
+        return true;
+    }
+    function chooseMenuItem(name) {
+        menuItem = name;
+        menuItemClicked();
+        grid.forceActiveFocus();
+    }
+    // a right-click on row i: it's chosen first unless it is already
+    function rightClickRow(i) {
+        if (i >= 0 && i < rows.length && !isSelected(rows[i].id))
+            select(i, false);
+        else if (i >= 0 && i < rows.length)
+            currentIndex = i;
     }
 
     // --- pages ---------------------------------------------------------------
@@ -266,6 +418,10 @@ AppElement {
             p = at >= 0 && rowsPerPage > 0 ? Math.floor(at / rowsPerPage) + 1 : 1;
         }
         showPage(p, keep);
+        // (the chosen ones that are gone, or filtered away, aren't chosen)
+        var still = selectedIds.filter(function (id) { return grid.matchIndex(id) >= 0; });
+        if (still.length !== selectedIds.length)
+            setSelection(still);
     }
     property bool settingPage: false
     function showPage(p, keep) {
@@ -373,14 +529,16 @@ AppElement {
     // the rows read, through the filter boxes and rowFilter
     function filteredRows(list) {
         var tests = [];
-        var fields = shownFields;
+        // (the table's fields, not shownFields: this runs as the grid first reads
+        // its rows, which can be while shownFields is being worked out)
+        var fields = grid.info.fields || [];
         for (var name in filters) {
-            var info = { name: name, type: "" };
+            var f = { name: name, type: name === "id" ? "integer" : name === "created_on" || name === "modified_on" ? "datetime" : "" };
             for (var i = 0; i < fields.length; ++i) {
                 if (fields[i].name === name)
-                    info = fields[i];
+                    f = fields[i];
             }
-            var t = filterTest(filters[name], info);
+            var t = filterTest(filters[name], f);
             if (t)
                 tests.push({ name: name, test: t });
         }
@@ -655,9 +813,17 @@ AppElement {
                 required property var modelData
                 required property int index
                 readonly property bool current: index === grid.currentIndex
+                readonly property bool chosen: modelData.id !== undefined ? grid.selectedSet[String(modelData.id)] === true : current
                 width: view.contentWidth
                 height: grid.rowHeight
-                color: current ? Theme.selection : "transparent"
+                color: chosen ? Theme.selection : "transparent"
+                // the row the keys are on, with MultiSelect: Win95's dotted frame
+                FocusRect95 {
+                    visible: grid.multiSelect && row.current && grid.activeFocus
+                    anchors.fill: parent
+                    color: row.chosen ? Theme.selectionText : Theme.text
+                    z: 1
+                }
                 Row {
                     Repeater {
                         model: grid.shownFields
@@ -678,7 +844,7 @@ AppElement {
                                 horizontalAlignment: cell.modelData.type === "integer" || cell.modelData.type === "decimal"
                                                      || cell.modelData.type === "float" || cell.modelData.type === "currency"
                                                      ? Text.AlignRight : Text.AlignLeft
-                                color: row.current ? Theme.selectionText : grid.textColor
+                                color: row.chosen ? Theme.selectionText : grid.textColor
                                 font.family: grid.family
                                 font.pixelSize: grid.pixelSize
                                 font.bold: grid.fontBold
@@ -694,11 +860,22 @@ AppElement {
                 MouseArea {
                     anchors.fill: parent
                     enabled: !grid.designMode
-                    onPressed: {
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onPressed: (mouse) => {
                         grid.forceActiveFocus();
-                        grid.select(row.index, false);
+                        if (mouse.button === Qt.RightButton) {
+                            grid.rightClickRow(row.index);
+                            var p = mapToItem(grid, mouse.x, mouse.y);
+                            grid.openMenu(p.x, p.y);
+                            return;
+                        }
+                        grid.clickRow(row.index, ((mouse.modifiers & Qt.ControlModifier) ? "ctrl " : "")
+                                                 + ((mouse.modifiers & Qt.ShiftModifier) ? "shift" : ""));
                     }
-                    onDoubleClicked: grid.select(row.index, true)
+                    onDoubleClicked: (mouse) => {
+                        if (mouse.button === Qt.LeftButton)
+                            grid.select(row.index, true);
+                    }
                 }
             }
         }
@@ -809,6 +986,29 @@ AppElement {
     }
 
     Keys.onPressed: (event) => {
+        var shift = (event.modifiers & Qt.ShiftModifier) && multiSelect;
+        if (event.key === Qt.Key_A && (event.modifiers & Qt.ControlModifier) && multiSelect) {
+            selectAll();
+            event.accepted = true;
+            return;
+        }
+        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+            // the right-click menu, by the row the keys are on
+            var at = currentIndex >= 0 ? view.itemAtIndex(currentIndex) : null;
+            var p = at ? at.mapToItem(grid, 20, at.height) : Qt.point(20, topHeight);
+            openMenu(p.x, p.y);
+            event.accepted = true;
+            return;
+        }
+        if (shift && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
+            // Shift+arrow: the range from where it started grows (on this page)
+            var to = Math.max(0, Math.min(rows.length - 1, currentIndex + (event.key === Qt.Key_Down ? 1 : -1)));
+            if (anchorId === null && currentIndex >= 0)
+                anchorId = rows[currentIndex].id;
+            clickRow(to, "shift");
+            event.accepted = true;
+            return;
+        }
         if (pages && (event.key === Qt.Key_PageDown || (event.key === Qt.Key_Down && currentIndex === rows.length - 1)) && page < pageCount) {
             nextPage();
             select(0, false);

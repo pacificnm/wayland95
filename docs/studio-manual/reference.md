@@ -294,6 +294,8 @@ New ones are named grid1, grid2 and so on. It has the appearance properties too.
 | ShowFilters | `showFilters` | True or False | False |
 | ResizeColumns | `resizeColumns` | True or False | True |
 | RowsPerPage | `rowsPerPage` | whole number | `0` |
+| MultiSelect | `multiSelect` | True or False | False |
+| MenuItems | `menuItems` | list, one per line |  |
 | FollowForm | `followForm` | True or False | True |
 
 | Event | When |
@@ -302,6 +304,9 @@ New ones are named grid1, grid2 and so on. It has the appearance properties too.
 | rowActivated | A row was double-clicked. |
 | sorted | A click on a heading (or grid.sortBy) sorted the rows: grid.orderBy, grid.descending. |
 | filtered | A filter box, grid.filters or grid.rowFilter changed the rows shown (grid.rows). |
+| selectionChanged | Rows were chosen or let go (MultiSelect: Ctrl+click, Shift+click): grid.selectedIds, grid.selectedRows. |
+| menuOpening | The right-click menu is about to open, on grid.selectedRows: turn items off with grid.setMenuEnabled(item, false). |
+| menuItemClicked | An item of the right-click menu (MenuItems) was chosen: grid.menuItem is it, grid.selectedRows the rows. |
 | pageChanged | Another page is shown (RowsPerPage): grid.page, of grid.pageCount. |
 | columnResized | A column was made wider or narrower: grid.resizedColumn is its field, grid.columnWidth(field) its width. |
 
@@ -348,6 +353,21 @@ In code:
 | `grid1.firstPage()` | The first page. |
 | `grid1.lastPage()` | The last page. |
 | `grid1.matching` | The records that get through the filters, on every page (rows: the page's). |
+| `grid1.multiSelect` | Ctrl+click, Shift+click, Shift+arrows and Ctrl+A choose several rows (MultiSelect). |
+| `grid1.selectedIds` | The ids of the rows chosen (on any page). |
+| `grid1.selectedRows` | The records chosen, in the grid's order. |
+| `grid1.selectionCount` | How many rows are chosen. |
+| `grid1.isSelected(id)` | Whether a record's row is chosen. |
+| `grid1.selectIds(ids)` | Choose these records' rows (only the first without MultiSelect). |
+| `grid1.setSelected(id, on)` | Choose a record's row, or let it go. |
+| `grid1.selectAll()` | Choose all the rows that match (MultiSelect). |
+| `grid1.clearSelection()` | No rows chosen. |
+| `grid1.clickRow(index, keys)` | A click on a row of the page, with keys held: "ctrl", "shift" or "ctrl shift". |
+| `grid1.menuItems` | The right-click menu: ["&Edit", "&View", "-", "&Delete"] ("-" a line), or { text, name, enabled }. |
+| `grid1.menuItem` | In menuItemClicked: the item chosen (its name, else its text without &: "Delete"). |
+| `grid1.setMenuEnabled(item, on)` | Turn a menu item off or on (in menuOpening, by what's chosen). |
+| `grid1.openMenu(x, y)` | Open the right-click menu there, in the grid. |
+| `grid1.chooseMenuItem(item)` | Run an item, as choosing it from the menu does. |
 
 ## Menu
 

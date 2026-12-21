@@ -70,6 +70,11 @@ out=$(cd "$WORK/gridpages" && timeout 60 "$RUN" --test "$HERE/grid-pages.js" con
 echo "$out" | grep -q "19 passed, 0 failed, 0 errors"
 expect_true $? "a DataGrid a page at a time (RowsPerPage): paging, the chosen record's page through a sort and filter, the form's record's page" "$(echo "$out" | grep -v '^\[pass\]')"
 
+mkdir -p "$WORK/gridselect"; cp "$HERE/contacts.w95proj" "$WORK/gridselect/"
+out=$(cd "$WORK/gridselect" && timeout 60 "$RUN" --test "$HERE/grid-select.js" contacts.w95proj 2>&1)
+echo "$out" | grep -q "22 passed, 0 failed, 0 errors"
+expect_true $? "a DataGrid's rows chosen (MultiSelect: Ctrl+click, Shift+click, across pages) and its right-click menu" "$(echo "$out" | grep -v '^\[pass\]')"
+
 echo "== Date and time defaults"
 # today+7, now+2h; set by the database when the record is made, or whenever it's saved
 out=$(cd "$WORK/orm" && "$RUN" --eval "$HERE/dates.js" contacts.w95proj 2>&1)

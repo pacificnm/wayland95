@@ -162,11 +162,14 @@ by), **Descending** (sorted the other way: Z to A, largest first),
 **AllowSort** (a click on a heading sorts by it), **ShowFilters** (a
 filter box under each heading), **ResizeColumns** (a heading's edge can
 be dragged), **RowsPerPage** (so many rows to a page; 0, the default:
-all of them in one list), **FollowForm** (choosing a row shows that record in the
+all of them in one list), **MultiSelect** (Ctrl+click and Shift+click
+choose several rows), **MenuItems** (a menu for a right-click on the
+rows, one item per line), **FollowForm** (choosing a row shows that record in the
 form, when the grid lists the form's own DataTable). Events:
 **rowSelected** (`grid.currentRow` is the record, `grid.currentId` its
 id), **rowActivated** (a row was double-clicked), **sorted**,
-**filtered**, **columnResized** and **pageChanged** (below).
+**filtered**, **columnResized**, **pageChanged**, **selectionChanged**,
+**menuOpening** and **menuItemClicked** (below).
 
 The grid reads its table when the form opens, and again whenever the
 table changes, whoever changed it.
@@ -269,6 +272,80 @@ In code:
 
 An API's table read a page at a time from its server keeps its
 **More...** after the last page's rows: it reads the server's next page.
+
+#### Choosing rows
+
+A click chooses a row (and, with **FollowForm**, shows its record in the
+form). With **MultiSelect** on, several can be chosen, as in Explorer:
+
+- **Ctrl+click** adds a row to the ones chosen, or lets it go.
+- **Shift+click** chooses every row from the last one clicked to this
+  one; **Ctrl+Shift+click** adds them to the ones chosen.
+- **Shift+↑** and **Shift+↓** grow the range from the keyboard, and
+  **Ctrl+A** chooses all of them.
+- The row the keys are on has Win95's dotted frame.
+
+The rows chosen stay chosen on other pages. One that's filtered away or
+deleted is let go. Each change runs the grid's **selectionChanged**
+event.
+
+| | |
+|---|---|
+| `grid.selectedRows` | The records chosen, in the grid's order. |
+| `grid.selectedIds`, `grid.selectionCount` | Their ids; how many. |
+| `grid.isSelected(id)` | Whether a record's row is chosen. |
+| `grid.selectIds([3, 7])`, `grid.setSelected(id, true)` | Choose rows from code (without MultiSelect, only one). |
+| `grid.selectAll()`, `grid.clearSelection()` | All of them (MultiSelect); none. |
+| `grid.currentRow`, `grid.currentId` | The row the keys are on (the one clicked last). |
+
+#### A right-click menu
+
+Put the menu's items in **MenuItems**, one per line, with `&` before an
+item's access key and `-` for a line between them:
+
+```
+&Edit
+&View
+-
+&Delete
+```
+
+A right-click on a row chooses it (unless it's one of the rows chosen
+already) and opens the menu there; so does the **Menu** key or
+**Shift+F10**. Choosing an item runs the grid's **menuItemClicked**
+event, with `grid.menuItem` the item's text without the `&` and
+`grid.selectedRows` the rows it's for:
+
+```
+// the grid's menuItemClicked code
+var rows = grid.selectedRows;
+if (grid.menuItem === "Edit") {
+    App.openForm("BookForm", { id: rows[0].id });
+} else if (grid.menuItem === "View") {
+    form.msgBox(rows[0].Title + " by " + rows[0].Author, "Book");
+} else if (grid.menuItem === "Delete") {
+    form.msgBox("Delete " + rows.length + (rows.length === 1 ? " book?" : " books?"), "Delete",
+                "question", ["Yes", "No"], function (answer) {
+        if (answer === "Yes")
+            rows.forEach(function (r) { Db.remove("Books", r.id); });
+    });
+}
+```
+
+**menuOpening** runs just before the menu opens: turn items off there,
+by what's chosen, with `grid.setMenuEnabled(item, on)`:
+
+```
+// the grid's menuOpening code
+grid.setMenuEnabled("Edit", grid.selectionCount === 1);
+grid.setMenuEnabled("View", grid.selectionCount === 1);
+```
+
+From code, `grid.menuItems` can also be set, and an item can be
+`{ text: "&Delete", name: "remove", enabled: false }` (then
+`grid.menuItem` is its name). `grid.openMenu(x, y)` opens the menu
+there in the grid, and `grid.chooseMenuItem("View")` runs an item as
+choosing it does.
 
 ### Menu and ToolBar
 

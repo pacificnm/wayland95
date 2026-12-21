@@ -1464,7 +1464,7 @@ QList<Tool> tools()
                               "isn't changed) with a JavaScript test driving it as a person would, and say what happened: "
                               "every check, message box, file box, log line, and mistake in the app's code (by form, element, "
                               "event and line). The start form is open when the script starts; App, Db and the forms are in "
-                              "reach, and `Test`: Test.click(form, element[, menuItemName | gridRow | gridHeadingField]), Test.doubleClick(form, grid, "
+                              "reach, and `Test`: Test.click(form, element[, menuItemName | gridRow | gridHeadingField][, \"ctrl\"|\"shift\"]), Test.rightClick(form, grid, row, menuItem), Test.doubleClick(form, grid, "
                               "row | headingField (fits the column)), Test.filter(form, grid, field, text) (its filter box), "
                               "Test.dragColumn(form, grid, field, pixels) (a heading's edge), Test.type(form, textBox, text[, pressEnter]), Test.pick(form, comboOrList, indexOrText | slider, "
                               "value), Test.tick(form, timer), Test.answer(buttonTextOrIndex) for the next message box (else its "

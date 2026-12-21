@@ -153,8 +153,14 @@ event code, `forms.md` and `data-designer.md` say what everything does.
   `grid.fitColumn(field)`. `rowsPerPage` (0: all) shows them a page at a
   time with a pager bar at the foot: `grid.page`, `grid.pageCount`,
   `grid.goToPage(n)`, `nextPage()`, `previousPage()`; `grid.rows` is the
-  page's, `grid.matching` every page's. Events `sorted`, `filtered`,
-  `columnResized`, `pageChanged`.
+  page's, `grid.matching` every page's. `multiSelect`: Ctrl+click,
+  Shift+click choose several; `grid.selectedRows`, `selectedIds`,
+  `selectIds(ids)`, `selectAll()`, `clearSelection()`. `menuItems`
+  (`["&Edit", "&View", "-", "&Delete"]`) is a right-click menu on the
+  rows: in `menuItemClicked`, `grid.menuItem` ("Delete") and
+  `grid.selectedRows`; in `menuOpening`, `grid.setMenuEnabled(item, on)`.
+  Events `sorted`, `filtered`, `columnResized`, `pageChanged`,
+  `selectionChanged`, `menuOpening`, `menuItemClicked`.
 
 ### Laying out a form the Windows 95 way
 

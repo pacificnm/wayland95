@@ -64,7 +64,8 @@ app's code can, `App` and `Db` included, and `Test`:
 
 | | |
 |---|---|
-| `Test.click(form, name)` | Click a Button, CheckBox, OptionButton, Label or Image. A Menu's or ToolBar's item: `Test.click(f, "menu1", "fileSave")`; a DataGrid's row: `Test.click(f, "grid", 0)`; its heading, by the field's name (it sorts): `Test.click(f, "grid", "Title")`. |
+| `Test.click(form, name)` | Click a Button, CheckBox, OptionButton, Label or Image. A Menu's or ToolBar's item: `Test.click(f, "menu1", "fileSave")`; a DataGrid's row: `Test.click(f, "grid", 0)`; its heading, by the field's name (it sorts): `Test.click(f, "grid", "Title")`. A row with keys held (MultiSelect): `Test.click(f, "grid", 3, "ctrl")`, `"shift"`, `"ctrl shift"`. |
+| `Test.rightClick(form, name, row, item)` | Right-click a DataGrid's row (its **menuOpening** runs) and choose an item of its menu, by its text or name: `Test.rightClick(f, "grid", 0, "Delete")`. It fails if the item is turned off. |
 | `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, double-clicked. A DataGrid heading's edge, by the field's name: `Test.doubleClick(f, "grid", "Title")` (the column fitted). |
 | `Test.filter(form, name, field, text)` | Type into a DataGrid's filter box, under the field's heading (ShowFilters). |
 | `Test.dragColumn(form, name, field, pixels)` | Drag a DataGrid heading's right edge so many pixels right (less than 0: left). |

@@ -161,6 +161,8 @@
         { "name": "showFilters", "type": "bool", "default": false, "label": "ShowFilters" },
         { "name": "resizeColumns", "type": "bool", "default": true, "label": "ResizeColumns" },
         { "name": "rowsPerPage", "type": "int", "default": 0, "label": "RowsPerPage" },
+        { "name": "multiSelect", "type": "bool", "default": false, "label": "MultiSelect" },
+        { "name": "menuItems", "type": "list", "default": [], "label": "MenuItems" },
         { "name": "followForm", "type": "bool", "default": true, "label": "FollowForm" }
       ],
       "events": [
@@ -168,6 +170,9 @@
         { "name": "rowActivated", "signal": "rowActivated", "hint": "A row was double-clicked." },
         { "name": "sorted", "signal": "sorted", "hint": "A click on a heading (or grid.sortBy) sorted the rows: grid.orderBy, grid.descending." },
         { "name": "filtered", "signal": "filtered", "hint": "A filter box, grid.filters or grid.rowFilter changed the rows shown (grid.rows)." },
+        { "name": "selectionChanged", "signal": "selectionChanged", "hint": "Rows were chosen or let go (MultiSelect: Ctrl+click, Shift+click): grid.selectedIds, grid.selectedRows." },
+        { "name": "menuOpening", "signal": "menuOpening", "hint": "The right-click menu is about to open, on grid.selectedRows: turn items off with grid.setMenuEnabled(item, false)." },
+        { "name": "menuItemClicked", "signal": "menuItemClicked", "hint": "An item of the right-click menu (MenuItems) was chosen: grid.menuItem is it, grid.selectedRows the rows." },
         { "name": "pageChanged", "signal": "pageChanged", "hint": "Another page is shown (RowsPerPage): grid.page, of grid.pageCount." },
         { "name": "columnResized", "signal": "columnResized", "hint": "A column was made wider or narrower: grid.resizedColumn is its field, grid.columnWidth(field) its width." }
       ]

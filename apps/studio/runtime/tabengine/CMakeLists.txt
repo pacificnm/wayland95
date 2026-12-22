@@ -6,12 +6,15 @@ find_package(ZLIB REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(FLUIDSYNTH REQUIRED IMPORTED_TARGET fluidsynth)
 add_library(tabengine STATIC
+    ChordSheet.h ChordSheet.cpp
     Gp345File.h Gp345File.cpp
     GpFile.h GpFile.cpp
     GpxFile.h GpxFile.cpp
     Lyrics.h Lyrics.cpp
     MidiFile.h MidiFile.cpp
+    MidiWriter.h MidiWriter.cpp
     MusicXml.h MusicXml.cpp
+    Pitch.h Pitch.cpp
     Player.h Player.cpp
     Score.h
     Song.h Song.cpp

@@ -276,6 +276,14 @@ const char *testPrelude = R"JS(var Test = (function () {
             if (kind(e) !== "TabPlayer") throw new Error(e.objectName + " (" + kind(e) + ") isn't a TabPlayer");
             e.testAdvance(Math.max(0, Math.round(Number(ms) || 0)));
         },
+        // sound for a Tuner that's listening: samples (-1 to 1, 44,100 a second), or a steady
+        // tone's Hz (0: silence) for `ms` (500)
+        tunerFeed: function (f, name, sound, ms) {
+            var e = element(f, name);
+            if (kind(e) !== "Tuner") throw new Error(e.objectName + " (" + kind(e) + ") isn't a Tuner");
+            if (!e.listening) throw new Error(e.objectName + " isn't listening (" + e.objectName + ".start())");
+            e.testFeed(sound, ms === undefined ? 500 : Number(ms));
+        },
         doubleClick: function (f, name, row) {
             var e = element(f, name), k = kind(e);
             usable(e, "double-clicked");

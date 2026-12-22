@@ -102,6 +102,8 @@ void Player::setVolume(double volume)
 {
     const std::lock_guard lock(m_lock);
     m_volume = std::clamp(volume, 0.0, 1.0);
+    if (m_frames == 0) // (nothing heard yet to be eased from)
+        m_heardVolume = m_volume;
 }
 
 void Player::setMetronome(bool on, double volume)

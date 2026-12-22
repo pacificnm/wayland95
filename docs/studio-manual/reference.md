@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [TabPlayer](#tabplayer), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.cd](#appcd), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [TabPlayer](#tabplayer), [Tuner](#tuner), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.cd](#appcd), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -964,6 +964,60 @@ In code:
 | `tabs1.selection` | The bars selected: { start, end } (from 1, both included), or null. |
 | `tabs1.selectBarRange(start, end)` | Select bars. |
 | `tabs1.clearSelection()` | No bars selected. |
+| `tabs1.print(options, done)` | The Print dialog, for the tracks shown as they're shown, black on white in pages. options { tracks, viewMode, paper, landscape, zoom }; done(r): { ok, cancelled, error, pages, printer, path } (without it, what goes wrong is shown in a message box). |
+| `tabs1.printChords(options, done)` | The Print dialog, for the chords' diagrams and the words with the chords over them. |
+| `tabs1.printToPdf(path, options, done)` | The pages into a PDF: options as print's, and { chords: true } for the chords and words, from and to (pages); done(r): { ok, error, path, bytes, pages, allPages }. |
+| `tabs1.exportMidi(path, options, done)` | A MIDI file, a track for each of the song's: options { tracks, onlyPlaying (not the muted ones), speed, transpose }; done(r): { ok, error, path, bytes, tracks }. |
+| `tabs1.renderAudio(path, options, progress, done)` | The song as a WAV (16-bit stereo), through the SoundFont: options { speed, transpose, mix, volume, sampleRate (44100) }; progress(fraction); done(r): { ok, error, path, bytes, duration (ms) }. |
+| `tabs1.exporting` | True while any of those is being written. |
+| `tabs1.cancelExports()` | Stop them: their r.error is "cancelled", and no file is left. |
+
+## Tuner
+
+New ones are named tuner1, tuner2 and so on. It has the appearance properties too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Device | `device` | text |  |
+| Listening | `listening` | True or False | False |
+| A4 | `a4` | whole number | `440` |
+| Target | `target` | whole number | `-1` |
+| ShowNeedle | `showNeedle` | True or False | True |
+| Smoothing | `smoothing` | whole number | `4` |
+| InTuneCents | `inTuneCents` | whole number | `5` |
+| BorderStyle | `borderStyle` | None / Single / Sunken | `Sunken` |
+
+| Event | When |
+|---|---|
+| pitchChanged | A new reading, about 20 a second while a note is clear: tuner1.note, octave, cents (-50 to 50), frequency, inTune. |
+| inTuneChanged | It came into tune, or went out of it: tuner1.inTune. |
+| failed | It can't listen, or stopped: tuner1.failure is "noDevice", "unplugged", "noSound" or "format"; tuner1.error says why. |
+
+In code:
+
+| | |
+|---|---|
+| `tuner1.start()` | Listen (as listening = true): false if it can't (error says why). |
+| `tuner1.stop()` | Stop listening. |
+| `tuner1.listening` | Whether it's listening. It stops as its form closes. |
+| `tuner1.device` | The recording device, its id or name from App.system.sound().inputs ("": the default). |
+| `tuner1.deviceName` | The one it's listening to. |
+| `tuner1.note` | The nearest note, or the target: "A", "C#" ("": none heard). |
+| `tuner1.octave` | Its octave: 2 for A2. |
+| `tuner1.midi` | Its MIDI number (-1: none). |
+| `tuner1.cents` | How far from it: -50 (flat) to 50 (sharp). |
+| `tuner1.frequency` | What it hears, in Hz (0: no clear note). |
+| `tuner1.inTune` | Whether it's within inTuneCents. |
+| `tuner1.inTuneCents` | How near is in tune: 5. |
+| `tuner1.confidence` | How clear the note is, 0 to 1. |
+| `tuner1.level` | How loud, 0 to 1. |
+| `tuner1.target` | The MIDI note to measure against (a string's: tabs1.trackList[0].tuning[0]), or -1 for the nearest. |
+| `tuner1.a4` | What A4 is, 430 to 450 Hz. |
+| `tuner1.smoothing` | How many readings are averaged, 0 to 10. |
+| `tuner1.noteName(midi)` | A note's name: tuner1.noteName(40) is "E2". |
+| `tuner1.frequencyOf(midi)` | Its Hz, at the a4 set. |
+| `tuner1.error` | Why it can't listen ("" if it can). |
+| `tuner1.failure` | "noDevice", "unplugged", "noSound" or "format", for code to tell apart. |
 
 ## Menu and tool bar Actions
 
@@ -1230,6 +1284,7 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.click(form, name, item)` | A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a TabPlayer's bar (from 1); a Waveform at a time (`item`, ms). An element that isn't Visible or Enabled is an error. |
 | `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, double-clicked; a TabPlayer's bar (from 1): it plays from there. |
 | `Test.tabsAdvance(form, name, ms)` | A TabPlayer that's playing, `ms` later: a test makes no sound, and its time stands still between these. |
+| `Test.tunerFeed(form, name, sound, ms)` | Sound for a Tuner that's listening: a steady tone's Hz (0: silence) for `ms` (500), or an array of samples (-1 to 1, 44,100 a second). |
 | `Test.type(form, name, text, enter)` | Type into a TextBox (or a DateTimePicker): what's there replaced; Enter after it if `enter`. |
 | `Test.pick(form, name, what)` | A ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value. |
 | `Test.tick(form, name)` | A Timer's timer event, now. |

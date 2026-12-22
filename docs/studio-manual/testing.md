@@ -239,7 +239,15 @@ file is loaded): the cursor goes there, and its **beatClicked** event runs;
 `Test.doubleClick(form, "tabs1", 12)` plays from there. A test makes no
 sound, and a TabPlayer's time stands still until the test moves it:
 `Test.tabsAdvance(form, "tabs1", 5000)` plays 5 seconds at once, with all
-the events on the way.
+the events on the way. Nothing is printed either: `Test.choose(path)`
+before the code calls `print()` or `printChords()` puts the pages in that
+PDF (with no answer, the Print dialog is cancelled).
+
+A **Tuner** hears only what the test gives it, once it's listening:
+`Test.tunerFeed(form, "tuner1", 82.41, 500)` is half a second of a low E,
+`0` in place of the Hz is silence, and an array is samples of your own (-1
+to 1, 44,100 a second). With `Test.recordFrom(path)` it hears that WAV, as
+a Recorder does.
 
 The same from a Terminal, with no test script: `win95apprun --record-from
 side.wav PROJECT` runs the app with its Recorders recording that WAV

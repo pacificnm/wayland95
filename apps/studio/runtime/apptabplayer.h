@@ -11,6 +11,9 @@
 #include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include <atomic>
+#include <functional>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -160,6 +163,14 @@ public:
     // (a test run's: this much time goes by)
     Q_INVOKABLE void advance(int ms);
 
+    // Onto paper and into files, on a worker thread, with what isn't said in the
+    // options as it's shown and set here. Each gives a number at once, and
+    // exportDone with it later (exportProgress on the way).
+    Q_INVOKABLE int printPdf(const QString &path, const QVariantMap &options); // tracks, viewMode, chords, paper, landscape, zoom, from, to
+    Q_INVOKABLE int exportMidi(const QString &path, const QVariantMap &options); // tracks, onlyPlaying, speed, transpose
+    Q_INVOKABLE int renderAudio(const QString &path, const QVariantMap &options); // speed, transpose, mix, volume, sampleRate
+    Q_INVOKABLE bool cancelExports(); // false: there are none
+
     // Reads a file ("": none): then loaded() or failed().
     Q_INVOKABLE void load(const QString &path);
     // The cursor: each says whether there was somewhere to go.
@@ -200,6 +211,8 @@ signals:
     void mixChanged();
     void trackSwitched();
     void playFailed(const QString &why);
+    void exportProgress(int id, double fraction);
+    void exportDone(int id, const QVariantMap &result);
     void laidOut(QPointF scroll);      // drawn anew; the scroll that keeps the same music in view
 
 protected:
@@ -208,6 +221,10 @@ protected:
 private:
     const tabengine::Score *score() const { return m_file && m_file->score ? &*m_file->score : nullptr; }
     void clear();
+    using Work = std::function<QVariantMap(const QString &part, const std::atomic_bool &cancel, const std::function<void(double)> &progress)>;
+    int exporting(const QString &path, Work work, const QString &problem = QString());
+    std::vector<int> tracksIn(const QVariantMap &options, const std::vector<int> &otherwise) const;
+    tabengine::SheetView sheetView(const QString &mode) const;
     void relayoutSoon();
     void relayout();
     void flush();
@@ -232,7 +249,7 @@ private:
     int m_generation = 0;
     std::shared_ptr<const tabengine::TabFileResult> m_file;
     bool m_loading = false;
-    QString m_error;
+    QString m_error, m_path;
     QVariantMap m_info;
     QVariantList m_trackList, m_sections;
     std::vector<int> m_tracks;
@@ -255,6 +272,9 @@ private:
     tabengine::Player m_player;
     std::unique_ptr<TabAudio> m_audio;
     QThreadPool m_synths;
+    QThreadPool m_exports;
+    int m_nextExport = 0;
+    std::map<int, std::shared_ptr<std::atomic_bool>> m_cancels; // of those going on
     QTimer m_clock;
     std::shared_ptr<const tabengine::Score> m_transposed; // as drawn, with transposeNotation
     int m_transposedBy = 0;

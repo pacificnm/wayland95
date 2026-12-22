@@ -1,5 +1,7 @@
 #include "tabengine/TabInfo.h"
 
+#include "tabengine/Pitch.h"
+
 #include <algorithm>
 #include <cctype>
 
@@ -49,10 +51,9 @@ std::string instrumentFamilies(const Score &score)
 
 std::string tuningNotes(const std::vector<int> &tuning)
 {
-    static const char *const kNames[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     std::string out;
     for (const int pitch : tuning)
-        out += (out.empty() ? "" : " ") + std::string(kNames[((pitch % 12) + 12) % 12]);
+        out += (out.empty() ? "" : " ") + noteName(pitch);
     return out;
 }
 

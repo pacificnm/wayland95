@@ -608,6 +608,9 @@ void AudioRecorder::process(const float *lr, int frames)
 {
     if (!m_running || frames <= 0)
         return;
+    emit heard(lr, frames);
+    if (!m_running) // (what heard it stopped it)
+        return;
     const bool rec = !m_paused;
     if (rec && m_writer.isOpen()) {
         if (!m_writer.write(lr, frames)) {

@@ -430,6 +430,25 @@
         { "name": "trackSwitched", "signal": "trackSwitched", "hint": "AutoSwitch showed another track: tabs1.tracks." },
         { "name": "soundFontLoaded", "signal": "soundFontLoaded", "hint": "The SoundFont is ready: tabs1.soundFontName (tabs1.soundFontError if the one asked for couldn't be read)." }
       ]
+    },
+    {
+      "type": "Tuner", "component": "AppTuner", "prefix": "tuner", "glyph": "♮",
+      "size": [320, 160], "sets": ["appearance"],
+      "props": [
+        { "name": "device", "type": "string", "default": "", "label": "Device" },
+        { "name": "listening", "type": "bool", "default": false, "label": "Listening" },
+        { "name": "a4", "type": "int", "default": 440, "label": "A4" },
+        { "name": "target", "type": "int", "default": -1, "label": "Target" },
+        { "name": "showNeedle", "type": "bool", "default": true, "label": "ShowNeedle" },
+        { "name": "smoothing", "type": "int", "default": 4, "label": "Smoothing" },
+        { "name": "inTuneCents", "type": "int", "default": 5, "label": "InTuneCents" },
+        { "name": "borderStyle", "type": "enum", "values": ["None", "Single", "Sunken"], "default": "Sunken", "label": "BorderStyle" }
+      ],
+      "events": [
+        { "name": "pitchChanged", "signal": "pitchRead", "hint": "A new reading, about 20 a second while a note is clear: tuner1.note, octave, cents (-50 to 50), frequency, inTune." },
+        { "name": "inTuneChanged", "signal": "inTuneTurned", "hint": "It came into tune, or went out of it: tuner1.inTune." },
+        { "name": "failed", "signal": "failed", "hint": "It can't listen, or stopped: tuner1.failure is \"noDevice\", \"unplugged\", \"noSound\" or \"format\"; tuner1.error says why." }
+      ]
     }
   ]
 }

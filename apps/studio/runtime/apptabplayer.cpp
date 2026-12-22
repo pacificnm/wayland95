@@ -2,15 +2,18 @@
 
 #include "apptabs.h"
 #include "tabaudio.h"
+#include "tabpaint.h"
+#include "tabprint.h"
+#include "wavfile.h"
+#include "tabengine/MidiWriter.h"
 #include "tabengine/TabInfo.h"
 #include "tabengine/Transpose.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QFontMetricsF>
 #include <QPainter>
-#include <QPainterPath>
 
 #include <algorithm>
 #include <cmath>
@@ -85,6 +88,7 @@ TabPlayerView::TabPlayerView(QQuickItem *parent) : QQuickPaintedItem(parent)
     setFillColor(colors(false).paper);
     m_reader.setMaxThreadCount(1);
     m_synths.setMaxThreadCount(1);
+    m_exports.setMaxThreadCount(2);
     m_player.setVolume(m_volume / 100.0);
     m_clock.setInterval(16);
     m_clock.setTimerType(Qt::PreciseTimer);
@@ -94,6 +98,9 @@ TabPlayerView::TabPlayerView(QQuickItem *parent) : QQuickPaintedItem(parent)
 TabPlayerView::~TabPlayerView()
 {
     m_audio.reset();
+    for (const auto &[id, cancel] : m_cancels) // (those still waiting see it as they start)
+        cancel->store(true);
+    m_exports.waitForDone();
     m_reader.clear();
     m_synths.clear();
     m_reader.waitForDone();
@@ -142,6 +149,7 @@ void TabPlayerView::load(const QString &path)
         return;
     const int generation = ++m_generation;
     clear();
+    m_path = path;
     m_loading = !path.isEmpty();
     emit stateChanged();
     emit tracksChanged();
@@ -405,8 +413,6 @@ void TabPlayerView::relayout()
         options.chordDiagrams = m_diagrams;
         options.lyrics = m_lyrics;
         options.marks = options.header = true;
-        const SheetView view = m_viewMode == QLatin1String("Score") ? SheetView::Score
-                               : m_viewMode == QLatin1String("Tab + Score") ? SheetView::Both : SheetView::Tab;
         const int by = m_transposeNotation ? m_transpose : 0;
         if (by == 0) {
             m_transposed.reset();
@@ -414,7 +420,7 @@ void TabPlayerView::relayout()
             m_transposed = std::make_shared<const Score>(transposed(*s, by));
             m_transposedBy = by;
         }
-        m_layout = layoutSheet(drawn(), sheetStaves(*s, m_tracks, view), width() / scale() - 2 * kMargin, options);
+        m_layout = layoutSheet(drawn(), sheetStaves(*s, m_tracks, sheetView(m_viewMode)), width() / scale() - 2 * kMargin, options);
     }
     placeCursor();
     emit layoutChanged();
@@ -1108,6 +1114,214 @@ void TabPlayerView::playNote(int key, int ms)
         m_player.playNote(key, ms / 1000.0);
 }
 
+// --- onto paper, and into files --------------------------------------------------------
+
+SheetView TabPlayerView::sheetView(const QString &mode) const
+{
+    return mode == QLatin1String("Score") ? SheetView::Score : mode == QLatin1String("Tab + Score") ? SheetView::Both : SheetView::Tab;
+}
+
+std::vector<int> TabPlayerView::tracksIn(const QVariantMap &options, const std::vector<int> &otherwise) const
+{
+    const QVariant given = options.value(QStringLiteral("tracks"));
+    if (!given.isValid() || given.isNull())
+        return otherwise;
+    std::vector<int> out;
+    for (const QVariant &v : given.toList()) {
+        bool ok = false;
+        const int t = v.toInt(&ok);
+        if (ok && t >= 0 && t < int(score()->tracks.size()) && std::find(out.begin(), out.end(), t) == out.end())
+            out.push_back(t);
+    }
+    return out;
+}
+
+// Runs `work` on a worker, into PATH.part, which takes the file's name when it's whole.
+int TabPlayerView::exporting(const QString &path, Work work, const QString &problem)
+{
+    const int id = ++m_nextExport;
+    const auto cancel = std::make_shared<std::atomic_bool>(false);
+    m_cancels[id] = cancel;
+    const QFileInfo file(path);
+    QString why = problem;
+    if (!ready())
+        why = tr("there's no song loaded");
+    else if (why.isEmpty() && path.trimmed().isEmpty())
+        why = tr("there's no file name");
+    else if (why.isEmpty() && file.isDir())
+        why = tr("%1 is a folder").arg(path);
+    else if (why.isEmpty() && !QFileInfo(file.absolutePath()).isDir())
+        why = tr("the folder %1 isn't there").arg(file.absolutePath());
+    else if (why.isEmpty() && file.exists() && file.canonicalFilePath() == QFileInfo(m_path).canonicalFilePath())
+        why = tr("that's the song's own file");
+    // The destructor waits for the worker, so `this` is there to post to.
+    m_exports.start([this, id, path, cancel, why, work = std::move(work)]() {
+        QVariantMap r{ { QStringLiteral("ok"), false }, { QStringLiteral("error"), why }, { QStringLiteral("path"), path } };
+        if (why.isEmpty()) {
+            const QString part = path + QStringLiteral(".part");
+            QString error;
+            try {
+                int told = 0;
+                r.insert(work(part, *cancel, [this, id, &told](double fraction) {
+                    if (const int percent = int(fraction * 100.0); percent > told) { // (a hundred of them at the most)
+                        told = percent;
+                        QMetaObject::invokeMethod(this, [this, id, percent]() { emit exportProgress(id, percent / 100.0); }, Qt::QueuedConnection);
+                    }
+                }));
+                error = r.value(QStringLiteral("error")).toString();
+            } catch (const std::exception &) { // out of memory
+                error = tr("there isn't enough memory");
+            }
+            if (cancel->load())
+                error = QStringLiteral("cancelled");
+            const qint64 bytes = QFileInfo(part).size();
+            if (error.isEmpty() && bytes <= 0)
+                error = tr("the file can't be written");
+            if (error.isEmpty()) {
+                QFile::remove(path);
+                if (!QFile::rename(part, path))
+                    error = tr("the file can't be written");
+            }
+            if (!error.isEmpty())
+                QFile::remove(part);
+            r[QStringLiteral("ok")] = error.isEmpty();
+            r[QStringLiteral("error")] = error;
+            r[QStringLiteral("bytes")] = error.isEmpty() ? bytes : 0;
+        }
+        if (!why.isEmpty() || !r.value(QStringLiteral("ok")).toBool()) {
+            const QString error = r.value(QStringLiteral("error")).toString();
+            if (error != QLatin1String("cancelled"))
+                r[QStringLiteral("error")] = path.isEmpty() ? tr("Can't write the file: %1").arg(error) : tr("Can't write %1: %2").arg(QFileInfo(path).fileName(), error);
+        }
+        QMetaObject::invokeMethod(this, [this, id, r]() {
+            m_cancels.erase(id);
+            emit exportDone(id, r);
+        }, Qt::QueuedConnection);
+    });
+    return id;
+}
+
+bool TabPlayerView::cancelExports()
+{
+    for (const auto &[id, cancel] : m_cancels)
+        cancel->store(true);
+    return !m_cancels.empty();
+}
+
+int TabPlayerView::printPdf(const QString &path, const QVariantMap &options)
+{
+    if (!ready())
+        return exporting(path, {});
+    TabPrintJob job;
+    flush(); // (the notes as transposeNotation has them)
+    job.score = m_transposed ? m_transposed : std::shared_ptr<const Score>(m_file, &*m_file->score);
+    job.tracks = tracksIn(options, m_tracks);
+    job.view = sheetView(options.value(QStringLiteral("viewMode"), m_viewMode).toString());
+    job.chordDiagrams = options.value(QStringLiteral("chordDiagrams"), m_diagrams).toBool();
+    job.lyrics = options.value(QStringLiteral("lyrics"), m_lyrics).toBool();
+    job.chords = options.value(QStringLiteral("chords")).toBool();
+    job.zoom = std::clamp(options.value(QStringLiteral("zoom"), 100).toDouble(), 50.0, 200.0) / 100.0;
+    job.page = tabPage(options.value(QStringLiteral("paper")).toString(), options.value(QStringLiteral("landscape")).toBool());
+    job.from = options.value(QStringLiteral("from"), 1).toInt();
+    job.to = options.value(QStringLiteral("to"), 0).toInt();
+    return exporting(path, [job](const QString &part, const std::atomic_bool &cancel, const std::function<void(double)> &) {
+        const TabPrintResult r = printTab(job, part, &cancel);
+        return QVariantMap{ { QStringLiteral("error"), r.error }, { QStringLiteral("pages"), r.pages }, { QStringLiteral("allPages"), r.all } };
+    });
+}
+
+int TabPlayerView::exportMidi(const QString &path, const QVariantMap &options)
+{
+    if (!ready())
+        return exporting(path, {});
+    std::vector<int> all;
+    for (int t = 0; t < int(m_mix.size()); ++t)
+        all.push_back(t);
+    const bool onlyPlaying = options.value(QStringLiteral("onlyPlaying")).toBool();
+    const bool solo = std::any_of(m_mix.begin(), m_mix.end(), [](const Channel &c) { return c.solo; });
+    MidiWriteOptions write;
+    for (const int t : tracksIn(options, all)) {
+        const Channel &c = m_mix[std::size_t(t)];
+        if (!onlyPlaying || (!c.mute && (!solo || c.solo) && c.volume > 0))
+            write.tracks.push_back({ t, c.volume / 100.0 });
+    }
+    write.speed = std::clamp(options.value(QStringLiteral("speed"), m_speed).toDouble(), 25.0, 200.0) / 100.0;
+    write.transpose = std::clamp(options.value(QStringLiteral("transpose"), m_transpose).toInt(), -12, 12);
+    write.title = m_info.value(QStringLiteral("title")).toString().toStdString();
+    const Score &s = *score();
+    for (std::size_t k = 0; k < s.playOrder.size(); ++k)
+        if (const Section &section = s.bars[std::size_t(s.playOrder[k])].section; !section.empty())
+            write.markers.emplace_back(s.playStarts[k], section.letter + (section.letter.empty() || section.text.empty() ? "" : " ") + section.text);
+    return exporting(path, [file = m_file, write](const QString &part, const std::atomic_bool &, const std::function<void(double)> &) {
+        const std::vector<std::uint8_t> data = writeMidiFile(*file->song, write);
+        QFile out(part);
+        const bool ok = out.open(QIODevice::WriteOnly) && out.write(reinterpret_cast<const char *>(data.data()), qint64(data.size())) == qint64(data.size())
+                        && out.flush();
+        return QVariantMap{ { QStringLiteral("error"), ok ? QString() : out.errorString() }, { QStringLiteral("tracks"), int(write.tracks.size()) } };
+    }, write.tracks.empty() ? tr("there are no tracks to write") : QString());
+}
+
+int TabPlayerView::renderAudio(const QString &path, const QVariantMap &options)
+{
+    if (!ready())
+        return exporting(path, {});
+    std::vector<Channel> mix = m_mix;
+    if (const QVariant given = options.value(QStringLiteral("mix")); given.isValid() && !given.isNull()) {
+        mix.assign(mix.size(), {});
+        const QVariantList list = given.toList();
+        for (int i = 0; i < list.size(); ++i) {
+            const QVariantMap m = list.at(i).toMap();
+            const int t = m.value(QStringLiteral("index"), i).toInt();
+            if (t >= 0 && t < int(mix.size()))
+                mix[std::size_t(t)] = { std::clamp(m.value(QStringLiteral("volume"), 100).toInt(), 0, 100), m.value(QStringLiteral("mute")).toBool(),
+                                        m.value(QStringLiteral("solo")).toBool() };
+        }
+    }
+    const double speed = std::clamp(options.value(QStringLiteral("speed"), m_speed).toDouble(), 25.0, 200.0) / 100.0;
+    const int transpose = std::clamp(options.value(QStringLiteral("transpose"), m_transpose).toInt(), -12, 12);
+    const double volume = std::clamp(options.value(QStringLiteral("volume"), 100).toDouble(), 0.0, 100.0) / 100.0;
+    const int rate = std::clamp(options.value(QStringLiteral("sampleRate"), 44100).toInt(), 8000, 96000);
+    const double seconds = duration() * m_speed / 100000.0 / speed;
+    return exporting(path, [file = m_file, wanted = m_soundFont, mix, speed, transpose, volume, rate, seconds](
+                               const QString &part, const std::atomic_bool &cancel, const std::function<void(double)> &progress) {
+        const auto failed = [](const QString &why) { return QVariantMap{ { QStringLiteral("error"), why } }; };
+        std::shared_ptr<Synth> synth;
+        if (!wanted.isEmpty())
+            synth = Synth::make(QFile::encodeName(wanted).toStdString(), *file->song, rate);
+        if (!synth)
+            synth = Synth::make(defaultSoundFont(), *file->song, rate);
+        if (!synth)
+            return failed(tr("there's no SoundFont to play with: install the fluid-soundfont-gm package, or choose a .sf2 file"));
+        Player player(rate);
+        player.setVolume(volume);
+        player.setSong(std::shared_ptr<const Song>(file, &*file->song));
+        player.setSynth(synth);
+        player.setSpeed(speed);
+        player.setTranspose(transpose);
+        for (std::size_t t = 0; t < mix.size(); ++t)
+            player.setTrack(int(t), mix[t].volume / 100.0, mix[t].mute, mix[t].solo);
+        WavWriter out;
+        if (!out.open(part, rate, 2, 16))
+            return failed(out.errorString());
+        player.play(false);
+        std::vector<float> block(2048 * 2);
+        const qint64 end = qint64(seconds * rate);
+        qint64 frames = 0;
+        // To the end, then on until the last notes have died away (8 seconds at the most).
+        while (player.state().playing || (!player.silent() && frames < end + 8 * qint64(rate))) {
+            if (cancel.load())
+                return failed(QStringLiteral("cancelled"));
+            player.render(block.data(), 2048);
+            if (!out.write(block.data(), 2048))
+                return failed(out.errorString());
+            frames += 2048;
+            progress(std::min(1.0, double(frames) / double(std::max<qint64>(1, end))));
+        }
+        out.close();
+        return QVariantMap{ { QStringLiteral("error"), QString() }, { QStringLiteral("duration"), double(frames * 1000 / rate) } };
+    }, seconds > 3 * 3600.0 ? tr("it would be more than 3 hours long") : QString());
+}
+
 // --- painting ------------------------------------------------------------------------
 
 void TabPlayerView::paint(QPainter *painter)
@@ -1121,65 +1335,13 @@ void TabPlayerView::paint(QPainter *painter)
     painter->scale(z, z);
     painter->translate(-left, -top);
 
-    QFont font(QStringLiteral("Liberation Sans"));
-    font.setStyleHint(QFont::SansSerif);
-    QFont music(QStringLiteral("Noto Music")); // clefs, rests, sharps; falls back to any font that has them
-    music.setStyleHint(QFont::Serif);
-
+    TabPen pen(painter, { c.paper, c.ink, c.faint, c.accent });
     const auto draw = [&](const TabItem &item) {
-        const double x0 = item.kind == TabItem::Kind::Line || item.kind == TabItem::Kind::Arc ? std::min(item.x1, item.x2) : item.x1;
-        const double x1 = item.kind == TabItem::Kind::Line || item.kind == TabItem::Kind::Arc ? std::max(item.x1, item.x2) : item.x1;
+        const bool wide = item.kind == TabItem::Kind::Line || item.kind == TabItem::Kind::Arc;
+        const double x0 = wide ? std::min(item.x1, item.x2) : item.x1, x1 = wide ? std::max(item.x1, item.x2) : item.x1;
         const double slack = item.kind == TabItem::Kind::Text ? 20.0 + double(item.text.size()) * item.size : 20.0;
-        if (x1 + slack < left || x0 - slack > right)
-            return;
-        const QColor color = item.tone == TabItem::Tone::Faint ? c.faint : item.tone == TabItem::Tone::Accent ? c.accent : c.ink;
-        switch (item.kind) {
-        case TabItem::Kind::Line:
-            painter->setPen(QPen(color, item.width, Qt::SolidLine, Qt::FlatCap));
-            painter->drawLine(QPointF(item.x1, item.y1), QPointF(item.x2, item.y2));
-            break;
-        case TabItem::Kind::Dot:
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(color);
-            painter->drawEllipse(QPointF(item.x1, item.y1), item.x2, item.x2);
-            break;
-        case TabItem::Kind::Note: // a note head, tilted as engraved
-            painter->save();
-            painter->translate(item.x1, item.y1);
-            painter->rotate(-20.0);
-            painter->setPen(QPen(color, item.filled ? 1.0 : 1.4));
-            painter->setBrush(item.filled ? QBrush(color) : QBrush(Qt::NoBrush));
-            painter->drawEllipse(QPointF(0, 0), item.x2, item.y2);
-            painter->restore();
-            break;
-        case TabItem::Kind::Arc: { // thicker in the middle
-            const double mid = (item.x1 + item.x2) / 2.0;
-            const double thick = item.size > 0 ? 1.6 : -1.6;
-            QPainterPath path(QPointF(item.x1, item.y1));
-            path.quadTo(mid, item.y1 - 2.0 * item.size - thick, item.x2, item.y2);
-            path.quadTo(mid, item.y1 - 2.0 * item.size + thick, item.x1, item.y1);
-            painter->setPen(QPen(color, 0.5));
-            painter->setBrush(color);
-            painter->drawPath(path);
-            break;
-        }
-        case TabItem::Kind::Text: {
-            QFont &f = item.music ? music : font;
-            f.setPixelSize(std::max(1, int(std::lround(item.size))));
-            f.setBold(item.bold);
-            painter->setFont(f);
-            const QString text = QString::fromStdString(item.text);
-            const QFontMetricsF metrics(f);
-            const double w = metrics.horizontalAdvance(text);
-            const double x = item.align < 0 ? item.x1 : item.align > 0 ? item.x1 - w : item.x1 - w / 2.0;
-            const QRectF box(x - 1.5, item.y1 - metrics.height() / 2.0, w + 3.0, metrics.height());
-            if (item.knockout)
-                painter->fillRect(box.adjusted(0, 2, 0, -2), c.paper);
-            painter->setPen(color);
-            painter->drawText(box, Qt::AlignCenter | Qt::TextDontClip | Qt::TextSingleLine, text);
-            break;
-        }
-        }
+        if (x1 + slack >= left && x0 - slack <= right)
+            pen.draw(item);
     };
 
     if (!m_layout.systems.empty() && top < m_layout.systems.front().top)
@@ -1222,6 +1384,7 @@ void TabPlayerView::paint(QPainter *painter)
     // Nothing to draw: say why.
     painter->resetTransform();
     const QString say = m_loading ? tr("Loading...") : !m_error.isEmpty() ? m_error : ready() && m_tracks.empty() ? tr("No track is chosen.") : QString();
+    QFont font = tabFont();
     font.setPixelSize(13);
     painter->setFont(font);
     painter->setPen(c.faint);

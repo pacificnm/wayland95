@@ -840,7 +840,8 @@ double textWidth(const std::string &text, double size)
 }
 
 // The title, who it's by, and each track's tuning over the first system. Its height.
-double layoutHeader(const Score &score, const std::vector<int> &tracks, double width, const TabStyle &style, std::vector<TabItem> &items)
+double layoutHeader(const Score &score, const std::vector<int> &tracks, double width, bool credits, const TabStyle &style,
+                    std::vector<TabItem> &items)
 {
     double y = 18.0;
     put(items, width / 2.0, y, score.title, 22.0, 0, true);
@@ -853,6 +854,10 @@ double layoutHeader(const Score &score, const std::vector<int> &tracks, double w
         put(items, width / 2.0, y, score.artist, 13.0, 0);
         y += 17.0;
     }
+    if (credits && !score.album.empty()) {
+        put(items, width / 2.0, y, score.album, 12.0, 0, false, Tone::Faint);
+        y += 16.0;
+    }
     std::string by;
     if (!score.words.empty() && score.words == score.music)
         by = "Words and music by " + score.words;
@@ -861,6 +866,15 @@ double layoutHeader(const Score &score, const std::vector<int> &tracks, double w
              + (score.music.empty() ? "" : "Music by " + score.music);
     if (!by.empty()) {
         put(items, width - 6.0, y, by, style.smallSize + 1, 1, false, Tone::Faint);
+        y += 14.0;
+    }
+    if (credits && !score.tabber.empty()) {
+        put(items, width - 6.0, y, "Tabbed by " + score.tabber, style.smallSize + 1, 1, false, Tone::Faint);
+        y += 14.0;
+    }
+    if (credits && !score.tempos.empty()) {
+        put(items, 12.0, y - 2.0, "\u2669", 18.0, 0, false, Tone::Ink, true);
+        put(items, 19.0, y, bpmText(score.tempos.front().bpm), style.smallSize + 1, -1);
         y += 14.0;
     }
     for (const int t : tracks) {
@@ -977,7 +991,7 @@ TabLayoutResult layoutSheet(const Score &score, const std::vector<SheetStaff> &w
 
     double y = 0.0;
     if (options.header)
-        y = layoutHeader(score, tracks, width, style, out.header);
+        y = layoutHeader(score, tracks, width, options.credits, style, out.header);
     const double usable = width - 2.0; // a pixel each side for the end bar lines
     std::size_t i = 0;
     while (i < plans.size()) {

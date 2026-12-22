@@ -897,8 +897,9 @@ Shows and plays a guitar tab file: Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`,
 standard notation, or both. The song's title, tuning, sections, tempos,
 key signatures, chords and lyrics are drawn with it, and a cursor follows
 the music as it plays. Every track is played, through a SoundFont (a file
-of instrument sounds). It doesn't play a recording in place of them, print
-or export yet.
+of instrument sounds). It can be printed, and saved as a PDF, a MIDI file or
+a WAV. It doesn't play a recording in place of the tracks yet, and it plays
+straight through a D.C. or D.S.
 
 | Property | What it is |
 |---|---|
@@ -955,6 +956,31 @@ In code (bars and beats count from 1):
 
 Opening another file stops it, and clears the loop and the mixer.
 
+Printing and saving. Each works while the program goes on, calls its `done`
+function when it's finished, and gives a Promise of the same `r`:
+`{ ok, error, path, bytes }` and what's in the table. Every option can be
+left out, and so can `options`.
+
+| | |
+|---|---|
+| `print(options, done)` | The **Print** dialog: the printer (or a PDF file), the pages, copies and paper. The tracks shown, as they're shown, but always black on white and in pages. Options: `{ tracks, viewMode, paper, landscape, zoom }`. `r`: `{ ok, cancelled, error, pages, printer, path }`; with no `done`, a message box says what went wrong. |
+| `printChords(options, done)` | The same for the chord diagrams, and the words with the chords over them. |
+| `printToPdf(path, options, done)` | The pages into a PDF, with no dialog. Also `from` and `to` (pages), and `chords: true` for printChords' pages. `r.pages`: how many it wrote. |
+| `exportMidi(path, options, done)` | A MIDI file: `{ tracks, onlyPlaying, speed, transpose }`. Every track, unless `tracks` lists some or `onlyPlaying` leaves out the muted. |
+| `renderAudio(path, options, progress, done)` | A 16-bit stereo WAV, as it would be played: `{ speed, transpose, mix, volume, sampleRate }` (44100). `progress(fraction)` is called on the way; `r.duration` is in ms. No metronome or count-in. |
+| `exporting`, `cancelExports()` | Whether any of those is being written; stop them (`r.error` is "cancelled"). |
+
+A file that can't be finished isn't left half written, and one already there
+stays as it was. A printer has to be set up in the system (CUPS).
+
+```
+pdfButton clicked:
+    App.chooseSaveFile({ title: "Save as PDF", name: tabs1.info.title + ".pdf", suffix: "pdf" }, function (path) {
+        if (path !== "")
+            tabs1.printToPdf(path, {}, function (r) { form.msgBox(r.ok ? r.pages + " pages saved." : r.error); });
+    });
+```
+
 Events: **loaded**; **failed** (`error`); **rendered** (drawn again, after
 a change); **beatClicked**, **positionChanged** (about 20 times a second as
 it plays) and **barChanged** (`position`); **selectionChanged**
@@ -986,6 +1012,44 @@ practiceButton clicked:
     tabs1.play();
 tabs1 loopPassed:
     tabs1.speed = Math.min(100, tabs1.speed + 5);
+```
+
+### Tuner
+
+Hears one note at a time from a recording device, a guitar on a USB
+interface or a microphone, and says which note it is and how far from in
+tune. It draws the note, a needle over a scale from 50 cents flat to 50
+sharp (100 cents are a semitone), and the frequency.
+
+| Property | What it is |
+|---|---|
+| Device | The recording device, its id or its name. Blank: the default one. `App.system.sound().inputs` lists them. |
+| Listening | Whether it listens from the start. It stops when its form closes. |
+| A4 | What it tunes to: 430 to 450 Hz, usually 440. |
+| Target | A MIDI note to measure against, such as a string's (40 is a guitar's low E). -1: the nearest note. |
+| ShowNeedle | False draws nothing, for a form that shows it its own way. |
+| Smoothing | 0 to 10: how many readings it steadies the needle over. |
+| InTuneCents | How near counts as in tune: 5 cents. |
+| BorderStyle | None, Single or Sunken. |
+
+In code: `tuner1.start()` and `stop()`; `note` ("C#"), `octave` (4), `midi`
+(61), `cents` (-50 to 50), `frequency` (Hz, 0 when it hears no clear note),
+`inTune`, `confidence` and `level` (0 to 1); `noteName(40)` is "E2" and
+`frequencyOf(40)` 82.41. Its events are **pitchChanged** (about 20 times a
+second while a note is clear), **inTuneChanged**, and **failed**: it can't
+listen, or the device was unplugged (`error` says so; `failure` is
+"noDevice", "unplugged", "noSound" or "format").
+
+It hears single notes, from B0 (a five-string bass) to E6, not chords.
+
+Tuning the strings of the song that's open, one at a time:
+
+```
+stringList changed:
+    tuner1.target = tabs1.trackList[0].tuning[stringList.index];
+    tuner1.start();
+tuner1 inTuneChanged:
+    okLabel.visible = tuner1.inTune;
 ```
 
 ### Slider

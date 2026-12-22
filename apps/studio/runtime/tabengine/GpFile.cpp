@@ -277,7 +277,12 @@ void readChords(const Node &place, ScoreTrack &track, std::unordered_map<std::st
                 continue;
             Chord chord;
             chord.name = std::string(item.attribute("name"));
-            if (const Node *d = item.child("Diagram")) {
+            const Node *d = item.child("Diagram");
+            if (d && std::any_of(d->children.begin(), d->children.end(), [](const Node &p) {
+                    return p.name == "Property" && p.attribute("name") == "ShowDiagram" && p.attribute("value") == "false";
+                }))
+                d = nullptr; // (hidden in the file: often never filled in right)
+            if (d) {
                 const int base = std::clamp(toInt(d->attribute("baseFret")), 0, 30);
                 chord.firstFret = base + 1;
                 chord.frets.assign(std::size_t(std::clamp(toInt(d->attribute("stringCount"), 6), 1, 12)), -1);

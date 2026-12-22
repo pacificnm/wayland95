@@ -67,6 +67,7 @@ struct SheetOptions
     bool lyrics = false;
     bool marks = false;         // sections, tempos, chord names, text, key signatures
     bool header = false;        // the title, artist, tuning and first tempo over it all
+    bool credits = false;       // the album, who made the tab and the tempo in the header too (a printed page's)
 };
 
 struct TabSystem

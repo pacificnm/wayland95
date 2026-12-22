@@ -368,39 +368,25 @@ Event code is JavaScript, run with the form's elements by name and:
   r.failed: [{ path, error }], r.cancelled })`; `App.tabs.cancel()` stops
   it. Nothing throws. An .xml that isn't music fails with format "".
   `App.tabs.isTabFile(path)`, `App.tabs.formats`.
-- A **TabPlayer** element shows such a file as tab and notation, and
-  plays it through a SoundFont. There is no backing track, print or export
-  (MIDI, WAV, PDF) yet, so don't write code that calls them.
-  `source` (or `load(path)`), then its event loaded (`info`, `trackList`,
-  `sections`, `barCount`, `duration`) or failed (`error`); `tracks` = [0, 1]
-  the tracks shown (by index; [0] at first); `viewMode` "Tab", "Score" or
-  "Tab + Score"; `layout` "Page" or "Horizontal"; `zoom` 50 to 200
-  (`zoomIn()`, `zoomOut()`, `zoomReset()`); `theme` "Light" or "Dark";
-  `showChordDiagrams`, `showLyrics`. The cursor: `position` { bar, beat, ms,
-  tick } (from 1), `tempo`, `seekBar(bar)`, `seekMs(ms)`, `nextBeat()`,
-  `prevBeat()`, `nextLine()`, `prevLine()`, `toStart()`, `scrollToCursor()`;
-  events positionChanged (about 20 times a second as it plays: keep its code
-  small), barChanged, beatClicked. Playing: `play()`, `pause()`, `toggle()`,
-  `stop()`, `isPlaying`; `speed` 25 to 200 (percent; the pitch stays, and
-  `duration` and position.ms follow it); `transpose` -12 to 12,
-  `transposeNotation`; `countIn`, `metronome`, `metronomeVolume`, `volume`;
-  `scrollMode` "Smart", "Continuous" or "Off"; `autoSwitch`; events started,
-  paused, stopped, finished, trackSwitched. The loop: `setLoop(start, end)`,
-  `loopBar()` (the selection, or the cursor's bar), `extendLoop(n)`,
-  `clearLoop()`, `loop` { start, end } or null, `looping` (settable),
-  `loopCount`, event loopPassed. The mixer: `setTrackVolume(i, 0 to 100)`,
-  `setTrackMute(i, on)`, `setTrackSolo(i, on)`, `resetMix()`, `mix` [{ index,
-  volume, mute, solo }] (opening another file resets the loop and the mix).
-  `soundFont` a .sf2 or .sf3 ("": the installed one), `soundFontName`,
-  `soundFontError`, event soundFontLoaded; `playNote(midi, ms)`. It does Space,
-  the arrows, Home, End, Backspace, Shift+Left/Right (the loop's end) and
-  Ctrl+=/-/0 itself, and a double-click plays from there. In a test there's no
-  sound and no time passes: `Test.tabsAdvance(form, "tabs1", ms)` plays on by
-  ms. Bars dragged across:
-  `selection` { start, end } or null (event selectionChanged),
-  `selectBarRange(start, end)`, `clearSelection()`. In a test,
-  `Test.click(form, "tabs1", 12)` clicks bar 12. A file is read without
-  waiting: use it in loaded, not on the line after setting `source`.
+- A **TabPlayer** element shows such a file as tab and notation, and plays,
+  prints and exports it. There is no backing track yet, so don't write code
+  that calls one. Its properties, functions and events: `studio_reference`
+  (elements, TabPlayer), and `forms.md`. `source` (or `load(path)`) is read
+  without waiting: use it in its loaded event (`info`, `trackList`,
+  `sections`, `duration`), not on the line after; failed gives `error`. Bars
+  and beats count from 1, tracks from 0. Its positionChanged event comes about
+  20 times a second as it plays: keep its code small. It does its own keys
+  (Space, the arrows, Home, End, Ctrl+=/-/0) and mouse. Opening another file
+  resets the loop and the mix. `print(options, done)`, `printChords`,
+  `printToPdf(path, options, done)`, `exportMidi` and `renderAudio(path,
+  options, progress, done)` don't wait either: done(r) has r.ok, r.error. In a
+  test there's no sound and no time passes: `Test.tabsAdvance(form, "tabs1",
+  ms)` plays on by ms, `Test.click(form, "tabs1", 12)` clicks bar 12, and
+  `Test.choose(path)` before print() puts its pages in that PDF.
+- A **Tuner** element names the note a recording device hears: `start()`,
+  `stop()`, `note` "C#", `octave`, `cents` -50 to 50, `inTune`; `target` a MIDI
+  note to measure against (-1: the nearest). It hears nothing until it's
+  started. In a test, `Test.tunerFeed(form, "tuner1", 82.41, 500)` (Hz, ms).
 - Tests to keep: `test_scripts` puts them in NAME.tests/ beside the project;
   `run_tests` runs them all (Run > Run Tests), each on a fresh copy of the
   database, no form open first, 60 s at most, nothing given to it.
@@ -416,7 +402,7 @@ Event code is JavaScript, run with the form's elements by name and:
   headings, lists, check lists (`- [ ]`, `- [x]` when a step is done),
   tables, code blocks. "About PLAN.md: ..." or "Write the plan in
   PLAN.md: ..." (what the Files list's menu starts a question with)
-  names the file meant. Page `plans.md`. Pages `forms.md` (Recorder, Waveform, TabPlayer),
+  names the file meant. Page `plans.md`. Pages `forms.md` (Recorder, Waveform, TabPlayer, Tuner),
   `code.md`
   (App.audio, App.drives, App.tabs, text files), `testing.md` (fake drives).
 

@@ -18,6 +18,11 @@ import Win95Ui
 //   tabs1.soundFont  soundFontName  soundFontError  playNote(midi, ms)
 //   tabs1.selection             { start, end } bars, or null   selectBarRange(start, end)  clearSelection()
 //   tabs1.zoomIn()  zoomOut()  zoomReset()  scrollToCursor()
+//   tabs1.print(options, done)  printChords(options, done)   the Print dialog; options { tracks, viewMode, paper, landscape, zoom }
+//   tabs1.printToPdf(path, options, done)   the same into a PDF ({ chords: true }: the chords and words); r.pages
+//   tabs1.exportMidi(path, options, done)   { tracks, onlyPlaying, speed, transpose }
+//   tabs1.renderAudio(path, options, progress, done)   a WAV: { speed, transpose, mix, volume, sampleRate }; r.duration
+//   tabs1.exporting  cancelExports()        (each also gives a Promise of its r: { ok, error, path, bytes })
 //
 // Keys while it has the keyboard: Space (play or pause), the arrows, Home, End,
 // Backspace, Shift+Left and Shift+Right (the loop's end), Ctrl+=, Ctrl+-, Ctrl+0.
@@ -204,6 +209,121 @@ AppElement {
     function setTrackSolo(i, on) { view.setTrackSolo(Number(i), on === undefined || !!on); }
     function resetMix() { view.resetMix(); }
 
+    // --- onto paper, and into files ------------------------------------------------
+    property var jobs: ({}) // by the view's number: { done, progress, resolve }
+    property int jobCount: 0
+    readonly property bool exporting: jobCount > 0
+    function job(id, done, progress) {
+        return new Promise(function (resolve) {
+            jobs[id] = { done: done, progress: progress, resolve: resolve };
+            jobCount += 1;
+        });
+    }
+    function finishJob(id, r) {
+        var j = jobs[id];
+        if (j === undefined)
+            return;
+        delete jobs[id];
+        jobCount -= 1;
+        j.resolve(r);
+        if (typeof j.done === "function")
+            j.done(r);
+    }
+    // (path, done), or (path, options, done)
+    function exportMidi(path, options, done) {
+        if (typeof options === "function") { done = options; options = {}; }
+        return job(view.exportMidi(pathOf(path), options || {}), done);
+    }
+    // (path, done), (path, options, done) or (path, options, progress, done)
+    function renderAudio(path, options, progress, done) {
+        if (typeof options === "function") { done = options; options = {}; progress = undefined; }
+        else if (done === undefined) { done = progress; progress = undefined; }
+        return job(view.renderAudio(pathOf(path), options || {}), done, progress);
+    }
+    function printToPdf(path, options, done) {
+        if (typeof options === "function") { done = options; options = {}; }
+        return job(view.printPdf(pathOf(path), options || {}), done);
+    }
+    function cancelExports() { return view.cancelExports(); }
+
+    property var printWindow: null
+    function print(options, done) {
+        if (typeof options === "function") { done = options; options = {}; }
+        return printWith(options || {}, "Print", done);
+    }
+    function printChords(options, done) {
+        if (typeof options === "function") { done = options; options = {}; }
+        return printWith(Object.assign({}, options || {}, { chords: true }), "Print Chords", done);
+    }
+    function printWith(options, title, done) {
+        var app = form && form.app ? form.app : null;
+        return new Promise(function (resolve) {
+            function end(r) {
+                resolve(r);
+                if (typeof done === "function")
+                    done(r);
+                else if (!r.ok && !r.cancelled && app)
+                    app.msgBox(r.error, "error", ["OK"]);
+            }
+            function cancelled() { end({ ok: false, cancelled: true, error: "cancelled", pages: 0, path: "", printer: "" }); }
+            function intoFile(how) {
+                var name = [view.info.artist, view.info.title].filter(function (s) { return !!s; }).join(" - ").replace(/[\/\x00-\x1f]/g, "_") || "Song";
+                app.chooseSaveFile({ title: title, name: name + (options.chords ? " (chords)" : "") + ".pdf", suffix: "pdf", filters: ["PDF files (*.pdf)"] }, function (path) {
+                    if (path === "")
+                        cancelled();
+                    else
+                        printToPdf(path, how, function (r) { end(Object.assign({ cancelled: false, printer: "" }, r)); });
+                });
+            }
+            if (!view.ready || !app) {
+                end({ ok: false, cancelled: false, error: "There's no song loaded to print.", pages: 0, path: "", printer: "" });
+                return;
+            }
+            if (app.testing) { // (nothing is printed: Test.choose says where its pages go)
+                intoFile(options);
+                return;
+            }
+            if (printWindow) {
+                printWindow.requestActivate();
+                cancelled();
+                return;
+            }
+            printWindow = printDialog.createObject(player, { title: title, landscape: !!options.landscape, what: view.info.title, transientParent: form });
+            printWindow.answered.connect(function (choice) {
+                printWindow.destroy();
+                printWindow = null;
+                if (choice === null) {
+                    cancelled();
+                    return;
+                }
+                var how = Object.assign({}, options, { from: choice.from, to: choice.to, paper: choice.paper, landscape: choice.landscape });
+                if (choice.printer === "") {
+                    intoFile(how);
+                    return;
+                }
+                var file = printerList.temporaryFile(), song = String(view.info.title);
+                printToPdf(file, how, function (r) {
+                    function told(ok, error) { end({ ok: ok, cancelled: false, error: error, pages: ok ? r.pages : 0, path: "", printer: choice.printer }); }
+                    if (!r.ok) {
+                        printerList.removeFile(file);
+                        told(false, r.error);
+                        return;
+                    }
+                    function sent(ok, error) {
+                        printerList.sent.disconnect(sent);
+                        printerList.removeFile(file);
+                        told(ok, ok ? "" : choice.printer + ": " + error);
+                    }
+                    printerList.sent.connect(sent);
+                    printerList.print(file, choice.printer, choice.copies, choice.paper, song);
+                });
+            });
+            printWindow.visible = true;
+        });
+    }
+    PrinterList { id: printerList }
+    Component { id: printDialog; AppPrintWindow { printers: printerList } }
+
     // --- selection ----------------------------------------------------------------
     function selectBarRange(start, end) { view.select(Math.round(Number(start)) || 0, Math.round(Number(end === undefined ? start : end)) || 0); }
     function clearSelection() { view.select(0, 0); }
@@ -313,6 +433,12 @@ AppElement {
                 onLoopPassed: player.wentRound()
                 onTrackSwitched: player.trackSwitched()
                 onSoundFontLoaded: player.soundFontLoaded()
+                onExportDone: (id, r) => player.finishJob(id, r)
+                onExportProgress: (id, fraction) => {
+                    var j = player.jobs[id];
+                    if (j !== undefined && typeof j.progress === "function")
+                        j.progress(fraction);
+                }
                 onPlayFailed: (why) => { player.playError = why; player.failed(); }
                 onMoved: {
                     player.cursorMoved();

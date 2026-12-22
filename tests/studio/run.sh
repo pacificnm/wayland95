@@ -190,9 +190,19 @@ sed "s|^var DIR = .*|var DIR = \"$WORK/tabs\";|" "$HERE/tabplayer-play.js" >"$WO
 out=$(cd "$WORK/tabs" && timeout 90 "$RUN" --test tabplayer-play.js --timeout 60 tabplayer.w95proj 2>&1)
 echo "$out" | grep -q " 0 failed, 0 errors"
 expect_true $? "a TabPlayer plays: speed, the loop, count-in, the mixer, its events ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+# tabplayer-export.js: its pages (PDF, print, printChords), MIDI and sound files; cancelled, and refused
+sed "s|^var DIR = .*|var DIR = \"$WORK/tabs\";|" "$HERE/tabplayer-export.js" >"$WORK/tabs/tabplayer-export.js"
+out=$(cd "$WORK/tabs" && timeout 90 "$RUN" --test tabplayer-export.js --timeout 60 tabplayer.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "a TabPlayer's print, printToPdf, printChords, exportMidi, renderAudio ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+# tuner.js: the Tuner on steady tones, a target, samples, and a device pulled out
+mkdir -p "$WORK/tuner"; cp "$HERE/tuner.js" "$WORK/tuner/"; python3 "$HERE/tuner-project.py" "$WORK/tuner"
+out=$(cd "$WORK/tuner" && timeout 60 "$RUN" --test tuner.js --timeout 30 tuner.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "a Tuner: the notes it hears, cents, a target, its events, unplugged ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
 # tabengine's own tests (tests/studio/tabengine): the readers, the playing order, the layout, damaged files
 if cmake --build "$BUILD" --target tabengine-tests >"$WORK/tabengine.log" 2>&1; then
-    for t in gpfile midifile tablayout readers player; do
+    for t in gpfile midifile tablayout readers player export; do
         out=$("$BUILD/tests/tst_$t" 2>&1)
         expect_true $? "tabengine: tst_$t ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -A4 '^FAIL')"
     done

@@ -81,6 +81,7 @@ TEST = [
     ("Test.click(form, name, item)", "A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a TabPlayer's bar (from 1); a Waveform at a time (`item`, ms). An element that isn't Visible or Enabled is an error."),
     ("Test.doubleClick(form, name, row)", "A DataGrid's or ListBox's row, double-clicked; a TabPlayer's bar (from 1): it plays from there."),
     ("Test.tabsAdvance(form, name, ms)", "A TabPlayer that's playing, `ms` later: a test makes no sound, and its time stands still between these."),
+    ("Test.tunerFeed(form, name, sound, ms)", "Sound for a Tuner that's listening: a steady tone's Hz (0: silence) for `ms` (500), or an array of samples (-1 to 1, 44,100 a second)."),
     ("Test.type(form, name, text, enter)", "Type into a TextBox (or a DateTimePicker): what's there replaced; Enter after it if `enter`."),
     ("Test.pick(form, name, what)", "A ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value."),
     ("Test.tick(form, name)", "A Timer's timer event, now."),

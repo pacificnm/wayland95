@@ -44,10 +44,10 @@ class WavWriter
 {
 public:
     ~WavWriter() { close(); }
-    bool open(const QString &path, int rate, int channels);
+    bool open(const QString &path, int rate, int channels, int bits = 24); // 16 or 24
     QString errorString() const { return m_error; }
     bool isOpen() const { return m_file.isOpen(); }
-    // interleaved floats (-1 to 1), as 24-bit
+    // interleaved floats (-1 to 1)
     bool write(const float *samples, int frames);
     // the header's sizes made right, and what's written to the disk
     void sync();
@@ -57,7 +57,7 @@ public:
 private:
     QFile m_file;
     QString m_error;
-    int m_channels = 2, m_rateForHeader = 44100;
+    int m_channels = 2, m_bytes = 3, m_rateForHeader = 44100;
     qint64 m_frames = 0;
     QByteArray m_buf;
 };

@@ -203,6 +203,7 @@ public:
     static qreal toDb(qreal v) { return v > 1e-7 ? 20 * std::log10(v) : -140; }
 
 signals:
+    void heard(const float *stereo, int frames); // (a Tuner's: each piece of sound as it comes, 44.1 kHz)
     void sourceChanged();
     void sourcesChanged();
     void stateChanged();

@@ -141,9 +141,9 @@ int WavReader::readStereo(float *out, int count)
 
 namespace {
 
-QByteArray header(int rate, int channels, qint64 frames)
+QByteArray header(int rate, int channels, int bytes, qint64 frames)
 {
-    const quint32 dataBytes = quint32(qMin<qint64>(frames * channels * 3, 0xFFFFFFFFll - 36));
+    const quint32 dataBytes = quint32(qMin<qint64>(frames * channels * bytes, 0xFFFFFFFFll - 36));
     QByteArray h(44, '\0');
     char *p = h.data();
     memcpy(p, "RIFF", 4);
@@ -153,9 +153,9 @@ QByteArray header(int rate, int channels, qint64 frames)
     qToLittleEndian<quint16>(1, p + 20);                          // PCM
     qToLittleEndian<quint16>(quint16(channels), p + 22);
     qToLittleEndian<quint32>(quint32(rate), p + 24);
-    qToLittleEndian<quint32>(quint32(rate * channels * 3), p + 28); // bytes a second
-    qToLittleEndian<quint16>(quint16(channels * 3), p + 32);       // a frame
-    qToLittleEndian<quint16>(24, p + 34);
+    qToLittleEndian<quint32>(quint32(rate * channels * bytes), p + 28); // bytes a second
+    qToLittleEndian<quint16>(quint16(channels * bytes), p + 32);      // a frame
+    qToLittleEndian<quint16>(quint16(bytes * 8), p + 34);
     memcpy(p + 36, "data", 4);
     qToLittleEndian<quint32>(dataBytes, p + 40);
     return h;
@@ -163,9 +163,10 @@ QByteArray header(int rate, int channels, qint64 frames)
 
 } // namespace
 
-bool WavWriter::open(const QString &path, int rate, int channels)
+bool WavWriter::open(const QString &path, int rate, int channels, int bits)
 {
     close();
+    m_bytes = bits == 16 ? 2 : 3;
     m_file.setFileName(path);
     m_channels = channels;
     m_frames = 0;
@@ -174,7 +175,7 @@ bool WavWriter::open(const QString &path, int rate, int channels)
         return false;
     }
     m_rateForHeader = rate;
-    m_file.write(header(rate, channels, 0));
+    m_file.write(header(rate, channels, m_bytes, 0));
     m_file.flush();
     return true;
 }
@@ -184,10 +185,14 @@ bool WavWriter::write(const float *samples, int frames)
     if (!m_file.isOpen())
         return false;
     const int n = frames * m_channels;
-    m_buf.resize(qsizetype(n) * 3);
+    m_buf.resize(qsizetype(n) * m_bytes);
     char *p = m_buf.data();
-    for (int i = 0; i < n; ++i, p += 3) {
+    for (int i = 0; i < n; ++i, p += m_bytes) {
         const float c = std::clamp(samples[i], -1.0f, 1.0f);
+        if (m_bytes == 2) {
+            qToLittleEndian<qint16>(qint16(std::lrint(c * 32767.0f)), p);
+            continue;
+        }
         const qint32 v = qint32(std::lrint(c * 8388607.0f));
         p[0] = char(v & 0xff);
         p[1] = char((v >> 8) & 0xff);
@@ -207,7 +212,7 @@ void WavWriter::sync()
         return;
     const qint64 at = m_file.pos();
     m_file.seek(0);
-    m_file.write(header(m_rateForHeader, m_channels, m_frames));
+    m_file.write(header(m_rateForHeader, m_channels, m_bytes, m_frames));
     m_file.seek(at);
     m_file.flush();
 }

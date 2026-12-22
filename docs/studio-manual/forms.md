@@ -164,7 +164,10 @@ filter box under each heading), **ResizeColumns** (a heading's edge can
 be dragged), **RowsPerPage** (so many rows to a page; 0, the default:
 all of them in one list), **MultiSelect** (Ctrl+click and Shift+click
 choose several rows), **MenuItems** (a menu for a right-click on the
-rows, one item per line), **FollowForm** (choosing a row shows that record in the
+rows, one item per line), **NegativeColor** (negative numbers in this
+colour), **Summary**, **SummaryLabel** and **SummaryBold** (a totals row
+under the rows), **RefreshOn** (other tables whose changes read the rows
+again), **FollowForm** (choosing a row shows that record in the
 form, when the grid lists the form's own DataTable). Events:
 **rowSelected** (`grid.currentRow` is the record, `grid.currentId` its
 id), **rowActivated** (a row was double-clicked), **sorted**,
@@ -175,9 +178,111 @@ The grid reads its table when the form opens, and again whenever the
 table changes, whoever changed it.
 
 A column is as wide as you say: put its width in pixels after its name
-and a colon in **Columns** (`Title:180`, `Length:48`). The columns with
+and a colon in **Columns** (`Title:180`, `Length:48`), and its format
+after that (`Balance:96:money`, below). The columns with
 no width share what's left between them (72 pixels each at least); with
 more than fits, a scroll bar goes across under them.
+
+#### Formats
+
+A column's format says how its values look. Put it in **Columns** after
+the name (and the width, if it has one): `Balance:96:money`,
+`Rate:percent`, `Count:number`. From code, `grid.formats` gives them by
+field and goes over what Columns says:
+`grid.formats = { Balance: "money", Rate: "percent1" }`.
+
+| Format | `-2717.63` shows | |
+|---|---|---|
+| `money` | `-$2,717.63` | thousands separators, two decimals, right-aligned |
+| `money0` | `-$2,718` | no cents |
+| `number` | `-2,717.63` | thousands separators, its own decimals, right-aligned |
+| `number2` | `-2,717.63` | so many decimals (`number0` to `number6`) |
+| `percent` | `-2,717.63%` | the value as it is, two decimals, then % (`27.74` shows `27.74%`) |
+| `percent1` | `-2,717.6%` | so many decimals |
+| `text` | `-2717.63` | as it is, left-aligned |
+
+A **Currency** field is `money` unless it says otherwise, and the
+other number fields are right-aligned. `grid.currencySymbol` is money's
+symbol (`$`). Add `red` to a format to draw that column's negatives in
+red (`Balance:96:money red`), or set **NegativeColor** (`#c00000`) for
+every number column of the grid. `bold` draws a column in bold.
+
+`grid.cellText(value, grid.shownFields[1])` is a value as a column shows
+it.
+
+#### Colours and bold by rule
+
+`grid.rowStyle` and `grid.cellStyle` are functions the grid asks how to
+draw each row and each cell. They return what to change, or `null`:
+
+```
+// in the form's load code
+grid.rowStyle = function (r) {
+    return r.Closed ? { foreColor: "#808080", fontItalic: true } : null;
+};
+grid.cellStyle = function (field, value, r) {
+    if (field === "Balance" && value < -1000)
+        return { foreColor: "#c00000", fontBold: true };
+    if (field === "DueDay" && value <= 3)
+        return { backColor: "#ffffc0" };
+    return null;
+};
+```
+
+`foreColor`, `backColor`, `fontBold` and `fontItalic`: what `cellStyle`
+says goes over what `rowStyle` says, which goes over the column's
+format. A chosen row is drawn in the selection's colours, bold kept.
+
+#### The summary row
+
+**Summary** pins a row under the rows that totals columns, one per line
+in the Properties window (`Balance: sum`, `CreditLimit: sum`), or from
+code:
+
+```
+grid.summary = { Balance: "sum", CreditLimit: "sum", MinPayment: "sum", Name: "count" };
+```
+
+`sum`, `count` (of the rows), `average`, `min` and `max`. It's worked
+out from every row that gets through the filters and `rowFilter`, on
+every page, and again whenever they change. Each total is in its
+column's format (`$7,772.48`; NegativeColor and `red` too), lined up
+under its column, and it scrolls across with the rows. It's bold unless
+**SummaryBold** is off; the first column says **SummaryLabel** (`Total`)
+when it has no total of its own.
+
+`grid.summaryValues` has the totals, by field (`{ Balance: 7772.48 }`),
+and `grid.summaryValue("Balance")` one of them, for a label or a
+message.
+
+#### Calculated columns
+
+A calculated column is worked out from each record by a function of
+yours instead of being kept in the table. Put it in **Columns** with an
+`=` before its name (and a width and format as any column), and give the
+function in code:
+
+```
+// Columns: Name, CreditLimit:96:money, =Balance:96:money red
+// the form's load code
+grid.computed = {
+    Balance: function (r) {
+        var total = r.Opening || 0;
+        Db.select("Transactions", { where: { Account: r.id } })
+          .forEach(function (t) { total += t.Amount; });
+        return total;
+    }
+};
+grid.refreshOn = ["Transactions"];
+```
+
+The values are worked out each time the grid reads its rows: when it
+opens, when its table changes, when `grid.computed` is set, and, with
+**RefreshOn** (`grid.refreshOn`), when one of those other tables
+changes. A calculated column sorts (a click on its heading), filters,
+totals in the summary row and has a format like the others; the record
+in `grid.rows` and `grid.selectedRows` has it too (`r.Balance`). It
+isn't saved in the table.
 
 #### Sorting
 

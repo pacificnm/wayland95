@@ -559,15 +559,33 @@ QStringList crossChecks(const QJsonObject &project)
                 if (table.isEmpty())
                     out << QStringLiteral("%1: a DataGrid needs a table (its own, or the form's).").arg(where);
                 for (const QJsonValue &col : props.value(QLatin1String("columns")).toArray()) {
-                    // "Title" or "Title:180" (a width in pixels)
-                    static const QRegularExpression spec(QStringLiteral("^\\s*([^:]+?)\\s*(?::\\s*(\\d+)\\s*)?$"));
-                    const QRegularExpressionMatch m = spec.match(col.toString());
-                    const QString colName = m.hasMatch() ? m.captured(1) : col.toString().trimmed();
-                    if (!m.hasMatch())
-                        out << QStringLiteral("%1: its column \"%2\" isn't a field's name, or a name and a width (\"Title:180\").").arg(where, col.toString());
-                    else if (indexNamed(tables, table) >= 0 && !fieldsOf(table).contains(colName)
-                             && colName != QLatin1String("created_on") && colName != QLatin1String("modified_on"))
-                        out << QStringLiteral("%1: its column %2 isn't a field of %3.").arg(where, colName, table);
+                    // "Title", "Title:180" (a width in pixels), "Balance:96:money red" (a format),
+                    // "=Balance" (a calculated column: grid.computed)
+                    const QStringList parts = col.toString().split(QLatin1Char(':'));
+                    QString colName = parts.value(0).trimmed();
+                    const bool calculated = colName.startsWith(QLatin1Char('='));
+                    if (calculated)
+                        colName = colName.mid(1).trimmed();
+                    static const QRegularExpression width(QStringLiteral("^\\s*\\d+\\s*$"));
+                    static const QRegularExpression format(QStringLiteral("^(money|number|percent|text)\\d?$|^red$|^bold$"),
+                                                           QRegularExpression::CaseInsensitiveOption);
+                    QStringList wrong;
+                    for (int i = 1; i < parts.size(); ++i) {
+                        if (width.match(parts.at(i)).hasMatch())
+                            continue;
+                        for (const QString &t : parts.at(i).split(QRegularExpression(QStringLiteral("[\\s,]+")), Qt::SkipEmptyParts)) {
+                            if (!format.match(t).hasMatch())
+                                wrong << t;
+                        }
+                    }
+                    if (colName.isEmpty())
+                        out << QStringLiteral("%1: its column \"%2\" has no name (\"Title\", \"Title:180\", \"Balance:96:money\").").arg(where, col.toString());
+                    else if (!wrong.isEmpty())
+                        out << QStringLiteral("%1: its column \"%2\": %3 isn't a width or a format (money, number, number2, percent, text; red, bold).")
+                                   .arg(where, col.toString(), wrong.join(QStringLiteral(", ")));
+                    else if (!calculated && indexNamed(tables, table) >= 0 && !fieldsOf(table).contains(colName)
+                             && colName != QLatin1String("id") && colName != QLatin1String("created_on") && colName != QLatin1String("modified_on"))
+                        out << QStringLiteral("%1: its column %2 isn't a field of %3 (a calculated column: \"=%2\", and grid.computed in code).").arg(where, colName, table);
                 }
             }
             // menu and toolbar items, and a menu's items inside its menus

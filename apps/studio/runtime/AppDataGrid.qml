@@ -25,6 +25,13 @@ import Win95Ui
 // Ctrl+A) choose several; grid.selectedIds, grid.selectedRows, selectionChanged.
 // MenuItems: a right-click menu on the rows ("Edit", "-", "Delete"):
 // menuOpening, then menuItemClicked with grid.menuItem.
+// Formats: "Balance:96:money" in Columns, or grid.formats = { Rate: "percent" }
+// (money, number, number2, percent, text; red: negatives in negativeColor; bold).
+// grid.cellStyle(field, value, row) and grid.rowStyle(row) -> { foreColor,
+// backColor, fontBold, fontItalic }. Summary: { Balance: "sum" } (count, average,
+// min, max), a bold row pinned under the rows. Calculated columns: "=Balance" in
+// Columns and grid.computed = { Balance: function (row) { ... } }; refreshOn: other
+// tables whose changes read the rows again.
 AppElement {
     id: grid
 
@@ -63,6 +70,26 @@ AppElement {
     property string menuItem: ""
     // items turned off with setMenuEnabled(item, false), by name
     property var menuOff: ({})
+    // each column's format, by field: { Balance: "money", Rate: "percent1", Day: "number" }
+    // (beside the one Columns gives: "Balance:96:money")
+    property var formats: ({})
+    // the colour of negative numbers in every number column ("": the text's)
+    property string negativeColor: ""
+    // money's symbol
+    property string currencySymbol: "$"
+    // functions that style a row, and a cell: return { foreColor, backColor, fontBold, fontItalic }
+    property var rowStyle: null
+    property var cellStyle: null
+    // the summary row pinned under the rows: { Balance: "sum", Name: "count" }
+    // (sum, count, average, min, max), of every row that gets through the filters
+    property var summary: ({})
+    property bool summaryBold: true
+    // what the summary row says in its first column when that column has no total
+    property string summaryLabel: "Total"
+    // calculated columns: { Balance: function (row) { return ...; } } ("=Balance" in Columns)
+    property var computed: ({})
+    // other tables whose changes read the rows again (a calculated column's sources)
+    property var refreshOn: []
     signal selectionChanged()
     signal menuOpening()
     signal menuItemClicked()
@@ -77,10 +104,23 @@ AppElement {
     // ([{ name, label, width }], width 0: a share of what's left)
     property var designColumns: []
 
-    // "Title:180" -> { name: "Title", width: 180 }
+    // "Title:180" -> { name: "Title", width: 180 }; "Balance:96:money red" (a format,
+    // and how to show it); "=Balance" a calculated column (grid.computed)
     function columnSpec(c) {
-        var m = /^\s*([^:]+?)\s*(?::\s*(\d+)\s*)?$/.exec(String(c));
-        return m ? { name: m[1], width: m[2] ? parseInt(m[2]) : 0 } : { name: String(c).trim(), width: 0 };
+        var parts = String(c).split(":");
+        var name = parts[0].trim(), calculated = false, width = 0, format = [];
+        if (name.charAt(0) === "=") {
+            calculated = true;
+            name = name.slice(1).trim();
+        }
+        for (var i = 1; i < parts.length; ++i) {
+            var p = parts[i].trim();
+            if (/^\d+$/.test(p))
+                width = parseInt(p, 10);
+            else if (p !== "")
+                format.push(p);
+        }
+        return { name: name, width: width, format: format.join(" "), calculated: calculated };
     }
 
     defaultBack: Theme.window
@@ -96,18 +136,25 @@ AppElement {
                                              : { name: c.name, label: c.label || c.name, type: "text", width: c.width || 0 };
             });
         var all = info.fields || [], out = [];
+        var shape = function (f) { return Object.assign(f, { look: grid.lookOf(f) }); };
         if (!columns || columns.length === 0)
-            return all.map(function (f) { return Object.assign({ width: 0 }, f); });
+            return all.map(function (f) { return shape(Object.assign({ width: 0, format: "" }, f)); });
         for (var i = 0; i < columns.length; ++i) {
             var spec = columnSpec(columns[i]);
             if (spec.name === "id" || spec.name === "created_on" || spec.name === "modified_on") {
-                out.push({ name: spec.name, label: spec.name, type: spec.name === "id" ? "integer" : "datetime", width: spec.width });
+                out.push(shape({ name: spec.name, label: spec.name, type: spec.name === "id" ? "integer" : "datetime", width: spec.width, format: spec.format }));
                 continue;
             }
+            var found = false;
             for (var j = 0; j < all.length; ++j) {
-                if (all[j].name === spec.name)
-                    out.push(Object.assign({}, all[j], { width: spec.width }));
+                if (all[j].name === spec.name && !spec.calculated) {
+                    out.push(shape(Object.assign({}, all[j], { width: spec.width, format: spec.format })));
+                    found = true;
+                }
             }
+            // a calculated column ("=Balance", or a name in grid.computed)
+            if (!found && (spec.calculated || (computed && typeof computed[spec.name] === "function")))
+                out.push(shape({ name: spec.name, label: spec.name, type: "computed", width: spec.width, format: spec.format }));
         }
         return out;
     }
@@ -118,6 +165,201 @@ AppElement {
     readonly property int topHeight: headerHeight + filterHeight
     readonly property bool pages: rowsPerPage > 0
     readonly property int pagerHeight: pages ? rowHeight + 10 : 0
+    // the summary as { field: how }, from an object or from lines ("Balance: sum", the Properties window's)
+    readonly property var totals: {
+        var out = {};
+        if (summary && typeof summary.length === "number" && typeof summary !== "string") {
+            for (var i = 0; i < summary.length; ++i) {
+                var m = /^\s*=?\s*([^:=]+?)\s*[:=]\s*(\w+)\s*$/.exec(String(summary[i]));
+                if (m)
+                    out[m[1]] = m[2];
+            }
+        } else if (summary && typeof summary === "object") {
+            for (var k in summary)
+                out[k] = summary[k];
+        }
+        return out;
+    }
+    readonly property bool hasSummary: !designMode && Object.keys(totals).length > 0
+    readonly property int summaryHeight: hasSummary ? rowHeight + 3 : 0
+
+    // --- formats -------------------------------------------------------------
+
+    // a column's look, from its format (Columns' or grid.formats') and its type:
+    // { kind: "money" | "number" | "percent" | "text" | "", decimals (-1: the value's),
+    //   red, bold, right }
+    function lookOf(f) {
+        var text = String(f.format || "") + " " + String(formats && formats[f.name] ? formats[f.name] : "");
+        var look = { kind: "", decimals: -1, red: false, bold: false };
+        text.split(/[\s,:]+/).forEach(function (t) {
+            var m = /^(money|number|percent|text)(\d)?$/.exec(t.toLowerCase());
+            if (m) {
+                look.kind = m[1];
+                look.decimals = m[2] !== undefined ? parseInt(m[2], 10) : -1;
+            } else if (t.toLowerCase() === "red") {
+                look.red = true;
+            } else if (t.toLowerCase() === "bold") {
+                look.bold = true;
+            }
+        });
+        // (a Currency field is money unless it says otherwise)
+        if (look.kind === "" && f.type === "currency")
+            look.kind = "money";
+        var numeric = ["integer", "decimal", "float", "currency"].indexOf(f.type) >= 0;
+        look.right = look.kind === "money" || look.kind === "number" || look.kind === "percent"
+                     || (look.kind === "" && numeric);
+        look.numeric = look.right;
+        return look;
+    }
+    // 1234567.891 -> "1,234,567.89" (decimals -1: as many as it has, up to 6)
+    function groupNumber(n, decimals) {
+        var neg = n < 0;
+        var text = decimals >= 0 ? Math.abs(n).toFixed(decimals)
+                                 : String(Math.round(Math.abs(n) * 1e6) / 1e6);
+        if (/e/i.test(text))
+            return (neg ? "-" : "") + text;
+        var parts = text.split(".");
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        return (neg && Number(text) !== 0 ? "-" : "") + parts.join(".");
+    }
+    function isNumber(v) {
+        return v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && !isNaN(Number(v));
+    }
+    // a value as its column shows it
+    function cellText(value, f) {
+        var look = f.look || lookOf(f);
+        if (look.kind === "money" && isNumber(value)) {
+            var n = Number(value), d = look.decimals >= 0 ? look.decimals : 2;
+            return (n < 0 && Number(Math.abs(n).toFixed(d)) !== 0 ? "-" : "") + currencySymbol + groupNumber(Math.abs(n), d);
+        }
+        if (look.kind === "number" && isNumber(value))
+            return groupNumber(Number(value), look.decimals);
+        if (look.kind === "percent" && isNumber(value))
+            return groupNumber(Number(value), look.decimals >= 0 ? look.decimals : 2) + "%";
+        if (f.type === "computed") {
+            if (value === undefined || value === null)
+                return "";
+            if (typeof value === "boolean")
+                return value ? "Yes" : "No";
+            return String(value);
+        }
+        return display(value, f);
+    }
+    // how a cell's drawn: { foreColor, backColor, fontBold, fontItalic } ("" / undefined: the grid's)
+    function styleOf(f, value, record) {
+        var look = f.look || lookOf(f);
+        var st = { foreColor: "", backColor: "", fontBold: look.bold, fontItalic: false };
+        if (isNumber(value) && Number(value) < 0 && (look.red || (negativeColor !== "" && look.numeric)))
+            st.foreColor = negativeColor !== "" ? negativeColor : "#c00000";
+        var more = [];
+        if (typeof rowStyle === "function" && record)
+            more.push(rowStyle(record));
+        if (typeof cellStyle === "function" && record)
+            more.push(cellStyle(f.name, value, record));
+        more.forEach(function (m) {
+            if (!m)
+                return;
+            if (m.foreColor !== undefined && m.foreColor !== null) st.foreColor = String(m.foreColor);
+            if (m.backColor !== undefined && m.backColor !== null) st.backColor = String(m.backColor);
+            if (m.fontBold !== undefined) st.fontBold = !!m.fontBold;
+            if (m.fontItalic !== undefined) st.fontItalic = !!m.fontItalic;
+        });
+        return st;
+    }
+
+    // --- the summary row -----------------------------------------------------
+
+    // a column's total, over `list` (the rows that match): sum, count, average, min, max
+    function summarize(how, name, list) {
+        how = String(how || "").toLowerCase();
+        if (how === "count")
+            return list.length;
+        var nums = [];
+        list.forEach(function (r) { if (grid.isNumber(r[name])) nums.push(Number(r[name])); });
+        if (how === "sum")
+            return Math.round(nums.reduce(function (a, b) { return a + b; }, 0) * 1e9) / 1e9;
+        if (nums.length === 0)
+            return null;
+        if (how === "average" || how === "avg")
+            return nums.reduce(function (a, b) { return a + b; }, 0) / nums.length;
+        if (how === "min")
+            return Math.min.apply(null, nums);
+        if (how === "max")
+            return Math.max.apply(null, nums);
+        return null;
+    }
+    // the summary's values, by field
+    readonly property var summaryValues: {
+        var out = {}, list = matching;
+        if (!hasSummary)
+            return out;
+        for (var name in totals)
+            out[name] = summarize(totals[name], name, list);
+        return out;
+    }
+    function summaryValue(name) { return summaryValues[name] !== undefined ? summaryValues[name] : null; }
+    // what the summary row shows in a column
+    function summaryText(f, index) {
+        if (totals[f.name] !== undefined) {
+            var v = summaryValues[f.name];
+            if (v === null || v === undefined)
+                return "";
+            // (a count is a count, whatever the column's format)
+            if (String(totals[f.name]).toLowerCase() === "count")
+                return groupNumber(v, 0);
+            var look = f.look || lookOf(f);
+            if (look.kind === "" || look.kind === "text")
+                return groupNumber(v, -1);
+            return cellText(v, f);
+        }
+        return index === 0 ? summaryLabel : "";
+    }
+
+    // --- calculated columns --------------------------------------------------
+
+    // the rows read, with the calculated columns' values in them (copies: the
+    // database's records aren't changed)
+    function withComputed(list) {
+        var names = [];
+        if (computed && typeof computed === "object") {
+            for (var n in computed) {
+                if (typeof computed[n] === "function")
+                    names.push(n);
+            }
+        }
+        if (names.length === 0)
+            return list;
+        return list.map(function (r) {
+            var copy = Object.assign({}, r);
+            names.forEach(function (n) {
+                try {
+                    copy[n] = grid.computed[n](copy);
+                } catch (e) {
+                    console.warn(grid.objectName + ": the calculated column " + n + ": " + e);
+                    copy[n] = null;
+                }
+            });
+            return copy;
+        });
+    }
+    function isComputed(name) { return !!computed && typeof computed[name] === "function"; }
+    // sorted here, by a calculated column (the database doesn't have it)
+    function sortedHere(list) {
+        if (!isComputed(orderBy))
+            return list;
+        var name = orderBy, down = descending;
+        var out = list.slice();
+        out.sort(function (a, b) {
+            var x = a[name], y = b[name];
+            var nx = x === null || x === undefined || x === "", ny = y === null || y === undefined || y === "";
+            if (nx !== ny)
+                return nx ? 1 : -1;
+            var c = grid.isNumber(x) && grid.isNumber(y) ? Number(x) - Number(y)
+                  : String(x).localeCompare(String(y));
+            return down ? -c : c;
+        });
+        return out;
+    }
 
     // the columns' widths for `avail` pixels: those given, and the rest shared
     function widthsFor(avail) {
@@ -134,7 +376,7 @@ AppElement {
         // database, which reads the rows; rows read before that would change
         // under this, a binding loop)
         var fields = shownFields;
-        var w = width - 4, h = height - 4 - topHeight - pagerHeight, tall = rows.length * rowHeight;
+        var w = width - 4, h = height - 4 - topHeight - pagerHeight - summaryHeight, tall = rows.length * rowHeight;
         var v = tall > h, widths = widthsFor(w - (v ? barSize : 0));
         var total = widths.reduce(function (a, b) { return a + b; }, 0);
         var hNeeded = total > w - (v ? barSize : 0) + 0.5;
@@ -186,7 +428,8 @@ AppElement {
             return;
         }
         var keep = currentId;
-        var options = { search: search, orderBy: orderBy, descending: descending };
+        // (a calculated column's order is worked out here)
+        var options = { search: search, orderBy: isComputed(orderBy) ? "" : orderBy, descending: isComputed(orderBy) ? false : descending };
         if (where && Object.keys(where).length > 0)
             options.where = where;
         if (paged)
@@ -200,7 +443,7 @@ AppElement {
                     return;
                 grid.loading = false;
                 grid.loadError = r.ok ? "" : r.error;
-                grid.allRows = r.ok ? r.rows : [];
+                grid.allRows = r.ok ? grid.sortedHere(grid.withComputed(r.rows)) : [];
                 grid.hasMore = grid.paged && r.more;
                 grid.offline = grid.info.offline ? grid.db.offlineState(grid.source) : ({});
                 grid.show(keep, how);
@@ -209,7 +452,7 @@ AppElement {
             });
             return;
         }
-        allRows = db.select(source, options);
+        allRows = sortedHere(withComputed(db.select(source, options)));
         hasMore = paged && db.hasMore(source);
         show(keep, how);
         follow();
@@ -499,17 +742,19 @@ AppElement {
             return null;
         var numeric = ["integer", "decimal", "float", "currency"].indexOf(info.type) >= 0;
         var m = /^(>=|<=|<>|!=|=|>|<)\s*(.*)$/.exec(t);
-        var shown = function (v) { return grid.display(v, info); };
+        var shown = function (v) { return info.type === "computed" ? grid.cellText(v, info) : grid.display(v, info); };
         if (!m) {
             var want = t.toLowerCase();
-            return function (v) { return shown(v).toLowerCase().indexOf(want) >= 0; };
+            // (what it holds, or as its format shows it: "1649" or "1,649")
+            return function (v) { return shown(v).toLowerCase().indexOf(want) >= 0 || grid.cellText(v, info).toLowerCase().indexOf(want) >= 0; };
         }
         var op = m[1] === "!=" ? "<>" : m[1], rest = m[2].trim();
         if (rest === "")
             return op === "<>" ? function (v) { return shown(v) !== ""; }
                  : op === "=" ? function (v) { return shown(v) === ""; } : null;
         var n = Number(rest);
-        var asNumber = rest !== "" && !isNaN(n) && (numeric || info.type === "" || info.type === undefined);
+        var look = info.look || grid.lookOf(info);
+        var asNumber = rest !== "" && !isNaN(n) && (numeric || look.numeric || info.type === "computed" || info.type === "" || info.type === undefined);
         return function (v) {
             var c;
             if (asNumber && v !== null && v !== undefined && v !== "" && !isNaN(Number(v))) {
@@ -534,10 +779,17 @@ AppElement {
         var table = db && source !== "" ? db.tableInfo(source) : null;
         var fields = table && table.fields ? table.fields : [];
         for (var name in filters) {
-            var f = { name: name, type: name === "id" ? "integer" : name === "created_on" || name === "modified_on" ? "datetime" : "" };
+            var f = { name: name, type: name === "id" ? "integer" : name === "created_on" || name === "modified_on" ? "datetime"
+                                      : isComputed(name) ? "computed" : "" };
             for (var i = 0; i < fields.length; ++i) {
-                if (fields[i].name === name)
-                    f = fields[i];
+                if (fields[i].name === name && !isComputed(name))
+                    f = Object.assign({}, fields[i]);
+            }
+            // (its format, from Columns: "=Owes:money")
+            for (var c = 0; columns && c < columns.length; ++c) {
+                var spec = columnSpec(columns[c]);
+                if (spec.name === name)
+                    f.format = spec.format;
             }
             var t = filterTest(filters[name], f);
             if (t)
@@ -601,7 +853,9 @@ AppElement {
         var widest = headingMetrics.advanceWidth(f.label || f.name) + (orderBy === name ? 14 : 0);
         var n = Math.min(rows.length, 1000);
         for (var j = 0; j < n; ++j)
-            widest = Math.max(widest, cellMetrics.advanceWidth(display(rows[j][name], f)));
+            widest = Math.max(widest, cellMetrics.advanceWidth(cellText(rows[j][name], f)) * (styleOf(f, rows[j][name], rows[j]).fontBold ? 1.1 : 1));
+        if (hasSummary)
+            widest = Math.max(widest, cellMetrics.advanceWidth(summaryText(f, i)) * 1.1);
         setColumnWidth(name, Math.min(1000, Math.ceil(widest) + 12));
     }
     FontMetrics { id: headingMetrics; font.family: grid.family; font.pixelSize: grid.pixelSize }
@@ -613,13 +867,14 @@ AppElement {
     onDescendingChanged: if (!settingOrder) { shownRows = 0; refresh("seek"); }
     onWhereChanged: { shownRows = 0; refresh("seek"); }
     onFiltersChanged: refilter()
+    onComputedChanged: if (db && source !== "") refresh("keep")
     onRowFilterChanged: refilter()
     onDbChanged: refresh("first")
     Component.onCompleted: refresh("first")
     Connections {
         target: grid.db
         function onChanged(table) {
-            if (table === grid.source)
+            if (table === grid.source || (grid.refreshOn && Array.prototype.indexOf.call(grid.refreshOn, table) >= 0))
                 grid.refresh("keep");
         }
     }
@@ -641,6 +896,52 @@ AppElement {
         width: parent.width - 4 - (grid.layout.vertical ? grid.barSize : 0)
         height: parent.height - 4 - (grid.layout.horizontal ? grid.barSize : 0) - grid.pagerHeight
         clip: true
+
+        // the summary row, pinned under the rows, moving sideways with them
+        Item {
+            id: summaryRow
+            visible: grid.hasSummary
+            y: parent.height - grid.summaryHeight
+            width: parent.width
+            height: grid.summaryHeight
+            z: 2
+            Rectangle { anchors.fill: parent; color: grid.fillColor }
+            // (a double line over it, as a total has on paper)
+            Rectangle { width: parent.width; height: 1; color: Theme.shadow }
+            Row {
+                x: -view.contentX
+                y: 3
+                Repeater {
+                    model: grid.hasSummary ? grid.shownFields : []
+                    delegate: Item {
+                        id: total
+                        required property var modelData
+                        required property int index
+                        readonly property var value: grid.totals[modelData.name] !== undefined ? grid.summaryValues[modelData.name] : null
+                        width: grid.columnWidths[index] || 0
+                        height: grid.rowHeight
+                        Text {
+                            x: 5
+                            width: parent.width - 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: grid.summaryText(total.modelData, total.index)
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            horizontalAlignment: grid.totals[total.modelData.name] !== undefined ? Text.AlignRight : Text.AlignLeft
+                            color: grid.isNumber(total.value) && Number(total.value) < 0
+                                   && (total.modelData.look.red || (grid.negativeColor !== "" && total.modelData.look.numeric))
+                                   ? (grid.negativeColor !== "" ? grid.negativeColor : "#c00000") : grid.textColor
+                            font.family: grid.family
+                            font.pixelSize: grid.pixelSize
+                            font.bold: grid.summaryBold || grid.fontBold
+                            font.italic: grid.fontItalic
+                        }
+                        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.face }
+                    }
+                }
+            }
+        }
 
         // the headings, moving sideways with the rows (and the filter boxes under them)
         Column {
@@ -775,7 +1076,7 @@ AppElement {
             id: view
             y: grid.topHeight
             width: parent.width
-            height: parent.height - grid.topHeight
+            height: parent.height - grid.topHeight - grid.summaryHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.HorizontalAndVerticalFlick
@@ -834,22 +1135,30 @@ AppElement {
                             required property int index
                             width: grid.columnWidths[index] || 0
                             height: grid.rowHeight
+                            readonly property var value: row.modelData[cell.modelData.name]
+                            readonly property var look: grid.styleOf(cell.modelData, value, row.modelData)
+                            // a backColor from rowStyle or cellStyle (not over a chosen row)
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: !row.chosen && cell.look.backColor !== ""
+                                color: cell.look.backColor !== "" ? cell.look.backColor : "transparent"
+                            }
                             Text {
                                 x: 5
                                 width: parent.width - 10
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: grid.display(row.modelData[cell.modelData.name], cell.modelData)
+                                text: grid.cellText(cell.value, cell.modelData)
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
-                                horizontalAlignment: cell.modelData.type === "integer" || cell.modelData.type === "decimal"
-                                                     || cell.modelData.type === "float" || cell.modelData.type === "currency"
+                                horizontalAlignment: cell.modelData.look.right
+                                                     || (cell.modelData.type === "computed" && cell.modelData.look.kind === "" && typeof cell.value === "number")
                                                      ? Text.AlignRight : Text.AlignLeft
-                                color: row.chosen ? Theme.selectionText : grid.textColor
+                                color: row.chosen ? Theme.selectionText : cell.look.foreColor !== "" ? cell.look.foreColor : grid.textColor
                                 font.family: grid.family
                                 font.pixelSize: grid.pixelSize
-                                font.bold: grid.fontBold
-                                font.italic: grid.fontItalic
+                                font.bold: grid.fontBold || cell.look.fontBold
+                                font.italic: grid.fontItalic || cell.look.fontItalic
                                 font.underline: grid.fontUnderline
                             }
                             // the grid's lines
@@ -887,7 +1196,7 @@ AppElement {
         anchors.right: parent.right
         anchors.rightMargin: 2
         y: 2 + grid.topHeight
-        height: inside.height - grid.topHeight
+        height: inside.height - grid.topHeight - grid.summaryHeight
     }
     ScrollBar95 {
         id: hbar

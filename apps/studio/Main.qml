@@ -158,15 +158,22 @@ Window {
             for (var i = 0; i < table.fields.length; ++i)
                 out.push({ name: table.fields[i].name, label: table.fields[i].label || table.fields[i].name, width: 0 });
         } else {
-            // in Columns' order, each with its width ("Title:180")
+            // in Columns' order, each with its width ("Title:180", "Balance:96:money";
+            // "=Balance" a calculated column)
             chosen.forEach(function (c) {
-                var m = /^\s*([^:]+?)\s*(?::\s*(\d+)\s*)?$/.exec(String(c));
-                var name = m ? m[1] : String(c).trim(), width = m && m[2] ? parseInt(m[2]) : 0;
+                var parts = String(c).split(":");
+                var name = parts[0].trim(), calculated = name.charAt(0) === "=", width = 0;
+                if (calculated)
+                    name = name.slice(1).trim();
+                for (var p = 1; p < parts.length; ++p) {
+                    if (/^\s*\d+\s*$/.test(parts[p]))
+                        width = parseInt(parts[p], 10);
+                }
                 var f = null;
                 for (var j = 0; j < table.fields.length; ++j)
-                    if (table.fields[j].name === name)
+                    if (table.fields[j].name === name && !calculated)
                         f = table.fields[j];
-                if (f || name === "id" || name === "created_on" || name === "modified_on")
+                if (f || calculated || name === "id" || name === "created_on" || name === "modified_on")
                     out.push({ name: name, label: f ? (f.label || f.name) : name, width: width });
             });
         }

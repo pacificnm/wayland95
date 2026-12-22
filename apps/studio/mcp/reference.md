@@ -164,6 +164,17 @@ event code, `forms.md` and `data-designer.md` say what everything does.
   (`["&Edit", "&View", "-", "&Delete"]`) is a right-click menu on the
   rows: in `menuItemClicked`, `grid.menuItem` ("Delete") and
   `grid.selectedRows`; in `menuOpening`, `grid.setMenuEnabled(item, on)`.
+  A column's format after its width: `"Balance:96:money"` (money,
+  money0, number, number2, percent, percent1, text; `red` for red
+  negatives, `bold`), or `grid.formats = { Rate: "percent" }`;
+  `negativeColor` for every number column; `grid.rowStyle = function (r)`
+  and `grid.cellStyle = function (field, value, r)` return `{ foreColor,
+  backColor, fontBold, fontItalic }`. `summary` (`["Balance: sum"]`, or
+  `{ Balance: "sum" }`; sum, count, average, min, max) is a bold totals
+  row under the rows, of every row that gets through the filters.
+  `"=Balance:96:money"` in Columns is a calculated column: `grid.computed
+  = { Balance: function (r) { return ...; } }`, and `refreshOn:
+  ["Transactions"]` reads the rows again when that table changes.
   Events `sorted`, `filtered`, `columnResized`, `pageChanged`,
   `selectionChanged`, `menuOpening`, `menuItemClicked`.
 

@@ -1,3 +1,9 @@
+wayland95 (0.40.0) trixie; urgency=medium
+
+  * Studio: the DataGrid shows pictures and icons in its rows (image and icon columns, an icon by rule), and RowHeight
+
+ -- Wayland 95 <wayland95@localhost>  Tue, 22 Dec 2026 10:23:06 -0800
+
 wayland95 (0.39.0) trixie; urgency=medium
 
   * Studio: the DataGrid's column formats (money, number, percent), red negatives, rowStyle and cellStyle, a summary row of totals, and calculated columns (computed, RefreshOn)

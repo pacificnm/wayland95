@@ -1,3 +1,9 @@
+wayland95 (0.39.0) trixie; urgency=medium
+
+  * Studio: the DataGrid's column formats (money, number, percent), red negatives, rowStyle and cellStyle, a summary row of totals, and calculated columns (computed, RefreshOn)
+
+ -- Wayland 95 <wayland95@localhost>  Tue, 22 Dec 2026 08:53:16 -0800
+
 wayland95 (0.38.0) trixie; urgency=medium
 
   * Studio: the TabPlayer plays: speed, transpose, loop, count-in, metronome and a mixer, through a SoundFont

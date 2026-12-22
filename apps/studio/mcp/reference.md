@@ -146,7 +146,8 @@ event code, `forms.md` and `data-designer.md` say what everything does.
   `eqPreset`, `eqPreamp`; code: `eqGains`, `setEqGain`, `applyEqPreset`);
   an Equalizer (392x152) shows and changes it.
 - A DataGrid's `columns`: `["Title:180", "Balance:96:money red", "=Owes:money"]`
-  (a width; a format: money, number2, percent, text, `red` negatives;
+  (a width; a format: money, number2, percent, text, icon (a name), image
+  (a path or address; `rowHeight` for taller rows), `red` negatives;
   `=` a calculated column, `grid.computed = { Owes: function (r) {...} }`).
   Headings sort; `showFilters`, `rowsPerPage`, `multiSelect`, `menuItems`
   (a right-click menu: menuItemClicked, `grid.menuItem`), `summary`

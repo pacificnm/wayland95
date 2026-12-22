@@ -237,9 +237,9 @@ check(not r["isError"] and "vis1: its Player phoneBox is a TextBox, not a MediaP
 s.call("remove_element", path=proj, form="ContactsForm", name="vis1")
 r, t = s.call("put_element", path=proj, form="ContactsForm", element={"type": "DataGrid", "name": "widths", "x": 8, "y": 8,
                                                                       "props": {"table": "Contacts", "columns": ["Name:180", "Email", "Kind: 60", "Nope:40", "Born:wide",
-                                                                                            "Phone:90:money red", "=Owes:80:money"]}})
+                                                                                            "Phone:90:money red", "=Owes:80:money", "=Pic:48:image", "=Flag:icon"]}})
 check("its column Nope isn't a field" in t and "\"Born:wide\": wide isn't a width or a format" in t
-      and "column Name" not in t and "column Kind" not in t and "column Email" not in t and "column Phone" not in t and "Phone:90" not in t and "Owes" not in t,
+      and "column Name" not in t and "column Kind" not in t and "column Email" not in t and "column Phone" not in t and "Phone:90" not in t and "Owes" not in t and "Pic" not in t and "Flag" not in t,
       "a DataGrid's columns with widths and formats: the names are checked, a bad width or format said, a calculated column (=Owes) taken", t)
 s.call("remove_element", path=proj, form="ContactsForm", name="widths")
 s.call("put_element", path=proj, form="ContactsForm", merge=True, element={"name": "phoneBox", "props": {"field": "Phone"}})

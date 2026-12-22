@@ -163,6 +163,7 @@
         { "name": "rowsPerPage", "type": "int", "default": 0, "label": "RowsPerPage" },
         { "name": "multiSelect", "type": "bool", "default": false, "label": "MultiSelect" },
         { "name": "menuItems", "type": "list", "default": [], "label": "MenuItems" },
+        { "name": "rowHeight", "type": "int", "default": 0, "label": "RowHeight" },
         { "name": "negativeColor", "type": "color", "default": "", "label": "NegativeColor" },
         { "name": "summary", "type": "list", "default": [], "label": "Summary" },
         { "name": "summaryLabel", "type": "string", "default": "Total", "label": "SummaryLabel" },

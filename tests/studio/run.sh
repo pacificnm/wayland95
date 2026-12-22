@@ -80,6 +80,11 @@ out=$(cd "$WORK/gridformats" && timeout 60 "$RUN" --test "$HERE/grid-formats.js"
 echo "$out" | grep -q "24 passed, 0 failed, 0 errors"
 expect_true $? "a DataGrid's column formats (money, number, percent), red negatives, rowStyle/cellStyle, the summary row, calculated columns" "$(echo "$out" | grep -v '^\[pass\]')"
 
+mkdir -p "$WORK/gridpictures"; cp "$HERE/contacts.w95proj" "$WORK/gridpictures/"
+out=$(cd "$WORK/gridpictures" && timeout 60 "$RUN" --test "$HERE/grid-pictures.js" contacts.w95proj 2>&1)
+echo "$out" | grep -q "11 passed, 0 failed, 0 errors"
+expect_true $? "a DataGrid's pictures and icons: image and icon columns, an icon by rule, RowHeight" "$(echo "$out" | grep -v '^\[pass\]')"
+
 echo "== Date and time defaults"
 # today+7, now+2h; set by the database when the record is made, or whenever it's saved
 out=$(cd "$WORK/orm" && "$RUN" --eval "$HERE/dates.js" contacts.w95proj 2>&1)

@@ -167,7 +167,8 @@ choose several rows), **MenuItems** (a menu for a right-click on the
 rows, one item per line), **NegativeColor** (negative numbers in this
 colour), **Summary**, **SummaryLabel** and **SummaryBold** (a totals row
 under the rows), **RefreshOn** (other tables whose changes read the rows
-again), **FollowForm** (choosing a row shows that record in the
+again), **RowHeight** (taller rows, for pictures; 0 is a line of text's
+height), **FollowForm** (choosing a row shows that record in the
 form, when the grid lists the form's own DataTable). Events:
 **rowSelected** (`grid.currentRow` is the record, `grid.currentId` its
 id), **rowActivated** (a row was double-clicked), **sorted**,
@@ -200,6 +201,8 @@ field and goes over what Columns says:
 | `percent` | `-2,717.63%` | the value as it is, two decimals, then % (`27.74` shows `27.74%`) |
 | `percent1` | `-2,717.6%` | so many decimals |
 | `text` | `-2717.63` | as it is, left-aligned |
+| `icon` | | the value is an icon's name (`star`, `warning`), drawn in the middle |
+| `image` | | the value is a picture, drawn to fit the cell |
 
 A **Currency** field is `money` unless it says otherwise, and the
 other number fields are right-aligned. `grid.currencySymbol` is money's
@@ -209,6 +212,35 @@ every number column of the grid. `bold` draws a column in bold.
 
 `grid.cellText(value, grid.shownFields[1])` is a value as a column shows
 it.
+
+#### Pictures and icons
+
+An `image` column shows each record's picture: its field holds where the
+picture is. That can be a file's path (`/home/me/Pictures/cover.jpg`, or
+`~/Pictures/cover.jpg`), a web address (`https://...`), a `data:` URL,
+or the picture itself as base64 text. A picture that can't be read
+shows a grey picture icon. `grid.pictureUrl(value)` is the address a
+value makes.
+
+An `icon` column draws one of Wayland 95's icons by name: the same names
+as the Icon chooser's (`ok`, `warning`, `error`, `star`, `flag`, `lock`,
+`money`, `person`...). A name it doesn't know draws nothing.
+
+Pictures want taller rows: set **RowHeight** (`48`); the icons get
+bigger with it (16 pixels, 32 from a RowHeight of 34). Neither is often
+a stored field: a calculated column works it out from the record.
+
+```
+// Columns: =Cover:52:image, Title:180, =Status:40:icon, Balance:96:money
+grid.rowHeight = 48;
+grid.computed = {
+    Cover: function (r) { return "~/Music/covers/" + r.id + ".jpg"; },
+    Status: function (r) { return r.Balance < 0 ? "warning" : "ok"; }
+};
+```
+
+`cellStyle` and `rowStyle` can also put an icon before a cell's text:
+`{ icon: "flag" }` (below).
 
 #### Colours and bold by rule
 
@@ -229,7 +261,8 @@ grid.cellStyle = function (field, value, r) {
 };
 ```
 
-`foreColor`, `backColor`, `fontBold` and `fontItalic`: what `cellStyle`
+`foreColor`, `backColor`, `fontBold`, `fontItalic` and `icon` (an
+icon's name, drawn before the text): what `cellStyle`
 says goes over what `rowStyle` says, which goes over the column's
 format. A chosen row is drawn in the selection's colours, bold kept.
 

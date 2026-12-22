@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 import Win95Ui
 
 // DataGrid: a table's records in rows. DataTable is the table (blank: the
@@ -32,6 +33,10 @@ import Win95Ui
 // min, max), a bold row pinned under the rows. Calculated columns: "=Balance" in
 // Columns and grid.computed = { Balance: function (row) { ... } }; refreshOn: other
 // tables whose changes read the rows again.
+// Pictures: "Cover:48:image" shows a file, a web address or a data: URL as a
+// picture; "Status:24:icon" one of Wayland 95's icons by name; cellStyle and
+// rowStyle can give { icon: "warning" } before a cell's text. RowHeight makes
+// the rows taller for them.
 AppElement {
     id: grid
 
@@ -158,13 +163,17 @@ AppElement {
         }
         return out;
     }
-    readonly property int rowHeight: pixelSize + 6
+    // a line of text's height: the headings', the filter boxes', the bars'
+    readonly property int textHeight: pixelSize + 6
+    // the rows' height (RowHeight; 0: a line of text's), taller for pictures
+    property int rowHeight: 0
+    readonly property int cellHeight: rowHeight > 0 ? Math.max(8, rowHeight) : textHeight
     readonly property int barSize: 16
-    readonly property int headerHeight: rowHeight + 2
-    readonly property int filterHeight: showFilters ? rowHeight + 4 : 0
+    readonly property int headerHeight: textHeight + 2
+    readonly property int filterHeight: showFilters ? textHeight + 4 : 0
     readonly property int topHeight: headerHeight + filterHeight
     readonly property bool pages: rowsPerPage > 0
-    readonly property int pagerHeight: pages ? rowHeight + 10 : 0
+    readonly property int pagerHeight: pages ? textHeight + 10 : 0
     // the summary as { field: how }, from an object or from lines ("Balance: sum", the Properties window's)
     readonly property var totals: {
         var out = {};
@@ -181,7 +190,7 @@ AppElement {
         return out;
     }
     readonly property bool hasSummary: !designMode && Object.keys(totals).length > 0
-    readonly property int summaryHeight: hasSummary ? rowHeight + 3 : 0
+    readonly property int summaryHeight: hasSummary ? textHeight + 3 : 0
 
     // --- formats -------------------------------------------------------------
 
@@ -192,7 +201,7 @@ AppElement {
         var text = String(f.format || "") + " " + String(formats && formats[f.name] ? formats[f.name] : "");
         var look = { kind: "", decimals: -1, red: false, bold: false };
         text.split(/[\s,:]+/).forEach(function (t) {
-            var m = /^(money|number|percent|text)(\d)?$/.exec(t.toLowerCase());
+            var m = /^(money|number|percent|text|icon|image)(\d)?$/.exec(t.toLowerCase());
             if (m) {
                 look.kind = m[1];
                 look.decimals = m[2] !== undefined ? parseInt(m[2], 10) : -1;
@@ -225,9 +234,11 @@ AppElement {
     function isNumber(v) {
         return v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && !isNaN(Number(v));
     }
-    // a value as its column shows it
+    // a value as its column shows it (an icon's or a picture's: what it holds)
     function cellText(value, f) {
         var look = f.look || lookOf(f);
+        if (look.kind === "icon" || look.kind === "image")
+            return value === undefined || value === null ? "" : String(value);
         if (look.kind === "money" && isNumber(value)) {
             var n = Number(value), d = look.decimals >= 0 ? look.decimals : 2;
             return (n < 0 && Number(Math.abs(n).toFixed(d)) !== 0 ? "-" : "") + currencySymbol + groupNumber(Math.abs(n), d);
@@ -248,7 +259,7 @@ AppElement {
     // how a cell's drawn: { foreColor, backColor, fontBold, fontItalic } ("" / undefined: the grid's)
     function styleOf(f, value, record) {
         var look = f.look || lookOf(f);
-        var st = { foreColor: "", backColor: "", fontBold: look.bold, fontItalic: false };
+        var st = { foreColor: "", backColor: "", fontBold: look.bold, fontItalic: false, icon: "" };
         if (isNumber(value) && Number(value) < 0 && (look.red || (negativeColor !== "" && look.numeric)))
             st.foreColor = negativeColor !== "" ? negativeColor : "#c00000";
         var more = [];
@@ -263,8 +274,33 @@ AppElement {
             if (m.backColor !== undefined && m.backColor !== null) st.backColor = String(m.backColor);
             if (m.fontBold !== undefined) st.fontBold = !!m.fontBold;
             if (m.fontItalic !== undefined) st.fontItalic = !!m.fontItalic;
+            if (m.icon !== undefined && m.icon !== null) st.icon = String(m.icon);
         });
         return st;
+    }
+
+    // --- pictures and icons --------------------------------------------------
+
+    // icons as big as the rows let them be: 16, 32...
+    readonly property int iconSize: Math.max(16, Math.floor((cellHeight - 2) / 16) * 16)
+    readonly property string homeFolder: String(StandardPaths.writableLocation(StandardPaths.HomeLocation)).replace(/^file:\/\//, "")
+    // a picture cell's value as an address Image reads: "/home/me/a.jpg", "~/a.jpg",
+    // "file:///...", "https://...", "data:image/png;base64,...", or plain base64 (a picture kept in the record)
+    function pictureUrl(v) {
+        if (v === undefined || v === null)
+            return "";
+        var t = String(v).trim();
+        if (t === "")
+            return "";
+        if (/^(https?|file|data|qrc):/i.test(t))
+            return t;
+        if (t.charAt(0) === "~")
+            return "file://" + encodeURI(homeFolder + t.slice(1));
+        if (t.charAt(0) === "/")
+            return "file://" + encodeURI(t);
+        if (t.length > 64 && /^[A-Za-z0-9+\/=\s]+$/.test(t))
+            return "data:image/png;base64," + t.replace(/\s+/g, "");
+        return "";
     }
 
     // --- the summary row -----------------------------------------------------
@@ -376,7 +412,7 @@ AppElement {
         // database, which reads the rows; rows read before that would change
         // under this, a binding loop)
         var fields = shownFields;
-        var w = width - 4, h = height - 4 - topHeight - pagerHeight - summaryHeight, tall = rows.length * rowHeight;
+        var w = width - 4, h = height - 4 - topHeight - pagerHeight - summaryHeight, tall = rows.length * cellHeight;
         var v = tall > h, widths = widthsFor(w - (v ? barSize : 0));
         var total = widths.reduce(function (a, b) { return a + b; }, 0);
         var hNeeded = total > w - (v ? barSize : 0) + 0.5;
@@ -851,6 +887,11 @@ AppElement {
             return;
         var f = shownFields[i];
         var widest = headingMetrics.advanceWidth(f.label || f.name) + (orderBy === name ? 14 : 0);
+        // (an icon's, a picture's: as wide as one, or as its heading)
+        if (f.look.kind === "icon" || f.look.kind === "image") {
+            setColumnWidth(name, Math.ceil(Math.max(widest + 12, f.look.kind === "icon" ? iconSize + 12 : cellHeight * 4 / 3 + 4)));
+            return;
+        }
         var n = Math.min(rows.length, 1000);
         for (var j = 0; j < n; ++j)
             widest = Math.max(widest, cellMetrics.advanceWidth(cellText(rows[j][name], f)) * (styleOf(f, rows[j][name], rows[j]).fontBold ? 1.1 : 1));
@@ -919,7 +960,7 @@ AppElement {
                         required property int index
                         readonly property var value: grid.totals[modelData.name] !== undefined ? grid.summaryValues[modelData.name] : null
                         width: grid.columnWidths[index] || 0
-                        height: grid.rowHeight
+                        height: grid.textHeight
                         Text {
                             x: 5
                             width: parent.width - 10
@@ -1086,7 +1127,7 @@ AppElement {
             // More...: the API's next page
             footer: Item {
                 width: view.width
-                height: (grid.hasMore && grid.page === grid.pageCount) || grid.loading || grid.loadError !== "" || grid.offlineText !== "" ? grid.rowHeight + 4 : 0
+                height: (grid.hasMore && grid.page === grid.pageCount) || grid.loading || grid.loadError !== "" || grid.offlineText !== "" ? grid.textHeight + 4 : 0
                 visible: height > 0
                 Text {
                     id: moreText
@@ -1117,7 +1158,7 @@ AppElement {
                 readonly property bool current: index === grid.currentIndex
                 readonly property bool chosen: modelData.id !== undefined ? grid.selectedSet[String(modelData.id)] === true : current
                 width: view.contentWidth
-                height: grid.rowHeight
+                height: grid.cellHeight
                 color: chosen ? Theme.selection : "transparent"
                 // the row the keys are on, with MultiSelect: Win95's dotted frame
                 FocusRect95 {
@@ -1134,8 +1175,9 @@ AppElement {
                             required property var modelData
                             required property int index
                             width: grid.columnWidths[index] || 0
-                            height: grid.rowHeight
+                            height: grid.cellHeight
                             readonly property var value: row.modelData[cell.modelData.name]
+                            readonly property string kind: cell.modelData.look.kind
                             readonly property var look: grid.styleOf(cell.modelData, value, row.modelData)
                             // a backColor from rowStyle or cellStyle (not over a chosen row)
                             Rectangle {
@@ -1143,9 +1185,46 @@ AppElement {
                                 visible: !row.chosen && cell.look.backColor !== ""
                                 color: cell.look.backColor !== "" ? cell.look.backColor : "transparent"
                             }
+                            // "icon": the value is an icon's name
+                            Icon95 {
+                                visible: cell.kind === "icon"
+                                anchors.centerIn: parent
+                                name: cell.kind === "icon" && cell.value ? String(cell.value) : ""
+                                size: grid.iconSize
+                            }
+                            // "image": the value is a picture (a file, a web address, data:)
+                            Image {
+                                id: picture
+                                visible: cell.kind === "image"
+                                anchors.fill: parent
+                                anchors.margins: 2
+                                source: cell.kind === "image" ? grid.pictureUrl(cell.value) : ""
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                cache: true
+                                smooth: true
+                                sourceSize.width: width * 2
+                                sourceSize.height: height * 2
+                            }
+                            Icon95 {
+                                // (one that can't be read)
+                                visible: cell.kind === "image" && picture.status === Image.Error
+                                anchors.centerIn: parent
+                                name: "picture"
+                                enabled: false
+                            }
+                            // cellStyle's or rowStyle's icon, before the text
+                            Icon95 {
+                                id: cellIcon
+                                visible: cell.look.icon !== "" && cell.kind !== "icon" && cell.kind !== "image"
+                                x: 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: visible ? cell.look.icon : ""
+                            }
                             Text {
-                                x: 5
-                                width: parent.width - 10
+                                visible: cell.kind !== "icon" && cell.kind !== "image"
+                                x: cellIcon.visible ? cellIcon.x + cellIcon.width + 3 : 5
+                                width: parent.width - x - 5
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: grid.cellText(cell.value, cell.modelData)
                                 textFormat: Text.PlainText

@@ -567,7 +567,7 @@ QStringList crossChecks(const QJsonObject &project)
                     if (calculated)
                         colName = colName.mid(1).trimmed();
                     static const QRegularExpression width(QStringLiteral("^\\s*\\d+\\s*$"));
-                    static const QRegularExpression format(QStringLiteral("^(money|number|percent|text)\\d?$|^red$|^bold$"),
+                    static const QRegularExpression format(QStringLiteral("^(money|number|percent|text)\\d?$|^icon$|^image$|^red$|^bold$"),
                                                            QRegularExpression::CaseInsensitiveOption);
                     QStringList wrong;
                     for (int i = 1; i < parts.size(); ++i) {
@@ -581,7 +581,7 @@ QStringList crossChecks(const QJsonObject &project)
                     if (colName.isEmpty())
                         out << QStringLiteral("%1: its column \"%2\" has no name (\"Title\", \"Title:180\", \"Balance:96:money\").").arg(where, col.toString());
                     else if (!wrong.isEmpty())
-                        out << QStringLiteral("%1: its column \"%2\": %3 isn't a width or a format (money, number, number2, percent, text; red, bold).")
+                        out << QStringLiteral("%1: its column \"%2\": %3 isn't a width or a format (money, number, number2, percent, text, icon, image; red, bold).")
                                    .arg(where, col.toString(), wrong.join(QStringLiteral(", ")));
                     else if (!calculated && indexNamed(tables, table) >= 0 && !fieldsOf(table).contains(colName)
                              && colName != QLatin1String("id") && colName != QLatin1String("created_on") && colName != QLatin1String("modified_on"))

@@ -296,6 +296,7 @@ New ones are named grid1, grid2 and so on. It has the appearance properties too.
 | RowsPerPage | `rowsPerPage` | whole number | `0` |
 | MultiSelect | `multiSelect` | True or False | False |
 | MenuItems | `menuItems` | list, one per line |  |
+| RowHeight | `rowHeight` | whole number | `0` |
 | NegativeColor | `negativeColor` | colour |  |
 | Summary | `summary` | list, one per line |  |
 | SummaryLabel | `summaryLabel` | text | `Total` |
@@ -373,11 +374,11 @@ In code:
 | `grid1.setMenuEnabled(item, on)` | Turn a menu item off or on (in menuOpening, by what's chosen). |
 | `grid1.openMenu(x, y)` | Open the right-click menu there, in the grid. |
 | `grid1.chooseMenuItem(item)` | Run an item, as choosing it from the menu does. |
-| `grid1.formats` | Each column's format, by field: { Balance: "money", Rate: "percent", Day: "number" } (money, money0, number, number2, percent, percent1, text; and red, bold). Columns can say it too: "Balance:96:money". |
+| `grid1.formats` | Each column's format, by field: { Balance: "money", Rate: "percent", Day: "number" } (money, money0, number, number2, percent, percent1, text; icon: an icon's name, image: a picture's path or address; and red, bold). Columns can say it too: "Balance:96:money". |
 | `grid1.negativeColor` | The colour of negative numbers in every number column ("#c00000"; "": the text's). |
 | `grid1.currencySymbol` | money's symbol ("$"). |
 | `grid1.rowStyle` | A function of the record: { foreColor, backColor, fontBold, fontItalic } for its row (null: none). |
-| `grid1.cellStyle` | A function (field, value, record): { foreColor, backColor, fontBold, fontItalic } for a cell; over rowStyle. |
+| `grid1.cellStyle` | A function (field, value, record): { foreColor, backColor, fontBold, fontItalic, icon } for a cell; over rowStyle (icon: one of Wayland 95's icons before the text). |
 | `grid1.cellText(value, column)` | A value as a column shows it, by its format: grid.cellText(-12.5, grid.shownFields[1]). |
 | `grid1.summary` | A row pinned under the rows that totals columns: { Balance: "sum", Name: "count" } (sum, count, average, min, max), of every row that gets through the filters. |
 | `grid1.summaryValues` | The summary's values, by field: { Balance: 7772.48 }. |
@@ -386,6 +387,8 @@ In code:
 | `grid1.summaryBold` | The summary row in bold (true). |
 | `grid1.computed` | Calculated columns: { Balance: function (row) { return ...; } }, shown as "=Balance" in Columns; they can be sorted, filtered and totalled. |
 | `grid1.refreshOn` | Other tables whose changes read the rows again: ["Transactions"] (a calculated column's sources). |
+| `grid1.rowHeight` | The rows' height in pixels (RowHeight; 0: a line of text's): taller for pictures and big icons. |
+| `grid1.pictureUrl(value)` | A picture cell's value as an address: a path ("~/a.jpg"), a web address, a data: URL or plain base64. |
 
 ## Menu
 

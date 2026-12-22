@@ -145,38 +145,13 @@ event code, `forms.md` and `data-designer.md` say what everything does.
   on the same form. The equalizer is the MediaPlayer's (`equalizer`,
   `eqPreset`, `eqPreamp`; code: `eqGains`, `setEqGain`, `applyEqPreset`);
   an Equalizer (392x152) shows and changes it.
-- A DataGrid's `columns` can give widths: `["Title:180", "Artist",
-  "Length:48"]` (the ones without share what's left). A click on a heading
-  sorts by it, a second click the other way (`sortable`, AllowSort;
-  `orderBy` and `descending` the order it opens in); `showFilters` puts a
-  filter box under each heading ("smith", ">= 18", "<> Yes", "=" for
-  empty); a heading's right edge drags to resize its column, and a
-  double-click on it fits it (`resizeColumns`). In code:
-  `grid.sortBy(field, descending)`, `grid.setFilter(field, text)`,
-  `grid.where` (Db.select's, asked of the database), `grid.rowFilter =
-  function (r) { return ... }`, `grid.setColumnWidth(field, px)`,
-  `grid.fitColumn(field)`. `rowsPerPage` (0: all) shows them a page at a
-  time with a pager bar at the foot: `grid.page`, `grid.pageCount`,
-  `grid.goToPage(n)`, `nextPage()`, `previousPage()`; `grid.rows` is the
-  page's, `grid.matching` every page's. `multiSelect`: Ctrl+click,
-  Shift+click choose several; `grid.selectedRows`, `selectedIds`,
-  `selectIds(ids)`, `selectAll()`, `clearSelection()`. `menuItems`
-  (`["&Edit", "&View", "-", "&Delete"]`) is a right-click menu on the
-  rows: in `menuItemClicked`, `grid.menuItem` ("Delete") and
-  `grid.selectedRows`; in `menuOpening`, `grid.setMenuEnabled(item, on)`.
-  A column's format after its width: `"Balance:96:money"` (money,
-  money0, number, number2, percent, percent1, text; `red` for red
-  negatives, `bold`), or `grid.formats = { Rate: "percent" }`;
-  `negativeColor` for every number column; `grid.rowStyle = function (r)`
-  and `grid.cellStyle = function (field, value, r)` return `{ foreColor,
-  backColor, fontBold, fontItalic }`. `summary` (`["Balance: sum"]`, or
-  `{ Balance: "sum" }`; sum, count, average, min, max) is a bold totals
-  row under the rows, of every row that gets through the filters.
-  `"=Balance:96:money"` in Columns is a calculated column: `grid.computed
-  = { Balance: function (r) { return ...; } }`, and `refreshOn:
-  ["Transactions"]` reads the rows again when that table changes.
-  Events `sorted`, `filtered`, `columnResized`, `pageChanged`,
-  `selectionChanged`, `menuOpening`, `menuItemClicked`.
+- A DataGrid's `columns`: `["Title:180", "Balance:96:money red", "=Owes:money"]`
+  (a width; a format: money, number2, percent, text, `red` negatives;
+  `=` a calculated column, `grid.computed = { Owes: function (r) {...} }`).
+  Headings sort; `showFilters`, `rowsPerPage`, `multiSelect`, `menuItems`
+  (a right-click menu: menuItemClicked, `grid.menuItem`), `summary`
+  (`["Balance: sum"]`), `rowStyle`/`cellStyle`: studio_reference topic
+  elements, element DataGrid, has them all.
 
 ### Laying out a form the Windows 95 way
 

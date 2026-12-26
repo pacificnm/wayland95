@@ -33,7 +33,7 @@ class QTimer;
 //   App.system.makeFolder("~/Music/Vinyl Ripper")  true if it's there afterwards (in a
 //                                                   test only pretended, except inside Test.folder)
 //
-// The libraries it knows: "mp3lame" (LAME), "tag" (TagLib), "avcodec" (FFmpeg);
+// The libraries it knows: "mp3lame" (LAME), "tag" (TagLib), "avcodec" (FFmpeg), "cdio_paranoia";
 // another name is looked for as lib<name>.so (found, no version).
 //
 // In a test run info is a made-up healthy computer (a stereo USB interface

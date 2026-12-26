@@ -37,6 +37,7 @@ QVariantMap library(const QString &name)
     static const QList<Known> known = {
         { "mp3lame", { 0 } },
         { "tag", { 2, 1 } },
+        { "cdio_paranoia", { 2, 1 } },
         { "avcodec", { 62, 61, 60, 59 } },
     };
     QList<int> versions;

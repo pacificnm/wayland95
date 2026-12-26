@@ -764,7 +764,7 @@ QString codeReference(const QString &only)
         { "form (the form the code is on)", "FORM", "form." }, { "App", "APP", "App." }, { "App.http", "HTTP", "App.http." },
         { "App.ws", "WS", "App.ws." }, { "App.ai", "AI", "App.ai." }, { "App.calendar", "CALENDAR", "App.calendar." },
         { "App.tray", "TRAY", "App.tray." }, { "App.system", "SYSTEM", "App.system." }, { "App.audio", "AUDIO", "App.audio." },
-        { "App.image", "IMAGE", "App.image." }, { "App.drives", "DRIVES", "App.drives." },
+        { "App.image", "IMAGE", "App.image." }, { "App.drives", "DRIVES", "App.drives." }, { "App.cd", "CD", "App.cd." },
         { "App.tabs", "TABS", "App.tabs." },
         { "Db", "DB", "Db." }, { "AppDates", "DATES", "AppDates." },
     };

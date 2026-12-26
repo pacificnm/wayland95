@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [TabPlayer](#tabplayer), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [TabPlayer](#tabplayer), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.cd](#appcd), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -1023,6 +1023,7 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.audio` | Sound files: App.audio.analyze("~/Music/side-a.wav", function (r) { r.gaps, r.noiseFloor, r.envelope }) |
 | `App.image` | Pictures: App.image.fit(src, out, { size: 500, maxBytes: 200000 }, function (r) { }): a cover for a car stereo |
 | `App.drives` | USB sticks and memory cards: App.drives.list(), watch(fn), mount(id), unmount(id), eject(id), format(id, { type, label }), copyFiles(jobs, options, progress) |
+| `App.cd` | Music CDs: App.cd.drives(), watch(fn), read(id), rip(id, track, path, { careful }, progress), cancel(), eject(id) |
 | `App.tabs` | Guitar Pro and MusicXML files: App.tabs.readInfo(path, fn), readInfoMany(paths, progressFn, doneFn), cancel(), isTabFile(path), formats, patterns |
 | `App.system` | What the computer has, for a System Check: App.system.info({ libraries: ["mp3lame"], paths: ["~/Music"] }, function (info) { }) |
 | `App.tray` | An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: ["Open", "-", "Quit"] }, function (what) { }); App.tray.hide() |
@@ -1114,6 +1115,17 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.drives.format(id, { type, label }, function (r) { })` | Erase it and make one filesystem, unmounted first (and a Promise): type "vfat" (FAT32, the default), "exfat", "ntfs", "ext4"; a FAT label 11 capitals at most. r { ok, error }. Ask the person first. |
 | `App.drives.copyFiles(jobs, { skipSame, keepTimes, checkRoom }, function (p) { })` | Copy [{ from, to }] to a mounted drive, in order, each to TO.part, synced and renamed (and a Promise). p { index, count, file, bytes, totalBytes }. r { ok, error, copied, skipped, bytes, cancelled, failed: [{ to, error }] }. On FAT, 4 GB files and names with " * : < > ? \ \| refused before anything's copied. |
 | `App.drives.cancel()` | Stop the copy going on: the file being written is removed, the ones done stay. True if there was one. |
+
+## App.cd
+
+| | |
+|---|---|
+| `App.cd.drives()` | The CD drives, at once: [{ id ("sr0"), device, vendor, model, state ("empty", "open", "loading", "audio", "data", "mixed": music and data), problem ("", or why it can't be used) }] |
+| `App.cd.watch(function (drives) { })` | Called with the new list when a drive or a CD comes or goes. .stop() on what it returns. |
+| `App.cd.read(id, function (r) { })` | What's on the CD (and a Promise): r { ok, error, discId (MusicBrainz's), toc ("1 12 <lead-out> <offset>...", to look it up by), mcn (its barcode or ""), cdText ({ title, artist, tracks: [{ title, artist }] } or null), tracks: [{ number, audio, start, sectors, duration (ms) }] } |
+| `App.cd.rip(id, track, path, { careful }, function (p) { }, function (r) { })` | One track into a 44.1 kHz 16-bit stereo WAV: path.part, renamed when it's whole (and a Promise). careful (true): read twice and compared, with retries; false: once. p { fraction, speed (times as fast as it plays), rereads }. r { ok, error, cancelled, path, bytes, duration, crc, badSectors, rereads } |
+| `App.cd.cancel()` | Stop the rip going on; nothing of that track is left. True if there was one. |
+| `App.cd.eject(id, function (r) { })` | Open the drive (and a Promise): r { ok, error } |
 
 ## App.tabs
 
@@ -1237,6 +1249,7 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.fakeDrive(options)` | A made-up USB stick that `App.drives.list()` shows, mounted at a folder in `Test.folder` (`Test.folder/media/CAR USB`): its id. mount, unmount, eject (it leaves the list), format (emptied, its label set) and copyFiles (real files, FAT's rules kept) work on it; `free` is its size less what's in its folder. Options: `label` "CAR USB", `uuid`, `fsType` "vfat", `size` (1 GB), `mounted` (true), `vendor`, `model`, `connection` "usb", `speed` (bytes a second it's written at, to try Cancel; as fast as it can). A test run lists no real drives. |
 | `Test.unplug(id)` | A fake drive pulled out: it leaves the list, and `App.drives.watch`'s functions are called. |
 | `Test.plug(id)` | A fake drive plugged back in (mounted): back in the list, the watchers called. |
+| `Test.fakeCd(options)` | A made-up CD drive that `App.cd.drives()` shows, with a CD in it: `{ id, insert(cd), remove() }` (another CD put in, or the same with no `cd`; the CD taken out). Options: `tracks` (their lengths, ms; none: it's empty), `data` (a data track after them), `cdText`, `mcn`, `badSectors` ({ track: how many }), `unreadable` (tracks that fail), `speed` (times as fast as it plays, to try Cancel; as fast as it can), `vendor`, `model`. A track rips as a tone. A test run lists no real drives. |
 | `Test.unplugInput(name)` | One of a test run's made-up recording devices ("Scarlett", "Built-in") pulled out: a Recorder recording from it stops (the WAV so far kept, **failed** with `failure` "unplugged"), `start()` on it is false ("noDevice"), and it leaves `App.system.info`'s and the Recorders' lists; `App.system.watch`'s functions are called. |
 | `Test.plugInput(name)` | A made-up recording device plugged back in: back in the lists, the watchers called. |
 | `Test.calls()` | What was asked of the mocks: [{ api, method, path, query, body }]. |

@@ -343,6 +343,17 @@ Event code is JavaScript, run with the form's elements by name and:
   `Test.fakeDrive({ label, uuid, fsType, size, mounted, speed })` makes a
   stick (its id; a folder in Test.folder), `Test.unplug(id)`,
   `Test.plug(id)`, and `Test.makeFile("a/01.mp3", bytes)` files to copy.
+- Music CDs: `App.cd.drives()` -> [{ id, device, vendor, model, state
+  ("empty", "open", "loading", "audio", "data", "mixed"), problem }];
+  `App.cd.watch(fn)` (`.stop()`); `App.cd.read(id)` -> { ok, error, discId,
+  toc, mcn, cdText, tracks: [{ number, audio, start, sectors, duration }] }
+  (look it up: `GET https://musicbrainz.org/ws/2/discid/<discId>?toc=<toc>`);
+  `App.cd.rip(id, track, path, { careful: true }, progressFn)` one track at
+  a time into a WAV (p { fraction, speed, rereads }) -> { ok, error,
+  cancelled, path, bytes, duration, crc, badSectors, rereads };
+  `App.cd.cancel()`, `App.cd.eject(id)`. In run_test
+  `Test.fakeCd({ tracks: [4000, 5000], data, cdText, mcn, badSectors:
+  { 2: 3 }, unreadable: [3], speed })` -> { id, insert(cd), remove() }.
 - Guitar Pro (.gp3 .gp4 .gp5 .gpx .gp) and MusicXML files:
   `App.tabs.readInfo(path, fn)` (and a Promise) -> { ok, error, path,
   format, title, subtitle, artist, album, words, music, tabber, copyright,

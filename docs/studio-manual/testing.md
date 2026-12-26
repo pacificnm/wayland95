@@ -286,6 +286,32 @@ Test.wait(2000, function () {
 });
 ```
 
+## Music CDs in a test
+
+A test run never sees the computer's CD drives. `Test.fakeCd(options)` makes
+one with a CD in it, and gives `{ id, insert(cd), remove() }`: `remove()`
+takes the CD out, `insert(cd)` puts another in (the same options), and
+`App.cd.watch`'s functions are called. Ripping writes a real WAV, a tone, in
+`Test.folder`.
+
+| Option | |
+|---|---|
+| `tracks` | The tracks' lengths, ms: `[4000, 5000]`. None: the drive's empty. |
+| `data` | true: a data track after them |
+| `cdText`, `mcn` | As `App.cd.read` gives them |
+| `badSectors` | `{ 2: 3 }`: track 2 has 3 |
+| `unreadable` | `[3]`: track 3 fails |
+| `speed` | Times as fast as it plays, to try **Cancel**; as fast as it can without it |
+| `vendor`, `model` | |
+
+```
+var cd = Test.fakeCd({ tracks: [2000, 3000], badSectors: { 2: 1 } });
+App.cd.rip(cd.id, 2, Test.folder + "/02.wav").then(function (r) {
+    Test.equal([r.ok, r.badSectors], [true, 1], "ripped, with a bad spot");
+    Test.done();
+});
+```
+
 ## Tests kept with the project
 
 The tests you keep go in a folder beside the project named after it:

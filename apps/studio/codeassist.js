@@ -88,6 +88,7 @@ var APP = [
     prop("audio", "Sound files: App.audio.analyze(\"~/Music/side-a.wav\", function (r) { r.gaps, r.noiseFloor, r.envelope })"),
     prop("image", "Pictures: App.image.fit(src, out, { size: 500, maxBytes: 200000 }, function (r) { }): a cover for a car stereo"),
     prop("drives", "USB sticks and memory cards: App.drives.list(), watch(fn), mount(id), unmount(id), eject(id), format(id, { type, label }), copyFiles(jobs, options, progress)"),
+    prop("cd", "Music CDs: App.cd.drives(), watch(fn), read(id), rip(id, track, path, { careful }, progress), cancel(), eject(id)"),
     prop("tabs", "Guitar Pro and MusicXML files: App.tabs.readInfo(path, fn), readInfoMany(paths, progressFn, doneFn), cancel(), isTabFile(path), formats, patterns"),
     prop("system", "What the computer has, for a System Check: App.system.info({ libraries: [\"mp3lame\"], paths: [\"~/Music\"] }, function (info) { })"),
     prop("tray", "An icon in the taskbar's tray: App.tray.show({ icon, toolTip, menu: [\"Open\", \"-\", \"Quit\"] }, function (what) { }); App.tray.hide()"),
@@ -159,6 +160,14 @@ var DRIVES = [
     fn("format", "(id, { type, label }, function (r) { })", "Erase it and make one filesystem, unmounted first (and a Promise): type \"vfat\" (FAT32, the default), \"exfat\", \"ntfs\", \"ext4\"; a FAT label 11 capitals at most. r { ok, error }. Ask the person first."),
     fn("copyFiles", "(jobs, { skipSame, keepTimes, checkRoom }, function (p) { })", "Copy [{ from, to }] to a mounted drive, in order, each to TO.part, synced and renamed (and a Promise). p { index, count, file, bytes, totalBytes }. r { ok, error, copied, skipped, bytes, cancelled, failed: [{ to, error }] }. On FAT, 4 GB files and names with \" * : < > ? \\ | refused before anything's copied."),
     fn("cancel", "()", "Stop the copy going on: the file being written is removed, the ones done stay. True if there was one."),
+];
+var CD = [
+    fn("drives", "()", "The CD drives, at once: [{ id (\"sr0\"), device, vendor, model, state (\"empty\", \"open\", \"loading\", \"audio\", \"data\", \"mixed\": music and data), problem (\"\", or why it can't be used) }]"),
+    fn("watch", "(function (drives) { })", "Called with the new list when a drive or a CD comes or goes. .stop() on what it returns."),
+    fn("read", "(id, function (r) { })", "What's on the CD (and a Promise): r { ok, error, discId (MusicBrainz's), toc (\"1 12 <lead-out> <offset>...\", to look it up by), mcn (its barcode or \"\"), cdText ({ title, artist, tracks: [{ title, artist }] } or null), tracks: [{ number, audio, start, sectors, duration (ms) }] }"),
+    fn("rip", "(id, track, path, { careful }, function (p) { }, function (r) { })", "One track into a 44.1 kHz 16-bit stereo WAV: path.part, renamed when it's whole (and a Promise). careful (true): read twice and compared, with retries; false: once. p { fraction, speed (times as fast as it plays), rereads }. r { ok, error, cancelled, path, bytes, duration, crc, badSectors, rereads }"),
+    fn("cancel", "()", "Stop the rip going on; nothing of that track is left. True if there was one."),
+    fn("eject", "(id, function (r) { })", "Open the drive (and a Promise): r { ok, error }"),
 ];
 var AI = [
     fn("ask", "(prompt, options, function (r) { })", "A question for Claude, without waiting: options system, model, maxTokens, temperature, schema (the answer's shape: { name: \"string\", price: \"number\", tags: [\"string\"] } or a JSON schema) -> { ok, text, data, error, stopReason, usage }"),
@@ -627,6 +636,8 @@ function membersOf(expr, project) {
             return IMAGE;
         if (head === "App" && step === "drives")
             return DRIVES;
+        if (head === "App" && step === "cd")
+            return CD;
         if (head === "App" && step === "tabs")
             return TABS;
         if (type === "DataGrid" && step === "currentRow")

@@ -154,6 +154,19 @@ mkdir -p "$WORK/drives"; cp "$HERE/contacts.w95proj" "$HERE/drives.js" "$WORK/dr
 out=$(cd "$WORK/drives" && timeout 90 "$RUN" --test drives.js --no-start --data "$WORK/drives" contacts.w95proj 2>&1)
 echo "$out" | grep -q " 0 failed, 0 errors"
 expect_true $? "App.drives on fake drives: list, watch, copyFiles, cancel, format, eject; writeTextFile, readTextFile, removeEmptyFolders ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+# cd.js: App.cd on made-up CD drives (Test.fakeCd): drives, watch, read, rip, cancel, eject;
+# cd-real.js: the same off a real music CD, if you ask for it (W95_CD_REAL=1, a CD in the drive): minutes
+mkdir -p "$WORK/cd"; cp "$HERE/contacts.w95proj" "$WORK/cd/"
+out=$(cd "$WORK/cd" && env -u W95_CD_REAL timeout 60 "$RUN" --test "$HERE/cd.js" --timeout 50 --no-start --data "$WORK/cd" contacts.w95proj 2>&1)
+echo "$out" | grep -q " 0 failed, 0 errors"
+expect_true $? "App.cd on made-up CDs: drives, watch, read, rip, bad spots, cancel, eject ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+if [ -n "${W95_CD_REAL:-}" ]; then
+    out=$(cd "$WORK/cd" && timeout 320 "$RUN" --test "$HERE/cd-real.js" --timeout 300 --no-start --data "$WORK/cd" contacts.w95proj 2>&1)
+    echo "$out" | grep -q " 0 failed, 0 errors"
+    expect_true $? "App.cd on a real CD: read, its shortest track ripped twice, the same both times ($(echo "$out" | grep -o '[0-9]* passed'))" "$(echo "$out" | grep -v '^\[pass\]')"
+else
+    echo "SKIP  App.cd on a real CD (W95_CD_REAL=1 with a music CD in the drive)"
+fi
 # tabs-readinfo.js: App.tabs.readInfo and readInfoMany on the same little song in every format
 # (tests/studio/fixtures, made by its make-fixtures.py), files that aren't tabs, a cancel, 1,000 files
 mkdir -p "$WORK/tabs"; cp "$HERE/contacts.w95proj" "$HERE/tabs-readinfo.js" "$HERE"/fixtures/riff.* "$HERE/fixtures/piano.xml" "$WORK/tabs/"

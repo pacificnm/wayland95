@@ -5,6 +5,7 @@
 #include "appcalendar.h"
 #include "appsystem.h"
 #include "appaudiotools.h"
+#include "appcd.h"
 #include "appdrives.h"
 #include "apptabs.h"
 #include "appfiles.h"
@@ -142,6 +143,13 @@ QObject *AppRuntime::drives()
     if (!m_drives)
         m_drives = new AppDrives(m_engine, m_testing, this);
     return m_drives;
+}
+
+QObject *AppRuntime::cd()
+{
+    if (!m_cd)
+        m_cd = new AppCd(m_engine, m_testing, this);
+    return m_cd;
 }
 
 QObject *AppRuntime::tabs()

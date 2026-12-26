@@ -137,7 +137,7 @@ App.system.info({ libraries: ["mp3lame", "tag"], paths: ["~/Music/Ripped"] }, fu
 | | |
 |---|---|
 | `info.qt` | Qt's version. |
-| `info.libraries.NAME` | `{ found, version, file }` for `mp3lame` (LAME), `tag` (TagLib), `avcodec` (FFmpeg); another name is looked for as `libNAME.so`. |
+| `info.libraries.NAME` | `{ found, version, file }` for `mp3lame` (LAME), `tag` (TagLib), `avcodec` (FFmpeg), `cdio_paranoia` (what `App.cd` rips with); another name is looked for as `libNAME.so`. |
 | `info.multimedia` | `{ backend ("ffmpeg"), decodes (["MP3", "Wave"...]), mp3Encoder }`. |
 | `info.sound` | `{ running, server ("PipeWire"), pulse, inputs, outputs, defaultInput, defaultOutput }`; each device `{ id, description, nodeName, channels, audioPosition ("FL,FR"), volume (0 to 1), muted, isDefault, minRate, maxRate, formats, rate44100, bits24 }`. |
 | `info.drives` | `{ available (UDisks2 answers), removable: [{ name, fsType, uuid, mounted, mountPath, size }] }`. |
@@ -368,6 +368,7 @@ answer goes in its function.
 | `App.removeEmptyFolders(path)` | The folders under `path` with nothing left in them removed: `{ ok, error, removed }`. |
 | `App.writeTextFile(path, text, options)` | A small text file written safely (a playlist, a list of what's on a stick): see [Text files](#text-files). |
 | `App.readTextFile(path)` | A text file read: `{ ok, error, text }`. |
+| `App.cd` | Music CDs: the drives, what's on a CD, its tracks read into WAVs: see [Music CDs](#music-cds-appcd). |
 | `App.drives` | USB sticks and memory cards: list, watch, mount, eject, format, and copy files to them with progress: see [USB sticks and memory cards](#usb-sticks-and-memory-cards-appdrives). |
 | `App.tabs` | Guitar Pro and MusicXML files: read what's in one, or in a whole folder of them: see [Guitar tabs](#guitar-tabs-apptabs). |
 
@@ -598,6 +599,63 @@ App.msgBox("This erases everything on " + d.name + ". Format it for the car?", "
 
 In a test, the computer's own drives aren't listed: `Test.fakeDrive()` makes
 one ([Testing](testing.md#usb-sticks-in-a-test)).
+
+### Music CDs: App.cd
+
+An app that turns CDs into files finds the CD drives, reads what's on the CD
+in one, and rips its tracks into WAVs through `App.cd`. As with the drives,
+what takes a while answers to a function and a Promise, and never throws:
+`{ ok: false, error }` says what went wrong, in words to show the person
+("there's no CD in the drive", "the CD was taken out").
+
+| | |
+|---|---|
+| `App.cd.drives()` | The CD drives: `[{ id, device, vendor, model, state, problem }]`. `state` is `"empty"`, `"open"`, `"loading"`, `"audio"`, `"data"` or `"mixed"` (music and a data track). `problem` is why one can't be used (you aren't in the cdrom group, say), or `""`. |
+| `App.cd.watch(function (drives) { })` | Called with the new list when a drive or a CD comes or goes. `.stop()` on what it returns stops it. |
+| `App.cd.read(id)` | What's on the CD (below). |
+| `App.cd.rip(id, track, path, { careful }, function (p) { })` | One track into a WAV (below). |
+| `App.cd.cancel()` | Stops the rip going on (true if there was one). |
+| `App.cd.eject(id)` | `{ ok, error }`: opens the drive. |
+
+`read` gives:
+
+| | |
+|---|---|
+| `tracks` | `[{ number, audio, start, sectors, duration }]`: `duration` in ms; `audio` false for a data track. A sector is 1/75 of a second. |
+| `discId`, `toc` | What MusicBrainz knows the CD by, and its table of contents to look it up by when it doesn't know the ID. |
+| `mcn` | The barcode on the disc, if it has one (many haven't), else `""`. |
+| `cdText` | The names on the disc itself, `{ title, artist, tracks: [{ title, artist }] }`, or null: most CDs have none. |
+
+`rip` reads one track into a 44.1 kHz, 16-bit stereo WAV: exactly what's on
+the CD. It writes `path.part` and renames it when it's whole, so a rip that
+failed or was cancelled leaves nothing, and a file already there stays. A
+drive rips one track at a time: start the next when the Promise answers.
+
+- `careful: true` (how it is without it) reads everything twice, compares,
+  and tries bad places again; `false` reads once, about twice as fast.
+- `p` is `{ fraction, speed, rereads }`: 0 to 1, how many times as fast as
+  it plays, and how many times something had to be put right.
+- It answers `{ ok, error, cancelled, path, bytes, duration, crc,
+  badSectors, rereads }`. `badSectors` couldn't be read, and may click. `crc`
+  is the sound's CRC-32: two good rips of a track have the same one.
+
+```
+var d = App.cd.drives().filter(function (x) { return x.state === "audio" || x.state === "mixed"; })[0];
+App.cd.read(d.id).then(function (cd) {
+    var list = cd.tracks.filter(function (t) { return t.audio; });
+    function next() {
+        var t = list.shift();
+        if (!t) { App.cd.eject(d.id); return; }
+        App.cd.rip(d.id, t.number, "~/Music/Rips/" + t.number + ".wav", { careful: true }, function (p) {
+            labelStatus.text = "Track " + t.number + ": " + Math.round(p.fraction * 100) + "%";
+        }).then(function (r) { if (r.ok) next(); else labelStatus.text = r.error; });
+    }
+    if (cd.ok) next(); else labelStatus.text = cd.error;
+});
+```
+
+In a test, the computer's own drives aren't listed: `Test.fakeCd()` makes one
+([Testing](testing.md#music-cds-in-a-test)).
 
 ### Guitar tabs: App.tabs
 

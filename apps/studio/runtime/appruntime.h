@@ -50,6 +50,7 @@ class QTimer;
 //   App.readTextFile(path)                             { ok, error, text }
 //   App.drives                                         removable drives: list, watch, mount, eject,
 //                                                     format, copyFiles (appdrives.h)
+//   App.cd                                             music CDs: drives, watch, read, rip, eject (appcd.h)
 //   App.tabs                                           Guitar Pro and MusicXML files: what's in one,
 //                                                     or in many in turn (apptabs.h)
 //   App.showHelp()  App.showHelp("paying-a-bill")      the app's help (Project window > Help)
@@ -90,6 +91,8 @@ class AppRuntime : public QObject
     // App.image: pictures: App.image.fit(src, out, options, fn) (appfiles.h)
     // App.drives: removable drives: list, watch, mount, unmount, eject, format, copyFiles (appdrives.h)
     Q_PROPERTY(QObject *drives READ drives CONSTANT)
+    // App.cd: music CDs: drives, watch, read, rip, cancel, eject (appcd.h)
+    Q_PROPERTY(QObject *cd READ cd CONSTANT)
     // App.tabs: Guitar Pro and MusicXML files: readInfo, readInfoMany (apptabs.h)
     Q_PROPERTY(QObject *tabs READ tabs CONSTANT)
     Q_PROPERTY(QObject *image READ image CONSTANT)
@@ -127,6 +130,7 @@ public:
     QObject *audio();
     QObject *image();
     QObject *drives();
+    QObject *cd();
     QObject *tabs();
     QString url() const { return m_startUrl; }
     bool hasHelp() const;
@@ -237,6 +241,7 @@ private:
     class AppFiles *m_files = nullptr;
     class AppFiles *files();
     class AppDrives *m_drives = nullptr;
+    class AppCd *m_cd = nullptr;
     class AppTabs *m_tabs = nullptr;
     // where removeFile and writeTextFile may write besides home: the app's data
     // folder, its database's, the removable drives

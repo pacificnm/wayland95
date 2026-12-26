@@ -392,6 +392,13 @@ const char *testPrelude = R"JS(var Test = (function () {
         // a fake drive pulled out, or plugged back in (App.drives.watch's functions are called)
         unplug: function (id) { if (!App.drives.testPlug(String(id), false)) throw new Error("Test.unplug: no plugged-in fake drive " + id); },
         plug: function (id) { if (!App.drives.testPlug(String(id), true)) throw new Error("Test.plug: no unplugged fake drive " + id); },
+        // a made-up CD drive App.cd lists, with a CD in it: { tracks: [ms, ...], data, cdText, mcn,
+        // badSectors: { track: n }, unreadable: [tracks], speed } -> { id, insert(cd), remove() }
+        fakeCd: function (options) {
+            var id = App.cd.testFake(options || {});
+            var put = function (cd) { var why = App.cd.testInsert(id, cd); if (why) throw new Error("Test.fakeCd: " + why); };
+            return { id: id, insert: function (cd) { put(cd || options || {}); }, remove: function () { put(null); } };
+        },
         mockHttp: function (request, data, options) { App.testMock("", request, data, options); },
         calls: function () { return App.testMockCalls(); },
         messages: function () { return App.testMessages(); },

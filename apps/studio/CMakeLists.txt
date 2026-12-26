@@ -130,6 +130,10 @@ qt_add_qml_module(win95apprt
         runtime/appfiles.cpp
         runtime/appdrives.h
         runtime/appdrives.cpp
+        runtime/appcd.h
+        runtime/appcd.cpp
+        runtime/cdread.h
+        runtime/cdread.cpp
         runtime/appmpris.h
         runtime/appmpris.cpp
         runtime/apptabs.h

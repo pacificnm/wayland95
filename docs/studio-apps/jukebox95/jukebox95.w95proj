@@ -2281,6 +2281,15 @@
             "width": 812
         }
     ],
+    "installer": {
+        "description": "",
+        "email": "",
+        "folder": "Multimedia",
+        "icon": "",
+        "publisher": "jaimie",
+        "startAtLogin": false,
+        "updateUrl": ""
+    },
     "tables": [
         {
             "fields": [

@@ -78,9 +78,9 @@ tools = s.request("tools/list")["result"]["tools"]
 names = [t["name"] for t in tools]
 want = ["studio_reference", "studio_manual", "new_project", "get_project", "set_app", "put_table", "remove_table",
         "put_form", "remove_form", "put_element", "remove_element", "set_code", "check_project", "show_form",
-        "run_test", "build_program", "help_pages", "test_scripts", "run_tests", "assistant_chats", "project_files",
+        "run_test", "build_program", "help_pages", "test_scripts", "run_tests", "studio_output", "assistant_chats", "project_files",
         "source_control", "run_app"]
-check(names == want, "tools/list has the 23 tools", names)
+check(names == want, "tools/list has the 24 tools", names)
 check(all(t["inputSchema"]["type"] == "object" and t["description"] for t in tools), "each with a description and an input schema")
 check("error" in s.request("tools/call", {"name": "nope", "arguments": {}}), "an unknown tool is a JSON-RPC error")
 check(s.request("resources/list").get("error", {}).get("code") == -32601, "a method it doesn't have: -32601")

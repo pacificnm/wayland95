@@ -11,6 +11,7 @@
 #                                  capture accessibility windowkeys shellstart timezone network
 #                                  games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio monitors screen
 #                                  classic vscode
+#   LOOK_DIR=folder tests/run.sh look  (and lookprograms, lookcontrol, lookschemes) pictures to compare with another build's (tests/look-compare.sh)
 #   COMPOSITOR=path tests/run.sh   test another build (tests/selftest.sh)
 #   KEEP=1 tests/run.sh            keep the logs and screenshots even if all pass
 #
@@ -5892,7 +5893,289 @@ suite_x11sharp() {
     unset W95INPUT_EXTENT
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+# --- skins (skins/README.md) ----------------------------------------------------
+# the frames: another skin's sizes and shape, on open, maximized and snapped
+# windows, live; and what's wrong with a skin that isn't used
+suite_skins() {
+    say "skins: window frames, live switching, missing and broken skins"
+    local dir=$WORK/skins good=$REPO/skins/home-panel b reason
+    mkdir -p "$dir"; ln -sfn "$good" "$dir/home-panel"
+    local -A why=(
+        [no-format]="its Format isn't 1" [format-2]="its Format isn't 1" [no-name]="it has no Name"
+        [odd-style]="its Style isn't flat or bevel" [bad-color]="Colors/accent isn't a color: cyan"
+        [no-face]="Colors/face is missing" [bad-metric]="Metrics/frameTitle isn't a number from 0 to 200: -4"
+        [huge-metric]="Metrics/frameTitle isn't a number from 0 to 200: 900" [empty]="its Format isn't 1")
+    for b in "${!why[@]}"; do mkdir -p "$dir/$b"; done
+    sed '/^Format=/d' "$good/skin.ini" >"$dir/no-format/skin.ini"
+    sed 's/^Format=.*/Format=2/' "$good/skin.ini" >"$dir/format-2/skin.ini"
+    sed '/^Name=/d' "$good/skin.ini" >"$dir/no-name/skin.ini"
+    sed 's/^Style=.*/Style=shiny/' "$good/skin.ini" >"$dir/odd-style/skin.ini"
+    sed 's/^accent=.*/accent=cyan/' "$good/skin.ini" >"$dir/bad-color/skin.ini"
+    sed '/^face=/d' "$good/skin.ini" >"$dir/no-face/skin.ini"
+    sed 's/^frameTitle=.*/frameTitle=-4/' "$good/skin.ini" >"$dir/bad-metric/skin.ini"
+    sed 's/^frameTitle=.*/frameTitle=900/' "$good/skin.ini" >"$dir/huge-metric/skin.ini"
+    : >"$dir/empty/skin.ini"
+    # one with 3D edges, the scheme's colors and a taller title bar
+    mkdir -p "$dir/tall"; printf '[Skin]\nFormat=1\nName=Tall\nStyle=bevel\n[Metrics]\nframeTitle=40\n' >"$dir/tall/skin.ini"
+
+    export WAYLAND95_SKINS_DIR=$dir
+    fresh
+    unset WAYLAND95_SKINS_DIR
+    start_probe A qt cc0000 || return
+    locate_probe A 300 250 || return
+    local AX=$PX AY=$PY size W H
+    size=$(size_of A); W=${size%x*}; H=${size#*x}
+
+    # live: the frame's outer corner stays, the program's size too
+    settings_write "[Appearance]
+Skin=home-panel"
+    locate_probe A 300 250 || return
+    [ "$PX" -eq $((AX - 2)) ] && [ "$PY" -eq $((AY + 4)) ] && [ "$(size_of A)" = "${W}x$H" ]
+    expect_true $? "Home Panel's thinner border and taller title, at once, the frame's corner where it was" \
+        "at $PX,$PY ($(size_of A)), expected $((AX - 2)),$((AY + 4)) (${W}x$H)"
+    local HX=$PX HY=$PY FX=$((PX - 1)) FY=$((PY - 29)) FW=$((W + 2)) FH=$((H + 30)) # the frame
+    away; shot flat
+    expect_pixel "its top left corner is round (the desktop shows)" flat $FX $FY 000000
+    expect_pixel "the top right one too" flat $((FX + FW - 1)) $FY 000000
+    expect_pixel "the bottom left corner is square" flat $FX $((FY + FH - 1)) !000000
+    expect_pixel "the bottom right one too" flat $((FX + FW - 1)) $((FY + FH - 1)) !000000
+    expect_color "the title in the skin's color" flat $((FX + 30)) $((FY + 3)) 173640
+    expect_color "with the active window's cyan dot" flat $((FX + 13)) $((FY + 15)) 5ee7f7
+
+    # hit testing: past the round corner resizes, inside it moves
+    drag $((FX + 1)) $((FY + 1)) $((FX + 41)) $((FY + 31)); sleep 0.3
+    [ "$(size_of A)" = "$((W - 40))x$((H - 30))" ]
+    expect_true $? "dragging just past the round corner resizes" "size $(size_of A), expected $((W - 40))x$((H - 30))"
+    drag $((FX + 41)) $((FY + 31)) $((FX + 1)) $((FY + 1)); sleep 0.3
+    [ "$(size_of A)" = "${W}x$H" ]; expect_true $? "(and back)" "size $(size_of A)"
+    drag $((FX + 8)) $((FY + 8)) $((FX + 38)) $((FY + 28)); sleep 0.3
+    locate_probe A 300 250 || return
+    [ "$PX" -eq $((HX + 30)) ] && [ "$PY" -eq $((HY + 20)) ] && [ "$(size_of A)" = "${W}x$H" ]
+    expect_true $? "inside the round corner it's the title bar: it moves" "at $PX,$PY ($(size_of A)), expected $((HX + 30)),$((HY + 20))"
+    HX=$PX; HY=$PY
+    # (its buttons: 18 wide, 4 apart, 8 from the right)
+    pointer click:$((HX + W - 39)),$((HY - 14)) wait:0.6
+    [ "$(size_of A)" = "1280x772" ]; expect_true $? "its maximize button maximizes, below the taller title" "size $(size_of A), expected 1280x772"
+    away; shot flat-max
+    expect_color "maximized, the corner is square" flat-max 0 1 173640
+
+    # live, maximized: the window fills what the other frame leaves
+    settings_write "[Appearance]
+Skin=windows95"
+    [ "$(size_of A)" = "1280x778" ]; expect_true $? "switched while maximized: it fills the screen again" "size $(size_of A), expected 1280x778"
+    away; shot back-max
+    expect_color "with the Windows 95 title bar" back-max 2 11 000080
+    pointer click:$(max_x 0 1280),$(title_y 22) wait:0.6
+    [ "$(size_of A)" = "${W}x$H" ]; expect_true $? "restored: its size from before" "size $(size_of A), expected ${W}x$H"
+    locate_probe A 300 250 || return
+    [ "$PX" -eq $((HX + 2)) ] && [ "$PY" -eq $((HY - 4)) ]
+    expect_true $? "and its place (the frame's corner)" "at $PX,$PY, expected $((HX + 2)),$((HY - 4))"
+    AX=$PX; AY=$PY
+
+    # live, snapped
+    drag $((AX + 60)) $(title_y $AY) 0 $(title_y $AY); sleep 0.5
+    [ "$(size_of A)" = "634x772" ]; expect_true $? "(snapped to the left half)" "size $(size_of A)"
+    settings_write "[Appearance]
+Skin=home-panel"
+    [ "$(size_of A)" = "638x770" ]; expect_true $? "switched while snapped: the new frame fits the half" "size $(size_of A), expected 638x770"
+
+    # High Contrast is a color scheme: the skin gives way
+    settings_write "[Appearance]
+Skin=home-panel
+[Accessibility]
+highContrast=true"
+    [ "$(size_of A)" = "634x772" ]; expect_true $? "High Contrast on: Windows 95's frame" "size $(size_of A), expected 634x772"
+
+    # a skin with 3D edges and the scheme's colors
+    settings_write "[Appearance]
+Skin=tall
+activeTitle=#800000
+activeTitle2=#800000"
+    away; shot tall
+    [ "$(size_of A)" = "634x754" ]; expect_true $? "a skin with only a taller title bar" "size $(size_of A), expected 634x754"
+    expect_pixel "keeps the color scheme's colors" tall 320 6 800000
+    expect_pixel "and the 3D edges" tall 0 0 ffffff
+
+    # anything wrong with it: Windows 95, and the log says why
+    for b in nosuch ../skins/home-panel "${!why[@]}"; do
+        settings_write "[Appearance]
+Skin=home-panel"
+        settings_write "[Appearance]
+Skin=$b"
+        reason=${why[$b]:-"there's no such skin"}
+        [ "$(size_of A)" = "634x772" ] && grep -qF "skin \"$b\": $reason" "$CLOG"
+        expect_true $? "skin \"$b\": Windows 95 instead ($reason)" "size $(size_of A); $(grep -F "skin \"$b\":" "$CLOG" | tail -1)"
+    done
+}
+# the shell and the programs, switched in Control Panel > Display
+suite_skinswitch() {
+    say "skinswitch: Control Panel > Display > Appearance > Skin, on the whole desktop"
+    [ -x "$SHELL_BIN" ] || { bad "win95shell" "not built"; return; }
+    fresh
+    local ini=$CONFIG/wayland95/settings.ini
+    # a color scheme and desktop color of one's own, to come back to
+    local mine="[Appearance]
+Scheme=Brick
+face=#c2bfa5
+menu=#c2bfa5
+activeTitle=#800000
+activeTitle2=#c06050"
+    settings_write "$mine
+[Display]
+BackgroundColor=#400000
+[Taskbar]
+ShowClock=false
+[Keyboard]
+CursorFlashTime=0"
+    start_shell || return
+    away; shot before
+    expect_pixel "before: the color scheme's taskbar" before 640 783 c2bfa5
+    expect_pixel "and desktop" before 640 400 400000
+
+    XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland "$BUILD/win95control" --applet display --tab 2 \
+        >"$WORK/$SUITE-control.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do query list | grep -q "^Display Properties" && break; sleep 0.25; done
+    sleep 1
+    # the Skin list's second: Home Panel; Apply
+    pointer click:300,273 wait:0.5 click:200,314 wait:0.5; away; shot chosen
+    expect_color "choosing Home Panel shows it in the preview" chosen 300 220 12151c
+    expect_pixel "(not applied yet)" chosen 640 783 c2bfa5
+    pointer click:403,466 wait:1.2; away; shot home
+    grep -qx "Skin=home-panel" "$ini"; expect_true $? "Apply saves it" "$(tr '\n' ' ' <"$ini")"
+    grep -qx "Scheme=Brick" "$ini" && grep -qix "face=#c2bfa5" "$ini" && grep -qix "BackgroundColor=#400000" "$ini"
+    expect_true $? "and leaves the color scheme and desktop as they were" "$(tr '\n' ' ' <"$ini")"
+    expect_color "at once: the taskbar" home 640 776 0d1118
+    expect_color "round it the backdrop shows" home 640 798 05070d
+    expect_color "the desktop is the skin's" home 640 400 07080e
+    expect_color "the open window's body (Display Properties)" home 100 470 12151c
+    expect_color "and its frame" home 200 33 173640
+
+    # the taller taskbar's room: a maximized window ends above it
+    start_probe A qt 101319 || return
+    query maximize A; sleep 0.6
+    [ "$(size_of A)" = "1280x724" ]; expect_true $? "a maximized window ends above the floating taskbar" "size $(size_of A), expected 1280x724"
+    pointer click:35,776 wait:0.8; away; shot start
+    expect_color "the Start menu opens above it, without the sidebar" start 130 745 101319
+    pointer key:Escape wait:0.4
+    query close A; sleep 0.6
+    # a wallpaper color chosen here is this skin's alone
+    pointer click:85,76 wait:0.5 click:329,280 wait:0.3 click:401,471 wait:1
+    grep -A9 "^\[Skin-home-panel\]" "$ini" | grep -q "^BackgroundColor=" && grep -qix "BackgroundColor=#400000" "$ini"
+    expect_true $? "a desktop color chosen with this skin is kept apart from the other's" "$(tr '\n' ' ' <"$ini")"
+
+    # and back
+    pointer click:252,76 wait:0.5 click:300,278 wait:0.5 click:200,301 wait:0.5 click:401,471 wait:1.2; away; shot after
+    grep -qx "Skin=windows95" "$ini"; expect_true $? "Windows 95 chosen again" "$(tr '\n' ' ' <"$ini")"
+    expect_pixel "the taskbar is the color scheme's" after 640 783 c2bfa5
+    expect_pixel "and so is the desktop" after 640 400 400000
+    expect_color "the window's title too" after 45 53 800000
+    query maximize "Display Properties"; query close "Display Properties"; sleep 0.8; away; shot closed
+    [ "$(magick "$WORK/$SUITE-before.png" "$WORK/$SUITE-closed.png" -alpha off -compose difference -composite -format '%[fx:round(maxima*255)]' info:)" -le 3 ]
+    expect_true $? "with the window closed the desktop is what it was, pixel for pixel" "see $SUITE-before.png, $SUITE-closed.png"
+
+    # a missing skin: the shell and the programs fall back as the frames do
+    settings_write "$mine
+Skin=nosuch
+[Display]
+BackgroundColor=#400000"
+    sleep 0.5; away; shot missing
+    expect_pixel "a missing skin: Windows 95 with the color scheme" missing 640 783 c2bfa5
+    shell_said 'skin "nosuch": there.s no such skin; using Windows 95'
+    expect_true $? "(the shell says why)" "$(tail -3 "$WORK/$SUITE-shell.log")"
+}
+# --- pictures of the desktop, to compare two builds or two skins ------------------
+# Not a test (it isn't in ALL): the same scenes saved to $LOOK_DIR, with what
+# changes by itself (the clock, the text cursor) turned off. Two builds that
+# should look the same: tests/look-compare.sh. LOOK_SKIN: that skin's.
+look_settings() { # EXTRA-APPEARANCE-LINES
+    settings_write "[Appearance]
+${LOOK_SKIN:+Skin=$LOOK_SKIN}
+$1
+[Taskbar]
+ShowClock=false
+[ScreenSaver]
+Name=blank
+[Keyboard]
+CursorFlashTime=0"
+    sleep 0.4
+}
+look_app() { # PROGRAM ARGS...: started in the test's home, its window waited for
+    local app=$1 n; shift
+    n=$(windows_of "$app")
+    HOME=$FHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        WAYLAND95_TEST_AGENTS_ON_SESSION_BUS=1 "$BUILD/$app" "$@" >>"$WORK/$SUITE-apps.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 60); do [ "$(windows_of "$app")" -gt "$n" ] && break; sleep 0.25; done
+    sleep 1.5
+}
+look_close() { # every window
+    query list | cut -d'|' -f1 | while read -r t; do query close "$t"; done
+    for _ in $(seq 20); do [ -z "$(query list)" ] && break; sleep 0.25; done
+    sleep 0.4
+}
+look() { away; sleep 0.3; in_compositor grim "$LOOK_DIR/$1.png"; }
+look_start() { # a desktop with the same few files in its home
+    say "$SUITE: pictures to compare, in ${LOOK_DIR:-LOOK_DIR, not set}"
+    [ -n "${LOOK_DIR:-}" ] || return 1
+    mkdir -p "$LOOK_DIR"
+    fresh
+    start_shell || return 1
+    FHOME=$WORK/home-look
+    mkdir -p "$FHOME/Documents" "$FHOME/Music" "$FHOME/Pictures"
+    printf 'Notes for the week\n\n- water the plants\n- fix the gate\n' >"$FHOME/notes.txt"
+    head -c 5000 /dev/zero >"$FHOME/data.bin"
+    find "$FHOME" -exec touch -h -d '2026-01-02 03:04:05' {} +
+    look_settings ""
+}
+suite_look() { # the desktop itself, and window frames
+    look_start || return
+    look desktop
+    start_menu; look start
+    pointer key:p wait:0.8; look start-programs
+    pointer key:Escape key:Escape wait:0.5
+    start_menu key:r; look run; pointer key:Escape wait:0.5
+    start_menu key:u key:u key:Return wait:0.6; look shutdown; pointer key:Escape wait:0.5
+    pointer click:640,300,right wait:0.6; look desktop-menu; pointer key:Escape wait:0.4
+    notify -t 60000 -a "Look" "A notification" "The same in both." >/dev/null 2>&1; sleep 1; look notification
+    close_notes; sleep 0.8
+    start_probe A qt cc0000; start_probe B qt 0000cc; start_probe X x11 00cc00
+    look frames
+    query maximize B; sleep 0.8; look maximized
+}
+suite_lookprograms() {
+    look_start || return
+    look_app win95files "$FHOME"; look files
+    # its address and the free space are different every time: painted over
+    magick "$LOOK_DIR/files.png" -fill gray -draw "rectangle 96,110 676,130" -draw "rectangle 300,494 662,514" "$LOOK_DIR/files.png"
+    pointer key:alt+F4 wait:0.8
+    look_app win95notepad "$FHOME/notes.txt"; look notepad
+    pointer click:55,66 wait:0.6; look notepad-menu; pointer key:Escape wait:0.4 key:alt+F4 wait:0.8
+    look_app win95calc; look calc; look_close
+    look_app win95volume; look volume; look_close
+}
+suite_lookcontrol() {
+    look_start || return
+    look_app win95control; look control; look_close
+    local t
+    for t in 0 1 2 3; do look_app win95control --applet display --tab $t; look display-$t; look_close; done
+    look_app win95control --applet mouse; look mouse; look_close
+    look_app win95control --applet taskbar; look taskbar; look_close
+    look_app win95control --applet keyboard; look keyboard
+}
+suite_lookschemes() { # every color scheme, over the same few windows
+    look_start || return
+    start_probe C qt 336699
+    look_app win95notepad "$FHOME/notes.txt"; look_app win95calc
+    local name colors
+    while IFS='|' read -r name colors; do
+        look_settings "Scheme=$name
+$(echo "$colors" | tr ' ' '\n')"
+        start_menu; look "scheme-$(echo "$name" | tr ' ' '-')"; pointer key:Escape wait:0.3
+    done < <(python3 -I "$HERE/schemes.py" "$REPO/apps/common/wayland95settings.cpp")
+}
+
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

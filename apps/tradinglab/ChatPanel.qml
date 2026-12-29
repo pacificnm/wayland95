@@ -201,7 +201,7 @@ Item {
             x: 6
             anchors.verticalCenter: parent.verticalCenter
             text: "✦"
-            color: "#c15f3c"
+            color: Theme.onWindow("#c15f3c")
             font.pixelSize: 14
         }
         Text {
@@ -290,7 +290,7 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "✦"
-                color: "#c15f3c"
+                color: Theme.onWindow("#c15f3c")
                 font.pixelSize: 30
             }
             Heading95 {
@@ -565,7 +565,7 @@ Item {
                 width: 14
                 height: 14
                 Icon95 { visible: m.isUser; anchors.centerIn: parent; name: "person"; size: 14 }
-                Text { visible: !m.isUser; anchors.centerIn: parent; text: "✦"; color: "#c15f3c"; font.pixelSize: 12 }
+                Text { visible: !m.isUser; anchors.centerIn: parent; text: "✦"; color: Theme.onWindow("#c15f3c"); font.pixelSize: 12 }
             }
             Text {
                 text: m.isUser ? "You" : "Claude"
@@ -581,7 +581,7 @@ Item {
             width: parent.width
             height: visible ? userText.implicitHeight + 10 : 0
             style: "thinRaised"
-            face: "#ffffe1"
+            face: Theme.tint("#ffffe1")
             TextEdit {
                 id: userText
                 x: 6
@@ -592,7 +592,7 @@ Item {
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
                 text: m.isUser ? m.parts.map(function (p) { return p.type === "text" ? p.text : ""; }).join("") : ""
-                color: "#000000"
+                color: Theme.ink
                 selectionColor: Theme.selection
                 selectedTextColor: Theme.selectionText
                 font.family: Theme.fontFamily
@@ -678,7 +678,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: visible ? implicitWidth : 0
                 text: cp.part.status === "running" ? "⌛" : cp.part.status === "ok" ? "✔" : "✖"
-                color: cp.part.status === "ok" ? "#007000" : cp.part.status === "error" ? "#b00000" : Theme.text
+                color: cp.part.status === "ok" ? Theme.onWindow("#007000") : cp.part.status === "error" ? Theme.onWindow("#b00000") : Theme.text
                 font.pixelSize: 11
             }
             Text {
@@ -689,7 +689,7 @@ Item {
                 textFormat: Text.StyledText
                 text: cp.part.type === "thinking"
                       ? "<i>" + (cp.streaming && cp.last ? "Thinking…" : "Thought process") + "</i>"
-                      : "<b>" + Util.plain(panel.toolLabel(cp.part.name)) + "</b>  <font color=\"#606060\">" + Util.plain(panel.toolArg(cp.part.input)) + "</font>"
+                      : "<b>" + Util.plain(panel.toolLabel(cp.part.name)) + "</b>  <font color=\"" + Theme.onWindow("#606060") + "\">" + Util.plain(panel.toolArg(cp.part.input)) + "</font>"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
                 color: Theme.shadow
@@ -701,7 +701,7 @@ Item {
             visible: cp.part.type === "thinking" && cp.open
             width: parent.width
             height: visible ? thinkText.implicitHeight + 8 : 0
-            color: "#f4f4f4"
+            color: Theme.tint("#f4f4f4")
             border.color: Theme.light
             TextEdit {
                 id: thinkText
@@ -713,7 +713,7 @@ Item {
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
                 text: cp.part.type === "thinking" ? cp.part.text : ""
-                color: "#505050"
+                color: Theme.onWindow("#505050")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
                 font.italic: true
@@ -724,7 +724,7 @@ Item {
             visible: cp.part.type === "tool" && cp.open
             width: parent.width
             height: visible ? toolText.implicitHeight + 8 : 0
-            color: "#f4f4f4"
+            color: Theme.tint("#f4f4f4")
             border.color: Theme.light
             TextEdit {
                 id: toolText
@@ -750,7 +750,7 @@ Item {
             maximumLineCount: 1
             textFormat: Text.PlainText
             text: cp.part.type === "tool" && cp.part.result ? String(cp.part.result).replace(/\s+/g, " ").slice(0, 200) : ""
-            color: cp.part.status === "error" ? "#b00000" : "#606060"
+            color: cp.part.status === "error" ? Theme.onWindow("#b00000") : Theme.onWindow("#606060")
             font.family: Theme.monoFamily
             font.pixelSize: 10
         }

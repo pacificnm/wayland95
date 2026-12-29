@@ -22,7 +22,7 @@ Column {
             required property var modelData
             width: toasts.width
             height: body.implicitHeight + 12 + (actionBtn.visible ? 26 : 0)
-            color: "#ffffe1"
+            color: Theme.tint("#ffffe1")
             border.color: Theme.dark
             Icon95 {
                 x: 6; y: 6
@@ -37,9 +37,10 @@ Column {
                 text: (box.modelData.title ? "<b>" + Util.plain(box.modelData.title) + "</b><br>" : "") + Util.plain(box.modelData.text)
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
-                color: "black"
+                color: Theme.ink
             }
             Text {
+                color: Theme.ink
                 x: parent.width - 16; y: 3
                 text: "×"
                 font.pixelSize: 13

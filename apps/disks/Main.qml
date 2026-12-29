@@ -360,7 +360,7 @@ Window {
                                 readonly property bool alarm: driveCell.index === 5 && (d.health === "failing" || d.health === "warning")
                                 text: [d.name, d.device.replace("/dev/", ""), window.kindName(d), window.bytes(d.size),
                                        d.table === "gpt" ? "GPT" : d.table === "dos" ? "MBR" : "-", window.healthText(d)][driveCell.index]
-                                color: driveRow.selected ? Theme.selectionText : alarm ? "#c00000" : Theme.text
+                                color: driveRow.selected ? Theme.selectionText : alarm ? Theme.onWindow("#c00000") : Theme.text
                                 font.bold: alarm && d.health === "failing"
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize

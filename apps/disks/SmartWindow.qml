@@ -135,7 +135,7 @@ Window {
                 width: parent.width - x - 14
                 wrapMode: Text.Wrap
                 font.bold: true
-                color: win.ok && win.report.health === "failing" ? "#c00000" : Theme.text
+                color: win.ok && win.report.health === "failing" ? Theme.onWindow("#c00000") : Theme.text
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize + 2
                 text: win.loading ? "Reading the disk's health report..."
@@ -293,7 +293,7 @@ Window {
                                 horizontalAlignment: modelData.right ? Text.AlignRight : Text.AlignLeft
                                 elide: Text.ElideRight
                                 text: String(attrRow.cells[index])
-                                color: attrRow.modelData.bad ? "#c00000" : Theme.text
+                                color: attrRow.modelData.bad ? Theme.onWindow("#c00000") : Theme.text
                                 font.bold: attrRow.modelData.bad
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
@@ -467,7 +467,7 @@ Window {
                                 horizontalAlignment: modelData.right ? Text.AlignRight : Text.AlignLeft
                                 elide: Text.ElideRight
                                 text: String(logRow.cells[index])
-                                color: logRow.modelData.ok ? Theme.text : "#c00000"
+                                color: logRow.modelData.ok ? Theme.text : Theme.onWindow("#c00000")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
                             }

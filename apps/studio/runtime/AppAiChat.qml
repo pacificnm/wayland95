@@ -850,7 +850,7 @@ AppElement {
                 Text {
                     visible: entry.kind === "user" || entry.kind === "assistant"
                     text: entry.kind === "user" ? "You" : "Claude"
-                    color: entry.kind === "user" ? "#000080" : "#800000"
+                    color: entry.kind === "user" ? Theme.onWindow("#000080") : Theme.onWindow("#800000")
                     font.family: chat.family
                     font.pixelSize: chat.pixelSize
                     font.bold: true
@@ -862,7 +862,7 @@ AppElement {
                     wrapMode: TextEdit.Wrap
                     textFormat: entry.kind === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
                     text: entry.kind === "tool" || entry.kind === "toolError" ? "⚙ " + entry.text : entry.text
-                    color: entry.kind === "error" || entry.kind === "toolError" ? "#c00000"
+                    color: entry.kind === "error" || entry.kind === "toolError" ? Theme.onWindow("#c00000")
                          : entry.kind === "tool" || entry.kind === "note" ? Theme.disabledText : chat.textColor
                     font.family: chat.family
                     font.pixelSize: entry.kind === "tool" || entry.kind === "toolError" ? Math.max(9, chat.pixelSize - 1) : chat.pixelSize

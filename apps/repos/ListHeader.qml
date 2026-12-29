@@ -14,6 +14,7 @@ Item {
 
     Bevel { anchors.fill: parent; style: header.down ? "thinSunken" : "raised" }
     Text {
+        color: Theme.ink
         x: header.alignRight ? parent.width - width - 6 : 6
         width: Math.min(implicitWidth, parent.width - 12)
         anchors.verticalCenter: parent.verticalCenter

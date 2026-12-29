@@ -40,6 +40,7 @@ Item {
     onSeriesChanged: canvas.requestPaint()
 
     Text {
+        color: Theme.ink
         id: titleText
         text: chart.title
         font.family: Theme.fontFamily
@@ -47,6 +48,7 @@ Item {
         font.bold: true
     }
     Text {
+        color: Theme.ink
         anchors.right: parent.right
         text: chart.valueText
         textFormat: Text.StyledText
@@ -68,12 +70,14 @@ Item {
             anchors.margins: 2
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
+            property color gridColor: Theme.tint("#d8d8d8")
+            onGridColorChanged: requestPaint()
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
                 var w = width, h = height;
                 // grid: quarters across, a line every 10 samples down
-                ctx.strokeStyle = "#d8d8d8";
+                ctx.strokeStyle = gridColor;
                 ctx.lineWidth = 1;
                 for (var g = 1; g < 4; ++g) {
                     var gy = Math.round(h * g / 4) + 0.5;

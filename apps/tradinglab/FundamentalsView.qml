@@ -126,7 +126,7 @@ Item {
                     { title: "Revenue", flex: true, min: 70, right: true, text: function (y) { return view.dash(y.revenue, Util.compact); } },
                     { title: "Gross profit", flex: true, min: 80, right: true, text: function (y) { return view.dash(y.gross, Util.compact); } },
                     { title: "Operating income", flex: true, min: 100, right: true, text: function (y) { return view.dash(y.operating, Util.compact); } },
-                    { title: "Net income", flex: true, min: 80, right: true, text: function (y) { return view.dash(y.net, Util.compact); }, color: function (y) { return y.net !== null && y.net < 0 ? "#b00000" : Theme.text; } },
+                    { title: "Net income", flex: true, min: 80, right: true, text: function (y) { return view.dash(y.net, Util.compact); }, color: function (y) { return y.net !== null && y.net < 0 ? Theme.onWindow("#b00000") : Theme.text; } },
                     { title: "EPS", w: 70, right: true, text: function (y) { return view.dash(y.eps, Util.usd); } },
                     { title: "Free cash flow", flex: true, min: 90, right: true, text: function (y) { return view.dash(y.fcf, Util.compact); } }
                 ]
@@ -142,7 +142,7 @@ Item {
             labels: view.v ? view.v.years.slice().reverse().map(function (y) { return y.year; }) : []
             series: view.v ? [
                 { name: "Revenue", values: view.v.years.slice().reverse().map(function (y) { return y.revenue ?? 0; }) },
-                { name: "Net income", values: view.v.years.slice().reverse().map(function (y) { return y.net ?? 0; }), color: "#008000" },
+                { name: "Net income", values: view.v.years.slice().reverse().map(function (y) { return y.net ?? 0; }), color: Theme.onWindow("#008000") },
                 { name: "Free cash flow", values: view.v.years.slice().reverse().map(function (y) { return y.fcf ?? 0; }), color: "#808000" }
             ] : []
         }

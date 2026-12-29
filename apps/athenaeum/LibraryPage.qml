@@ -77,7 +77,7 @@ Page95 {
         y: Math.max(meta.y + meta.height, 56) + 4
         width: parent.width - 12
         wrapMode: Text.Wrap
-        color: "#800000"
+        color: Theme.onWindow("#800000")
         visible: text !== ""
         height: visible ? implicitHeight : 0
         text: page.info.libraryId === undefined ? "This library has been removed."

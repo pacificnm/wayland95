@@ -126,7 +126,7 @@ Item {
                     model: [
                         ["Closed trades", String(view.stats.closed), Theme.text],
                         ["Win rate", view.stats.winRate !== null ? view.stats.winRate.toFixed(0) + "%" : "—", Theme.text],
-                        ["Net P/L", view.stats.closed ? view.plText(view.stats.net) : "—", view.stats.closed ? (view.stats.net >= 0 ? "#007000" : "#b00000") : Theme.text],
+                        ["Net P/L", view.stats.closed ? view.plText(view.stats.net) : "—", view.stats.closed ? (view.stats.net >= 0 ? Theme.onWindow("#007000") : Theme.onWindow("#b00000")) : Theme.text],
                         ["Avg R", view.stats.avgR !== null ? view.rText(view.stats.avgR) : "—", Theme.text]
                     ]
                     Bevel {
@@ -184,7 +184,7 @@ Item {
                     anchors.rightMargin: 6
                     y: 3
                     spacing: 4
-                    Label95 { visible: row.modelData.source === "claude"; text: "✦"; color: row.selected ? Theme.selectionText : "#5b2c9a" }
+                    Label95 { visible: row.modelData.source === "claude"; text: "✦"; color: row.selected ? Theme.selectionText : Theme.onWindow("#5b2c9a") }
                     DocBadge { text: row.b[0]; tone: row.b[1] }
                 }
                 Label95 { x: 6; y: 19; width: parent.width - 12; elide: Text.ElideRight; text: row.modelData.title; color: row.fg }
@@ -196,7 +196,7 @@ Item {
                     small: true
                     visible: row.modelData.trade.realizedPl !== null && row.modelData.trade.realizedPl !== undefined
                     text: visible ? view.plText(row.modelData.trade.realizedPl) + " " + view.rText(row.modelData.trade.rMultiple) : ""
-                    color: row.selected ? Theme.selectionText : row.modelData.trade.realizedPl >= 0 ? "#007000" : "#b00000"
+                    color: row.selected ? Theme.selectionText : row.modelData.trade.realizedPl >= 0 ? Theme.onWindow("#007000") : Theme.onWindow("#b00000")
                 }
                 MouseArea { anchors.fill: parent; onClicked: view.selId = row.modelData.id }
             }
@@ -374,7 +374,7 @@ Item {
                     Label95 {
                         visible: symbolField.text !== ""
                         text: "Open chart"
-                        color: "#0000c0"
+                        color: Theme.onWindow("#0000c0")
                         font.underline: true
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { d.host.app.setSymbol(symbolField.text); d.host.app.setView("chart"); } }
                     }
@@ -418,8 +418,8 @@ Item {
                         ["Shares", d.t.qty !== null && d.t.qty !== undefined ? String(d.t.qty) : "—", Theme.text],
                         ["Avg entry", d.t.entryPrice !== null && d.t.entryPrice !== undefined ? d.t.entryPrice.toFixed(2) : "—", Theme.text],
                         ["Avg exit", d.t.exitPrice !== null && d.t.exitPrice !== undefined ? d.t.exitPrice.toFixed(2) : "—", Theme.text],
-                        ["Realized P/L", d.t.realizedPl !== null && d.t.realizedPl !== undefined ? d.host.plText(d.t.realizedPl) : "—", d.t.realizedPl === null || d.t.realizedPl === undefined ? Theme.text : d.t.realizedPl >= 0 ? "#007000" : "#b00000"],
-                        ["R multiple", d.t.rMultiple !== null && d.t.rMultiple !== undefined ? d.host.rText(d.t.rMultiple) : "—", d.t.rMultiple === null || d.t.rMultiple === undefined ? Theme.text : d.t.rMultiple >= 0 ? "#007000" : "#b00000"]
+                        ["Realized P/L", d.t.realizedPl !== null && d.t.realizedPl !== undefined ? d.host.plText(d.t.realizedPl) : "—", d.t.realizedPl === null || d.t.realizedPl === undefined ? Theme.text : d.t.realizedPl >= 0 ? Theme.onWindow("#007000") : Theme.onWindow("#b00000")],
+                        ["R multiple", d.t.rMultiple !== null && d.t.rMultiple !== undefined ? d.host.rText(d.t.rMultiple) : "—", d.t.rMultiple === null || d.t.rMultiple === undefined ? Theme.text : d.t.rMultiple >= 0 ? Theme.onWindow("#007000") : Theme.onWindow("#b00000")]
                     ]
                     Column {
                         required property var modelData
@@ -464,8 +464,8 @@ Item {
                 color: Theme.shadow
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
-                text: (d.risk !== null ? "Planned risk <b><font color=\"#b00000\">" + core.money(d.risk, 2) + "</font></b>" : "")
-                      + (d.reward !== null ? " · reward <b><font color=\"#007000\">" + core.money(d.reward, 2) + "</font></b>" : "")
+                text: (d.risk !== null ? "Planned risk <b><font color=\"" + Theme.onWindow("#b00000") + "\">" + core.money(d.risk, 2) + "</font></b>" : "")
+                      + (d.reward !== null ? " · reward <b><font color=\"" + Theme.onWindow("#007000") + "\">" + core.money(d.reward, 2) + "</font></b>" : "")
                       + (d.risk && d.reward ? " · reward:risk <b>" + (d.reward / d.risk).toFixed(2) + " : 1</b>" : "")
             }
         }
@@ -551,7 +551,7 @@ Item {
                 required property var modelData
                 width: d.availableWidth
                 height: commentCol.implicitHeight + 10
-                color: modelData.by === "claude" ? "#f3eefc" : "#f4f4f4"
+                color: modelData.by === "claude" ? Theme.tint("#f3eefc") : Theme.tint("#f4f4f4")
                 border.color: Theme.face
                 Column {
                     id: commentCol
@@ -561,7 +561,7 @@ Item {
                     spacing: 2
                     Text {
                         textFormat: Text.StyledText
-                        text: (comment.modelData.by === "claude" ? "<b>✦ Claude</b>" : "<b>You</b>") + " <font color=\"#808080\">· " + Util.dateTime(comment.modelData.at) + "</font>"
+                        text: (comment.modelData.by === "claude" ? "<b>✦ Claude</b>" : "<b>You</b>") + " <font color=\"" + Theme.onWindow("#808080") + "\">· " + Util.dateTime(comment.modelData.at) + "</font>"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
                         color: Theme.text

@@ -169,7 +169,7 @@ Dialog95 {
         y: labelField.y + labelField.height + 4
         width: parent.width - x - 12
         wrapMode: Text.Wrap
-        color: dlg.labelProblem ? "#c00000" : Theme.shadow
+        color: dlg.labelProblem ? Theme.onWindow("#c00000") : Theme.shadow
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
         text: dlg.labelProblem ? dlg.labelProblem

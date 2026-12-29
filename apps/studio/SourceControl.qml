@@ -297,7 +297,7 @@ Window {
                 id: mergeBar
                 visible: !!sc.status.merging
                 width: parent.width; height: visible ? 28 : 0
-                color: "#fff4c0"
+                color: Theme.tint("#fff4c0")
                 border.color: Theme.shadow
                 Label95 {
                     x: 6; height: parent.height; width: parent.width - 140
@@ -362,7 +362,7 @@ Window {
                                 anchors.verticalCenter: parent.verticalCenter
                                 horizontalAlignment: Text.AlignRight
                                 text: fileRow.modelData.kind
-                                color: fileRow.chosen ? Theme.selectionText : fileRow.modelData.kind === "conflict" ? "#b00000" : Theme.shadow
+                                color: fileRow.chosen ? Theme.selectionText : fileRow.modelData.kind === "conflict" ? Theme.onWindow("#b00000") : Theme.shadow
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize - 1
                             }

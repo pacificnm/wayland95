@@ -99,6 +99,6 @@ Dialog95 {
             onClicked: dialog.close()
         }
         // the clipboard, through a text field nobody sees
-        TextEdit { id: copyHelper; visible: false }
+        TextEdit { color: Theme.ink; id: copyHelper; visible: false }
     }
 }

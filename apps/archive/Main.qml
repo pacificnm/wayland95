@@ -526,7 +526,7 @@ Window {
                     Loader {
                         anchors.fill: parent
                         active: list.currentIndex === row.index && list.activeFocus
-                        sourceComponent: FocusRect95 { color: row.selected ? "#ffff80" : "#000000" }
+                        sourceComponent: FocusRect95 { color: row.selected ? "#ffff80" : Theme.ink }
                     }
                     Row {
                         x: 0

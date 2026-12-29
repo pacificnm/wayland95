@@ -122,7 +122,7 @@ Item {
         app.askClaude("I ran a stock screen and want your help reading it. Use run_screener with these arguments: " + JSON.stringify(core.callPure("screenerToolArgs", [applied]))
                       + ". Tell me what the screen is actually selecting for, point out anything odd in the results, pick a few names worth a closer look and explain what you would check next (chart, fundamentals, news), without treating the list as buy recommendations.");
     }
-    TextEdit { id: clip; visible: false; textFormat: TextEdit.PlainText }
+    TextEdit { color: Theme.ink; id: clip; visible: false; textFormat: TextEdit.PlainText }
 
     // ------------------------------------------------------------------ layout
     SvTitleBar {
@@ -343,7 +343,7 @@ Item {
                     { title: "Price", w: 66, right: true, sort: "price", text: function (r) { return r.price !== null ? Util.usd(r.price) : "—"; } },
                     { title: "Volume", w: 54, right: true, sort: "volume", text: function (r) { return view.vol(r.volume); } },
                     { title: "Rel. vol", w: 52, right: true, sort: "relVol", text: function (r) { const v = core.callPure("relVolume", [r]); return v !== null ? v.toFixed(1) + "×" : "—"; },
-                      color: function (r) { const v = core.callPure("relVolume", [r]); return v !== null && v >= 2 ? "#007000" : Theme.text; } },
+                      color: function (r) { const v = core.callPure("relVolume", [r]); return v !== null && v >= 2 ? Theme.onWindow("#007000") : Theme.text; } },
                     { title: "Beta", w: 42, right: true, sort: "beta", text: function (r) { return r.beta !== null ? r.beta.toFixed(2) : "—"; } },
                     { title: "Yield", w: 50, right: true, sort: "yield", text: function (r) { const y = core.callPure("dividendYield", [r]); return y !== null && y > 0 ? y.toFixed(2) + "%" : "—"; } },
                     { title: "", w: 40, link: true, text: function () { return "+ List"; }, tip: "Add to watchlist" }

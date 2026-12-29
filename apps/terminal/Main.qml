@@ -14,7 +14,7 @@ Window {
     readonly property int sunkenBorder: 2
 
     title: term.title.length > 0 ? term.title : "Terminal"
-    color: "#c0c0c0"
+    color: Theme.adapts ? Theme.face : "#c0c0c0"
     visible: true
     minimumWidth: 200
     minimumHeight: 120
@@ -43,9 +43,10 @@ Window {
             // sunken "font size" readout, like the DOS box's font combo
             width: 44
             height: 22
-            color: "#ffffff"
-            Bevel { anchors.fill: parent; style: "sunken"; face: "#ffffff" }
+            color: Theme.tint("#ffffff")
+            Bevel { anchors.fill: parent; style: "sunken"; face: Theme.tint("#ffffff") }
             Text {
+                color: Theme.ink
                 anchors.centerIn: parent
                 text: term.fontPixelSize + " px"
                 font.family: "Liberation Sans"
@@ -79,7 +80,7 @@ Window {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: term.columns + " x " + term.rows
-            color: "#000000"
+            color: Theme.ink
             font.family: "Liberation Sans"
             font.pixelSize: 11
         }

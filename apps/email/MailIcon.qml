@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // Email's icons, drawn on a 32x32 grid and scaled to `size` (32 for the
 // toolbar, 16 for folders and messages). Generic drawings of our own.
@@ -10,6 +11,8 @@ Canvas {
     property string kind: "folder"
     property int size: 16
     property bool dim: false
+    property string lineInk: String(Theme.ink) // the paper clip's
+    onLineInkChanged: requestPaint()
 
     width: size
     height: size
@@ -132,7 +135,7 @@ Canvas {
             rect(10, 9, 12, 1, c("#808080")); rect(10, 12, 9, 1, c("#808080"));
             break;
         case "attach":
-            ctx.strokeStyle = ink; ctx.lineWidth = 2.5;
+            ctx.strokeStyle = dim ? ink : lineInk; ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.moveTo(20, 6); ctx.lineTo(20, 22); ctx.arc(15, 22, 5, 0, Math.PI); ctx.lineTo(10, 8);
             ctx.arc(13.5, 8, 3.5, Math.PI, 0); ctx.lineTo(17, 20);

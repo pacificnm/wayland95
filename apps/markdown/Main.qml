@@ -914,7 +914,9 @@ Window {
         anchors.bottom: statusBar.visible ? statusBar.top : parent.bottom
         anchors.bottomMargin: statusBar.visible ? 2 : 0
         style: "sunken"
-        face: Theme.window
+        // (paper, whatever the skin: a document has colors of its own,
+        // and is printed on white)
+        face: Theme.adapts && !window.sourceMode ? "#ffffff" : Theme.window
 
         // the page
         Flickable {
@@ -1337,6 +1339,7 @@ Window {
         onClosed: window.focusEditor()
 
         Text {
+            color: Theme.ink
             x: 10; y: 12; height: 21
             verticalAlignment: Text.AlignVCenter
             text: "Text to display:"
@@ -1352,6 +1355,7 @@ Window {
             onEscaped: linkDialog.close()
         }
         Text {
+            color: Theme.ink
             x: 10; y: 42; height: 21
             verticalAlignment: Text.AlignVCenter
             text: "Address:"
@@ -1406,6 +1410,7 @@ Window {
         }
 
         Text {
+            color: Theme.ink
             x: 10; y: 12; height: 21
             verticalAlignment: Text.AlignVCenter
             text: "Rows:"
@@ -1414,6 +1419,7 @@ Window {
         }
         SpinBox95 { id: rowsSpin; x: 80; y: 12; width: 60; from: 1; to: 100; value: 3 }
         Text {
+            color: Theme.ink
             x: 10; y: 42; height: 21
             verticalAlignment: Text.AlignVCenter
             text: "Columns:"
@@ -1467,6 +1473,7 @@ Window {
         onClosed: window.focusEditor()
 
         Text {
+            color: Theme.ink
             x: 10; y: 12; height: 21
             verticalAlignment: Text.AlignVCenter
             text: "Find what:"
@@ -1482,6 +1489,7 @@ Window {
             onEscaped: findDialog.close()
         }
         Text {
+            color: Theme.ink
             visible: findDialog.replacing
             x: 10; y: 42; height: 21
             verticalAlignment: Text.AlignVCenter

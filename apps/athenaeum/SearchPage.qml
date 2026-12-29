@@ -143,7 +143,7 @@ Page95 {
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                             text: row.modelData.title
-                            color: row.selected ? Theme.selectionText : "#000080"
+                            color: row.selected ? Theme.selectionText : Theme.onWindow("#000080")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize + 1
                             font.bold: true
@@ -166,7 +166,7 @@ Page95 {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         text: row.modelData.section || ""
-                        color: row.selected ? Theme.selectionText : "#006000"
+                        color: row.selected ? Theme.selectionText : Theme.onWindow("#006000")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize - 1
                     }

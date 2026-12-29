@@ -150,7 +150,7 @@ Item {
                         width: Math.min(question.implicitWidth + 16, parent.width * 0.85)
                         height: question.implicitHeight + 10
                         style: "raised"
-                        face: "#ffffe1"
+                        face: Theme.tint("#ffffe1")
                         Text {
                             id: question
                             x: 8
@@ -159,7 +159,7 @@ Item {
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             text: message.text
-                            color: "#000000"
+                            color: Theme.ink
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize + 1
                         }
@@ -218,7 +218,7 @@ Item {
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             text: "[" + sourceRow.modelData.n + "]"
-                            color: "#0000c0"
+                            color: Theme.onWindow("#0000c0")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize
                         }
@@ -237,7 +237,7 @@ Item {
                                     t += s.kind === "library" ? "  (" + s.libraryTitle + ", outside the project)" : "  (" + s.libraryTitle + ")";
                                 return t;
                             }
-                            color: srcMouse.containsMouse ? "#0000c0" : Theme.text
+                            color: srcMouse.containsMouse ? Theme.onWindow("#0000c0") : Theme.text
                             font.underline: srcMouse.containsMouse
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize

@@ -10,7 +10,7 @@ Rectangle {
     property var buttons: []
     visible: text !== ""
     height: visible ? Math.max(28, body.implicitHeight + 10) : 0
-    color: kind === "error" ? "#ffe8e8" : kind === "warning" ? "#ffffe1" : "#e8f0ff"
+    color: kind === "error" ? Theme.tint("#ffe8e8") : kind === "warning" ? Theme.tint("#ffffe1") : Theme.tint("#e8f0ff")
     border.color: Theme.shadow
     Icon95 { x: 6; y: 6; name: notice.kind }
     Text {
@@ -21,7 +21,7 @@ Rectangle {
         wrapMode: Text.Wrap
         textFormat: Text.StyledText // the program's own words (with <b>), outside text goes in through Util.plain
         text: notice.text
-        color: "#000000"
+        color: Theme.ink
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
     }

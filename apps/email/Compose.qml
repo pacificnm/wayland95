@@ -157,6 +157,7 @@ Window {
             Bevel { anchors.fill: parent; visible: m.containsMouse; style: m.pressed ? "pressed" : "raised" }
             MailIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 4; size: 26; kind: big.icon }
             Text {
+                color: Theme.ink
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 32
                 text: big.label
@@ -178,6 +179,7 @@ Window {
         width: parent.width
         height: 24
         Text {
+            color: Theme.ink
             width: 64
             height: 21
             verticalAlignment: Text.AlignVCenter
@@ -210,6 +212,7 @@ Window {
             spacing: 4
             height: 24
             Text {
+                color: Theme.ink
                 width: 64
                 height: 21
                 horizontalAlignment: Text.AlignRight

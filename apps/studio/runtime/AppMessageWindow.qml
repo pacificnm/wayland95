@@ -83,6 +83,7 @@ Window {
     // (its widest line, unwrapped: a wrapped Text's own implicitWidth
     // follows its width, and the window's follows both)
     Text {
+        color: Theme.ink
         id: measure
         visible: false
         text: box.message

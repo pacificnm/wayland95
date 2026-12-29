@@ -71,7 +71,7 @@ Page95 {
                         return l.missing ? "File missing" : l.updateVersion !== "" ? "Update: " + l.updateVersion
                              : !l.isWikipedia ? "Not Wikipedia-style" : !l.hasFulltext ? "Titles only" : "Ready"; } },
                 ]
-                rowColor: function (l) { return l.missing ? "#800000" : Theme.text; }
+                rowColor: function (l) { return l.missing ? Theme.onWindow("#800000") : Theme.text; }
                 onActivated: (i, l) => details.open(l.libraryId)
                 onMenuRequested: (i, l, x, y) => {
                     var p = mapToItem(popup, x, y);
@@ -90,7 +90,7 @@ Page95 {
                 width: parent.width
                 wrapMode: Text.Wrap
                 height: 30
-                color: installed.currentItem && installed.currentItem.missing ? "#800000" : Theme.text
+                color: installed.currentItem && installed.currentItem.missing ? Theme.onWindow("#800000") : Theme.text
                 text: {
                     var l = installed.currentItem;
                     if (!l) return "";
@@ -290,7 +290,7 @@ Page95 {
                     { title: "Progress", w: 60, right: true, text: function (d) { return d.active || d.status === "complete" ? Math.round(d.progress * 100) + "%" : ""; } },
                     { title: "Status", w: 300, text: function (d) { return page.statusText(d); } },
                 ]
-                rowColor: function (d) { return d.status === "failed" ? "#c00000" : Theme.text; }
+                rowColor: function (d) { return d.status === "failed" ? Theme.onWindow("#c00000") : Theme.text; }
             }
             ProgressBar95 {
                 anchors.bottom: parent.bottom

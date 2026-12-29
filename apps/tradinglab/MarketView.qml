@@ -45,7 +45,7 @@ Item {
 
     function pct(n, d) { return n === null || n === undefined ? "—" : (n >= 0 ? "+" : "") + n.toFixed(d === undefined ? 2 : d) + "%"; }
     function tint(n) {
-        if (n === null || n === undefined) return "#e0e0e0";
+        if (n === null || n === undefined) return Theme.tint("#e0e0e0");
         const a = 0.15 + Math.min(Math.abs(n) / 3, 1) * 0.6;
         return n >= 0 ? Qt.rgba(38 / 255, 166 / 255, 154 / 255, a) : Qt.rgba(239 / 255, 83 / 255, 80 / 255, a);
     }
@@ -216,7 +216,7 @@ Item {
                                     y: -2
                                     width: 2
                                     height: parent.height + 4
-                                    color: "#c07000"
+                                    color: Theme.onWindow("#c07000")
                                 }
                             }
                             Label95 { id: peVal; anchors.right: parent.right; width: 36; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; bold: true; text: parent.modelData.pe.toFixed(1) }

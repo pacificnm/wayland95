@@ -178,7 +178,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 text: view.onAnyList ? "★" : "☆"
-                color: view.onAnyList ? "#c08000" : Theme.text
+                color: view.onAnyList ? Theme.onWindow("#c08000") : Theme.text
                 font.pixelSize: 15
             }
             ToolTipArea { text: "Add " + (view.app ? view.app.symbol : "") + " to a watchlist" }
@@ -249,7 +249,7 @@ Item {
                     x: 5
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 4
-                    Text { text: view.onAnyList ? "★" : "☆"; color: view.onAnyList ? "#c08000" : Theme.text; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                    Text { text: view.onAnyList ? "★" : "☆"; color: view.onAnyList ? Theme.onWindow("#c08000") : Theme.text; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
                     Label95 { width: 70; elide: Text.ElideRight; text: view.activeList ? view.activeList.name : "Watchlist"; anchors.verticalCenter: parent.verticalCenter }
                     Label95 { text: String(view.wlSymbols.length); dim: true; anchors.verticalCenter: parent.verticalCenter }
                 }
@@ -308,7 +308,7 @@ Item {
             readonly property bool failed: !!(view.cd && view.cd.refreshError !== null)
             text: !visible ? "" : failed ? "Update failed, retrying"
                                          : "Updated " + new Date(view.cd.checkedAt).toLocaleTimeString(Qt.locale("en_US"), Util.hour12 ? "h:mm:ss AP" : "HH:mm:ss")
-            color: failed ? "#b00000" : Theme.shadow
+            color: failed ? Theme.onWindow("#b00000") : Theme.shadow
             ToolTipArea {
                 text: updated.failed ? "Could not update: " + view.cd.refreshError + ". It will try again."
                                      : "The chart refreshes itself while the market is open. How often depends on the interval."
@@ -379,7 +379,7 @@ Item {
                         Label95 {
                             readonly property var q: parent.parent.modelData
                             text: (q.change >= 0 ? "▲ " : "▼ ") + core.grouped(Math.abs(q.change), 2) + " (" + (q.pct >= 0 ? "+" : "") + Number(q.pct).toFixed(2) + "%)"
-                            color: q.change >= 0 ? "#007000" : "#b00000"
+                            color: q.change >= 0 ? Theme.onWindow("#007000") : Theme.onWindow("#b00000")
                         }
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: view.app.setSymbol(parent.modelData.symbol) }
@@ -439,7 +439,7 @@ Item {
             visible: kind !== ""
             width: noteRow.implicitWidth + 16
             height: 26
-            color: kind === "error" ? "#ffe8e8" : "#ffffe1"
+            color: kind === "error" ? Theme.tint("#ffe8e8") : Theme.tint("#ffffe1")
             border.color: Theme.dark
             Row {
                 id: noteRow
@@ -449,7 +449,7 @@ Item {
                 Icon95 { anchors.verticalCenter: parent.verticalCenter; name: note.kind === "error" ? "error" : "info" }
                 Label95 {
                     anchors.verticalCenter: parent.verticalCenter
-                    color: "#000000"
+                    color: Theme.ink
                     text: note.kind === "sample" ? "Sample data — add your FMP key in Settings"
                         : note.kind === "loading" ? "Loading…"
                         : note.kind === "error" ? String(view.cd.error) : ""
@@ -573,11 +573,13 @@ Item {
         width: 16
         height: 16
         onKindChanged: requestPaint()
+        property color ink: Theme.ink
+        onInkChanged: requestPaint()
         onPaint: {
             const c = getContext("2d");
             c.reset();
-            c.strokeStyle = "#000000";
-            c.fillStyle = "#000000";
+            c.strokeStyle = ink;
+            c.fillStyle = ink;
             c.lineWidth = 1.5;
             const dot = function (x, y) { c.beginPath(); c.arc(x, y, 1.8, 0, Math.PI * 2); c.fill(); };
             c.beginPath();

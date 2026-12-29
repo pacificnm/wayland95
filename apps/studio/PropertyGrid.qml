@@ -209,7 +209,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     text: rowItem.row.label || rowItem.row.name || ""
                     elide: Text.ElideRight
-                    color: rowItem.isCurrent ? Theme.selectionText : rowItem.row.error ? "#c00000" : Theme.text
+                    color: rowItem.isCurrent ? Theme.selectionText : rowItem.row.error ? Theme.onWindow("#c00000") : Theme.text
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }
@@ -415,7 +415,7 @@ FocusScope {
             maximumLineCount: 2
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize - 1
-            color: grid.currentRow && grid.currentRow.error ? "#c00000" : Theme.text
+            color: grid.currentRow && grid.currentRow.error ? Theme.onWindow("#c00000") : Theme.text
         }
     }
 

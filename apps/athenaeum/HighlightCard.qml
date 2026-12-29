@@ -77,7 +77,7 @@ Rectangle {
                     width: 18
                     height: 18
                     color: Notes.swatch(modelData)
-                    border.color: card.highlight.color === modelData ? "#000000" : Theme.shadow
+                    border.color: card.highlight.color === modelData ? Theme.ink : Theme.shadow
                     border.width: card.highlight.color === modelData ? 2 : 1
                     MouseArea { anchors.fill: parent; onClicked: Notes.setColor(card.highlight.id, parent.modelData) }
                 }

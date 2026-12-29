@@ -205,7 +205,7 @@ Item {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                     color: Theme.text
-                    text: "Stop at <b><font color='#b00000'>" + view.d(view.r.stop) + "</font></b>"
+                    text: "Stop at <b><font color='" + Theme.onWindow("#b00000") + "'>" + view.d(view.r.stop) + "</font></b>"
                           + (view.r.stopPct !== null ? " · " + view.d(view.r.stopPct) + "% away" : "")
                           + (view.r.stopAtr !== null ? " · " + view.d(view.r.stopAtr, 1) + " ATR" : "")
                           + (view.r.riskPerShare !== null ? " · " + core.money(view.r.riskPerShare) + " risk per share" : "")
@@ -234,7 +234,7 @@ Item {
                     font.pixelSize: Theme.fontSize
                     color: Theme.text
                     text: view.r.target !== null
-                          ? "Target at <b><font color='#007000'>" + view.d(view.r.target) + "</font></b>"
+                          ? "Target at <b><font color='" + Theme.onWindow("#007000") + "'>" + view.d(view.r.target) + "</font></b>"
                             + (view.r.entry > 0 ? " · " + view.d(Math.abs(view.r.target - view.r.entry) / view.r.entry * 100) + "% away" : "")
                           : "No target set"
                 }

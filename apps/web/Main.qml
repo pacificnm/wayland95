@@ -532,6 +532,7 @@ Window {
                 width: parent.width
                 height: 28
                 Text {
+                    color: Theme.ink
                     id: addressLabel
                     x: 6
                     anchors.verticalCenter: parent.verticalCenter
@@ -623,6 +624,7 @@ Window {
                                 visible: !favicon.visible
                             }
                             Text {
+                                color: Theme.ink
                                 x: 25
                                 width: parent.width - x - 22
                                 anchors.verticalCenter: parent.verticalCenter
@@ -648,7 +650,7 @@ Window {
                                 width: 14
                                 height: 13
                                 Bevel { anchors.fill: parent; style: closeMouse.pressed ? "pressed" : "raised" }
-                                Text { anchors.centerIn: parent; text: "✕"; font.pixelSize: 9; font.bold: true }
+                                Text { color: Theme.ink; anchors.centerIn: parent; text: "✕"; font.pixelSize: 9; font.bold: true }
                                 MouseArea { id: closeMouse; anchors.fill: parent; onClicked: window.closeTab(tabItem.t) }
                             }
                         }
@@ -658,7 +660,7 @@ Window {
                         height: 20
                         y: 2
                         Bevel { anchors.fill: parent; style: plusMouse.pressed ? "pressed" : "raised" }
-                        Text { anchors.centerIn: parent; text: "+"; font.pixelSize: 14; font.bold: true }
+                        Text { color: Theme.ink; anchors.centerIn: parent; text: "+"; font.pixelSize: 14; font.bold: true }
                         MouseArea {
                             id: plusMouse
                             anchors.fill: parent
@@ -699,6 +701,7 @@ Window {
         spacing: 4
         WebIcon { size: 16; kind: "private" }
         Text {
+            color: Theme.ink
             anchors.verticalCenter: parent.verticalCenter
             text: "Private window"
             font.family: Theme.fontFamily
@@ -722,6 +725,7 @@ Window {
         style: "raised"
         WebIcon { x: 12; y: 12; size: 32; kind: "key" }
         Text {
+            color: Theme.ink
             x: 54; y: 10
             width: parent.width - 64
             wrapMode: Text.Wrap
@@ -736,7 +740,7 @@ Window {
             width: parent.width - 64
             wrapMode: Text.Wrap
             text: "It's kept in your keyring, and filled in when you click this site's login."
-            color: "#404040"
+            color: Theme.onWindow("#404040")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize - 1
         }
@@ -817,7 +821,7 @@ Window {
             x: 6
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "Find:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+            Text { color: Theme.ink; anchors.verticalCenter: parent.verticalCenter; text: "Find:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
             TextField95 {
                 id: findField
                 objectName: "findField"
@@ -830,6 +834,7 @@ Window {
             Button95 { width: 70; text: "<u>P</u>revious"; onClicked: window.find(true) }
             CheckBox95 { id: matchCase; anchors.verticalCenter: parent.verticalCenter; text: "Match <u>c</u>ase" }
             Text {
+                color: Theme.ink
                 anchors.verticalCenter: parent.verticalCenter
                 text: !window.tab || !findField.text ? "" : window.tab.matchCount === 0 ? "Not found"
                       : window.tab.matchIndex + " of " + window.tab.matchCount
@@ -844,7 +849,7 @@ Window {
             width: 16
             height: 14
             Bevel { anchors.fill: parent; style: "raised" }
-            Text { anchors.centerIn: parent; text: "✕"; font.pixelSize: 9; font.bold: true }
+            Text { color: Theme.ink; anchors.centerIn: parent; text: "✕"; font.pixelSize: 9; font.bold: true }
             MouseArea { anchors.fill: parent; onClicked: window.closeFind() }
         }
     }
@@ -862,6 +867,7 @@ Window {
             height: 19
             style: "sunken"
             Text {
+                color: Theme.ink
                 x: 4
                 width: parent.width - 8
                 anchors.verticalCenter: parent.verticalCenter
@@ -893,6 +899,7 @@ Window {
             height: 19
             style: "sunken"
             Text {
+                color: Theme.ink
                 anchors.centerIn: parent
                 text: window.tab ? Math.round(window.tab.zoomFactor * 100) + "%" : ""
                 font.family: Theme.fontFamily

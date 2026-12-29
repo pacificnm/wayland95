@@ -79,7 +79,7 @@ Page95 {
             { title: "Level", w: 120, text: function (c) { return c.levelLabel; } },
             { title: "Progress", w: 190, text: function (c) { return page.courseState(c); } },
         ]
-        rowColor: function (c) { return c.status === "failed" ? "#c00000" : Theme.text; }
+        rowColor: function (c) { return c.status === "failed" ? Theme.onWindow("#c00000") : Theme.text; }
         onActivated: (i, c) => window.openCourse(c.id)
         onMenuRequested: (i, c, x, y) => {
             var p = mapToItem(popup, x, y);

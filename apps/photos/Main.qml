@@ -1433,6 +1433,7 @@ Window {
         }
 
         Text {
+            color: Theme.ink
             x: 10; y: 12; height: 21
             verticalAlignment: Text.AlignVCenter
             text: "Width:"
@@ -1446,6 +1447,7 @@ Window {
             onValueModified: (v) => { if (keepBox.checked) heightSpin.value = Math.max(1, Math.round(v / resizeDialog.ratio)); }
         }
         Text {
+            color: Theme.ink
             x: 10; y: 40; height: 21
             verticalAlignment: Text.AlignVCenter
             text: "Height:"

@@ -1,6 +1,7 @@
 import QtQuick
 import QtWebEngine
 import QtWebChannel
+import Win95Ui
 import Win95Web
 
 // One tab's page: a WebEngineView on the shared Profile, whose requests
@@ -101,17 +102,19 @@ WebEngineView {
     Rectangle {
         anchors.fill: parent
         visible: view.crashed
-        color: "#ffffff"
+        color: Theme.tint("#ffffff")
         Column {
             anchors.centerIn: parent
             spacing: 10
             Text {
+                color: Theme.ink
                 text: "This page stopped working."
                 font.pixelSize: 18
                 font.bold: true
             }
-            Text { text: "The program showing it closed unexpectedly. Reload to try again." }
+            Text { color: Theme.ink; text: "The program showing it closed unexpectedly. Reload to try again." }
             Text {
+                color: Theme.ink
                 text: "<a href=\"#\">Reload</a>"
                 textFormat: Text.StyledText
                 onLinkActivated: { view.crashed = false; view.reload(); }

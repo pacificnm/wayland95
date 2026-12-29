@@ -386,7 +386,7 @@ Item {
                         { title: "Growth", w: 52, right: true, text: function (e, i) { return view.pctText(estTable.growth(i, "epsVal")); }, color: function (e) { return Util.tone(estTable.growth(view.v.estimates.indexOf(e), "epsVal")); } },
                         { title: "Analysts", w: 56, right: true, text: function (e) { return e.nEps ?? "—"; }, color: function () { return Theme.shadow; } }
                     ]
-                    rowFill: function (e) { return e.actual ? "#eef6ee" : ""; }
+                    rowFill: function (e) { return e.actual ? Theme.tint("#eef6ee") : ""; }
                 }
                 SvNote {
                     visible: estTable.visible

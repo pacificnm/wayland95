@@ -36,7 +36,7 @@ Column {
             height: col.height + 12
             Rectangle {
                 anchors.fill: parent
-                color: hover.hovered ? "#f2f2ff" : Theme.window
+                color: hover.hovered ? Theme.tint("#f2f2ff") : Theme.window
             }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.shadow; opacity: 0.4 }
             MouseArea {
@@ -58,7 +58,7 @@ Column {
                     wrapMode: Text.Wrap
                     bold: true
                     font.pixelSize: Theme.fontSize + 1
-                    color: art.modelData.url ? "#000080" : Theme.text
+                    color: art.modelData.url ? Theme.onWindow("#000080") : Theme.text
                     font.underline: hover.hovered && !!art.modelData.url
                     text: (art.modelData.title || "") + (art.modelData.url ? "  ↗" : "")
                 }

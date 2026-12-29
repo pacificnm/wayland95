@@ -134,7 +134,7 @@ Bevel {
                         y: parent.height - 1
                         width: parent.width
                         height: 1
-                        color: "#e4e4e4"
+                        color: Theme.tint("#e4e4e4")
                     }
                 }
             }
@@ -237,7 +237,7 @@ Bevel {
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: { if (!tc.ok) return ""; const t = tc.col.text(tc.row, tc.rowIndex); return t === undefined || t === null ? "" : String(t); }
-                color: tc.sel ? Theme.selectionText : tc.link ? "#0000c0" : tc.tone
+                color: tc.sel ? Theme.selectionText : tc.link ? Theme.onWindow("#0000c0") : tc.tone
                 font.underline: tc.link
                 font.bold: tc.ok && tc.col.bold ? tc.col.bold(tc.row, tc.rowIndex) === true : false
                 font.family: Theme.fontFamily

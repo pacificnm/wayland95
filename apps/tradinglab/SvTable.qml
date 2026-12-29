@@ -104,7 +104,7 @@ Bevel {
                     height: table.rowHeight
                     readonly property string fill: table.rowFill ? (table.rowFill(modelData) || "") : ""
                     Rectangle { anchors.fill: parent; color: row.fill !== "" ? row.fill : "transparent" }
-                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#e4e4e4" }
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.tint("#e4e4e4") }
                     Row {
                         Repeater {
                             model: table.columns
@@ -144,7 +144,7 @@ Bevel {
                                     elide: Text.ElideRight
                                     textFormat: Text.PlainText
                                     text: { if (!cell.modelData.text) return ""; const t = cell.modelData.text(row.modelData, row.index); return t === undefined || t === null ? "" : String(t).replace(/\n/g, " "); }
-                                    color: cell.isLink ? "#0000c0" : cell.modelData.color ? cell.modelData.color(row.modelData) : Theme.text
+                                    color: cell.isLink ? Theme.onWindow("#0000c0") : cell.modelData.color ? cell.modelData.color(row.modelData) : Theme.text
                                     font.underline: cell.isLink && cellMouse.containsMouse
                                     font.bold: !!table.val(cell.modelData.bold, row.modelData, false)
                                     font.family: Theme.fontFamily

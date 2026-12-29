@@ -119,7 +119,7 @@ Page95 {
                     text: row.modelData.label
                     font.italic: row.modelData.approximate
                     font.bold: !row.modelData.approximate
-                    color: row.selected ? Theme.selectionText : "#000080"
+                    color: row.selected ? Theme.selectionText : Theme.onWindow("#000080")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }

@@ -48,7 +48,7 @@ Dialog95 {
             font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize
         }
     }
-    Label95 { x: 12; y: 58; visible: dialog.error !== ""; color: "#b00000"; text: dialog.error }
+    Label95 { x: 12; y: 58; visible: dialog.error !== ""; color: Theme.onWindow("#b00000"); text: dialog.error }
     Row {
         anchors.right: parent.right; anchors.rightMargin: 12
         anchors.bottom: parent.bottom; anchors.bottomMargin: 10

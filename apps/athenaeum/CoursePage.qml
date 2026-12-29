@@ -170,7 +170,7 @@ Page95 {
         rowBold: function (r) { return r.unit; }
         rowColor: function (r) {
             var s = r.unit ? r.item.testScore : r.item.quizScore;
-            return s >= 0 && s < 70 ? "#806000" : r.unit ? "#000080" : Theme.text;
+            return s >= 0 && s < 70 ? Theme.onWindow("#806000") : r.unit ? Theme.onWindow("#000080") : Theme.text;
         }
         onActivated: (i, r) => page.activate(r)
         onMenuRequested: (i, r, x, y) => {

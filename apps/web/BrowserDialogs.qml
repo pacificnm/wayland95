@@ -69,6 +69,7 @@ Item {
         }
         onClosed: { if (request) { request.dialogReject(); request = null; } root.refocus(); }
         Text {
+            color: Theme.ink
             id: promptText
             x: 10; y: 10
             width: parent.width - 20
@@ -120,6 +121,7 @@ Item {
         }
         onClosed: { if (request) { request.dialogReject(); request = null; } passField.text = ""; root.refocus(); }
         Text {
+            color: Theme.ink
             id: authText
             x: 10; y: 8
             width: parent.width - 20
@@ -166,6 +168,7 @@ Item {
         onClosed: root.refocus()
         WebIcon { x: 10; y: 12; size: 32; kind: "favorites" }
         Text {
+            color: Theme.ink
             x: 52; y: 10
             width: parent.width - 62
             text: "Web Browser will add this page to your Favorites."
@@ -344,6 +347,7 @@ Item {
                     width: ListView.view.width
                     height: newDay ? 40 : 20
                     Text {
+                        color: Theme.ink
                         visible: hrow.newDay
                         x: 4; y: 3
                         text: historyDialog.day(hrow.modelData.time)
@@ -386,6 +390,7 @@ Item {
             }
         }
         Text {
+            color: Theme.ink
             x: 10
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 14
@@ -420,6 +425,7 @@ Item {
         }
         onClosed: root.refocus()
         Text {
+            color: Theme.ink
             x: 10; y: 10
             width: parent.width - 20
             text: "Remove these from this computer:"
@@ -529,6 +535,7 @@ Item {
         function isShown(l) { return !!shown && !!l && shown.origin === l.origin && shown.username === l.username; }
         onClosed: { shown = null; root.refocus(); }
         Text {
+            color: Theme.ink
             x: 10; y: 8
             width: parent.width - 20
             text: "Passwords Web Browser has saved, kept in your keyring:"
@@ -580,6 +587,7 @@ Item {
                 }
             }
             Text {
+                color: Theme.ink
                 anchors.centerIn: parent
                 visible: Browser.logins.length === 0
                 text: "No passwords are saved."

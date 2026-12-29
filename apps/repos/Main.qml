@@ -847,6 +847,7 @@ Window {
                     height: 20
                     color: Theme.face
                     Text {
+                        color: Theme.ink
                         x: 4
                         anchors.verticalCenter: parent.verticalCenter
                         text: parent.section.slice(2)
@@ -959,6 +960,7 @@ Window {
             width: Math.min(parent.width - 40, 420)
             spacing: 12
             Text {
+                color: Theme.ink
                 width: parent.width
                 wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignHCenter
@@ -997,6 +999,7 @@ Window {
                 }
                 Column {
                     Text {
+                        color: Theme.ink
                         text: window.current ? window.current.display : ""
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize + 5
@@ -1095,6 +1098,7 @@ Window {
                             onClicked: newDialog.open(window.current.path)
                         }
                         Text {
+                            color: Theme.ink
                             visible: !!(window.current && window.current.path) && window.branches.length > 1
                             height: 21
                             verticalAlignment: Text.AlignVCenter
@@ -1116,6 +1120,7 @@ Window {
                 // ------------------------------------------------- Changes
                 Item {
                     Text {
+                        color: Theme.ink
                         visible: !(window.current && window.current.path)
                         anchors.centerIn: parent
                         text: "This repository isn't on this computer. Clone it to make changes."
@@ -1277,6 +1282,7 @@ Window {
                 // ------------------------------------------------- History
                 Item {
                     Text {
+                        color: Theme.ink
                         visible: !(window.current && window.current.path)
                         anchors.centerIn: parent
                         text: "This repository isn't on this computer. Clone it to see its history here, or View on GitHub."
@@ -1389,6 +1395,7 @@ Window {
         readonly property bool available: !!(window.current && window.current.slug) && window.signedIn
 
         Text {
+            color: Theme.ink
             visible: !page.available
             anchors.centerIn: parent
             text: !(window.current && window.current.slug) ? "This repository isn't on GitHub." : "Sign in to GitHub to see these."
@@ -1516,6 +1523,7 @@ Window {
             height: parent.height - 4
             style: "thinSunken"
             Text {
+                color: Theme.ink
                 x: 6
                 width: parent.width - 12
                 anchors.verticalCenter: parent.verticalCenter
@@ -1532,6 +1540,7 @@ Window {
             height: parent.height - 4
             style: "thinSunken"
             Text {
+                color: Theme.ink
                 x: 6
                 width: parent.width - 12
                 anchors.verticalCenter: parent.verticalCenter
@@ -1569,9 +1578,9 @@ Window {
             close();
             window.cloneTo(slug, folder);
         }
-        Text { x: 12; y: 14; height: 21; verticalAlignment: Text.AlignVCenter; text: "Repository:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+        Text { color: Theme.ink; x: 12; y: 14; height: 21; verticalAlignment: Text.AlignVCenter; text: "Repository:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
         TextField95 { id: cloneWhat; x: 90; y: 14; width: parent.width - x - 12; onAccepted: cloneDialog.accept() }
-        Text { x: 12; y: 46; height: 21; verticalAlignment: Text.AlignVCenter; text: "Into folder:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+        Text { color: Theme.ink; x: 12; y: 46; height: 21; verticalAlignment: Text.AlignVCenter; text: "Into folder:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
         TextField95 { id: cloneWhere; x: 90; y: 46; width: parent.width - x - 12 - 82; onAccepted: cloneDialog.accept() }
         Button95 {
             x: parent.width - 12 - width; y: 45; width: 76; text: "Browse..."
@@ -1614,9 +1623,9 @@ Window {
             close();
             window.createRepo(name, newDescription.text.trim(), newPrivate.checked, newReadme.checked, newClone.checked, source);
         }
-        Text { x: 12; y: 14; height: 21; verticalAlignment: Text.AlignVCenter; text: "Name:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+        Text { color: Theme.ink; x: 12; y: 14; height: 21; verticalAlignment: Text.AlignVCenter; text: "Name:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
         TextField95 { id: newName; x: 90; y: 14; width: parent.width - x - 12; onAccepted: newDialog.accept() }
-        Text { x: 12; y: 46; height: 21; verticalAlignment: Text.AlignVCenter; text: "Description:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+        Text { color: Theme.ink; x: 12; y: 46; height: 21; verticalAlignment: Text.AlignVCenter; text: "Description:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
         TextField95 { id: newDescription; x: 90; y: 46; width: parent.width - x - 12; onAccepted: newDialog.accept() }
         Row {
             x: 90
@@ -1640,6 +1649,7 @@ Window {
             onToggled: (on) => { checked = on; }
         }
         Text {
+            color: Theme.ink
             visible: !!newDialog.source
             x: 90; y: 108
             width: parent.width - x - 12
@@ -1676,7 +1686,7 @@ Window {
             close();
             window.renameRepo(name);
         }
-        Text { x: 12; y: 14; height: 21; verticalAlignment: Text.AlignVCenter; text: "New name:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+        Text { color: Theme.ink; x: 12; y: 14; height: 21; verticalAlignment: Text.AlignVCenter; text: "New name:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
         TextField95 { id: renameField; x: 80; y: 14; width: parent.width - x - 12; onAccepted: renameDialog.accept() }
         Row {
             anchors.right: parent.right
@@ -1726,6 +1736,7 @@ Window {
         }
         readonly property bool confirmed: !!window.current && deleteField.text.trim() === window.current.slug
         Text {
+            color: Theme.ink
             x: 12; y: 12
             width: parent.width - 24
             wrapMode: Text.WordWrap
@@ -1771,13 +1782,13 @@ Window {
             close();
             window.refresh();
         }
-        Text { x: 12; y: 14; height: 21; verticalAlignment: Text.AlignVCenter; text: "Clone into:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+        Text { color: Theme.ink; x: 12; y: 14; height: 21; verticalAlignment: Text.AlignVCenter; text: "Clone into:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
         TextField95 { id: optClone; x: 110; y: 14; width: parent.width - x - 12 - 82 }
         Button95 {
             x: parent.width - 12 - width; y: 13; width: 76; text: "Browse..."
             onClicked: { folderPicker.target = optClone; folderPicker.openAt(Hub.expandPath(optClone.text) || Hub.homePath(), ""); }
         }
-        Text { x: 12; y: 48; height: 21; verticalAlignment: Text.AlignVCenter; text: "Look for clones in:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+        Text { color: Theme.ink; x: 12; y: 48; height: 21; verticalAlignment: Text.AlignVCenter; text: "Look for clones in:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
         TextField95 { id: optScan; x: 110; y: 48; width: parent.width - x - 12 }
         Text {
             x: 110; y: 74

@@ -380,7 +380,7 @@ Window {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(16, badgeText.implicitWidth + 6)
                         height: 14
-                        color: "#800000"
+                        color: Theme.onWindow("#800000")
                         Text {
                             id: badgeText
                             anchors.centerIn: parent
@@ -410,7 +410,7 @@ Window {
                 width: parent.width
                 small: true
                 wrapMode: Text.Wrap
-                color: (Models.claude || Models.reachable) && Models.answerModelInstalled ? "#006000" : "#800000"
+                color: (Models.claude || Models.reachable) && Models.answerModelInstalled ? Theme.onWindow("#006000") : Theme.onWindow("#800000")
                 text: Models.claude ? (Models.claudeKeySet ? "Claude: " + Models.answerModel : "Claude: no API key set (Settings).")
                     : Models.checking ? "Looking for Ollama..."
                     : !Models.reachable ? "Ollama is not running: Ask and the Classroom need it."

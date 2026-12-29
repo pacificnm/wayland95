@@ -599,6 +599,7 @@ Window {
                 anchors.right: parent.right
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
+                color: Theme.ink
                 text: (window.keepScore ? "Score: " + window.score + "    " : "")
                       + (window.timed ? "Time: " + window.seconds : "")
                 font.family: Theme.fontFamily

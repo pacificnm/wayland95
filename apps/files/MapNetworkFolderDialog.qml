@@ -196,7 +196,7 @@ DialogWindow95 {
         wrapMode: Text.Wrap
         visible: dialog.problem !== ""
         text: dialog.problem
-        color: "#a00000"
+        color: Theme.onWindow("#a00000")
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
     }

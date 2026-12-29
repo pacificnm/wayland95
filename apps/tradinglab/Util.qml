@@ -28,7 +28,7 @@ QtObject {
         return s + f(a);
     }
     // green for gains, red for losses (dark enough to read on the window colour)
-    function tone(n) { return n > 0 ? "#007000" : n < 0 ? "#b00000" : Theme.text; }
+    function tone(n) { return n > 0 ? Theme.onWindow("#007000") : n < 0 ? Theme.onWindow("#b00000") : Theme.text; }
 
     // UTC epoch seconds as a date/time in the display zone
     function dateTime(epoch) {

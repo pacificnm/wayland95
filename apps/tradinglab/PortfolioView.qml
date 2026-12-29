@@ -809,7 +809,7 @@ Item {
                 textFormat: Text.PlainText
                 font.bold: true
                 font.underline: true
-                color: "#0000c0"
+                color: Theme.onWindow("#0000c0")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: view.openChart(hc.row.symbol) }
@@ -821,7 +821,7 @@ Item {
                 width: kindText.implicitWidth + 10
                 height: 14
                 radius: 7
-                color: "#e4e4e4"
+                color: Theme.tint("#e4e4e4")
                 border.color: Theme.shadow
                 Text {
                     id: kindText
@@ -986,7 +986,7 @@ Item {
                 style: "thinSunken"
                 face: Theme.window
                 Rectangle { x: 1; y: 1; height: parent.height - 2; width: wc.shown ? (parent.width - 2) * Math.min(100, wc.h.weight) / 100 : 0; color: Theme.selection }
-                Rectangle { x: wc.shown ? 1 + (parent.width - 3) * Math.min(100, wc.h.targetPct) / 100 : 0; y: -2; width: 2; height: parent.height + 4; color: "#c00000" }
+                Rectangle { x: wc.shown ? 1 + (parent.width - 3) * Math.min(100, wc.h.targetPct) / 100 : 0; y: -2; width: 2; height: parent.height + 4; color: Theme.onWindow("#c00000") }
             }
             Text {
                 visible: wc.shown
@@ -996,7 +996,7 @@ Item {
                 elide: Text.ElideRight
                 textFormat: Text.StyledText
                 text: !wc.shown ? "" : wc.h.weight.toFixed(1) + "% <font color='" + Theme.shadow + "'>of " + wc.h.targetPct + "%</font>"
-                      + (wc.h.drift !== null && Math.abs(wc.h.drift) >= 0.05 ? " <font color='" + (wc.h.drift > 0 ? "#a06000" : Theme.shadow) + "'>" + (wc.h.drift > 0 ? "+" : "") + wc.h.drift.toFixed(1) + " pts</font>" : "")
+                      + (wc.h.drift !== null && Math.abs(wc.h.drift) >= 0.05 ? " <font color='" + (wc.h.drift > 0 ? Theme.onWindow("#a06000") : Theme.shadow) + "'>" + (wc.h.drift > 0 ? "+" : "") + wc.h.drift.toFixed(1) + " pts</font>" : "")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize - 1
                 color: Theme.text

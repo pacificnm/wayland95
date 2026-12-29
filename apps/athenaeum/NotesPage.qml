@@ -64,7 +64,7 @@ Page95 {
                     width: 12
                     height: 12
                     color: parent.modelData !== "" ? Notes.swatch(parent.modelData) : "transparent"
-                    border.color: "#000000"
+                    border.color: Theme.ink
                 }
             }
         }
@@ -112,7 +112,7 @@ Page95 {
                                 elide: Text.ElideRight
                                 textFormat: Text.PlainText
                                 text: entry.modelData.title || entry.modelData.path || ""
-                                color: artMouse.containsMouse ? "#0000c0" : Theme.text
+                                color: artMouse.containsMouse ? Theme.onWindow("#0000c0") : Theme.text
                                 font.underline: artMouse.containsMouse
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize + 2

@@ -363,8 +363,8 @@ Window {
         z: 3000
         width: tipLabel.width + 8
         height: tipLabel.height + 4
-        color: "#ffffe1"
-        border.color: "#000000"
+        color: Theme.tip
+        border.color: Theme.tipBorder
         border.width: 1
         Text {
             id: tipLabel
@@ -373,7 +373,7 @@ Window {
             width: Math.min(implicitWidth, Math.max(80, form.width - 20))
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            color: "#000000"
+            color: Theme.ink
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
         }

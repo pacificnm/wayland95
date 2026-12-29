@@ -449,7 +449,7 @@ FocusScope {
             visible: width > 120
             verticalAlignment: Text.AlignTop
             wrapMode: Text.Wrap
-            color: "#000080"
+            color: Theme.onWindow("#000080")
             text: "Every record written to this table goes through these rules first, whatever writes it: a form's "
                   + "Save, Db.insert() and Db.update() in code, or the Data view here.\n\n"
                   + "What is refused comes back by field name, with the message, so a form can mark the "
@@ -652,7 +652,7 @@ FocusScope {
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight
-            color: "#c00000"
+            color: Theme.onWindow("#c00000")
             text: recordDialog.problem
         }
         Button95 { x: 258; y: 322; width: 70; text: "Save"; isDefault: true; onClicked: recordDialog.accept() }

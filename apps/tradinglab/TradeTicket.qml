@@ -54,7 +54,7 @@ Bevel {
     readonly property bool opens: draft.side === "buy" || draft.side === "sell_short"
     readonly property var entry: a.entry
     readonly property bool hasStopLeg: draft.strategy !== "single"
-    readonly property color sideColor: buy ? "#007000" : "#b00000"
+    readonly property color sideColor: buy ? Theme.onWindow("#007000") : Theme.onWindow("#b00000")
     readonly property real equity: snap ? snap.account.equity : 0
 
     function setQtyFromRisk(risk) {
@@ -196,7 +196,7 @@ Bevel {
                 visible: ticket.draft.source === "claude"
                 width: parent.width
                 height: claudeText.implicitHeight + 8
-                color: "#e8f0ff"
+                color: Theme.tint("#e8f0ff")
                 border.color: Theme.shadow
                 Label95 {
                     id: claudeText
@@ -206,7 +206,7 @@ Bevel {
                     wrapMode: Text.Wrap
                     textFormat: Text.StyledText
                     text: "<b>Claude set this up.</b> Review every field before sending; you decide whether to place it."
-                          + (ticket.draft.note ? "<br><font color='#606060'>" + Util.plain(ticket.draft.note).replace(/&/g, "&amp;") + "</font>" : "")
+                          + (ticket.draft.note ? "<br><font color='" + Theme.onWindow("#606060") + "'>" + Util.plain(ticket.draft.note).replace(/&/g, "&amp;") + "</font>" : "")
                 }
             }
 
@@ -316,7 +316,7 @@ Bevel {
                         columnSpacing: 8
                         rowSpacing: 6
 
-                        Lbl { visible: ticket.draft.strategy === "bracket"; text: "Profit target"; color: "#007000"; height: 21 }
+                        Lbl { visible: ticket.draft.strategy === "bracket"; text: "Profit target"; color: Theme.onWindow("#007000"); height: 21 }
                         Column {
                             visible: ticket.draft.strategy === "bracket"
                             spacing: 4
@@ -344,7 +344,7 @@ Bevel {
                             }
                         }
 
-                        Lbl { text: "Stop loss"; color: "#b00000"; height: 21 }
+                        Lbl { text: "Stop loss"; color: Theme.onWindow("#b00000"); height: 21 }
                         Column {
                             spacing: 4
                             ComboBox95 {
@@ -447,10 +447,10 @@ Bevel {
                         SumRow {
                             visible: ticket.a.risk !== null
                             label: "Risk"
-                            tone: "#b00000"
+                            tone: Theme.onWindow("#b00000")
                             value: ticket.a.risk !== null ? ticket.m(ticket.a.risk) + (ticket.equity > 0 ? " (" + (ticket.a.risk / ticket.equity * 100).toFixed(2) + "% of equity)" : "") : ""
                         }
-                        SumRow { visible: ticket.a.reward !== null; label: "Reward"; tone: "#007000"; value: ticket.m(ticket.a.reward) }
+                        SumRow { visible: ticket.a.reward !== null; label: "Reward"; tone: Theme.onWindow("#007000"); value: ticket.m(ticket.a.reward) }
                         SumRow { visible: ticket.a.rr !== null; label: "Reward : risk"; value: ticket.a.rr !== null ? ticket.a.rr.toFixed(2) + " : 1" : "" }
                     }
                 }
@@ -529,8 +529,8 @@ Bevel {
                     spacing: 2
                     SumRow { visible: !!ticket.snap; label: "Sent to account"; value: ticket.snap ? ticket.snap.account.name + (ticket.snap.account.broker ? " · " + ticket.snap.account.broker : "") : "" }
                     SumRow { visible: ticket.a.notional !== null; label: "Est. " + (ticket.buy ? "cost" : "proceeds"); value: ticket.m(ticket.a.notional) }
-                    SumRow { visible: ticket.a.risk !== null; label: "Max risk at stop"; tone: "#b00000"; value: ticket.m(ticket.a.risk) }
-                    SumRow { visible: ticket.a.reward !== null; label: "Reward at target"; tone: "#007000"; value: ticket.m(ticket.a.reward) }
+                    SumRow { visible: ticket.a.risk !== null; label: "Max risk at stop"; tone: Theme.onWindow("#b00000"); value: ticket.m(ticket.a.risk) }
+                    SumRow { visible: ticket.a.reward !== null; label: "Reward at target"; tone: Theme.onWindow("#007000"); value: ticket.m(ticket.a.reward) }
                 }
                 Fine { text: "Paper trading: fills are simulated from real 1-minute prices. No commissions or slippage." }
                 Repeater { model: ticket.step === "review" ? ticket.a.warnings : []; delegate: Msg { required property string modelData; kind: "warning"; text: modelData } }
@@ -588,6 +588,6 @@ Bevel {
         width: parent.width
         spacing: 4
         Icon95 { name: msg.kind }
-        Label95 { width: msg.width - 20; wrapMode: Text.Wrap; text: msg.text; color: msg.kind === "error" ? "#b00000" : Theme.text }
+        Label95 { width: msg.width - 20; wrapMode: Text.Wrap; text: msg.text; color: msg.kind === "error" ? Theme.onWindow("#b00000") : Theme.text }
     }
 }

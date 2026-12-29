@@ -52,7 +52,7 @@ Window {
         return String(e.status);
     }
     function statusColor(e) {
-        return !e.status || e.status >= 400 ? "#c00000" : e.status >= 300 ? "#806000" : Theme.text;
+        return !e.status || e.status >= 400 ? Theme.onWindow("#c00000") : e.status >= 300 ? Theme.onWindow("#806000") : Theme.text;
     }
     function pretty(body) {
         if (!body)

@@ -366,7 +366,7 @@ Window {
                 text: view.url.toString().indexOf("https:") === 0
                       ? (window.connectedDevice.fingerprint ? "🔒 Encrypted (certificate you trusted)" : "🔒 Encrypted")
                       : "Not encrypted"
-                color: view.url.toString().indexOf("https:") === 0 ? Theme.text : "#800000"
+                color: view.url.toString().indexOf("https:") === 0 ? Theme.text : Theme.onWindow("#800000")
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
             }
@@ -600,7 +600,7 @@ Window {
                     spacing: 6
                     Button95 { width: 120; text: "New Device..."; onClicked: window.newDevice() }
                     Button95 {
-                        width: 150
+                        width: Theme.flat ? Math.max(150, implicitWidth) : 150
                         visible: window.gateway !== ""
                         text: "Add Your Router (" + window.gateway + ")..."
                         onClicked: window.addRouter()

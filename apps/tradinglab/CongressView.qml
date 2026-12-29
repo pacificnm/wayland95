@@ -224,9 +224,9 @@ Item {
                     Repeater {
                         model: [
                             { label: "Trades", value: String(view.s.count), color: Theme.text, note: "" },
-                            { label: "Purchases", value: String(view.s.buys), color: "#007000", note: "≈ " + view.money0(view.s.buyValue) },
-                            { label: "Sales", value: String(view.s.sells), color: "#b00000", note: "≈ " + view.money0(view.s.sellValue) },
-                            { label: "Net (est.)", value: (view.net >= 0 ? "+" : "-") + view.money0(Math.abs(view.net)), color: view.net >= 0 ? "#007000" : "#b00000", note: view.net >= 0 ? "net buying" : "net selling" },
+                            { label: "Purchases", value: String(view.s.buys), color: Theme.onWindow("#007000"), note: "≈ " + view.money0(view.s.buyValue) },
+                            { label: "Sales", value: String(view.s.sells), color: Theme.onWindow("#b00000"), note: "≈ " + view.money0(view.s.sellValue) },
+                            { label: "Net (est.)", value: (view.net >= 0 ? "+" : "-") + view.money0(Math.abs(view.net)), color: view.net >= 0 ? Theme.onWindow("#007000") : Theme.onWindow("#b00000"), note: view.net >= 0 ? "net buying" : "net selling" },
                             { label: "Median filing delay", value: view.s.medianDelay !== null ? view.s.medianDelay + "d" : "—", color: Theme.text, note: view.s.maxDelay !== null ? "up to " + view.s.maxDelay + "d" : "" }
                         ]
                         delegate: Bevel {
@@ -361,7 +361,7 @@ Item {
                         c.push({ title: "Member", flex: true, min: 120, bold: true, text: function (t) { return t.member; }, sub: function (t) { return view.chNames[t.chamber] + " · " + t.district; } });
                     c.push({ title: "Symbol", w: 58, link: function (t) { return !!t.symbol; }, bold: true, text: function (t) { return t.symbol || "—"; } },
                            { title: "Asset", flex: true, min: 120, text: function (t) { return t.asset; }, sub: function (t) { return t.assetType; } },
-                           { title: "Type", w: 78, text: function (t) { return t.type; }, color: function (t) { return view.isBuy(t) ? "#007000" : view.isSell(t) ? "#b00000" : Theme.text; } },
+                           { title: "Type", w: 78, text: function (t) { return t.type; }, color: function (t) { return view.isBuy(t) ? Theme.onWindow("#007000") : view.isSell(t) ? Theme.onWindow("#b00000") : Theme.text; } },
                            { title: "Amount", w: 112, right: true, text: function (t) { return t.amount; } },
                            { title: "Owner", w: 50, text: function (t) { return t.owner || "—"; }, color: function () { return Theme.shadow; } },
                            { title: "", w: 42, link: function (t) { return !!t.link; }, text: function (t) { return t.link ? "Filing" : ""; } });

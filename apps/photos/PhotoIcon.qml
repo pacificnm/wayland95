@@ -24,7 +24,7 @@ Item {
 
     // disabled: grey with a white copy a pixel down and right, as Icon95
     Repeater {
-        model: icon.isOwn ? (icon.enabled ? ["#000000"] : ["#ffffff", "#808080"]) : []
+        model: icon.isOwn ? (icon.enabled ? [String(Theme.ink)] : ["#ffffff", "#808080"]) : []
         Canvas {
             required property string modelData
             required property int index
@@ -39,8 +39,8 @@ Item {
                 var ctx = getContext("2d");
                 ctx.reset();
                 ctx.scale(width / 16, height / 16);
-                icon.draw(ctx, icon.name, modelData, icon.enabled ? "#000080" : modelData,
-                          icon.enabled ? "#ffffff" : "transparent");
+                icon.draw(ctx, icon.name, modelData, icon.enabled ? Theme.onWindow("#000080") : modelData,
+                          icon.enabled ? Theme.tint("#ffffff") : "transparent");
             }
         }
     }

@@ -343,6 +343,7 @@ Window {
         y: toolbar.y + 14
         spacing: 6
         Text {
+            color: Theme.ink
             anchors.verticalCenter: parent.verticalCenter
             text: "Find:"
             font.family: Theme.fontFamily
@@ -372,6 +373,7 @@ Window {
             height: 20
             style: "raised"
             Text {
+                color: Theme.ink
                 x: 6
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Folders"
@@ -454,6 +456,7 @@ Window {
             spacing: 12
             MailIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 32; kind: "envelope" }
             Text {
+                color: Theme.ink
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "To read and send mail, set up your e-mail account."
                 font.family: Theme.fontFamily
@@ -484,6 +487,7 @@ Window {
                 height: 18
                 Bevel { anchors.fill: parent; style: mouse.pressed ? "thinSunken" : "raised" }
                 Text {
+                    color: Theme.ink
                     x: 4
                     width: parent.width - 16
                     anchors.verticalCenter: parent.verticalCenter
@@ -493,6 +497,7 @@ Window {
                     font.pixelSize: Theme.fontSize
                 }
                 Text {
+                    color: Theme.ink
                     anchors.right: parent.right
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
@@ -649,6 +654,7 @@ Window {
                     width: parent.width - 16
                     spacing: 2
                     Text {
+                        color: Theme.ink
                         width: parent.width
                         elide: Text.ElideRight
                         textFormat: Text.StyledText
@@ -659,6 +665,7 @@ Window {
                         font.pixelSize: Theme.fontSize
                     }
                     Text {
+                        color: Theme.ink
                         visible: preview.has
                         width: parent.width
                         elide: Text.ElideRight
@@ -699,8 +706,9 @@ Window {
                 y: headerStrip.height
                 width: parent.width
                 height: visible ? 20 : 0
-                color: "#ffffe1"
+                color: Theme.tint("#ffffe1")
                 Text {
+                    color: Theme.ink
                     x: 8
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Pictures from the web in this message are hidden (they would tell the sender when you read it)."
@@ -713,7 +721,10 @@ Window {
                 width: parent.width
                 height: parent.height - y
                 style: "sunken"
-                face: Theme.window
+                // (a message in HTML has colors of its own, chosen for white)
+                readonly property bool paper: Theme.adapts && preview.has && !!preview.m.html
+                id: bodyWell
+                face: paper ? "#ffffff" : Theme.window
                 Flickable {
                     id: bodyFlick
                     x: 2
@@ -737,7 +748,7 @@ Window {
                         wrapMode: TextEdit.Wrap
                         textFormat: preview.has && preview.m.html ? TextEdit.RichText : TextEdit.PlainText
                         text: preview.has ? (preview.m.html || preview.m.text) : ""
-                        color: Theme.text
+                        color: bodyWell.paper ? "#000000" : Theme.text
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize + 2
                         onTextChanged: bodyFlick.contentY = 0
@@ -772,6 +783,7 @@ Window {
             height: 19
             style: "sunken"
             Text {
+                color: Theme.ink
                 x: 4
                 anchors.verticalCenter: parent.verticalCenter
                 text: Mail.messages.length + " message(s), " + window.unreadCount + " unread"
@@ -786,6 +798,7 @@ Window {
             height: 19
             style: "sunken"
             Text {
+                color: Theme.ink
                 x: 4
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 8
@@ -820,6 +833,7 @@ Window {
             show();
         }
         Text {
+            color: Theme.ink
             x: 10
             y: 8
             text: "Move the selected messages to:"

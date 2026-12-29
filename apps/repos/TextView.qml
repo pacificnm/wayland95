@@ -23,13 +23,13 @@ Bevel {
         if (!diff)
             return Theme.text;
         if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff ") || line.startsWith("index "))
-            return "#606060";
+            return Theme.onWindow("#606060");
         if (line.startsWith("@@"))
-            return "#0000a0";
+            return Theme.onWindow("#0000a0");
         if (line.startsWith("+"))
-            return "#007000";
+            return Theme.onWindow("#007000");
         if (line.startsWith("-"))
-            return "#b00000";
+            return Theme.onWindow("#b00000");
         return Theme.text;
     }
 

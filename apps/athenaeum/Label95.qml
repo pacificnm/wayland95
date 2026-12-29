@@ -13,5 +13,5 @@ Text {
     font.family: Theme.fontFamily
     font.pixelSize: small ? Theme.fontSize - 1 : Theme.fontSize
     font.bold: bold
-    linkColor: "#0000c0"
+    linkColor: Theme.onWindow("#0000c0")
 }

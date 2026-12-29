@@ -237,6 +237,7 @@ WaylandCompositor {
                                 id: captionText
                                 anchors.centerIn: parent
                                 text: parent.modelData
+                                color: "#000000"
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize + 2
                             }

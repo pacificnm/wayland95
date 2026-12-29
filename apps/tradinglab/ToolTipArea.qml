@@ -18,8 +18,8 @@ MouseArea {
         y: area.height + 2
         width: tipText.implicitWidth + 8
         height: tipText.implicitHeight + 4
-        color: "#ffffe1"
-        border.color: "black"
-        Text { id: tipText; x: 4; y: 2; text: area.text; textFormat: Text.PlainText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+        color: Theme.tip
+        border.color: Theme.tipBorder
+        Text { color: Theme.ink; id: tipText; x: 4; y: 2; text: area.text; textFormat: Text.PlainText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
     }
 }

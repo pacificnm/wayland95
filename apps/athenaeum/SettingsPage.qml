@@ -97,7 +97,7 @@ Page95 {
                         width: parent.width - 140
                         small: true
                         wrapMode: Text.Wrap
-                        color: Models.claudeKeyError !== "" || !Models.claudeKeySet ? "#800000" : Theme.text
+                        color: Models.claudeKeyError !== "" || !Models.claudeKeySet ? Theme.onWindow("#800000") : Theme.text
                         text: Models.claudeKeyError !== "" ? Models.claudeKeyError
                             : !Models.keyringAvailable ? "No keyring is running, so a key cannot be saved. ANTHROPIC_API_KEY is used if it is set."
                             : Models.claudeKeySet ? "A key is set, kept in the keyring. Enter another to replace it."
@@ -124,7 +124,7 @@ Page95 {
                         y: 18
                         width: parent.width - 120
                         wrapMode: Text.Wrap
-                        color: Models.checked && !Models.reachable ? "#800000" : Theme.text
+                        color: Models.checked && !Models.reachable ? Theme.onWindow("#800000") : Theme.text
                         text: Models.checking ? "Checking..."
                             : !Models.checked ? ""
                             : Models.reachable ? "Running at " + Models.url + " · " + Models.installed.length + (Models.installed.length === 1 ? " model installed" : " models installed")

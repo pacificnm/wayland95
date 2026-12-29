@@ -697,7 +697,7 @@ Item {
             x: 12; y: 258; width: 372; height: 14
             elide: Text.ElideRight
             text: databaseDialog.result
-            color: databaseDialog.resultOk ? "#006000" : "#c00000"
+            color: databaseDialog.resultOk ? Theme.onWindow("#006000") : Theme.onWindow("#c00000")
         }
         Button95 { x: 12; y: 278; width: 110; text: "Test Connection"; onClicked: databaseDialog.test() }
         Button95 { x: 238; y: 278; width: 70; text: "OK"; isDefault: true; onClicked: databaseDialog.accept() }
@@ -814,7 +814,7 @@ Item {
         Label95 {
             x: 110; y: 260; width: 210
             wrapMode: Text.Wrap
-            color: projectDialog.testResult === "" ? Theme.shadow : projectDialog.testOk ? "#008000" : "#c00000"
+            color: projectDialog.testResult === "" ? Theme.shadow : projectDialog.testOk ? Theme.onWindow("#008000") : Theme.onWindow("#c00000")
             text: projectDialog.testResult !== "" ? projectDialog.testResult
                 : "For every AI Chat in the app. Blank: ANTHROPIC_API_KEY where it runs; ${secret:NAME} the keyring's "
                   + "(Project > Secrets...); ${env:NAME} another variable. A key typed here is kept in the project and inside programs made from it."
@@ -2214,7 +2214,7 @@ Item {
                 y: 354; width: 416; height: 34
                 wrapMode: Text.Wrap
                 verticalAlignment: Text.AlignTop
-                color: apiDialog.result === "" ? Theme.shadow : apiDialog.resultOk ? "#006000" : "#c00000"
+                color: apiDialog.result === "" ? Theme.shadow : apiDialog.resultOk ? Theme.onWindow("#006000") : Theme.onWindow("#c00000")
                 text: apiDialog.result !== "" ? apiDialog.result
                     : "Any of these can be ${secret:NAME} (kept in the keyring: Project > Secrets...) or ${env:NAME} (an environment variable): then the key isn't in the project, or in programs made from it."
             }
@@ -2352,7 +2352,7 @@ Item {
                     x: 128
                     height: parent.height
                     text: secretsDialog.present[secretRow.modelData.name] ? "✓" : ""
-                    color: secretRow.index === secretsDialog.current ? Theme.selectionText : "#006000"
+                    color: secretRow.index === secretsDialog.current ? Theme.selectionText : Theme.onWindow("#006000")
                 }
                 MouseArea { anchors.fill: parent; onClicked: secretsDialog.select(secretRow.index) }
             }
@@ -2405,7 +2405,7 @@ Item {
                 y: 280; width: 376; height: 76
                 wrapMode: Text.Wrap
                 verticalAlignment: Text.AlignTop
-                color: secretsDialog.result === "" ? Theme.shadow : secretsDialog.resultOk ? "#006000" : "#c00000"
+                color: secretsDialog.result === "" ? Theme.shadow : secretsDialog.resultOk ? Theme.onWindow("#006000") : Theme.onWindow("#c00000")
                 text: secretsDialog.result !== "" ? secretsDialog.result
                     : "Write ${secret:name} where a key goes: an API's sign-in or headers, the AI Chat's key, the database's password; "
                       + "App.secret(\"name\") in code. It's kept in the keyring, never in the project or a program made from it."
@@ -2503,7 +2503,7 @@ Item {
         Label95 {
             x: 12; y: 160; width: 496; height: 34
             wrapMode: Text.Wrap
-            color: endpointDialog.read ? "#006000" : endpointDialog.result !== "" ? "#c00000" : Theme.shadow
+            color: endpointDialog.read ? Theme.onWindow("#006000") : endpointDialog.result !== "" ? Theme.onWindow("#c00000") : Theme.shadow
             text: endpointDialog.result !== "" ? endpointDialog.result
                 : "The endpoint's path (after the API's base URL), like /products. Read gets its records, and makes its fields from them."
         }

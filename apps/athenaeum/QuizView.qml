@@ -109,7 +109,7 @@ Item {
                     visible: !!view.result && !view.answering
                     width: parent.width
                     height: visible ? 50 : 0
-                    color: view.result && view.result.passed ? "#e0ffe0" : "#fff4d0"
+                    color: view.result && view.result.passed ? Theme.tint("#e0ffe0") : Theme.tint("#fff4d0")
                     border.color: Theme.shadow
                     Text {
                         id: pct
@@ -119,19 +119,19 @@ Item {
                         font.family: Theme.fontFamily
                         font.pixelSize: 24
                         font.bold: true
-                        color: "#000000"
+                        color: Theme.ink
                     }
                     Column {
                         x: pct.x + pct.implicitWidth + 14
                         anchors.verticalCenter: parent.verticalCenter
                         Label95 {
                             bold: true
-                            color: "#000000"
+                            color: Theme.ink
                             text: !view.result ? "" : view.result.passed ? "Well done: " + view.result.score + " of " + view.result.total + " right"
                                                                          : view.result.score + " of " + view.result.total + " right: look again at what you missed"
                         }
                         Label95 {
-                            color: "#000000"
+                            color: Theme.ink
                             text: view.kind === "lesson" && view.result && view.result.passed ? "The lesson is marked finished." : "Each answer below shows the passage it comes from."
                         }
                     }
@@ -150,7 +150,7 @@ Item {
                             width: parent.width
                             Text {
                                 text: card.graded ? (card.modelData.correct ? "✔" : "✘") : (card.index + 1) + "."
-                                color: card.graded ? (card.modelData.correct ? "#008000" : "#c00000") : Theme.text
+                                color: card.graded ? (card.modelData.correct ? Theme.onWindow("#008000") : Theme.onWindow("#c00000")) : Theme.text
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize + 1
                                 font.bold: true
@@ -184,7 +184,7 @@ Item {
                                 Rectangle {
                                     anchors.fill: parent
                                     visible: option.isAnswer || (option.wasChosen && !option.isAnswer)
-                                    color: option.isAnswer ? "#d8f8d8" : "#ffd8d8"
+                                    color: option.isAnswer ? Theme.tint("#d8f8d8") : Theme.tint("#ffd8d8")
                                 }
                                 RadioButton95 {
                                     id: radio

@@ -311,8 +311,8 @@ Item {
                                 width: (planCol.width - 12) / 2
                                 elide: Text.ElideRight
                                 textFormat: Text.StyledText
-                                text: (missing ? "<font color=\"#b00000\">✗</font> " : "<font color=\"#007000\">✓</font> ") + Util.plain(modelData.label)
-                                      + (missing ? " <font color=\"#808080\">· " + Util.plain(modelData.lost) + "</font>" : "")
+                                text: (missing ? "<font color=\"" + Theme.onWindow("#b00000") + "\">✗</font> " : "<font color=\"" + Theme.onWindow("#007000") + "\">✓</font> ") + Util.plain(modelData.label)
+                                      + (missing ? " <font color=\"" + Theme.onWindow("#808080") + "\">· " + Util.plain(modelData.lost) + "</font>" : "")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
                                 color: Theme.text
@@ -382,7 +382,7 @@ Item {
             x: 6
             y: 3
             text: tr.row.ok ? "✓" : "✗"
-            color: tr.row.ok ? "#007000" : "#b00000"
+            color: tr.row.ok ? Theme.onWindow("#007000") : Theme.onWindow("#b00000")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             font.bold: true
@@ -419,7 +419,7 @@ Item {
             text: (tr.row.fields ? (tr.open ? "▾ " : "▸ ") : "") + (tr.row.detail || "")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
-            color: tr.row.fields ? "#0000c0" : Theme.shadow
+            color: tr.row.fields ? Theme.onWindow("#0000c0") : Theme.shadow
             MouseArea { anchors.fill: parent; enabled: !!tr.row.fields; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: tr.open = !tr.open }
         }
         Text {

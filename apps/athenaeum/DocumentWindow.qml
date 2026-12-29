@@ -194,7 +194,7 @@ Window {
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
             textFormat: Text.PlainText
-            color: doc.error !== "" ? "#c00000" : Theme.text
+            color: doc.error !== "" ? Theme.onWindow("#c00000") : Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             text: win.statusNote !== "" ? win.statusNote : doc.error !== "" ? doc.error : doc.saved ? "Saved" : "Saving..."

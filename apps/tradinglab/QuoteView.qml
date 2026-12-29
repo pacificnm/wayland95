@@ -210,7 +210,7 @@ Item {
                     width: parent.width
                     spacing: 8
                     Repeater {
-                        model: view.q && view.q.book ? [["Bid", view.q.book.bid, view.q.book.bidSize, "#007000"], ["Ask", view.q.book.ask, view.q.book.askSize, "#b00000"]] : []
+                        model: view.q && view.q.book ? [["Bid", view.q.book.bid, view.q.book.bidSize, Theme.onWindow("#007000")], ["Ask", view.q.book.ask, view.q.book.askSize, Theme.onWindow("#b00000")]] : []
                         delegate: Bevel {
                             required property var modelData
                             style: "thinSunken"
@@ -266,7 +266,7 @@ Item {
                     delegate: Bevel {
                         required property var modelData
                         style: "thinSunken"
-                        face: modelData.pct === null ? Theme.window : modelData.pct >= 0 ? "#e2f4e2" : "#f8e0e0"
+                        face: modelData.pct === null ? Theme.window : modelData.pct >= 0 ? Theme.tint("#e2f4e2") : Theme.tint("#f8e0e0")
                         width: 62
                         height: 36
                         Column {

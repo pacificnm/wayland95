@@ -266,7 +266,7 @@ Item {
             height: 40
             wrapMode: Text.Wrap
             verticalAlignment: Text.AlignTop
-            color: "#000080"
+            color: Theme.onWindow("#000080")
             text: editDialog.working ? "Connecting to check the account..." : editDialog.note
         }
         Row {
@@ -307,7 +307,7 @@ Item {
             x: 10; y: 30; width: parent.width - 20; height: 32
             visible: !!passwordDialog.error
             wrapMode: Text.Wrap
-            color: "#a00000"
+            color: Theme.onWindow("#a00000")
             text: passwordDialog.error ? "That password wasn't accepted." : ""
         }
         Label { x: 10; y: 64; text: "<u>P</u>assword:" }
@@ -374,7 +374,7 @@ Item {
             width: cap.implicitWidth + 4
             height: cap.implicitHeight
             color: Theme.face
-            Text { id: cap; x: 2; text: group.title; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+            Text { color: Theme.ink; id: cap; x: 2; text: group.title; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
         }
         Item { id: inner; anchors.fill: parent }
     }

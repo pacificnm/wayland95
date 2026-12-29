@@ -31,7 +31,7 @@ Dialog95 {
             h += "<p><i>" + esc(p.name) + "</i></p><ol>";
             for (var k = 0; k < p.senses.length; ++k) {
                 var s = p.senses[k];
-                h += "<li>" + esc(s.definition) + (s.example ? "<br><span style='color:#606060'>“" + esc(s.example) + "”</span>" : "") + "</li>";
+                h += "<li>" + esc(s.definition) + (s.example ? "<br><span style='color:" + Theme.onWindow("#606060") + "'>“" + esc(s.example) + "”</span>" : "") + "</li>";
             }
             h += "</ol>";
         }

@@ -150,7 +150,7 @@ Window {
             y: 28
             width: parent.width
             wrapMode: Text.WordWrap
-            color: window.image && !window.imageOk ? "#c00000" : Theme.text
+            color: window.image && !window.imageOk ? Theme.onWindow("#c00000") : Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             text: !window.image ? "Choose the image to write."
@@ -183,7 +183,7 @@ Window {
             y: 28
             width: parent.width
             wrapMode: Text.WordWrap
-            color: !window.fits ? "#c00000" : Theme.text
+            color: !window.fits ? Theme.onWindow("#c00000") : Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             text: !Writer.drives.length ? "Plug in a USB drive or memory card. It appears here."

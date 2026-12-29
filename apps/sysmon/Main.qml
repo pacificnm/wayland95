@@ -38,11 +38,11 @@ Window {
     readonly property var history: Monitor.history
     function values(key) { return history[key] || []; }
 
-    readonly property color cpuColor: "#008000"
-    readonly property color memColor: "#0000c0"
-    readonly property color swapColor: "#a000a0"
-    readonly property color inColor: "#008000"
-    readonly property color outColor: "#c00000"
+    readonly property color cpuColor: Theme.onWindow("#008000")
+    readonly property color memColor: Theme.onWindow("#0000c0")
+    readonly property color swapColor: Theme.onWindow("#a000a0")
+    readonly property color inColor: Theme.onWindow("#008000")
+    readonly property color outColor: Theme.onWindow("#c00000")
 
     // -------------------------------------------------------------- menus
     function setSpeed(ms) { Monitor.interval = ms; }
@@ -157,6 +157,7 @@ Window {
                 width: parent.width
                 height: 44
                 Text {
+                    color: Theme.ink
                     id: coresLabel
                     text: "Each processor core:"
                     font.family: Theme.fontFamily
@@ -282,6 +283,7 @@ Window {
                             height: 18
                             Bevel { anchors.fill: parent; style: headerMouse.pressed ? "pressed" : "raised" }
                             Text {
+                                color: Theme.ink
                                 x: 4
                                 width: parent.width - 8
                                 anchors.verticalCenter: parent.verticalCenter
@@ -424,6 +426,7 @@ Window {
                 height: 20
                 style: "thinSunken"
                 Text {
+                    color: Theme.ink
                     x: 4
                     width: parent.width - 8
                     anchors.verticalCenter: parent.verticalCenter

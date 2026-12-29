@@ -171,7 +171,7 @@ Item {
         padding: 16
         Label95 { dim: true; text: view.cur ? view.cur.group.title : "" }
         Heading95 { level: 1; width: page.availableWidth; wrapMode: Text.Wrap; text: view.cur ? view.cur.topic.title : "" }
-        Label95 { width: page.availableWidth; wrapMode: Text.Wrap; font.pixelSize: Theme.fontSize + 2; color: "#404040"; text: view.cur ? view.cur.topic.summary : "" }
+        Label95 { width: page.availableWidth; wrapMode: Text.Wrap; font.pixelSize: Theme.fontSize + 2; color: Theme.onWindow("#404040"); text: view.cur ? view.cur.topic.summary : "" }
         Button95 {
             visible: !!view.cur && !!view.cur.topic.view
             text: "Open this screen"

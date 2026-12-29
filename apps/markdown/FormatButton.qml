@@ -42,7 +42,7 @@ Item {
             visible: button.letter.length > 0
             anchors.centerIn: parent
             text: button.letter
-            color: button.enabled ? "#000000" : Theme.disabledText
+            color: button.enabled ? Theme.ink : Theme.disabledText
             font.family: "Liberation Serif"
             font.pixelSize: 15
             font.bold: button.letterBold

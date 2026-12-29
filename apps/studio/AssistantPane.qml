@@ -375,7 +375,7 @@ Item {
             width: parent.width - loginButtons.width - 4
             wrapMode: Text.Wrap
             verticalAlignment: Text.AlignTop
-            color: loginRow.good || claude.loginState === "checking" ? Theme.shadow : "#a00000"
+            color: loginRow.good || claude.loginState === "checking" ? Theme.shadow : Theme.onWindow("#a00000")
             text: (loginRow.good ? "✓ " : "") + claude.loginText
         }
         Row {
@@ -509,7 +509,7 @@ Item {
         visible: !pane.usingClaude && agent.modelsError !== ""
         wrapMode: Text.Wrap
         verticalAlignment: Text.AlignTop
-        color: "#a00000"
+        color: Theme.onWindow("#a00000")
         text: agent.modelsError
     }
 
@@ -664,9 +664,9 @@ Item {
                 persistentSelection: true // through its right-click menu
                 wrapMode: TextEdit.Wrap
                 textFormat: entry.kind === "assistant" ? TextEdit.MarkdownText : TextEdit.PlainText
-                color: entry.kind === "error" ? "#a00000"
+                color: entry.kind === "error" ? Theme.onWindow("#a00000")
                      : entry.kind === "note" ? Theme.shadow
-                     : entry.kind === "tool" ? (entry.message.ok ? Theme.shadow : "#a00000")
+                     : entry.kind === "tool" ? (entry.message.ok ? Theme.shadow : Theme.onWindow("#a00000"))
                      : Theme.text
                 selectionColor: Theme.selection
                 selectedTextColor: Theme.selectionText
@@ -920,7 +920,7 @@ Item {
                 y: -height - 2
                 width: tipText.implicitWidth + 8
                 height: tipText.implicitHeight + 4
-                color: "#ffffe1"
+                color: Theme.tint("#ffffe1")
                 border.color: Theme.text
                 z: 10
                 Label95 { id: tipText; x: 4; y: 2; text: "Attach files (or paste a picture, or drop files here)" }
@@ -989,6 +989,7 @@ Item {
 
     // puts text on the clipboard
     TextEdit {
+        color: Theme.ink
         id: clipboardHelper
         visible: false
         function put(t) {

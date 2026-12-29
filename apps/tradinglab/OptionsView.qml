@@ -325,13 +325,13 @@ Item {
                 model: view.busiest
                 emptyText: "No contracts traded today."
                 columns: [
-                    { title: "Contract", flex: true, min: 150, bold: true, text: function (c) { return core.callPure("contractLabel", [c]); }, color: function (c) { return c.type === "C" ? "#007000" : "#b00000"; } },
+                    { title: "Contract", flex: true, min: 150, bold: true, text: function (c) { return core.callPure("contractLabel", [c]); }, color: function (c) { return c.type === "C" ? Theme.onWindow("#007000") : Theme.onWindow("#b00000"); } },
                     { title: "Days", w: 44, right: true, text: function (c) { return (view.chain.expirations.find(function (e) { return e.date === c.exp; }) || { dte: "" }).dte; } },
                     { title: "Last", w: 56, right: true, text: function (c) { return view.f2(c.last ?? view.midOf(c)); } },
                     { title: "Volume", w: 64, right: true, text: function (c) { return view.n0(c.volume); } },
                     { title: "Open int.", w: 70, right: true, text: function (c) { return view.n0(c.oi); } },
                     { title: "Vol / OI", w: 60, right: true, tip: "Volume above open interest means new positions are being opened today",
-                      text: function (c) { return c.oi ? (c.volume / c.oi).toFixed(2) : "—"; }, color: function (c) { return c.oi && c.volume / c.oi > 1 ? "#007000" : Theme.text; } },
+                      text: function (c) { return c.oi ? (c.volume / c.oi).toFixed(2) : "—"; }, color: function (c) { return c.oi && c.volume / c.oi > 1 ? Theme.onWindow("#007000") : Theme.text; } },
                     { title: "IV", w: 56, right: true, text: function (c) { return view.pc(c.iv); } }
                 ]
                 onCellClicked: (row, c) => view.exp = c.exp
@@ -370,8 +370,8 @@ Item {
                 id: chainTable
                 width: parent.width
                 model: view.rows
-                readonly property var callFill: function (r) { return view.itm(r.call) ? "#fff4cc" : ""; }
-                readonly property var putFill: function (r) { return view.itm(r.put) ? "#fff4cc" : ""; }
+                readonly property var callFill: function (r) { return view.itm(r.call) ? Theme.tint("#fff4cc") : ""; }
+                readonly property var putFill: function (r) { return view.itm(r.put) ? Theme.tint("#fff4cc") : ""; }
                 function col(title, side, f, tip) {
                     return { title: title, w: 52, right: true, tip: tip || "", fill: side === "call" ? callFill : putFill, text: function (r) { return f(r[side]); } };
                 }
@@ -385,7 +385,7 @@ Item {
                     c.push(col("Delta", "call", function (x) { return x ? view.f2(x.delta) : "—"; }), col("IV", "call", function (x) { return x ? view.pc(x.iv) : "—"; }),
                            col("OI", "call", function (x) { return x ? view.n0(x.oi) : "—"; }), col("Vol", "call", function (x) { return x ? view.n0(x.volume) : "—"; }),
                            col("Ask", "call", function (x) { return x ? view.f2(x.ask) : "—"; }), col("Bid", "call", function (x) { return x ? view.f2(x.bid) : "—"; }));
-                    c.push({ title: "Strike", w: 60, right: true, bold: true, text: function (r) { return r.strike; }, fill: function () { return "#e8e8e8"; } });
+                    c.push({ title: "Strike", w: 60, right: true, bold: true, text: function (r) { return r.strike; }, fill: function () { return Theme.tint("#e8e8e8"); } });
                     c.push(col("Bid", "put", function (x) { return x ? view.f2(x.bid) : "—"; }), col("Ask", "put", function (x) { return x ? view.f2(x.ask) : "—"; }),
                            col("Vol", "put", function (x) { return x ? view.n0(x.volume) : "—"; }), col("OI", "put", function (x) { return x ? view.n0(x.oi) : "—"; }),
                            col("IV", "put", function (x) { return x ? view.pc(x.iv) : "—"; }), col("Delta", "put", function (x) { return x ? view.f2(x.delta) : "—"; }));
@@ -393,13 +393,13 @@ Item {
                                   col("Vega", "put", function (x) { return x ? view.f3(x.vega) : "—"; }));
                     return c;
                 }
-                rowFill: function (r) { return r.strike === view.atm ? "#dde8ff" : ""; }
+                rowFill: function (r) { return r.strike === view.atm ? Theme.tint("#dde8ff") : ""; }
             }
             Row {
                 spacing: 8
-                Label95 { bold: true; color: "#007000"; text: "◀ Calls" }
+                Label95 { bold: true; color: Theme.onWindow("#007000"); text: "◀ Calls" }
                 Label95 { dim: true; text: "strike in the middle, the at-the-money row in blue" }
-                Label95 { bold: true; color: "#b00000"; text: "Puts ▶" }
+                Label95 { bold: true; color: Theme.onWindow("#b00000"); text: "Puts ▶" }
             }
             SvNote { text: "Shaded cells are in the money. Delta is roughly the share exposure per contract (0.50 ≈ 50 shares) and a rough chance of finishing in the money. Wide bid–ask gaps mean expensive trading." }
         }

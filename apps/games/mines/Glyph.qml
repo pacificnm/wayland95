@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // Small drawings for the minefield, on a 16x16 grid scaled to `size`:
 // "mine", "wrong" (a flag that was wrong: a mine crossed out), "flag",
@@ -11,7 +12,10 @@ Canvas {
 
     width: size
     height: size
+    // (the mine and the flag's pole)
+    property string ink: String(Theme.ink)
     onKindChanged: requestPaint()
+    onInkChanged: requestPaint()
 
     onPaint: {
         var ctx = getContext("2d");
@@ -20,19 +24,19 @@ Canvas {
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
         function mine() {
             // a round mine with four spikes and a shine
-            rect(7.5, 2, 1, 12, "#000000");
-            rect(2, 7.5, 12, 1, "#000000");
-            ctx.strokeStyle = "#000000";
+            rect(7.5, 2, 1, 12, glyph.ink);
+            rect(2, 7.5, 12, 1, glyph.ink);
+            ctx.strokeStyle = glyph.ink;
             ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(4, 4); ctx.lineTo(12, 12); ctx.moveTo(12, 4); ctx.lineTo(4, 12); ctx.stroke();
-            ctx.fillStyle = "#000000";
+            ctx.fillStyle = glyph.ink;
             ctx.beginPath(); ctx.arc(8, 8, 4.2, 0, 2 * Math.PI); ctx.fill();
-            rect(6, 6, 2, 2, "#ffffff");
+            rect(6, 6, 2, 2, Theme.adapts ? String(Theme.window) : "#ffffff");
         }
         function flag(x, y) {
-            rect(x + 3, y + 10, 6, 1, "#000000");    // foot
-            rect(x + 1, y + 11, 10, 2, "#000000");
-            rect(x + 6, y + 2, 1, 9, "#000000");     // pole
+            rect(x + 3, y + 10, 6, 1, glyph.ink);    // foot
+            rect(x + 1, y + 11, 10, 2, glyph.ink);
+            rect(x + 6, y + 2, 1, 9, glyph.ink);     // pole
             ctx.fillStyle = "#ff0000";               // pennant
             ctx.beginPath(); ctx.moveTo(x + 7, y + 1); ctx.lineTo(x + 7, y + 7); ctx.lineTo(x + 2, y + 4);
             ctx.closePath(); ctx.fill();

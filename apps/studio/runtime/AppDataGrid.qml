@@ -261,7 +261,7 @@ AppElement {
         var look = f.look || lookOf(f);
         var st = { foreColor: "", backColor: "", fontBold: look.bold, fontItalic: false, icon: "" };
         if (isNumber(value) && Number(value) < 0 && (look.red || (negativeColor !== "" && look.numeric)))
-            st.foreColor = negativeColor !== "" ? negativeColor : "#c00000";
+            st.foreColor = negativeColor !== "" ? negativeColor : Theme.onWindow("#c00000");
         var more = [];
         if (typeof rowStyle === "function" && record)
             more.push(rowStyle(record));
@@ -972,7 +972,7 @@ AppElement {
                             horizontalAlignment: grid.totals[total.modelData.name] !== undefined ? Text.AlignRight : Text.AlignLeft
                             color: grid.isNumber(total.value) && Number(total.value) < 0
                                    && (total.modelData.look.red || (grid.negativeColor !== "" && total.modelData.look.numeric))
-                                   ? (grid.negativeColor !== "" ? grid.negativeColor : "#c00000") : grid.textColor
+                                   ? (grid.negativeColor !== "" ? grid.negativeColor : Theme.onWindow("#c00000")) : grid.textColor
                             font.family: grid.family
                             font.pixelSize: grid.pixelSize
                             font.bold: grid.summaryBold || grid.fontBold
@@ -1137,7 +1137,7 @@ AppElement {
                     anchors.verticalCenter: parent.verticalCenter
                     text: grid.loading ? "Loading…" : grid.loadError !== "" ? grid.loadError
                         : grid.hasMore ? "More..." + (grid.offlineText !== "" ? "   " + grid.offlineText : "") : grid.offlineText
-                    color: grid.loading || (!grid.hasMore && grid.offlineText !== "") ? Theme.shadow : grid.loadError !== "" ? "#c00000" : "#0000c0"
+                    color: grid.loading || (!grid.hasMore && grid.offlineText !== "") ? Theme.shadow : grid.loadError !== "" ? Theme.onWindow("#c00000") : Theme.onWindow("#0000c0")
                     font.family: grid.family
                     font.pixelSize: grid.pixelSize
                     font.underline: moreArea.containsMouse

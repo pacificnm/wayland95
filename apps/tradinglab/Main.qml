@@ -431,7 +431,7 @@ Window {
     Bevel {
         id: ribbonWell
         style: "sunken"
-        face: Theme.shadow
+        face: Theme.adapts ? Theme.window : Theme.shadow
         x: 4
         y: menuBar.y + menuBar.height + 4
         width: 92
@@ -464,7 +464,7 @@ Window {
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
                         font.pixelSize: 10
-                        color: place.current ? Theme.text : "white"
+                        color: place.current ? Theme.text : Theme.adapts ? Theme.ink : "white"
                     }
                     MouseArea {
                         id: placeMouse
@@ -492,6 +492,7 @@ Window {
             onLoaded: if (item.hasOwnProperty("app")) item.app = app
         }
         Text {
+            color: Theme.ink
             anchors.centerIn: parent
             visible: viewLoader.status === Loader.Error
             text: "This screen is not available."

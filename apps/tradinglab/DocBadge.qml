@@ -7,8 +7,8 @@ Rectangle {
     id: badge
     property string text: ""
     property string tone: "grey"
-    readonly property var tones: ({ green: ["#dff2df", "#1e6b1e"], blue: ["#dde8fb", "#1f4f9e"], amber: ["#fbf0d0", "#80590a"],
-                                    red: ["#fbdede", "#a01e1e"], grey: ["#e8e8e8", "#404040"], purple: ["#ece2fa", "#5b2c9a"] })
+    readonly property var tones: ({ green: [Theme.tint("#dff2df"), Theme.onWindow("#1e6b1e")], blue: [Theme.tint("#dde8fb"), Theme.onWindow("#1f4f9e")], amber: [Theme.tint("#fbf0d0"), Theme.onWindow("#80590a")],
+                                    red: [Theme.tint("#fbdede"), Theme.onWindow("#a01e1e")], grey: [Theme.tint("#e8e8e8"), Theme.onWindow("#404040")], purple: [Theme.tint("#ece2fa"), Theme.onWindow("#5b2c9a")] })
     implicitWidth: t.implicitWidth + 10
     implicitHeight: 16
     color: (tones[tone] || tones.grey)[0]

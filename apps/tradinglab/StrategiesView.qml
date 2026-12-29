@@ -404,7 +404,7 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize + 1
                         }
-                        Label95 { visible: qa.open; width: parent.width; leftPadding: 16; wrapMode: Text.Wrap; color: "#004080"; font.pixelSize: Theme.fontSize + 1; text: qa.modelData.a }
+                        Label95 { visible: qa.open; width: parent.width; leftPadding: 16; wrapMode: Text.Wrap; color: Theme.onWindow("#004080"); font.pixelSize: Theme.fontSize + 1; text: qa.modelData.a }
                         Button95 { visible: !qa.open; text: "Show answer"; height: 21; onClicked: qa.open = true }
                     }
                 }

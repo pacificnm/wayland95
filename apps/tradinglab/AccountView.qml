@@ -163,7 +163,7 @@ Item {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize
                         }
-                        Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: "#e4e4e4" }
+                        Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Theme.tint("#e4e4e4") }
                         MouseArea { anchors.fill: parent; onClicked: view.switchTo(acctRow.modelData.id) }
                     }
                 }
@@ -223,9 +223,9 @@ Item {
                     width: badge.implicitWidth + 12
                     height: 17
                     radius: 8
-                    color: "#dce8f5"
+                    color: Theme.tint("#dce8f5")
                     border.color: "#7f9db9"
-                    Label95 { id: badge; anchors.centerIn: parent; text: "paper account"; small: true; color: "#1f3f66" }
+                    Label95 { id: badge; anchors.centerIn: parent; text: "paper account"; small: true; color: Theme.onWindow("#1f3f66") }
                 }
                 Label95 {
                     anchors.verticalCenter: parent.verticalCenter

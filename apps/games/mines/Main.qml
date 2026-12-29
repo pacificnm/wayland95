@@ -418,8 +418,8 @@ Window {
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
                                 font.bold: true
-                                color: ["#000000", "#0000ff", "#008000", "#ff0000", "#000080",
-                                        "#800000", "#008080", "#000000", "#808080"][cell.adj]
+                                color: Theme.onWindow(["#000000", "#0000ff", "#008000", "#ff0000", "#000080",
+                                        "#800000", "#008080", "#000000", "#808080"][cell.adj])
                             }
                             Glyph {
                                 x: cell.flat ? 1 : 0
@@ -429,6 +429,7 @@ Window {
                                     : (cell.mark === 1 && !cell.open) ? "flag" : ""
                             }
                             Text {
+                                color: Theme.ink
                                 anchors.fill: parent
                                 visible: cell.mark === 2 && !cell.open && !cell.showMine
                                 text: "?"
@@ -444,7 +445,7 @@ Window {
                                 anchors.margins: 2
                                 visible: window.cursor === cell.index && board.activeFocus
                                 color: "transparent"
-                                border.color: "#000000"
+                                border.color: Theme.ink
                                 border.width: 1
                             }
                         }
@@ -586,6 +587,7 @@ Window {
             Repeater {
                 model: ["Height:", "Width:", "Mines:"]
                 delegate: Text {
+                    color: Theme.ink
                     required property string modelData
                     height: 21
                     verticalAlignment: Text.AlignVCenter
@@ -640,18 +642,21 @@ Window {
                     spacing: 0
                     readonly property int t: bestDialog.stamp >= 0 ? window.bestTime(modelData) : 0
                     Text {
+                        color: Theme.ink
                         width: 90
                         text: window.levels[parent.modelData].name + ":"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
                     }
                     Text {
+                        color: Theme.ink
                         width: 80
                         text: parent.t + " seconds"
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
                     }
                     Text {
+                        color: Theme.ink
                         text: bestDialog.stamp >= 0 ? window.bestName(parent.modelData) : ""
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
@@ -701,6 +706,7 @@ Window {
         onAccepted: done()
 
         Text {
+            color: Theme.ink
             x: 14
             y: 12
             width: nameDialog.width - 28

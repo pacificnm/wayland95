@@ -28,9 +28,9 @@ Window {
     color: Theme.face
     title: "Calculator"
 
-    readonly property color blue: "#0000c0"
-    readonly property color red: "#c00000"
-    readonly property color purple: "#800080"
+    readonly property color blue: Theme.onWindow("#0000c0")
+    readonly property color red: Theme.onWindow("#c00000")
+    readonly property color purple: Theme.onWindow("#800080")
 
     CalcEngine {
         id: calc
@@ -144,6 +144,7 @@ Window {
 
     // a hidden TextEdit for the clipboard
     TextEdit {
+        color: Theme.ink
         id: clip
         visible: false
         function put(t) { text = t; selectAll(); copy(); }
@@ -252,6 +253,7 @@ Window {
             y: 1
             style: "thinSunken"
             Text {
+                color: Theme.ink
                 anchors.centerIn: parent
                 text: calc.memory ? "M" : ""
                 font.family: Theme.fontFamily
@@ -266,6 +268,7 @@ Window {
             y: 1
             style: "thinSunken"
             Text {
+                color: Theme.ink
                 anchors.centerIn: parent
                 text: calc.openBrackets > 0 ? "(=" + calc.openBrackets : ""
                 font.family: Theme.fontFamily

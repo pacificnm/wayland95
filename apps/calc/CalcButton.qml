@@ -10,7 +10,7 @@ Item {
 
     property string text: ""
     property string key: text
-    property color ink: "#0000c0"
+    property color ink: Theme.onWindow("#0000c0")
     property bool enabled: true
     property bool flashing: false
     signal clicked(string key)

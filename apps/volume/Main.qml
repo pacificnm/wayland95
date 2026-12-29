@@ -108,6 +108,7 @@ Window {
     }
 
     Text {
+        color: Theme.ink
         anchors.centerIn: parent
         width: parent.width - 40
         horizontalAlignment: Text.AlignHCenter
@@ -128,6 +129,7 @@ Window {
         height: 20
         style: "thinSunken"
         Text {
+            color: Theme.ink
             x: 4
             width: parent.width - 8
             anchors.verticalCenter: parent.verticalCenter
@@ -167,6 +169,7 @@ Window {
         }
 
         Text {
+            color: Theme.ink
             x: 12
             y: 16
             text: "Mi<u>x</u>er device:"
@@ -188,6 +191,7 @@ Window {
             height: 70
         }
         Text {
+            color: Theme.ink
             x: 20
             y: 46
             text: " Adjust volume for "

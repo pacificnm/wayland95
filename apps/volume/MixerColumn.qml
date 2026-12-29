@@ -21,6 +21,7 @@ Item {
     height: 250
 
     Text {
+        color: Theme.ink
         id: titleText
         x: 4
         y: 6
@@ -47,6 +48,7 @@ Item {
     }
 
     Text {
+        color: Theme.ink
         x: 10
         y: 58
         text: "Volume:"

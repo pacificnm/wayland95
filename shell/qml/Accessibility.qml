@@ -145,10 +145,11 @@ QtObject {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: captionText.implicitWidth + 16
                         height: captionText.implicitHeight + 8
-                        color: "#ffffe1"
-                        border.color: "#000000"
+                        color: Ui.Theme.tip
+                        border.color: Ui.Theme.tipBorder
                         Text {
                             id: captionText
+                            color: Theme.ink
                             anchors.centerIn: parent
                             text: parent.modelData
                             font.family: Theme.fontFamily

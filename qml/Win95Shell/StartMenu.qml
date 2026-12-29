@@ -24,8 +24,14 @@ FocusScope {
     function sz(n) { return Math.round(n * zoom); }
     readonly property int fontSize: sz(Theme.fontSize)
 
-    width: sidebar.width + 6 + sz(168)
-    height: mainHeight + 6
+    // a skin can have a line of text above the entries instead of the
+    // sidebar, and rounded corners the entries keep clear of
+    readonly property var skin: Ui.Theme.skin
+    readonly property int pad: Theme.flat ? 8 : 3
+    readonly property int headingHeight: skin.heading ? sz(30) : 0
+    readonly property int listTop: pad + headingHeight
+    width: sidebar.width + 2 * pad + sz(168)
+    height: listTop + mainHeight + pad
 
     signal runRequested()
     signal shutDownRequested()
@@ -196,7 +202,7 @@ FocusScope {
             var x, y;
             if (k === 1) {
                 x = menu.width - 3;
-                y = rowY(path[0]) - 3;
+                y = rowY(path[0]) - 3; // (its first entry beside this one)
             } else {
                 var prev = out[k - 2];
                 var at = path[k - 1];
@@ -222,7 +228,7 @@ FocusScope {
     }
 
     function rowY(i) {
-        var y = 3;
+        var y = listTop;
         for (var k = 0; k < i; ++k)
             y += entries[k].separator ? separatorHeight : rowHeight;
         return y;
@@ -416,7 +422,21 @@ FocusScope {
         event.accepted = true;
     }
 
-    Bevel { anchors.fill: parent; raised: true; face: Theme.menu }
+    Bevel { anchors.fill: parent; raised: true; face: Theme.menu; role: "popup" }
+
+    Text {
+        visible: menu.headingHeight > 0
+        x: menu.pad + 8
+        y: menu.pad
+        height: menu.headingHeight
+        verticalAlignment: Text.AlignVCenter
+        text: menu.skin.heading
+        color: Ui.Theme.accentText
+        opacity: 0.75
+        font.family: Ui.Theme.headingFamily
+        font.pixelSize: menu.sz(10)
+        font.letterSpacing: 2
+    }
 
     // --- a program's menu (right-click) ------------------------------------
     // programs in the submenus have one: an installed one (desktopId) or one
@@ -504,7 +524,8 @@ FocusScope {
         id: sidebar
         x: 3
         y: 3
-        width: menu.sz(22)
+        visible: menu.skin.sidebar
+        width: menu.skin.sidebar ? menu.sz(22) : 0
         height: parent.height - 6
         color: "#808080"
 
@@ -540,9 +561,9 @@ FocusScope {
     // --- main entries ----------------------------------------------------
     Column {
         id: list
-        x: sidebar.x + sidebar.width
-        y: 3
-        width: menu.width - x - 3
+        x: menu.skin.sidebar ? sidebar.x + sidebar.width : menu.pad
+        y: menu.listTop
+        width: menu.width - x - menu.pad
 
         Repeater {
             model: menu.entries
@@ -560,14 +581,17 @@ FocusScope {
                     visible: !!row.modelData.separator
                     x: 2
                     anchors.verticalCenter: parent.verticalCenter
-                    Rectangle { width: row.width - 4; height: 1; color: Theme.shadow }
-                    Rectangle { width: row.width - 4; height: 1; color: Theme.highlight }
+                    Rectangle { width: row.width - 4; height: 1; color: Theme.flat ? Ui.Theme.border : Theme.shadow }
+                    Rectangle { visible: !Theme.flat; width: row.width - 4; height: 1; color: Theme.highlight }
                 }
 
                 Rectangle {
                     anchors.fill: parent
                     visible: row.highlighted
                     color: Theme.selectionBlue
+                    radius: Ui.Theme.selectionRadius
+                    border.width: Theme.flat ? 1 : 0
+                    border.color: Ui.Theme.selectionBorder
                 }
 
                 MenuIcon {
@@ -584,7 +608,8 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.StyledText
                     text: row.modelData.separator ? "" : menu.underlined(row.modelData.label, row.modelData.key)
-                    color: row.highlighted ? Theme.selectionText : Theme.menuText
+                    color: Theme.flat && row.modelData.action === "shutdown" ? Ui.Theme.warningText
+                           : row.highlighted ? Theme.selectionText : Theme.menuText
                     font.family: Theme.fontFamily
                     font.pixelSize: menu.fontSize
                 }
@@ -640,7 +665,7 @@ FocusScope {
             width: modelData ? modelData.width : 0
             height: modelData ? modelData.height : 0
 
-            Bevel { anchors.fill: parent; raised: true; face: Theme.menu }
+            Bevel { anchors.fill: parent; raised: true; face: Theme.menu; role: "menu" }
 
             Repeater {
                 model: flyout.shown
@@ -661,6 +686,9 @@ FocusScope {
                         anchors.fill: parent
                         visible: subRow.highlighted
                         color: Theme.selectionBlue
+                        radius: Ui.Theme.selectionRadius
+                        border.width: Theme.flat ? 1 : 0
+                        border.color: Ui.Theme.selectionBorder
                     }
                     Image {
                         id: appIcon

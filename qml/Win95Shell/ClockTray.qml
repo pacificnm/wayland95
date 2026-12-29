@@ -47,7 +47,7 @@ TrayIcon {
 
     TextMetrics {
         id: timeMetrics
-        font.family: Theme.fontFamily
+        font.family: Ui.Theme.clockFamily
         font.pixelSize: Theme.fontSize
         // a wide time, so the clock doesn't change width every minute
         text: Qt.formatTime(new Date(2000, 0, 1, 12, 58), clockTray.timeFormat)
@@ -55,10 +55,11 @@ TrayIcon {
 
     icon: Component {
         Text {
+            color: Theme.ink
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             text: Qt.formatTime(clockTray.now, clockTray.timeFormat)
-            font.family: Theme.fontFamily
+            font.family: Ui.Theme.clockFamily
             font.pixelSize: Theme.fontSize
         }
     }
@@ -87,6 +88,7 @@ TrayIcon {
 
     // ------------------------------------------------------------ pop-up
     Text {
+        color: Theme.ink
         x: 10
         y: 10
         text: Qt.formatDate(clockTray.now, "dddd, MMMM d, yyyy")
@@ -95,6 +97,7 @@ TrayIcon {
         font.bold: true
     }
     Text {
+        color: Theme.ink
         x: 10
         y: 28
         text: Qt.formatTime(clockTray.now, Ui.Wayland95Settings.clock24Hour ? "HH:mm:ss" : "h:mm:ss ap")
@@ -118,6 +121,7 @@ TrayIcon {
     // the chosen day's events
     Text {
         id: listTitle
+        color: Theme.ink
         x: 10
         y: month.y + month.height + 8
         text: clockTray.chosenDay.toDateString() === clockTray.now.toDateString() ? "Today"

@@ -61,7 +61,7 @@ Item {
     Behavior on opacity { NumberAnimation { duration: 200 } }
     Timer { id: hideTimer; interval: 1500; onTriggered: osd.opacity = 0 }
 
-    Bevel { anchors.fill: parent; raised: true }
+    Bevel { anchors.fill: parent; raised: true; role: "window" }
 
     Canvas {
         id: icon
@@ -122,7 +122,7 @@ Item {
                     required property int index
                     width: (bar.width - 6 - 19 * 2) / 20
                     height: bar.height - 6
-                    color: osd.muted ? "#808080" : Ui.Theme.selection
+                    color: osd.muted ? "#808080" : Theme.flat ? Ui.Theme.accent : Ui.Theme.selection
                     visible: index < Math.round(osd.level / 5)
                 }
             }

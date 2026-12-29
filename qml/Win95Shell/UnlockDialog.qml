@@ -65,6 +65,7 @@ Ui.Dialog95 {
         width: parent.width - x - 14
         spacing: 8
         Text {
+            color: Theme.ink
             text: "Type your password (" + Ui.AccountPassword.userName + "):"
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize

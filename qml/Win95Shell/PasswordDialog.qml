@@ -56,6 +56,7 @@ Ui.Dialog95 {
         spacing: 6
 
         Text {
+            color: Theme.ink
             width: parent.width
             wrapMode: Text.Wrap
             text: PolkitAgent.message || "A program needs your permission."
@@ -80,6 +81,7 @@ Ui.Dialog95 {
             verticalItemAlignment: Grid.AlignVCenter
 
             Text {
+                color: Theme.ink
                 visible: PolkitAgent.users.length > 1
                 text: "<u>U</u>ser name:"
                 font.family: Theme.fontFamily
@@ -93,6 +95,7 @@ Ui.Dialog95 {
                 model: PolkitAgent.users.map(function (u) { return u.name; })
             }
             Text {
+                color: Theme.ink
                 text: "<u>P</u>assword:"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize

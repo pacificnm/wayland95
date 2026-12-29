@@ -26,7 +26,9 @@ QtObject {
         screen: ShellSession.mainScreen(Qt.application.screens, ShellSession.primaryOutput) // (first: before it is made)
         LayerShell.layer: LayerShell.Background
         LayerShell.anchors: LayerShell.AnchorTop | LayerShell.AnchorBottom | LayerShell.AnchorLeft | LayerShell.AnchorRight
-        LayerShell.exclusiveZone: 0 // the area above the taskbar
+        // the area above the taskbar; the whole screen if the bar floats,
+        // so the backdrop shows round it
+        LayerShell.exclusiveZone: Theme.taskbarMargin > 0 ? -1 : 0
         LayerShell.keyboard: LayerShell.KeyboardOnDemand
         LayerShell.scope: "desktop"
         title: "Desktop"
@@ -42,6 +44,7 @@ QtObject {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.taskbarMargin > 0 ? Theme.taskbarHeight : 0
             anchors.right: parent.right // (more icons: more columns)
             onMenuRequested: (entry, x, y) => shell.showIconMenu(entry, x, y)
             onDesktopMenuRequested: (x, y) => shell.showDesktopMenu(x, y)
@@ -76,7 +79,7 @@ QtObject {
         LayerShell.keyboard: LayerShell.KeyboardNone
         LayerShell.scope: "taskbar"
         title: "Taskbar"
-        color: Theme.face
+        color: "transparent" // (a skin's bar can float; Win95's covers it all)
         width: 640
         height: Theme.taskbarHeight
         visible: true

@@ -29,10 +29,17 @@ QtObject {
     readonly property color selectionBlue: c.selection
     readonly property color selectionText: c.selectionText
 
-    readonly property string fontFamily: "Liberation Sans"
+    // text and marks that Windows 95 draws in black whatever the scheme
+    readonly property color ink: Ui.Theme.ink
+
+    // the skin's (skins/README.md); Ui.Theme has its colors and radii
+    readonly property bool flat: Ui.Theme.flat
+    readonly property string fontFamily: Ui.Theme.fontFamily
     readonly property int fontSize: 11
 
     readonly property int bevelThickness: 2
     readonly property int titleBarHeight: 22
-    readonly property int taskbarHeight: 34
+    // the space round the bar (a skin's can float), and its whole strip
+    readonly property int taskbarMargin: Ui.Theme.skin.taskbarMargin
+    readonly property int taskbarHeight: Ui.Theme.skin.taskbarHeight + 2 * taskbarMargin
 }

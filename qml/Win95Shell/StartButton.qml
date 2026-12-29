@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui as Ui
 
 Item {
     id: startButton
@@ -10,12 +11,12 @@ Item {
     property bool active: false
     readonly property bool pushed: down || active
 
-    Bevel { anchors.fill: parent; raised: !startButton.pushed }
+    Bevel { anchors.fill: parent; raised: !startButton.pushed; role: "button"; active: Theme.flat }
 
     Row {
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: startButton.pushed ? 1 : 0
-        anchors.verticalCenterOffset: startButton.pushed ? 1 : 0
+        anchors.horizontalCenterOffset: startButton.pushed && !Theme.flat ? 1 : 0
+        anchors.verticalCenterOffset: startButton.pushed && !Theme.flat ? 1 : 0
         spacing: 4
 
         // generic four-color square, standing in for the real Windows logo
@@ -31,6 +32,7 @@ Item {
         }
 
         Text {
+            color: Theme.flat ? Ui.Theme.accentText : Theme.ink
             text: "Start"
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
@@ -40,13 +42,13 @@ Item {
 
     // the dotted focus rectangle Win95 draws while the menu is open
     Loader {
-        active: startButton.active
+        active: startButton.active && !Theme.flat
         anchors.fill: parent
         anchors.margins: 4
         sourceComponent: Canvas {
             onPaint: {
                 var ctx = getContext("2d");
-                ctx.fillStyle = "#000000";
+                ctx.fillStyle = Theme.ink;
                 var w = Math.floor(width), h = Math.floor(height);
                 for (var x = 0; x < w; x += 2) { ctx.fillRect(x, 0, 1, 1); ctx.fillRect(x, h - 1, 1, 1); }
                 for (var y = 0; y < h; y += 2) { ctx.fillRect(0, y, 1, 1); ctx.fillRect(w - 1, y, 1, 1); }

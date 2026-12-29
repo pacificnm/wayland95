@@ -46,6 +46,7 @@ Ui.Dialog95 {
     }
 
     Text {
+        color: Theme.ink
         x: 56
         y: 14
         width: parent.width - x - 12
@@ -57,6 +58,7 @@ Ui.Dialog95 {
 
     Text {
         id: openLabel
+        color: Theme.ink
         x: 12
         y: 66
         height: 21

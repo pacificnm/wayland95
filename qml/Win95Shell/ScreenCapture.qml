@@ -229,6 +229,7 @@ Item {
         border.color: "#000000"
         Text {
             id: sizeText
+            color: Theme.ink
             anchors.centerIn: parent
             text: Math.round(tool.selection.width) + " × " + Math.round(tool.selection.height)
             font.family: Theme.fontFamily
@@ -350,6 +351,7 @@ Item {
                     }
                 }
                 Text {
+                    color: Theme.ink
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: art.y + art.height + 4
                     text: mb.label
@@ -467,6 +469,7 @@ Item {
             asynchronous: true
         }
         Text {
+            color: Theme.ink
             x: 6
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 4

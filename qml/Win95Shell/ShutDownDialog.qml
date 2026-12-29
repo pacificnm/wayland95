@@ -78,6 +78,7 @@ Ui.Dialog95 {
     }
 
     Text {
+        color: Theme.ink
         x: 60
         y: 14
         text: "Are you sure you want to:"

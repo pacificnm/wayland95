@@ -75,7 +75,7 @@ Item {
         width: Math.min(switcher.windows.length, switcher.perRow) * switcher.cell + 24
         height: Math.ceil(switcher.windows.length / switcher.perRow) * switcher.cell + 54
 
-        Bevel { anchors.fill: parent; raised: true }
+        Bevel { anchors.fill: parent; raised: true; role: "window" }
 
         Grid {
             id: icons
@@ -98,7 +98,8 @@ Item {
                         anchors.margins: 1
                         visible: parent.index === switcher.index
                         color: "transparent"
-                        border.color: "#000000"
+                        radius: Ui.Theme.selectionRadius
+                        border.color: Theme.flat ? Ui.Theme.accent : "#000000"
                         border.width: 2
                     }
                     Image {
@@ -128,6 +129,7 @@ Item {
             height: 22
             style: "sunken"
             Text {
+                color: Theme.ink
                 x: 6
                 width: parent.width - 12
                 anchors.verticalCenter: parent.verticalCenter

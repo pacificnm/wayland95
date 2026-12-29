@@ -39,17 +39,21 @@ Item {
     signal helpRequested()
     signal startMenuClosed()
 
-    Bevel { anchors.fill: parent; raised: true }
+    // the bar itself: the whole strip, or with a skin whose bar floats
+    // what's left inside its margin
+    readonly property int margin: Theme.taskbarMargin
+    readonly property int inset: margin + (Theme.flat ? 5 : 3) // its buttons'
+    Bevel { anchors.fill: parent; anchors.margins: taskbar.margin; raised: true; role: "taskbar" }
 
     Row {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.margins: 3
+        anchors.margins: taskbar.inset
         spacing: 4
 
         StartButton {
-            height: taskbar.height - 6
+            height: taskbar.height - 2 * taskbar.inset
             active: startMenu.visible
             onClicked: taskbar.toggleStartMenu()
         }
@@ -58,7 +62,7 @@ Item {
             model: WindowManager
             delegate: TaskButton {
                 id: button
-                height: taskbar.height - 6
+                height: taskbar.height - 2 * taskbar.inset
                 text: model.title
                 appId: model.appId || ""
                 active: model.active && !model.minimized
@@ -75,7 +79,7 @@ Item {
     Tray {
         id: tray
         anchors.right: parent.right
-        anchors.rightMargin: 4
+        anchors.rightMargin: taskbar.inset + 1
         anchors.verticalCenter: parent.verticalCenter
         popupParent: taskbar.popupParent
         tipParent: taskbar.tipParent
@@ -133,9 +137,9 @@ Item {
         // just above the taskbar, at the bottom of the pop-up parent
         parent: taskbar.popupParent
         z: 2900 // above windows and notifications, under the window menu
-        x: 2
+        x: Theme.flat ? taskbar.margin : 2
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: taskbar.height - 1
+        anchors.bottomMargin: taskbar.height - (Theme.flat ? 0 : 1)
         onRunRequested: taskbar.runRequested()
         onShutDownRequested: taskbar.shutDownRequested()
         onHelpRequested: taskbar.helpRequested()

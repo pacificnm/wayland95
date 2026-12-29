@@ -84,6 +84,7 @@ TrayIcon {
     onPopupOpened: Notifications.markAllRead()
 
     Text {
+        color: Theme.ink
         x: 10
         y: 8
         text: "Notifications"
@@ -117,7 +118,7 @@ TrayIcon {
                 height: col.height + 8
                 Rectangle {
                     anchors.fill: parent
-                    color: entry.modelData.unread ? "#ffffe1" : "transparent"
+                    color: entry.modelData.unread ? Ui.Theme.tip : "transparent"
                 }
                 Column {
                     id: col
@@ -134,6 +135,7 @@ TrayIcon {
                         font.pixelSize: Theme.fontSize - 1
                     }
                     Text {
+                        color: Theme.ink
                         width: parent.width
                         elide: Text.ElideRight
                         text: entry.modelData.summary
@@ -142,6 +144,7 @@ TrayIcon {
                         font.bold: true
                     }
                     Text {
+                        color: Theme.ink
                         width: parent.width
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
@@ -153,7 +156,7 @@ TrayIcon {
                         font.pixelSize: Theme.fontSize
                     }
                 }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#e0e0e0" }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.flat ? Ui.Theme.border : "#e0e0e0" }
             }
             WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: (event) => bar.scrollBy(-event.angleDelta.y / 120 * 60) }
         }

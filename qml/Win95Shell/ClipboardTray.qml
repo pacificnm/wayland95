@@ -58,6 +58,7 @@ TrayIcon {
     }
 
     Text {
+        color: Theme.ink
         x: 10
         y: 8
         text: "Clipboard"
@@ -100,7 +101,7 @@ TrayIcon {
                 Rectangle {
                     anchors.fill: parent
                     color: entry.selected ? Theme.selectionBlue
-                         : rowMouse.containsMouse ? "#e8e8f8" : "transparent"
+                         : rowMouse.containsMouse ? (Theme.flat ? Ui.Theme.buttonFace : "#e8e8f8") : "transparent"
                 }
                 Image {
                     id: thumb
@@ -166,7 +167,7 @@ TrayIcon {
                         onClicked: ClipboardHistory.remove(entry.modelData.id)
                     }
                 }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#e0e0e0" }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.flat ? Ui.Theme.border : "#e0e0e0" }
             }
             WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: (event) => bar.scrollBy(-event.angleDelta.y / 120 * 60) }
         }

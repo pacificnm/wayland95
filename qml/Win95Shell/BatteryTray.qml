@@ -58,6 +58,7 @@ TrayIcon {
     onPopupOpened: Ui.Battery.refresh()
 
     Text {
+        color: Theme.ink
         x: 10
         y: 10
         text: "Power status"
@@ -66,6 +67,7 @@ TrayIcon {
         font.bold: true
     }
     Text {
+        color: Theme.ink
         x: 10
         y: 30
         width: parent.width - 20

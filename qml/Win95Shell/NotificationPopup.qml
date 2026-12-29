@@ -37,23 +37,20 @@ Item {
     }
     HoverHandler { id: hover }
 
-    Bevel { anchors.fill: parent; raised: true }
+    Bevel { anchors.fill: parent; raised: true; role: "window" }
 
     // the little title bar
-    Rectangle {
+    Ui.TitleFill95 {
         id: titleBar
-        x: 3
-        y: 3
-        width: parent.width - 6
-        height: 18
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: popup.n.urgency === 2 ? "#800000" : Theme.titleActiveStart }
-            GradientStop { position: 1; color: popup.n.urgency === 2 ? "#c04040" : Theme.titleActiveEnd }
-        }
+        x: Theme.flat ? 1 : 3
+        y: x
+        width: parent.width - 2 * x
+        height: Ui.Theme.dialogTitleHeight
+        start: popup.n.urgency === 2 ? "#800000" : Theme.titleActiveStart
+        end: popup.n.urgency === 2 ? "#c04040" : Theme.titleActiveEnd
         Text {
-            x: 4
-            width: parent.width - 28
+            x: titleBar.textX
+            width: parent.width - x - 24
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
             text: popup.n.appName
@@ -64,7 +61,7 @@ Item {
         }
         Ui.Button95 {
             anchors.right: parent.right
-            anchors.rightMargin: 2
+            anchors.rightMargin: Theme.flat ? 7 : 2
             anchors.verticalCenter: parent.verticalCenter
             width: 16
             height: 14
@@ -129,6 +126,7 @@ Item {
             width: parent.width - x
             spacing: 3
             Text {
+                color: Theme.ink
                 width: parent.width
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
@@ -140,6 +138,7 @@ Item {
                 font.bold: true
             }
             Text {
+                color: Theme.ink
                 width: parent.width
                 wrapMode: Text.Wrap
                 maximumLineCount: 6
@@ -147,7 +146,7 @@ Item {
                 textFormat: Text.StyledText
                 text: popup.n.body
                 visible: text.length > 0
-                linkColor: "#0000c0"
+                linkColor: Theme.flat ? Ui.Theme.accent : "#0000c0"
                 onLinkActivated: (link) => Launcher.run(link)
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize

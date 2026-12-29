@@ -19,11 +19,13 @@ TrayIcon {
         Canvas {
             property bool muted: Ui.Audio.muted
             onMutedChanged: requestPaint()
+            property color ink: Theme.ink
+            onInkChanged: requestPaint()
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
                 ctx.fillStyle = "#c0c0c0";
-                ctx.strokeStyle = "#000000";
+                ctx.strokeStyle = ink;
                 ctx.lineWidth = 1;
                 ctx.fillRect(2, 6, 3, 5); ctx.strokeRect(2.5, 6.5, 3, 4);
                 ctx.beginPath(); ctx.moveTo(5.5, 6.5); ctx.lineTo(9.5, 2.5); ctx.lineTo(9.5, 14.5); ctx.lineTo(5.5, 10.5);
@@ -48,6 +50,7 @@ TrayIcon {
 
     // (the left 72 pixels: the volume, as it's always been)
     Text {
+        color: Theme.ink
         x: Math.round((72 - width) / 2)
         y: 8
         text: "Volume"
@@ -81,6 +84,7 @@ TrayIcon {
         Rectangle { x: 0; y: 8; width: 1; height: parent.height - 16; color: Ui.Theme.dark }
         Rectangle { x: 1; y: 8; width: 1; height: parent.height - 16; color: Ui.Theme.highlight }
         Text {
+            color: Theme.ink
             x: 10
             y: 8
             text: "Now Playing"
@@ -118,6 +122,7 @@ TrayIcon {
             spacing: 2
             Text {
                 id: songTitle
+                color: Theme.ink
                 width: parent.width
                 text: Ui.MediaPlayers.title !== "" ? Ui.MediaPlayers.title : Ui.MediaPlayers.identity
                 wrapMode: Text.Wrap
@@ -128,6 +133,7 @@ TrayIcon {
                 font.bold: true
             }
             Text {
+                color: Theme.ink
                 width: parent.width
                 visible: text !== ""
                 text: Ui.MediaPlayers.artist

@@ -74,6 +74,7 @@ TrayIcon {
         Repeater {
             model: bluetooth.connected
             Text {
+                color: Theme.ink
                 required property var modelData
                 width: parent.width
                 elide: Text.ElideRight

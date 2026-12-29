@@ -34,6 +34,7 @@ Ui.Bevel {
     }
 
     style: "sunken"
+    role: "tray"
     visible: row.width > 0
     width: row.width + 6
     height: 22
@@ -198,10 +199,12 @@ Ui.Bevel {
         z: 200
         width: tipText.implicitWidth + 8
         height: tipText.implicitHeight + 4
-        color: "#ffffe1"
-        border.color: "#000000"
+        color: Ui.Theme.tip
+        radius: Theme.flat ? 5 : 0
+        border.color: Ui.Theme.tipBorder
         Text {
             id: tipText
+            color: Theme.ink
             x: 4
             y: 2
             font.family: Theme.fontFamily

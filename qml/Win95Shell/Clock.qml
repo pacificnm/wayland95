@@ -18,6 +18,7 @@ Item {
 
     Text {
         id: label
+        color: Theme.ink
         anchors.centerIn: parent
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize

@@ -42,7 +42,7 @@ Item {
         // just above the taskbar, kept on screen
         var p = trayIcon.mapToItem(parentItem, 0, 0);
         popup.x = Math.max(2, Math.min(parentItem.width - popup.width - 2, p.x + width / 2 - popup.width / 2));
-        popup.bottomEdge = p.y - 6;
+        popup.bottomEdge = Theme.flat ? parentItem.height - Theme.taskbarHeight - 2 : p.y - 6;
         popup.visible = true;
         popupOpened();
     }
@@ -100,7 +100,7 @@ Item {
         y: bottomEdge - height
         onVisibleChanged: if (visible) popupBody.forceActiveFocus()
 
-        Ui.Bevel { anchors.fill: parent; style: "raised" }
+        Ui.Bevel { anchors.fill: parent; style: "raised"; role: "window" }
         // swallow clicks so they don't fall through to the desktop
         MouseArea { anchors.fill: parent }
         FocusScope {

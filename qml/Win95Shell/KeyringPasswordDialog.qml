@@ -61,6 +61,7 @@ Ui.Dialog95 {
         spacing: 8
 
         Text {
+            color: Theme.ink
             width: parent.width
             wrapMode: Text.Wrap
             text: dialog.problem !== "" ? dialog.problem
@@ -80,6 +81,7 @@ Ui.Dialog95 {
             rowSpacing: 6
             verticalItemAlignment: Grid.AlignVCenter
             Text {
+                color: Theme.ink
                 text: dialog.creating ? "<u>N</u>ew password:" : "<u>P</u>assword:"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
@@ -93,6 +95,7 @@ Ui.Dialog95 {
                 onEscaped: KeyringPrompts.cancel()
             }
             Text {
+                color: Theme.ink
                 visible: dialog.creating
                 text: "<u>C</u>onfirm new password:"
                 font.family: Theme.fontFamily

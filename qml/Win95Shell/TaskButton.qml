@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui as Ui
 
 Item {
     id: taskButton
@@ -20,13 +21,26 @@ Item {
     // right-click: the window menu, at x, y in the button
     signal menuRequested(real x, real y)
 
-    Bevel { anchors.fill: parent; raised: !taskButton.active }
+    Bevel { anchors.fill: parent; raised: !taskButton.active || Theme.flat; role: "button"; active: taskButton.active }
+    // a flat skin's: the dot the active window's frame has too
+    Rectangle {
+        id: dot
+        visible: Theme.flat && taskButton.active
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        width: 6
+        height: 6
+        radius: 3
+        color: Ui.Theme.accent
+    }
 
     // (pressed in, the icon and text move with the button face)
-    readonly property int shift: taskButton.active ? 1 : 0
+    readonly property int shift: taskButton.active && !Theme.flat ? 1 : 0
+    readonly property int inset: Theme.flat ? 4 : 0 // clear of a rounded corner
     Image {
         id: appIcon
-        x: 4 + taskButton.shift
+        x: 4 + taskButton.shift + taskButton.inset
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: taskButton.shift
         width: 16
@@ -38,7 +52,7 @@ Item {
         smooth: true
     }
     MenuIcon {
-        x: 4 + taskButton.shift
+        x: 4 + taskButton.shift + taskButton.inset
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: taskButton.shift
         size: 16
@@ -47,17 +61,18 @@ Item {
     }
 
     Text {
+        color: Theme.flat && taskButton.active ? Ui.Theme.accentText : Theme.ink
         anchors.left: parent.left
-        anchors.leftMargin: 24 + taskButton.shift
+        anchors.leftMargin: 24 + taskButton.shift + taskButton.inset
         anchors.right: parent.right
-        anchors.rightMargin: 4
+        anchors.rightMargin: dot.visible ? 20 : 4 + taskButton.inset
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: taskButton.shift
         text: taskButton.text
         elide: Text.ElideRight
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
-        font.bold: taskButton.active
+        font.bold: taskButton.active && !Theme.flat
     }
 
     MouseArea {

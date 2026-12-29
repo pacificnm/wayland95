@@ -85,6 +85,7 @@ TrayIcon {
         width: driveIcon.popupWidth - 16
         spacing: 2
         Text {
+            color: Theme.ink
             width: parent.width
             elide: Text.ElideRight
             text: driveIcon.group.name + (driveIcon.group.sizeText ? " (" + driveIcon.group.sizeText + ")" : "")
@@ -108,6 +109,7 @@ TrayIcon {
                 width: parent.width
                 height: 30
                 Text {
+                    color: Theme.ink
                     y: 4
                     width: parent.width - 60
                     elide: Text.ElideMiddle

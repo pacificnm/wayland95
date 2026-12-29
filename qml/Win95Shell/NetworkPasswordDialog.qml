@@ -54,6 +54,7 @@ Ui.Dialog95 {
 
         Text {
             id: intro
+            color: Theme.ink
             width: parent.width
             wrapMode: Text.Wrap
             text: (NetworkSecrets.retry ? "That password didn't work. " : "")
@@ -68,6 +69,7 @@ Ui.Dialog95 {
             rowSpacing: 6
             verticalItemAlignment: Grid.AlignVCenter
             Text {
+                color: Theme.ink
                 visible: NetworkSecrets.kind === "enterprise"
                 text: "<u>U</u>ser name:"
                 font.family: Theme.fontFamily
@@ -82,6 +84,7 @@ Ui.Dialog95 {
                 onEscaped: NetworkSecrets.cancel()
             }
             Text {
+                color: Theme.ink
                 text: "<u>P</u>assword:"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize

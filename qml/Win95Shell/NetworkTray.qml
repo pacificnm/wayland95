@@ -108,6 +108,7 @@ TrayIcon {
         spacing: 6
 
         Text {
+            color: Theme.ink
             width: parent.width
             wrapMode: Text.Wrap
             text: network.statusText
@@ -150,6 +151,7 @@ TrayIcon {
                     }
                 }
                 Text {
+                    color: Theme.ink
                     width: body.width - 14
                     wrapMode: Text.WrapAnywhere
                     text: "VPN " + modelData.name + " connected"

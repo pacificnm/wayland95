@@ -56,7 +56,16 @@ High Contrast is a color scheme: while it's on, the look is Windows 95's.
 Colors, radii and fonts are in `Theme`, edges in `Bevel` (`role` says what
 it's the edge of, `active` draws it in the accent color). Text that Windows
 95 draws in black uses `Theme.ink`, never no color or `"#000000"`: a dark
-skin has light ink.
+skin has light ink. A color that means something (red for an error, green for
+a gain) is written `Theme.onWindow("#c00000")`, a pale background for text
+`Theme.tint("#ffffe1")`: with Windows 95 they are that color, with a skin that
+has ink of its own the same hue, light or dark enough to read.
+
+What a document, a web page, an HTML message, a chart or a card game shows has
+colors of its own and keeps them (documents and messages on white).
+
+`tests/readable.py` (part of `tests/run.sh skins`) checks that a skin's text
+colors stand out from its backgrounds and that no `Text` is left without one.
 
 ## Fonts
 

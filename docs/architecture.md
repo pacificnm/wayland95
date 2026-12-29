@@ -80,6 +80,7 @@ one file per concern):
 | `layers.c` | layer-shell surfaces (the shell's panels), exclusive zones (the taskbar's edge), keyboard interactivity |
 | `shell.c` | `wayland95-shell-v1`, the shell's private protocol (below) |
 | `accessibility.c` | Accessibility Options where keys arrive: StickyKeys, FilterKeys (bounce and slow keys), ToggleKeys, MouseKeys and their shortcut keys; while StickyKeys or FilterKeys is on, programs see the modifiers of the keys that got through, not the keyboard's own |
+| `skin.c` | reads the chosen skin's `skin.ini` for the frames: sizes, shape, colors, fonts ([Skins](#skins)) |
 | `settings.c` | reads `~/.config/wayland95/settings.ini` (the colour scheme for frames, keyboard layout and repeat, double-click time, touchpad, Accessibility Options) and watches it with inotify: changes apply at once, as the Qt compositor does today |
 | `displays.c` | the displays as Control Panel > Display sets them (`~/.config/wayland95/displays.ini`: on or off, resolution and refresh rate, scale, rotation, place, adaptive sync, which is the main one), applied when the file changes and when a display is plugged in; one the display can't do falls back to its own best mode, and they're never all off. What there is (and each display's modes) is written to `$XDG_RUNTIME_DIR/wayland95-displays-SOCKET.ini` for the Control Panel |
 | `places.c` | windows open where they were: each main window's place, size and state (normal, maximized, snapped left or right) is kept by its program (xdg app_id, X11 class/instance) and title in `~/.config/wayland95/windows.tsv`, most recent first, written 1.5 s after the last change (and as the compositor stops). A window is put back before its first configure (xdg: the size in it; X11: as it maps), cascaded past another of the program's windows already there, moved onto a display that's there and shrunk to fit. Dialogs, transients, windows asking for maximized or full screen, and X11 windows with a position of their own or a user-given one (USPosition: `-geometry +X+Y`) are left alone |
@@ -273,6 +274,19 @@ shell can't make the screen flicker forever. With the compositor's
 `--session` the shell gets `--desktop-session` (not `--session`: Qt takes
 that, and the argument after it, for X11 session management). Without
 `--shell` (the tests' own shells) any one client may bind it.
+
+## Skins
+
+A skin (`skins/`, [skins/README.md](../skins/README.md)) is a folder of data:
+`skin.ini`, fonts, a wallpaper. `Appearance/Skin` in settings.ini names it, and
+both sides read it from there and watch for changes: the compositor
+(`skin.c`, for the frames in `decoration.c`) and every program
+(`apps/common/skin.cpp`, through `Wayland95Settings` to `Theme.qml` and
+`Bevel.qml`). Both refuse the same broken ones and fall back to Windows 95,
+whose values are built in. A skin's colors take the scheme's place when
+they're read; the saved scheme isn't touched. On a live switch
+`frame_metrics_changed` keeps each frame's corner where it was and refits
+maximized and snapped windows.
 
 ## Sessions and packaging
 

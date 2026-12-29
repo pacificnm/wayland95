@@ -1223,7 +1223,10 @@ up next to the shell first, then on `$PATH`.
   with tabs and OK / Cancel / Apply:
   - **Display:** wallpaper (from ~/Pictures and the system wallpaper
     folders, or Browse...), Center, Tile or Stretch, and background color,
-    with a preview monitor. **Appearance:** 17 color schemes, plus your own
+    with a preview monitor. **Appearance:** the **Skin**, the whole look:
+    Windows 95, or Home Panel (dark, rounded, with a floating taskbar; it has
+    its own colors and wallpaper, and yours are back when you leave it): see
+    [skins/README.md](skins/README.md). 17 color schemes, plus your own
     colors for the desktop, title bars (two-color gradients), 3D objects,
     windows, menus and selected items, with a live preview. Colors apply to
     the compositor's chrome and every bundled app, and (with **Other

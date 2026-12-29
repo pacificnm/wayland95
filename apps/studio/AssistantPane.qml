@@ -355,7 +355,7 @@ Item {
             anchors.right: parent.right
             width: 22
             height: parent.height
-            glyph: "↻"
+            glyph: "↻"; icon: "refresh"
             onClicked: agent.refreshModels()
         }
     }
@@ -391,7 +391,7 @@ Item {
             ToolButton95 {
                 width: 22
                 height: 22
-                glyph: "↻"
+                glyph: "↻"; icon: "refresh"
                 onClicked: claude.checkLogin()
             }
         }
@@ -885,11 +885,18 @@ Item {
                 anchors.verticalCenterOffset: attachButton.down ? 1 : 0
                 width: 10
                 height: 15
+                readonly property string skinArt: Theme.icon(["attach"], 15)
+                onSkinArtChanged: requestPaint()
+                SkinIcon { anchors.fill: parent; source: parent.skinArt }
                 property color ink: Theme.text
                 onInkChanged: requestPaint()
                 onPaint: {
                     var c = getContext("2d");
                     c.reset();
+                    if (skinArt !== "") {
+                        c.clearRect(0, 0, width, height);
+                        return;
+                    }
                     c.strokeStyle = ink;
                     c.lineWidth = 1.2;
                     c.beginPath();

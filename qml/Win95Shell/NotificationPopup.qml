@@ -100,9 +100,16 @@ Item {
             height: 32
             visible: !picture.visible
             property int urgency: popup.n.urgency
+            readonly property string skinArt: Ui.Theme.icon([urgency === 2 ? "warning" : "info"], 32)
+            onSkinArtChanged: requestPaint()
+            Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
+                if (skinArt !== "") {
+                    ctx.clearRect(0, 0, width, height);
+                    return;
+                }
                 ctx.strokeStyle = "#000000";
                 ctx.lineWidth = 1;
                 if (urgency === 2) {

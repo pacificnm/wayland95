@@ -20,7 +20,13 @@ Item {
         spacing: 4
 
         // generic four-color square, standing in for the real Windows logo
+        Ui.SkinIcon {
+            id: logo
+            width: 16; height: 16
+            source: Ui.Theme.icon(["start"], 16)
+        }
         Grid {
+            visible: !logo.visible
             columns: 2
             rows: 2
             width: 14

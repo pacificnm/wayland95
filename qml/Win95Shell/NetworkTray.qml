@@ -53,6 +53,14 @@ TrayIcon {
             property string kind: network.kind
             property int signal: Ui.NetworkStatus.signal
             property bool locked: network.vpn
+            readonly property string skinArt: Ui.Theme.icon(["net-" + (kind === "wifi" ? "wifi" : "wired") + (netState === "disconnected" || netState === "off" || (netState !== "connecting" && kind === "") ? "-off" : netState === "limited" ? "-limited" : netState === "connecting" ? "-connecting" : kind === "wifi" ? "-" + Math.max(0, Math.min(4, Math.ceil(signal / 25))) : "")], 16)
+            onSkinArtChanged: requestPaint()
+            Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
+            Ui.SkinIcon {
+                visible: parent.skinArt !== "" && parent.locked
+                x: -2; y: 7; width: 10; height: 10
+                source: parent.skinArt !== "" ? Ui.Theme.icon(["vpn-badge"], 10) : ""
+            }
             onNetStateChanged: requestPaint()
             onKindChanged: requestPaint()
             onSignalChanged: requestPaint()
@@ -60,6 +68,10 @@ TrayIcon {
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
+                if (skinArt !== "") {
+                    ctx.clearRect(0, 0, width, height);
+                    return;
+                }
                 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
                 if (kind === "wifi") {
                     // four bars, filled up to the signal strength
@@ -143,8 +155,15 @@ TrayIcon {
                 spacing: 6
                 Canvas {
                     width: 8; height: 11
+                    readonly property string skinArt: Ui.Theme.icon(["vpn"], 11)
+                    onSkinArtChanged: requestPaint()
+                    Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
                     onPaint: {
                         var ctx = getContext("2d");
+                        if (skinArt !== "") {
+                            ctx.clearRect(0, 0, width, height);
+                            return;
+                        }
                         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
                         rect(1, 0, 5, 1, "#000000"); rect(0, 1, 1, 4, "#000000"); rect(6, 1, 1, 4, "#000000");
                         rect(0, 5, 7, 6, "#000000"); rect(1, 6, 5, 4, "#ffd800"); rect(3, 7, 1, 2, "#000000");

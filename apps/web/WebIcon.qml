@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // Web Browser's icons, drawn on a 32x32 grid and scaled to `size` (24 for
 // the toolbar, 16 for tabs and lists). Generic drawings of our own.
@@ -17,9 +18,18 @@ Canvas {
     onSizeChanged: requestPaint()
     onDimChanged: requestPaint()
 
+    // the skin's own, if it has one
+    readonly property string art: Theme.icon(["web-" + kind, kind], size)
+    onArtChanged: requestPaint()
+    SkinIcon { anchors.fill: parent; source: icon.art; dim: icon.dim }
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (icon.art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.scale(size / 32, size / 32);
         var ink = dim ? "#808080" : "#000000";
         function c(col) { return dim ? "#c0c0c0" : col; }

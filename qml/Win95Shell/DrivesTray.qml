@@ -24,10 +24,17 @@ TrayIcon {
     icon: Component {
         Canvas {
             property bool open: driveIcon.anyOpen
+            readonly property string skinArt: Ui.Theme.icon([open ? "usb-open" : "usb"], 16)
+            onSkinArtChanged: requestPaint()
+            Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
             onOpenChanged: requestPaint()
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
+                if (skinArt !== "") {
+                    ctx.clearRect(0, 0, width, height);
+                    return;
+                }
                 // a USB stick: blue body, silver plug, a light when it's open
                 ctx.fillStyle = "#c0c0c0"; ctx.fillRect(11, 5, 5, 6);
                 ctx.strokeStyle = "#000000"; ctx.lineWidth = 1; ctx.strokeRect(11.5, 5.5, 4, 5);

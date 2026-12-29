@@ -88,9 +88,16 @@ Window {
         y: 14
         width: 32
         height: 32
+        readonly property string skinArt: Theme.icon(["imagewriter"], 32)
+        onSkinArtChanged: requestPaint()
+        SkinIcon { anchors.fill: parent; source: parent.skinArt }
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
+            if (skinArt !== "") {
+                ctx.clearRect(0, 0, width, height);
+                return;
+            }
             function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
             // the disc
             ctx.fillStyle = "#c0c0c0"; ctx.strokeStyle = "#000000";

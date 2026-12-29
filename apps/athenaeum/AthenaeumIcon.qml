@@ -24,10 +24,13 @@ Item {
         enabled: icon.enabled
     }
 
+    // the skin's own, if it has one
+    readonly property string art: isOwn ? Theme.icon([name], size) : ""
+    SkinIcon { anchors.fill: parent; source: icon.art; dim: !icon.enabled }
     Canvas {
         id: canvas
         anchors.fill: parent
-        visible: icon.isOwn
+        visible: icon.isOwn && icon.art === ""
         property string drawn: icon.name + "/" + icon.size + "/" + icon.enabled
         onDrawnChanged: requestPaint()
         Component.onCompleted: requestPaint()

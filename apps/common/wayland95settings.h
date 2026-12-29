@@ -131,6 +131,10 @@ public:
     QString skin() const { return m_chosenSkin.id; }
     void setSkin(const QString &id);
     QVariantMap skinStyle() const { return m_skinStyle; }
+    // the look in use's icon of the first of these names it has one for, as
+    // a URL ("": Windows 95's own drawing). QML asks Theme.icon(), which
+    // follows a change of skin.
+    Q_INVOKABLE QString skinIcon(const QStringList &names, int size) const { return m_skin.icon(names, size); }
     Q_INVOKABLE QVariantList skins() const; // [{ id, name, ownColors, flat }], Windows 95 first
     // a skin's own colors ({} if it uses the color scheme's)
     Q_INVOKABLE QVariantMap skinColors(const QString &id) const;

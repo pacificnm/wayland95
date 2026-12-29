@@ -278,7 +278,7 @@ that, and the argument after it, for X11 session management). Without
 ## Skins
 
 A skin (`skins/`, [skins/README.md](../skins/README.md)) is a folder of data:
-`skin.ini`, fonts, a wallpaper. `Appearance/Skin` in settings.ini names it, and
+`skin.ini`, fonts, a wallpaper, icons. `Appearance/Skin` in settings.ini names it, and
 both sides read it from there and watch for changes: the compositor
 (`skin.c`, for the frames in `decoration.c`) and every program
 (`apps/common/skin.cpp`, through `Wayland95Settings` to `Theme.qml` and

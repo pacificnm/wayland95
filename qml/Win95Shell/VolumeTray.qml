@@ -18,12 +18,19 @@ TrayIcon {
     icon: Component {
         Canvas {
             property bool muted: Ui.Audio.muted
+            readonly property string skinArt: Ui.Theme.icon([muted ? "volume-muted" : "volume"], 16)
+            onSkinArtChanged: requestPaint()
+            Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
             onMutedChanged: requestPaint()
             property color ink: Theme.ink
             onInkChanged: requestPaint()
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
+                if (skinArt !== "") {
+                    ctx.clearRect(0, 0, width, height);
+                    return;
+                }
                 ctx.fillStyle = "#c0c0c0";
                 ctx.strokeStyle = ink;
                 ctx.lineWidth = 1;

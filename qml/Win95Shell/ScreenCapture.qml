@@ -330,9 +330,16 @@ Item {
                     y: 6
                     width: 26
                     height: 20
+                    readonly property string skinArt: Ui.Theme.icon([mb.modeName === "screen" || mb.modeName === "window" ? "capture-" + mb.modeName : "capture-region"], 20)
+                    onSkinArtChanged: requestPaint()
+                    Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
                     onPaint: {
                         var ctx = getContext("2d");
                         ctx.reset();
+                        if (skinArt !== "") {
+                            ctx.clearRect(0, 0, width, height);
+                            return;
+                        }
                         ctx.strokeStyle = "#000000";
                         ctx.fillStyle = "#ffffff";
                         if (mb.modeName === "screen") {

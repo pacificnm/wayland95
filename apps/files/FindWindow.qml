@@ -606,9 +606,16 @@ Window {
     component MenuGlass: Canvas {
         width: 34
         height: 34
+        readonly property string skinArt: Theme.icon(["view"], 34)
+        onSkinArtChanged: requestPaint()
+        SkinIcon { anchors.fill: parent; source: parent.skinArt }
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
+            if (skinArt !== "") {
+                ctx.clearRect(0, 0, width, height);
+                return;
+            }
             ctx.fillStyle = "#000000";
             ctx.fillRect(4, 2, 18, 24);
             ctx.fillStyle = "#ffffff";

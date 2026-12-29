@@ -2179,8 +2179,8 @@ Window {
         ToolButton95 { height: 24; text: "Undo"; enabled: studio.undoStack.length > 0; onClicked: studio.undo() }
         ToolButton95 { height: 24; text: "Redo"; enabled: studio.redoStack.length > 0; onClicked: studio.redo() }
         Item { width: 8; height: 1 }
-        ToolButton95 { height: 24; glyph: "▶"; text: "Start"; enabled: !StudioTools.running; onClicked: studio.start() }
-        ToolButton95 { height: 24; glyph: "■"; text: "End"; enabled: StudioTools.running; onClicked: StudioTools.stop() }
+        ToolButton95 { height: 24; glyph: "▶"; icon: "play"; text: "Start"; enabled: !StudioTools.running; onClicked: studio.start() }
+        ToolButton95 { height: 24; glyph: "■"; icon: "stop"; text: "End"; enabled: StudioTools.running; onClicked: StudioTools.stop() }
         ToolButton95 { height: 24; text: "Make Program"; onClicked: studio.makeProgram() }
         Item { width: 8; height: 1 }
         ToolButton95 { height: 24; text: "Assistant"; checked: studio.showAssistant; onClicked: studio.toggleAssistant() }
@@ -2234,7 +2234,15 @@ Window {
                         style: toolItem.chosen || toolMouse.pressed ? "pressed" : "raised"
                         face: toolItem.chosen ? Theme.light : Theme.face
                     }
+                    SkinIcon {
+                        id: toolArt
+                        x: 8 + (toolItem.chosen ? 1 : 0)
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 16; height: 16
+                        source: Theme.icon(["el-" + (toolItem.type || "pointer").toLowerCase(), "el-other"], 16)
+                    }
                     Text {
+                        visible: !toolArt.visible
                         x: 4 + (toolItem.chosen ? 1 : 0)
                         width: 24
                         height: parent.height

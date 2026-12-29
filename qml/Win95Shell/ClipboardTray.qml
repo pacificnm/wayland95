@@ -20,12 +20,19 @@ TrayIcon {
     icon: Component {
         Canvas {
             property bool holding: clipboardTray.holding
+            readonly property string skinArt: Ui.Theme.icon([holding ? "paste" : "paste-empty"], 16)
+            onSkinArtChanged: requestPaint()
+            Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
             onHoldingChanged: requestPaint()
             onPaint: {
                 // a brown board, a white sheet (ruled while it holds
                 // something) and a silver clip at the top
                 var ctx = getContext("2d");
                 ctx.reset();
+                if (skinArt !== "") {
+                    ctx.clearRect(0, 0, width, height);
+                    return;
+                }
                 ctx.lineWidth = 1;
                 ctx.strokeStyle = "#000000";
                 ctx.fillStyle = "#a06428";

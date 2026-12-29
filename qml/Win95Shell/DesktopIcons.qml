@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui as Ui
 import Win95Shell
 
 // The desktop's icons: My Computer and the rest, then the user's shortcuts
@@ -262,15 +263,21 @@ Item {
                 height: 32
                 anchors.horizontalCenter: parent.horizontalCenter
 
+                // the skin's own, if it has one (a shortcut's is MenuIcon's)
+                Ui.SkinIcon {
+                    id: skinArt
+                    anchors.fill: parent
+                    source: cell.kind === "shortcut" ? "" : Ui.Theme.icon([cell.kind === "bin" && TrashWatcher.full ? "bin-full" : cell.kind], 32)
+                }
                 Canvas {
                     // a monitor on a desktop case
-                    visible: cell.kind === "computer"
+                    visible: cell.kind === "computer" && !skinArt.visible
                     anchors.fill: parent
                     onPaint: grid.drawComputer(getContext("2d"), 0, 0, 1)
                 }
                 Canvas {
                     // three small computers wired to each other
-                    visible: cell.kind === "network"
+                    visible: cell.kind === "network" && !skinArt.visible
                     anchors.fill: parent
                     onPaint: {
                         var ctx = getContext("2d");
@@ -302,8 +309,15 @@ Item {
                     size: 32
                     kind: cell.modelData.icon || "app"
                 }
+                Ui.SkinIcon {
+                    id: arrowArt
+                    z: 1
+                    y: 19
+                    width: 13; height: 13
+                    source: cell.kind === "shortcut" ? Ui.Theme.icon(["shortcut"], 13) : ""
+                }
                 Canvas {
-                    visible: cell.kind === "shortcut"
+                    visible: cell.kind === "shortcut" && !arrowArt.visible
                     x: 0; y: 23
                     width: 9; height: 9
                     onPaint: {
@@ -325,7 +339,7 @@ Item {
 
                 Rectangle {
                     // a little black console window with a prompt
-                    visible: cell.kind === "terminal"
+                    visible: cell.kind === "terminal" && !skinArt.visible
                     anchors.fill: parent
                     anchors.margins: 3
                     color: "#c0c0c0"
@@ -348,7 +362,7 @@ Item {
                     // a wire-mesh wastebasket; crumpled paper pokes out of
                     // the top while the Recycle Bin has anything in it
                     id: binIcon
-                    visible: cell.kind === "bin"
+                    visible: cell.kind === "bin" && !skinArt.visible
                     anchors.fill: parent
                     readonly property bool full: TrashWatcher.full
                     onFullChanged: requestPaint()

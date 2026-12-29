@@ -8,6 +8,8 @@ Item {
 
     property string text: ""
     property string glyph: ""
+    property string icon: ""  // what the skin's own icon for `glyph` is called
+    readonly property string art: icon !== "" ? Theme.icon([icon], 16) : ""
     property bool enabled: true
     property bool checked: false
     signal clicked()
@@ -33,8 +35,14 @@ Item {
         anchors.verticalCenterOffset: button.down ? 1 : 0
         spacing: 4
 
+        SkinIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 16; height: 16
+            source: button.art
+            dim: !button.enabled
+        }
         EtchedText {
-            visible: button.glyph.length > 0
+            visible: button.glyph.length > 0 && button.art === ""
             anchors.verticalCenter: parent.verticalCenter
             text: button.glyph
             color: button.checked && Theme.flat ? Theme.accentText : Theme.text

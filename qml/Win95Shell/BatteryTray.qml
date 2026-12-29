@@ -31,11 +31,18 @@ TrayIcon {
         Canvas {
             property int percent: Ui.Battery.percent
             property bool plugged: Ui.Battery.pluggedIn
+            readonly property string skinArt: Ui.Theme.icon([plugged ? "battery-charging" : percent <= 20 ? "battery-low" : "battery-" + Math.min(4, Math.ceil(percent / 25))], 16)
+            onSkinArtChanged: requestPaint()
+            Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
             onPercentChanged: requestPaint()
             onPluggedChanged: requestPaint()
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
+                if (skinArt !== "") {
+                    ctx.clearRect(0, 0, width, height);
+                    return;
+                }
                 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
                 // an upright battery
                 rect(5, 1, 6, 2, "#000000");

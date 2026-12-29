@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // A folder, drawn as the file manager draws its own (apps/common/FileIcon95.qml):
 // on a 32x32 grid, scaled to `size`.
@@ -9,7 +10,11 @@ Item {
     width: size
     height: size
 
+    // the skin's own, if it has one
+    readonly property string art: Theme.icon(["folder"], size)
+    SkinIcon { anchors.fill: parent; source: icon.art }
     Item {
+        visible: icon.art === ""
         width: 32
         height: 32
         scale: icon.size / 32

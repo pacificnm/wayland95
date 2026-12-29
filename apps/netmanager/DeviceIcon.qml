@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // Network Manager's icons, drawn on a 32x32 grid and scaled to `size`:
 // the kinds of device (router, switch, accesspoint, printer, storage,
@@ -16,9 +17,18 @@ Canvas {
     onSizeChanged: requestPaint()
     Component.onCompleted: requestPaint()
 
+    // the skin's own, if it has one
+    readonly property string art: Theme.icon(["device-" + kind, kind], size)
+    onArtChanged: requestPaint()
+    SkinIcon { anchors.fill: parent; source: icon.art }
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (icon.art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.scale(size / 32, size / 32);
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
         function frame(x, y, w, h, fill) { rect(x, y, w, h, "#000000"); rect(x + 1, y + 1, w - 2, h - 2, fill); }

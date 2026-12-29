@@ -217,7 +217,7 @@ Dialog95 {
         y: 12
         width: 28
         height: 21
-        glyph: "↑"
+        glyph: "↑"; icon: "up"
         enabled: Win95Fs.parentDir(fd.folder) !== fd.folder
         onClicked: fd.goUp()
     }

@@ -37,6 +37,7 @@ qt_add_qml_module(win95ui
         FileDialog95.qml
         Graph95.qml
         Icon95.qml
+        SkinIcon.qml
         FileIcon95.qml
         TabWidget95.qml
         Slider95.qml

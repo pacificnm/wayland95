@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // A printer, drawn on a 32x32 grid and scaled to `size`: paper in the
 // top, a gray body with a slot. Badges: a check mark for the default
@@ -21,9 +22,30 @@ Canvas {
     onIsDefaultChanged: requestPaint()
     onProblemChanged: requestPaint()
 
+    // the skin's own, if it has one
+    readonly property string art: Theme.icon(["printer-" + kind, "printer"], size)
+    onArtChanged: requestPaint()
+    SkinIcon { anchors.fill: parent; source: icon.art }
+    SkinIcon {
+        visible: icon.art !== "" && icon.problem
+        x: parent.width * 0.45; y: x
+        width: parent.width * 0.6; height: width
+        source: icon.art !== "" ? Theme.icon(["badge-error"], width) : ""
+    }
+    SkinIcon {
+        visible: icon.art !== "" && icon.isDefault
+        x: -parent.width * 0.05; y: parent.height * 0.5
+        width: parent.width * 0.5; height: width
+        source: icon.art !== "" ? Theme.icon(["badge-ok"], width) : ""
+    }
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (icon.art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.scale(size / 32, size / 32);
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
         function frame(x, y, w, h, fill) { rect(x, y, w, h, "#000000"); rect(x + 1, y + 1, w - 2, h - 2, fill); }

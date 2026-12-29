@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // A repository's small icon, our own drawings on a 16x16 grid: "repo" (a
 // bound book), "private" (the book with a padlock), "fork" (two branches
@@ -14,9 +15,18 @@ Canvas {
     height: size
     onKindChanged: requestPaint()
 
+    // the skin's own, if it has one
+    readonly property string art: Theme.icon(["repo-" + kind, "repo"], size)
+    onArtChanged: requestPaint()
+    SkinIcon { anchors.fill: parent; source: icon.art }
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (icon.art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.scale(size / 16, size / 16);
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
         function book(cover) {

@@ -19,10 +19,17 @@ TrayIcon {
     icon: Component {
         Canvas {
             property bool powered: Ui.Bluetooth.powered
+            readonly property string skinArt: Ui.Theme.icon([powered ? "bluetooth" : "bluetooth-off"], 16)
+            onSkinArtChanged: requestPaint()
+            Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
             onPoweredChanged: requestPaint()
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
+                if (skinArt !== "") {
+                    ctx.clearRect(0, 0, width, height);
+                    return;
+                }
                 // the Bluetooth symbol: a white rune on a blue oval
                 ctx.fillStyle = powered ? "#0060d0" : "#808080";
                 ctx.strokeStyle = powered ? "#003080" : "#404040";

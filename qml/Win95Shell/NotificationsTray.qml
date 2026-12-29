@@ -21,11 +21,18 @@ TrayIcon {
             Canvas {
                 anchors.fill: parent
                 property bool quiet: tray95.quiet
+                readonly property string skinArt: Ui.Theme.icon([quiet ? "bell-quiet" : "bell"], 16)
+                onSkinArtChanged: requestPaint()
+                Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
                 onQuietChanged: requestPaint()
                 onPaint: {
                     // a bell: gold (gray in Do Not Disturb, struck through)
                     var ctx = getContext("2d");
                     ctx.reset();
+                    if (skinArt !== "") {
+                        ctx.clearRect(0, 0, width, height);
+                        return;
+                    }
                     ctx.lineWidth = 1;
                     ctx.strokeStyle = "#000000";
                     ctx.fillStyle = quiet ? "#c0c0c0" : "#f0c020";

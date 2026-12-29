@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // Device Manager icons, drawn on a 16x16 grid and scaled to `size`.
 // `problem` adds the yellow "!" Win95 used for devices that aren't working.
@@ -15,9 +16,24 @@ Canvas {
     onSizeChanged: requestPaint()
     onProblemChanged: requestPaint()
 
+    // the skin's own, if it has one
+    readonly property string art: Theme.icon(["hw-" + kind, kind], size)
+    onArtChanged: requestPaint()
+    SkinIcon { anchors.fill: parent; source: icon.art }
+    SkinIcon {
+        visible: icon.art !== "" && icon.problem
+        x: parent.width * 0.45; y: x
+        width: parent.width * 0.6; height: width
+        source: icon.art !== "" ? Theme.icon(["badge-problem"], width) : ""
+    }
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (icon.art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.scale(size / 16, size / 16);
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
         function frame(x, y, w, h, fill) { rect(x, y, w, h, "#000000"); rect(x + 1, y + 1, w - 2, h - 2, fill); }

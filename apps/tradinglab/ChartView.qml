@@ -175,8 +175,10 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             checked: false
             onClicked: view.openStarMenu(starButton)
+            SkinIcon { id: starArt; anchors.centerIn: parent; width: 16; height: 16; source: Theme.icon(["star"], 16); dim: !view.onAnyList }
             Text {
                 anchors.centerIn: parent
+                visible: !starArt.visible
                 text: view.onAnyList ? "★" : "☆"
                 color: view.onAnyList ? Theme.onWindow("#c08000") : Theme.text
                 font.pixelSize: 15
@@ -249,7 +251,8 @@ Item {
                     x: 5
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 4
-                    Text { text: view.onAnyList ? "★" : "☆"; color: view.onAnyList ? Theme.onWindow("#c08000") : Theme.text; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                    SkinIcon { id: listArt; width: 14; height: 14; anchors.verticalCenter: parent.verticalCenter; source: Theme.icon(["star"], 14); dim: !view.onAnyList }
+                    Text { visible: !listArt.visible; text: view.onAnyList ? "★" : "☆"; color: view.onAnyList ? Theme.onWindow("#c08000") : Theme.text; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
                     Label95 { width: 70; elide: Text.ElideRight; text: view.activeList ? view.activeList.name : "Watchlist"; anchors.verticalCenter: parent.verticalCenter }
                     Label95 { text: String(view.wlSymbols.length); dim: true; anchors.verticalCenter: parent.verticalCenter }
                 }
@@ -572,12 +575,19 @@ Item {
         property string kind: "cursor"
         width: 16
         height: 16
+        readonly property string skinArt: Theme.icon(["tool-" + kind], 16)
+        onSkinArtChanged: requestPaint()
+        SkinIcon { anchors.fill: parent; source: parent.skinArt }
         onKindChanged: requestPaint()
         property color ink: Theme.ink
         onInkChanged: requestPaint()
         onPaint: {
             const c = getContext("2d");
             c.reset();
+            if (skinArt !== "") {
+                c.clearRect(0, 0, width, height);
+                return;
+            }
             c.strokeStyle = ink;
             c.fillStyle = ink;
             c.lineWidth = 1.5;

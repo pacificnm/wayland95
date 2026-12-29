@@ -9,6 +9,7 @@
 #include <QGuiApplication>
 #include <QRegularExpression>
 #include <QSet>
+#include <QUrl>
 
 #ifndef WAYLAND95_SKINS_DIR
 #define WAYLAND95_SKINS_DIR "/usr/share/wayland95/skins"
@@ -171,8 +172,31 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
         s.wallpaperMode = mode;
     s.sidebar = values.value(QStringLiteral("StartMenu/Sidebar")) != QLatin1String("false");
     s.heading = values.value(QStringLiteral("StartMenu/Heading"));
+    // (names are looked up, so nothing outside the folder is ever named)
+    const auto icons = [&folder](const char *sub) {
+        static const QRegularExpression iconName(QStringLiteral("^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$"));
+        QHash<QString, QString> found;
+        const QDir dir(folder + QLatin1String(sub));
+        const QStringList files = dir.entryList({QStringLiteral("*.svg")}, QDir::Files | QDir::NoSymLinks);
+        for (const QString &f : files)
+            if (iconName.match(f.chopped(4)).hasMatch())
+                found.insert(f.chopped(4), QUrl::fromLocalFile(dir.filePath(f)).toString());
+        return found;
+    };
+    s.icons = icons("/icons");
+    s.smallIcons = icons("/icons/small");
     *skin = s;
     return true;
+}
+
+QString Skin::icon(const QStringList &names, int size) const
+{
+    for (const QString &name : names) {
+        const auto it = icons.constFind(name);
+        if (it != icons.cend())
+            return size <= 20 ? smallIcons.value(name, *it) : *it;
+    }
+    return {};
 }
 
 QList<Skin> Skin::all()

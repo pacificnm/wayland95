@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // Archive Manager's own icons, drawn on a 32x32 grid (scaled to `size`):
 // the toolbar's (new, open, add, extract, view, delete, test) and the
@@ -17,9 +18,18 @@ Canvas {
     onEnabledChanged: requestPaint()
     onSizeChanged: requestPaint()
 
+    // the skin's own, if it has one
+    readonly property string art: Theme.icon(["archive-" + name, name, "file-" + name], size)
+    onArtChanged: requestPaint()
+    SkinIcon { anchors.fill: parent; source: icon.art; dim: !icon.enabled }
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (icon.art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.save();
         ctx.scale(size / 32, size / 32);
         draw(ctx, name);

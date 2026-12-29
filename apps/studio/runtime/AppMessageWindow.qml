@@ -6,6 +6,7 @@ import Win95Ui
 // one): App.msgBox() and form.msgBox() make these.
 Window {
     id: box
+    readonly property string art: Theme.icon([icon], 32) // (the skin's own)
 
     property string message: ""
     property string icon: "info"    // info, warning, error, question
@@ -54,8 +55,9 @@ Window {
         y: 14
         width: 32
         height: 32
+        SkinIcon { anchors.fill: parent; source: box.art }
         Rectangle {
-            visible: box.icon !== "warning"
+            visible: box.art === "" && box.icon !== "warning"
             anchors.fill: parent
             radius: 16
             color: box.icon === "error" ? "#ff0000" : "#ffffff"
@@ -63,14 +65,14 @@ Window {
             border.width: 1
         }
         Text {
-            visible: box.icon === "warning"
+            visible: box.art === "" && box.icon === "warning"
             anchors.centerIn: parent
             text: "⚠"
             color: "#e0c000"
             font.pixelSize: 32
         }
         Text {
-            visible: box.icon !== "warning"
+            visible: box.art === "" && box.icon !== "warning"
             anchors.centerIn: parent
             text: box.icon === "error" ? "✕" : (box.icon === "question" ? "?" : "i")
             color: box.icon === "error" ? "white" : "#000080"

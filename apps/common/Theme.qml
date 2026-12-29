@@ -60,6 +60,12 @@ QtObject {
         return Qt.hsla(meant.hslHue, Math.min(0.45, meant.hslSaturation), 0.15, 1);
     }
 
+    // the skin's own icon (skins/README.md) of the first of these names it
+    // has, for that size; "" for none: draw Windows 95's
+    function icon(names, size) {
+        return skin.id === "windows95" ? "" : Wayland95Settings.skinIcon(names, size);
+    }
+
     readonly property color titleActiveStart: c.activeTitle
     readonly property color titleActiveEnd: c.activeTitle2
     readonly property color titleActiveText: c.activeTitleText

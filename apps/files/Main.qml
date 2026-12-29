@@ -689,9 +689,9 @@ Window {
         height: 24
         spacing: 2
 
-        ToolButton95 { glyph: "◀"; text: "Back"; enabled: dir.canGoBack; onClicked: dir.goBack() }
-        ToolButton95 { glyph: "▶"; enabled: dir.canGoForward; onClicked: dir.goForward() }
-        ToolButton95 { glyph: "↑"; text: "Up"; enabled: dir.canGoUp; onClicked: dir.goUp() }
+        ToolButton95 { glyph: "◀"; icon: "back"; text: "Back"; enabled: dir.canGoBack; onClicked: dir.goBack() }
+        ToolButton95 { glyph: "▶"; icon: "forward"; enabled: dir.canGoForward; onClicked: dir.goForward() }
+        ToolButton95 { glyph: "↑"; icon: "up"; text: "Up"; enabled: dir.canGoUp; onClicked: dir.goUp() }
 
         Item { width: 6; height: 1 }
 
@@ -699,7 +699,7 @@ Window {
         ToolButton95 { text: "Copy"; enabled: dir.selectionCount > 0 && !dir.isPlaces; onClicked: dir.copySelected() }
         ToolButton95 { text: "Paste"; enabled: dir.canPaste && dir.writable; onClicked: dir.paste() }
         ToolButton95 {
-            glyph: "✕"
+            glyph: "✕"; icon: "delete"
             enabled: dir.selectionCount > 0 && !dir.isPlaces
             onClicked: window.confirmDelete(false)
         }

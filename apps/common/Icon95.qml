@@ -44,10 +44,14 @@ Item {
     readonly property string inkColor: inInk ? String(Theme.ink) : "#000000"
     readonly property string navyColor: inInk ? String(Theme.onWindow("#000080")) : "#000080"
 
-    // enabled: the icon; disabled, a white copy a pixel down and right
+    // the skin's own, if it has one
+    readonly property string art: known ? Theme.icon([name], size) : ""
+    SkinIcon { anchors.fill: parent; source: icon.art; dim: !icon.enabled }
+
+    // else, enabled: the icon; disabled, a white copy a pixel down and right
     // under a grey one (each draws the icon's dark colors in its own
     // color, its light ones erasing what they're drawn over)
-    Layer { mode: "white"; x: Math.max(1, Math.round(icon.size / 16)); y: x; visible: !icon.enabled }
+    Layer { mode: "white"; x: Math.max(1, Math.round(icon.size / 16)); y: x; visible: icon.known && icon.art === "" && !icon.enabled }
     Layer { mode: icon.enabled ? "color" : "grey" }
 
     component Layer: Canvas {
@@ -55,7 +59,7 @@ Item {
         property string mode: "color"
         width: icon.width
         height: icon.height
-        visible: icon.known
+        visible: icon.known && icon.art === ""
         property string drawn: icon.name + "/" + mode + "/" + icon.size + "/" + icon.inkColor
         onDrawnChanged: requestPaint()
         onWidthChanged: requestPaint()

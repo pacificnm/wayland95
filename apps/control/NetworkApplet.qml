@@ -113,10 +113,17 @@ PropertySheet {
         property string type: ""
         width: 16
         height: 16
+        readonly property string skinArt: Theme.icon([type === "wifi" ? "wifi" : type === "wireguard" || type === "tun" || type === "vpn" ? "vpn" : "adapter-wired"], 16)
+        onSkinArtChanged: requestPaint()
+        SkinIcon { anchors.fill: parent; source: parent.skinArt }
         onTypeChanged: requestPaint()
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
+            if (skinArt !== "") {
+                ctx.clearRect(0, 0, width, height);
+                return;
+            }
             function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
             if (type === "wifi") {
                 ctx.strokeStyle = "#000080";

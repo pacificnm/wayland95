@@ -31,11 +31,16 @@ public:
     QString wallpaper;               // absolute, "" for none of its own
     QString wallpaperMode = QStringLiteral("center");
     bool sidebar = true;             // the Start menu's
+    // its own icons, by name: SVG files (icons/), and simpler ones for 20
+    // pixels and less (icons/small/). What it has none for is Windows 95's.
+    QHash<QString, QString> icons, smallIcons;
     QString heading;                 // above the Start menu's entries ("" for none)
 
     bool ownColors() const { return !colors.isEmpty(); }
     // shapes, metrics and fonts by name, for Theme.qml
     QVariantMap style() const;
+    // the first of these names it has an icon for, as a URL ("" for none)
+    QString icon(const QStringList &names, int size) const;
     // makes its fonts available to this program (once)
     void loadFonts() const;
 

@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // Small pictures for Bluetooth devices, drawn on a 16x16 grid and scaled to
 // `size`. `kind` is one of BluetoothInfo's kinds: audio, keyboard, mouse,
@@ -14,9 +15,18 @@ Canvas {
     onKindChanged: requestPaint()
     onSizeChanged: requestPaint()
 
+    // the skin's own, if it has one
+    readonly property string art: Theme.icon(["bt-" + kind, kind], size)
+    onArtChanged: requestPaint()
+    SkinIcon { anchors.fill: parent; source: icon.art }
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (icon.art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.scale(size / 16, size / 16);
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
         function frame(x, y, w, h, fill) { rect(x, y, w, h, "#000000"); rect(x + 1, y + 1, w - 2, h - 2, fill); }

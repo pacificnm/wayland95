@@ -92,9 +92,16 @@ DialogWindow95 {
             width: 32
             height: 32
             visible: dlg.deleting
+            readonly property string skinArt: Theme.icon(["bin"], 32)
+            onSkinArtChanged: requestPaint()
+            SkinIcon { anchors.fill: parent; source: parent.skinArt }
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
+                if (skinArt !== "") {
+                    ctx.clearRect(0, 0, width, height);
+                    return;
+                }
                 ctx.lineWidth = 1;
                 ctx.beginPath();
                 ctx.moveTo(5.5, 9.5); ctx.lineTo(26.5, 9.5); ctx.lineTo(23.5, 30.5); ctx.lineTo(8.5, 30.5);

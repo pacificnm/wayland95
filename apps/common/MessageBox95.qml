@@ -90,8 +90,10 @@ FocusScope {
                 id: iconItem
                 readonly property color mark: box.icon === "error" ? Theme.alert : Theme.accentText // (a flat skin's)
                 width: 32; height: 32
+                readonly property string art: Theme.icon([box.icon], 32)
+                SkinIcon { anchors.fill: parent; source: iconItem.art }
                 Rectangle {
-                    visible: box.icon !== "warning"
+                    visible: iconItem.art === "" && box.icon !== "warning"
                     anchors.fill: parent
                     radius: 16
                     color: Theme.flat ? Theme.accentFill : box.icon === "error" ? "#ff0000" : (box.icon === "question" ? "#ffffff" : "#ffffff")
@@ -99,14 +101,14 @@ FocusScope {
                     border.width: 1
                 }
                 Text {
-                    visible: box.icon === "warning"
+                    visible: iconItem.art === "" && box.icon === "warning"
                     anchors.centerIn: parent
                     text: "⚠"
                     color: Theme.warning
                     font.pixelSize: 32
                 }
                 Text {
-                    visible: box.icon !== "warning"
+                    visible: iconItem.art === "" && box.icon !== "warning"
                     anchors.centerIn: parent
                     text: box.icon === "error" ? "✕" : (box.icon === "question" ? "?" : "i")
                     color: Theme.flat ? iconItem.mark : box.icon === "error" ? "white" : "#000080"

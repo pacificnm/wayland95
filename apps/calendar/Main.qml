@@ -218,9 +218,9 @@ Window {
                 onClicked: window.newEvent(null)
             }
             Item { width: 6; height: 1 }
-            ToolButton95 { glyph: "◄"; implicitWidth: 26; onClicked: window.go(-1) }
+            ToolButton95 { glyph: "◄"; icon: "previous"; implicitWidth: 26; onClicked: window.go(-1) }
             ToolButton95 { text: "Today"; onClicked: window.goToday() }
-            ToolButton95 { glyph: "►"; implicitWidth: 26; onClicked: window.go(1) }
+            ToolButton95 { glyph: "►"; icon: "next"; implicitWidth: 26; onClicked: window.go(1) }
             Item { width: 8; height: 1 }
             Text {
                 height: 22

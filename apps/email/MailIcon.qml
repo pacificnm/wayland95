@@ -20,9 +20,18 @@ Canvas {
     onSizeChanged: requestPaint()
     onDimChanged: requestPaint()
 
+    // the skin's own, if it has one
+    readonly property string art: Theme.icon(["mail-" + kind, kind], size)
+    onArtChanged: requestPaint()
+    SkinIcon { anchors.fill: parent; source: icon.art; dim: icon.dim }
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (icon.art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.scale(size / 32, size / 32);
         var ink = dim ? "#808080" : "#000000";
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }

@@ -177,8 +177,8 @@ Window {
             ToolButton95 { height: 24; text: "Properties"; enabled: !!window.selected; onClicked: window.editDevice() }
             ToolButton95 { height: 24; text: "Delete"; enabled: !!window.selected; onClicked: window.deleteDevice() }
             Item { width: 10; height: 1 }
-            ToolButton95 { width: 26; height: 24; glyph: "◄"; enabled: window.connected && view.canGoBack; onClicked: view.goBack() }
-            ToolButton95 { width: 26; height: 24; glyph: "►"; enabled: window.connected && view.canGoForward; onClicked: view.goForward() }
+            ToolButton95 { width: 26; height: 24; glyph: "◄"; icon: "back"; enabled: window.connected && view.canGoBack; onClicked: view.goBack() }
+            ToolButton95 { width: 26; height: 24; glyph: "►"; icon: "forward"; enabled: window.connected && view.canGoForward; onClicked: view.goForward() }
             ToolButton95 { height: 24; text: view.loading ? "Stop" : "Reload"; enabled: window.connected
                            onClicked: view.loading ? view.stop() : view.reload() }
             ToolButton95 { height: 24; text: "Home"; enabled: window.connected; onClicked: view.url = window.connectedDevice.url }

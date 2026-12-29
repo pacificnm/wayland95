@@ -22,9 +22,12 @@ Item {
         enabled: icon.enabled
     }
 
+    // the skin's own, if it has one
+    readonly property string art: isOwn ? Theme.icon([name], width) : ""
+    SkinIcon { anchors.fill: parent; source: icon.art; dim: !icon.enabled }
     // disabled: grey with a white copy a pixel down and right, as Icon95
     Repeater {
-        model: icon.isOwn ? (icon.enabled ? [String(Theme.ink)] : ["#ffffff", "#808080"]) : []
+        model: icon.isOwn && icon.art === "" ? (icon.enabled ? [String(Theme.ink)] : ["#ffffff", "#808080"]) : []
         Canvas {
             required property string modelData
             required property int index

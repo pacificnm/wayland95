@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui as Ui
 
 // Start-menu icons, drawn on a 32x32 grid and scaled to `size` (32 for the
 // main menu, 16 for submenus). Generic drawings, not Microsoft artwork.
@@ -14,9 +15,18 @@ Canvas {
     onKindChanged: requestPaint()
     onSizeChanged: requestPaint()
 
+    // the skin's own, if it has one
+    readonly property string art: Ui.Theme.icon([kind || "folder"], size)
+    onArtChanged: requestPaint()
+    Ui.SkinIcon { anchors.fill: parent; source: icon.art }
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (icon.art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.scale(size / 32, size / 32);
 
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }

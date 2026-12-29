@@ -5923,6 +5923,8 @@ suite_skins() {
 
     local unread; unread=$(python3 -I "$HERE/readable.py")
     expect_true $? "every skin's text can be read on its colors, and no program's text is left black" "$unread"
+    unread=$(python3 -I "$HERE/skinicons.py")
+    expect_true $? "Home Panel has a drawing for every icon the desktop uses" "$unread"
     export WAYLAND95_SKINS_DIR=$dir
     fresh
     unset WAYLAND95_SKINS_DIR
@@ -6016,6 +6018,12 @@ Skin=$b"
 suite_skinswitch() {
     say "skinswitch: Control Panel > Display > Appearance > Skin, on the whole desktop"
     [ -x "$SHELL_BIN" ] || { bad "win95shell" "not built"; return; }
+    # beside Home Panel, the same with one icon only: Start's
+    local dir=$WORK/switchskins; mkdir -p "$dir/partial/icons"
+    ln -sfn "$REPO/skins/home-panel" "$dir/home-panel"
+    sed 's/^Name=.*/Name=Partial/' "$REPO/skins/home-panel/skin.ini" >"$dir/partial/skin.ini"
+    cp "$REPO/skins/home-panel/icons/start.svg" "$dir/partial/icons/"
+    export WAYLAND95_SKINS_DIR=$dir
     fresh
     local ini=$CONFIG/wayland95/settings.ini
     # a color scheme and desktop color of one's own, to come back to
@@ -6036,6 +6044,8 @@ CursorFlashTime=0"
     away; shot before
     expect_pixel "before: the color scheme's taskbar" before 640 783 c2bfa5
     expect_pixel "and desktop" before 640 400 400000
+    expect_pixel "Windows 95's own icons: Start's" before 20 776 ff0000
+    expect_pixel "and My Computer's" before 38 20 008080
 
     XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland "$BUILD/win95control" --applet display --tab 2 \
         >"$WORK/$SUITE-control.log" 2>&1 &
@@ -6053,6 +6063,8 @@ CursorFlashTime=0"
     expect_color "at once: the taskbar" home 640 776 0d1118
     expect_color "round it the backdrop shows" home 640 798 05070d
     expect_color "the desktop is the skin's" home 640 400 07080e
+    expect_pixel "the skin's icons: Start's" home 20 776 !ff0000
+    expect_pixel "and My Computer's" home 38 20 !008080
     expect_color "the open window's body (Display Properties)" home 100 470 12151c
     expect_color "and its frame" home 200 33 173640
 
@@ -6079,6 +6091,13 @@ CursorFlashTime=0"
     [ "$(magick "$WORK/$SUITE-before.png" "$WORK/$SUITE-closed.png" -alpha off -compose difference -composite -format '%[fx:round(maxima*255)]' info:)" -le 3 ]
     expect_true $? "with the window closed the desktop is what it was, pixel for pixel" "see $SUITE-before.png, $SUITE-closed.png"
 
+    # a skin with one icon only
+    settings_write "$mine
+Skin=partial"
+    sleep 0.5; away; shot partial
+    expect_pixel "a skin with only Start's icon: that one is the skin's" partial 20 776 !ff0000
+    expect_pixel "and the others Windows 95's" partial 38 20 008080
+
     # a missing skin: the shell and the programs fall back as the frames do
     settings_write "$mine
 Skin=nosuch
@@ -6088,6 +6107,7 @@ BackgroundColor=#400000"
     expect_pixel "a missing skin: Windows 95 with the color scheme" missing 640 783 c2bfa5
     shell_said 'skin "nosuch": there.s no such skin; using Windows 95'
     expect_true $? "(the shell says why)" "$(tail -3 "$WORK/$SUITE-shell.log")"
+    unset WAYLAND95_SKINS_DIR
 }
 # --- pictures of the desktop, to compare two builds or two skins ------------------
 # Not a test (it isn't in ALL): the same scenes saved to $LOOK_DIR, with what

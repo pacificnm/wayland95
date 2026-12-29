@@ -87,8 +87,10 @@ PropertySheet {
                         visible: eventRow.hasSound
                         x: 3; y: 3
                         width: 12; height: 12
-                        Rectangle { x: 1; y: 4; width: 3; height: 4; color: "#000000" }
+                        SkinIcon { id: soundArt; anchors.fill: parent; source: Theme.icon(["volume"], 12) }
+                        Rectangle { visible: !soundArt.visible; x: 1; y: 4; width: 3; height: 4; color: "#000000" }
                         Canvas {
+                            visible: !soundArt.visible
                             anchors.fill: parent
                             onPaint: {
                                 var ctx = getContext("2d");

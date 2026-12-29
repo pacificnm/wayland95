@@ -69,9 +69,16 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 28
         height: 28
+        readonly property string skinArt: Ui.Theme.icon([osd.kind === "brightness" ? "brightness" : osd.muted ? "volume-muted" : "volume"], 28)
+        onSkinArtChanged: requestPaint()
+        Ui.SkinIcon { anchors.fill: parent; source: parent.skinArt }
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
+            if (skinArt !== "") {
+                ctx.clearRect(0, 0, width, height);
+                return;
+            }
             ctx.strokeStyle = "#000000";
             ctx.fillStyle = "#000000";
             ctx.lineWidth = 2;

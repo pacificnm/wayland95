@@ -43,6 +43,33 @@ used at all: the desktop is Windows 95's and the log says why. The compositor
 ([skin.cpp](../apps/common/skin.cpp)) check the same things, so they always
 agree; change both together.
 
+## Icons
+
+`icons/NAME.svg` is the skin's drawing for an icon, `icons/small/NAME.svg` a
+simpler one for 20 pixels and less, if the big one isn't clear there. An icon
+the skin has none for is Windows 95's own drawing, so a skin can have all, some
+or none; nothing in `skin.ini` names them. `python3 tests/skinicons.py --list`
+prints the names the desktop uses and says which a skin lacks.
+
+An icon component asks for its own name first, then a shared one: Email's
+Reply is `mail-reply`, else `reply`; a file's is `file-pdf`, else `pdf`; the
+Studio's toolbox has `el-button`. Badges (`badge-ok`, `badge-error`,
+`badge-problem`, `shortcut`, `vpn-badge`) are drawn over a corner of another.
+
+Home Panel's are on a 24 grid, lines 1.6 wide with round ends (1.8 in
+`small/`), soft cyan `#a8f4fc` with 16% of it as fill; amber `#ffc48a` for
+documents, warnings and Shut Down, `#ff8a5c` for errors and deleting, `#8ff0b8`
+for "OK" and "go". They're all drawn for this project. Use only `path`, `g`,
+`rect` and `mask`: no text, links or scripts. A disabled icon is the same one,
+dimmed.
+
+In QML, draw one with `SkinIcon { source: Theme.icon(["name"], size) }`; it's
+`""` where the skin has none, and the component draws Windows 95's then.
+
+Not a skin's: other companies' programs' icons, playing cards and mines, what a
+chart or document shows, and the marks on controls (a check mark, a scroll
+bar's arrow, a close button's cross), which are text in the skin's colors.
+
 ## What is kept
 
 The choice is `Appearance/Skin` in `~/.config/wayland95/settings.ini`. The color

@@ -90,10 +90,17 @@ Window {
                 width: 32
                 height: 32
                 readonly property string health: win.ok ? win.report.health : ""
+                readonly property string skinArt: Theme.icon(win.loading || !win.ok ? [] : [health === "warning" ? "warning" : health === "failing" ? "error" : health === "ok" ? "badge-ok" : "info"], 32)
+                onSkinArtChanged: requestPaint()
+                SkinIcon { anchors.fill: parent; source: parent.skinArt }
                 onHealthChanged: requestPaint()
                 onPaint: {
                     var ctx = getContext("2d");
                     ctx.reset();
+                    if (skinArt !== "") {
+                        ctx.clearRect(0, 0, width, height);
+                        return;
+                    }
                     if (win.loading || !win.ok)
                         return;
                     if (health === "warning") {

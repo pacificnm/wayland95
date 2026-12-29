@@ -25,8 +25,19 @@ Item {
     width: size
     height: size
 
+    // the skin's own, if it has one
+    readonly property string skinArt: Theme.icon(["file-" + kind, kind], size)
+    SkinIcon { anchors.fill: parent; source: icon.skinArt }
+    SkinIcon {
+        visible: icon.skinArt !== "" && icon.symlink
+        y: parent.height - height
+        width: Math.round(parent.width * 0.42); height: width
+        source: icon.skinArt !== "" ? Theme.icon(["shortcut"], width) : ""
+    }
+
     Item {
         id: art
+        visible: icon.skinArt === ""
         width: 32
         height: 32
         scale: icon.size / 32
@@ -221,7 +232,7 @@ Item {
     Icon95 {
         readonly property var glyphs: ({ image: "picture", audio: "music", web: "globe", script: "code",
                                          spreadsheet: "table", presentation: "chart" })
-        visible: name !== ""
+        visible: name !== "" && icon.skinArt === ""
         name: glyphs[icon.kind] || ""
         size: Math.round(icon.size / 2)
         x: Math.round(icon.size * 8 / 32)
@@ -232,7 +243,8 @@ Item {
     Rectangle {
         visible: icon.selected
         anchors.fill: parent
-        color: "#000080"
-        opacity: 0.45
+        color: icon.skinArt !== "" ? Theme.accentFill : "#000080"
+        opacity: icon.skinArt !== "" ? 1 : 0.45
+        radius: icon.skinArt !== "" ? Theme.selectionRadius : 0
     }
 }

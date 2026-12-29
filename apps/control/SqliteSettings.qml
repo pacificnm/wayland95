@@ -71,6 +71,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         wrapMode: Text.Wrap
         textFormat: Text.StyledText
         font.family: Theme.fontFamily
@@ -248,6 +249,7 @@ PropertySheet {
                 fileList.selectedKey = sheet.folder + "/" + name;
             }
             Text {
+                color: Theme.ink
                 x: 12
                 y: 16
                 text: "<u>N</u>ame:"

@@ -12,6 +12,8 @@ Rectangle {
     y: 3
     width: parent.width - 6
     height: 16
+    property bool flat: false
+    radius: flat ? 5 : 0
     gradient: Gradient {
         orientation: Gradient.Horizontal
         GradientStop { position: 0; color: title.active ? title.colors.activeTitle : title.colors.inactiveTitle }
@@ -39,6 +41,7 @@ Rectangle {
                 width: 14
                 height: 12
                 face: title.colors.face
+                flat: title.flat
                 Text {
                     anchors.centerIn: parent
                     text: parent.modelData

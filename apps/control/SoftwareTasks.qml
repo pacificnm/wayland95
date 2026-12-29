@@ -126,6 +126,7 @@ Dialog95 {
         spacing: 8
 
         Text {
+            color: Theme.ink
             width: parent.width
             elide: Text.ElideRight
             text: Software.task
@@ -134,6 +135,7 @@ Dialog95 {
             font.bold: true
         }
         Text {
+            color: Theme.ink
             width: parent.width
             elide: Text.ElideRight
             text: Software.status

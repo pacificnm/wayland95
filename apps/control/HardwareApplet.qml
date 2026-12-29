@@ -199,6 +199,7 @@ PropertySheet {
 
         Text {
             id: summary
+            color: Theme.ink
             y: treeBox.height + 6
             width: parent.width
             wrapMode: Text.Wrap
@@ -253,6 +254,7 @@ PropertySheet {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     Text {
+                        color: Theme.ink
                         width: 300
                         elide: Text.ElideRight
                         text: propertiesDialog.row ? propertiesDialog.row.name : ""
@@ -277,6 +279,7 @@ PropertySheet {
                 height: 58
                 title: "Device status"
                 Text {
+                    color: Theme.ink
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: !propertiesDialog.row ? ""
@@ -297,12 +300,14 @@ PropertySheet {
                         required property var modelData
                         spacing: 8
                         Text {
+                            color: Theme.ink
                             width: 120
                             text: parent.modelData[0] + ":"
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize
                         }
                         Text {
+                            color: Theme.ink
                             width: 220
                             elide: Text.ElideRight
                             text: parent.modelData[1]

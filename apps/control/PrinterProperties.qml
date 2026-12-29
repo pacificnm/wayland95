@@ -41,6 +41,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         height: 21
         verticalAlignment: Text.AlignVCenter
         font.family: Theme.fontFamily
@@ -60,6 +61,7 @@ PropertySheet {
             isDefault: !!sheet.printer && sheet.printer.isDefault
         }
         Text {
+            color: Theme.ink
             x: 50
             y: 12
             text: sheet.printerName

@@ -24,6 +24,7 @@ OpenWithDialog {
         onAccepted: close()
         onClosing: Qt.quit()
         Text {
+            color: Theme.ink
             x: 12
             y: 14
             width: parent.width - 24

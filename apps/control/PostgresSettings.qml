@@ -63,6 +63,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         wrapMode: Text.Wrap
         textFormat: Text.StyledText
         font.family: Theme.fontFamily
@@ -333,6 +334,7 @@ PropertySheet {
                 });
             }
             Text {
+                color: Theme.ink
                 x: 12
                 y: 16
                 text: "<u>N</u>ame:"
@@ -406,9 +408,9 @@ PropertySheet {
                         input.passwordCharacter = "*";
                     }
                 }
-                Text { text: "<u>P</u>assword:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; text: "<u>P</u>assword:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 PasswordField { id: pw1; onAccepted: pw2.forceActiveFocus() }
-                Text { text: "<u>C</u>onfirm password:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; text: "<u>C</u>onfirm password:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 PasswordField { id: pw2; onAccepted: passwordDialog.ok() }
             }
             Row {

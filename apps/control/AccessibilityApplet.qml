@@ -32,6 +32,7 @@ PropertySheet {
     }
 
     component Para: Text {
+        color: Theme.ink
         width: parent ? parent.width : 300
         wrapMode: Text.Wrap
         font.family: Theme.fontFamily
@@ -272,7 +273,7 @@ PropertySheet {
                     columnSpacing: 8
                     rowSpacing: 6
                     verticalItemAlignment: Grid.AlignVCenter
-                    Text { text: "Ignore keys pressed again within:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                    Text { color: Theme.ink; text: "Ignore keys pressed again within:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                     ComboBox95 {
                         width: 96
                         popupMenu: sheet.popupMenu
@@ -280,7 +281,7 @@ PropertySheet {
                         currentIndex: Math.max(0, filterGroup.bounceTimes.indexOf(sheet.settings.filterBounceMs))
                         onActivated: (i) => sheet.set("filterBounceMs", filterGroup.bounceTimes[i])
                     }
-                    Text { text: "Accept keys only held for:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                    Text { color: Theme.ink; text: "Accept keys only held for:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                     ComboBox95 {
                         width: 96
                         popupMenu: sheet.popupMenu
@@ -310,7 +311,7 @@ PropertySheet {
             id: sentryDialog
             title: "Settings for SoundSentry"
             dialogHeight: 130
-            Text { text: "Warning for windowed programs:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+            Text { color: Theme.ink; text: "Warning for windowed programs:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
             ComboBox95 {
                 width: 220
                 popupMenu: sheet.popupMenu
@@ -325,7 +326,7 @@ PropertySheet {
             title: "Settings for High Contrast"
             dialogHeight: 196
             ShortcutBox { key: "highContrastShortcut"; feature: "High Contrast"; keys: "Press Left Alt + Left Shift + Print Screen." }
-            Text { text: "High contrast color scheme:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+            Text { color: Theme.ink; text: "High contrast color scheme:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
             ComboBox95 {
                 width: 220
                 popupMenu: sheet.popupMenu
@@ -350,14 +351,14 @@ PropertySheet {
                     columnSpacing: 8
                     rowSpacing: 4
                     verticalItemAlignment: Grid.AlignVCenter
-                    Text { text: "Top speed:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                    Text { color: Theme.ink; text: "Top speed:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                     Slider95 {
                         width: 200
                         from: 1; to: 10; stepSize: 1
                         value: sheet.settings.mouseKeysSpeed
                         onMoved: sheet.set("mouseKeysSpeed", value)
                     }
-                    Text { text: "Acceleration:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                    Text { color: Theme.ink; text: "Acceleration:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                     Slider95 {
                         width: 200
                         from: 1; to: 10; stepSize: 1
@@ -368,7 +369,7 @@ PropertySheet {
             }
             Row {
                 spacing: 12
-                Text { text: "Use MouseKeys when Num Lock is:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; text: "Use MouseKeys when Num Lock is:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 RadioButton95 { text: "O<u>n</u>"; checked: sheet.settings.mouseKeysNumLockOn; onClicked: sheet.set("mouseKeysNumLockOn", true) }
                 RadioButton95 { text: "O<u>f</u>f"; checked: !sheet.settings.mouseKeysNumLockOn; onClicked: sheet.set("mouseKeysNumLockOn", false) }
             }

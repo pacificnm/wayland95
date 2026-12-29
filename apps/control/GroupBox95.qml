@@ -15,12 +15,14 @@ Item {
         width: parent.width - 1; height: parent.height - 7
         color: "transparent"
         border.color: Theme.highlight
+        visible: !Theme.flat
     }
     Rectangle {
         x: 0; y: 6
         width: parent.width - 1; height: parent.height - 7
         color: "transparent"
-        border.color: Theme.shadow
+        border.color: Theme.flat ? Theme.border : Theme.shadow
+        radius: Theme.wellRadius
     }
     Rectangle {
         visible: group.title.length > 0

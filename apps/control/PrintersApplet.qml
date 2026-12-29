@@ -161,6 +161,7 @@ Window {
                     height: 18
                     Bevel { anchors.fill: parent; style: "raised" }
                     Text {
+                        color: Theme.ink
                         x: 5
                         anchors.verticalCenter: parent.verticalCenter
                         text: parent.modelData[0]
@@ -360,6 +361,7 @@ Window {
         height: 20
         style: "thinSunken"
         Text {
+            color: Theme.ink
             x: 4
             width: parent.width - 24
             anchors.verticalCenter: parent.verticalCenter

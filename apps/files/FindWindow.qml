@@ -158,6 +158,7 @@ Window {
 
         Item {
             Text {
+                color: Theme.ink
                 x: 12; y: 16; height: 21
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.StyledText
@@ -173,6 +174,7 @@ Window {
                 onAccepted: window.findNow()
             }
             Text {
+                color: Theme.ink
                 x: 12; y: 50; height: 21
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.StyledText
@@ -239,6 +241,7 @@ Window {
                 opacity: enabled ? 1 : 0.5
             }
             Text {
+                color: Theme.ink
                 x: 322; y: 44; height: 21
                 verticalAlignment: Text.AlignVCenter
                 text: "day(s)"
@@ -249,6 +252,7 @@ Window {
 
         Item {
             Text {
+                color: Theme.ink
                 x: 12; y: 16; height: 21
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.StyledText
@@ -377,6 +381,7 @@ Window {
                             readonly property bool down: headMouse.pressed && headMouse.containsMouse
                             Bevel { anchors.fill: parent; style: head.down ? "thinSunken" : "raised" }
                             Text {
+                                color: Theme.ink
                                 x: 6
                                 width: parent.width - 18
                                 anchors.verticalCenter: parent.verticalCenter
@@ -451,7 +456,7 @@ Window {
                                 FocusRect95 {
                                     anchors.fill: parent
                                     visible: window.current === row.index && results.activeFocus
-                                    color: row.selected ? "#ffff80" : "#000000"
+                                    color: row.selected ? "#ffff80" : Theme.ink
                                 }
                             }
                         }
@@ -566,6 +571,7 @@ Window {
             anchors.margins: 2
             style: "thinSunken"
             Text {
+                color: Theme.ink
                 x: 6
                 width: parent.width - 12
                 anchors.verticalCenter: parent.verticalCenter

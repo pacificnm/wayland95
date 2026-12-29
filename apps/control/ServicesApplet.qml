@@ -111,6 +111,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         wrapMode: Text.Wrap
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize

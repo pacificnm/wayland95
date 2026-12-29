@@ -50,6 +50,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         wrapMode: Text.Wrap
         textFormat: Text.StyledText
         font.family: Theme.fontFamily
@@ -207,6 +208,7 @@ PropertySheet {
                 sheet.npmGlobal(["install", "-g"].concat(specs), "Installing " + specs.join(", ") + "...");
             }
             Text {
+                color: Theme.ink
                 x: 12
                 y: 12
                 width: 306

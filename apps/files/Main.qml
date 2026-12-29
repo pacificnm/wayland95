@@ -862,7 +862,7 @@ Window {
                         Loader {
                             anchors.fill: parent
                             active: cell.isCurrent && iconView.activeFocus
-                            sourceComponent: FocusRect95 { color: cell.selected ? "#ffff80" : "#000000" }
+                            sourceComponent: FocusRect95 { color: cell.selected ? "#ffff80" : Theme.ink }
                         }
                     }
 
@@ -1014,7 +1014,7 @@ Window {
                             Loader {
                                 anchors.fill: parent
                                 active: row.isCurrent && detailsView.activeFocus
-                                sourceComponent: FocusRect95 { color: row.selected ? "#ffff80" : "#000000" }
+                                sourceComponent: FocusRect95 { color: row.selected ? "#ffff80" : Theme.ink }
                             }
                         }
                         RenameEditor {
@@ -1082,6 +1082,7 @@ Window {
             height: parent.height
             style: "thinSunken"
             Text {
+                color: Theme.ink
                 x: 4
                 width: parent.width - 8
                 anchors.verticalCenter: parent.verticalCenter
@@ -1098,6 +1099,7 @@ Window {
             height: parent.height
             style: "thinSunken"
             Text {
+                color: Theme.ink
                 x: 4
                 width: parent.width - 20
                 anchors.verticalCenter: parent.verticalCenter
@@ -1141,6 +1143,7 @@ Window {
 
         Bevel { anchors.fill: parent; style: header.down ? "thinSunken" : "raised" }
         Text {
+            color: Theme.ink
             x: header.alignRight ? parent.width - width - 6 - (header.sorted ? 10 : 0) : 6
             width: Math.min(implicitWidth, parent.width - 18)
             anchors.verticalCenter: parent.verticalCenter

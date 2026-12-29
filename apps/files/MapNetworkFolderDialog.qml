@@ -82,6 +82,7 @@ DialogWindow95 {
     readonly property int fieldX: 12 + labelWidth
 
     Text {
+        color: Theme.ink
         x: 12
         y: 10
         width: dialog.width - 24

@@ -52,6 +52,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         wrapMode: Text.Wrap
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
@@ -121,6 +122,7 @@ PropertySheet {
                         spacing: 6
                         AppletIcon { size: 16; kind: "passwords" }
                         Text {
+                            color: Theme.ink
                             anchors.verticalCenter: parent.verticalCenter
                             text: parent.modelData + (parent.modelData === AccountPassword.userName ? " (you)" : "")
                             font.family: Theme.fontFamily
@@ -129,6 +131,7 @@ PropertySheet {
                     }
                 }
                 Text {
+                    color: Theme.ink
                     visible: AccountPassword.administrators.length === 0
                     text: "Only root."
                     font.family: Theme.fontFamily
@@ -282,11 +285,11 @@ PropertySheet {
                     }
                 }
 
-                Text { text: "<u>O</u>ld password:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; text: "<u>O</u>ld password:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 PasswordField { id: oldField; onAccepted: newField.forceActiveFocus() }
-                Text { text: "<u>N</u>ew password:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; text: "<u>N</u>ew password:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 PasswordField { id: newField; onAccepted: confirmField.forceActiveFocus() }
-                Text { text: "<u>C</u>onfirm new password:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; text: "<u>C</u>onfirm new password:"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 PasswordField { id: confirmField; onAccepted: changeDialog.ok() }
             }
 

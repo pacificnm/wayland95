@@ -131,6 +131,7 @@ Window {
     Shortcut { sequence: "Esc"; enabled: !msgBox.visible; onActivated: win.close() }
 
     component Para: Text {
+        color: Theme.ink
         width: parent ? parent.width : 300
         wrapMode: Text.Wrap
         font.family: Theme.fontFamily
@@ -344,6 +345,7 @@ Window {
         }
     }
     Text {
+        color: Theme.ink
         x: 14
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 15

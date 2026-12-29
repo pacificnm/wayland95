@@ -66,6 +66,7 @@ Window {
                 spacing: 6
 
                 Text {
+                    color: Theme.ink
                     text: viewer.font.name + " (" + viewer.font.format + ")"
                     font.family: viewer.family
                     font.styleName: viewer.font.style
@@ -84,6 +85,7 @@ Window {
                             ["Installed:", viewer.font.mine ? "By you (in your fonts folder)" : "With the system"],
                         ].reduce(function (all, pair) { return all.concat(pair); }, [])
                         delegate: Text {
+                            color: Theme.ink
                             required property var modelData
                             text: modelData
                             font.family: Theme.fontFamily
@@ -99,6 +101,7 @@ Window {
                     Repeater {
                         model: ["abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "1234567890.:,;(\"*!?')"]
                         Text {
+                            color: Theme.ink
                             required property string modelData
                             text: modelData
                             textFormat: Text.PlainText
@@ -117,6 +120,7 @@ Window {
                         required property int modelData
                         spacing: 10
                         Text {
+                            color: Theme.ink
                             width: 22
                             anchors.baseline: line.baseline
                             text: parent.modelData
@@ -125,6 +129,7 @@ Window {
                         }
                         Text {
                             id: line
+                            color: Theme.ink
                             text: viewer.sample
                             textFormat: Text.PlainText
                             font.family: viewer.family

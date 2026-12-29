@@ -294,6 +294,7 @@ Window {
         height: 18
         style: "thinSunken"
         Text {
+            color: Theme.ink
             x: 4
             width: parent.width - 20
             anchors.verticalCenter: parent.verticalCenter

@@ -199,6 +199,7 @@ Window {
                     height: 18
                     Bevel { anchors.fill: parent; style: "raised" }
                     Text {
+                        color: Theme.ink
                         x: 5
                         anchors.verticalCenter: parent.verticalCenter
                         text: parent.modelData[0]
@@ -391,6 +392,7 @@ Window {
         height: 20
         style: "thinSunken"
         Text {
+            color: Theme.ink
             x: 4
             anchors.verticalCenter: parent.verticalCenter
             text: Fonts.busy ? "Updating the font list..."
@@ -445,6 +447,7 @@ Window {
         }
 
         Text {
+            color: Theme.ink
             x: 12
             y: 12
             text: "List of fonts:"
@@ -472,6 +475,7 @@ Window {
             }
         }
         Text {
+            color: Theme.ink
             x: 12
             y: foundList.y + foundList.height + 10
             text: "Folder:"
@@ -479,6 +483,7 @@ Window {
             font.pixelSize: Theme.fontSize
         }
         Text {
+            color: Theme.ink
             x: 60
             y: foundList.y + foundList.height + 10
             width: parent.width - x - browse.width - 24

@@ -79,6 +79,7 @@ PropertySheet {
                     style: "sunken"
                     face: Theme.window
                     Text {
+                        color: Theme.ink
                         x: 4
                         anchors.verticalCenter: parent.verticalCenter
                         text: sheet.viewYear
@@ -90,9 +91,9 @@ PropertySheet {
                         anchors.rightMargin: 2
                         anchors.verticalCenter: parent.verticalCenter
                         ToolButton95 { width: 15; height: 8; text: ""; glyph: ""; onClicked: sheet.viewYear++
-                            Text { anchors.centerIn: parent; text: "▴"; font.pixelSize: 7 } }
+                            Text { color: Theme.ink; anchors.centerIn: parent; text: "▴"; font.pixelSize: 7 } }
                         ToolButton95 { width: 15; height: 8; text: ""; glyph: ""; onClicked: sheet.viewYear--
-                            Text { anchors.centerIn: parent; text: "▾"; font.pixelSize: 7 } }
+                            Text { color: Theme.ink; anchors.centerIn: parent; text: "▾"; font.pixelSize: 7 } }
                     }
                 }
             }
@@ -242,6 +243,7 @@ PropertySheet {
                 style: "sunken"
                 face: Theme.window
                 Text {
+                    color: Theme.ink
                     anchors.centerIn: parent
                     text: Qt.formatTime(sheet.now, Wayland95Settings.clock24Hour ? "HH:mm:ss" : "h:mm:ss AP")
                     font.family: Theme.fontFamily

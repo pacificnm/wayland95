@@ -70,6 +70,7 @@ PropertySheet {
     onCurrentTabChanged: if (currentTab === 1 && !Software.updatesChecked && anything) Software.checkUpdates(false)
 
     component Label: Text {
+        color: Theme.ink
         wrapMode: Text.Wrap
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize

@@ -87,7 +87,8 @@ PropertySheet {
 
     // ---- Appearance state: the window colors being edited (see
     // Wayland95Settings.colorKeys()) and the scheme they came from
-    property var colors: Wayland95Settings.colors
+    // (the scheme's own, also while the skin has others)
+    property var colors: Wayland95Settings.schemeColors
     property string scheme: Wayland95Settings.colorScheme
     // GTK programs and web browsers take this look too (the shell:
     // src/programlook.cpp)
@@ -95,6 +96,25 @@ PropertySheet {
     // X11 programs at a scaled display's own pixels (the compositor's xscale.c)
     property bool sharpX11: Wayland95Settings.sharpX11
     readonly property var schemes: Wayland95Settings.colorSchemes()
+
+    // the skin: shapes, fonts and, for some, colors and a desktop of its own
+    // (skins/README.md)
+    property string skinId: Wayland95Settings.skin
+    readonly property var skins: Wayland95Settings.skins()
+    readonly property var shownSkin: skins.find(function (s) { return s.id === skinId; }) || skins[0]
+    readonly property var shownColors: shownSkin.ownColors ? Wayland95Settings.skinColors(shownSkin.id) : colors
+    function chooseSkin(id) {
+        skinId = id;
+        // its desktop, as you last had it (with High Contrast on the desktop
+        // stays that of Windows 95)
+        if (!Wayland95Settings.accessibility.highContrast) {
+            var d = Wayland95Settings.skinDesktop(id);
+            bgColor = d.backgroundColor;
+            wallpaper = d.wallpaper;
+            mode = d.mode;
+        }
+        dirty = true;
+    }
 
     // the things you can recolor; key2 = gradient end, text = caption color
     readonly property var appearanceItems: [
@@ -141,6 +161,7 @@ PropertySheet {
 
     onApplyRequested: {
         Wayland95Settings.setColors(colors, scheme);
+        Wayland95Settings.skin = skinId; // (before the desktop: it can have its own)
         Wayland95Settings.otherProgramsLook = otherPrograms;
         Wayland95Settings.sharpX11 = sharpX11;
         Wayland95Settings.backgroundColor = bgColor;
@@ -286,8 +307,9 @@ PropertySheet {
             }
             Row {
                 y: listBox.height + 32
-                spacing: 8
+                spacing: Theme.flat ? 3 : 8 // (a wider font)
                 Text {
+                    color: Theme.ink
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Display:"
                     font.family: Theme.fontFamily
@@ -407,6 +429,7 @@ PropertySheet {
                 y: 36
                 spacing: 6
                 Text {
+                    color: Theme.ink
                     height: 21
                     verticalAlignment: Text.AlignVCenter
                     text: "<u>W</u>ait:"
@@ -425,6 +448,7 @@ PropertySheet {
                     }
                 }
                 Text {
+                    color: Theme.ink
                     height: 21
                     verticalAlignment: Text.AlignVCenter
                     text: "minutes"
@@ -471,76 +495,97 @@ PropertySheet {
             clip: true
 
             PreviewBevel {
-                face: sheet.colors.face
+                face: sheet.shownColors.face; flat: sheet.shownSkin.flat
                 x: 10; y: 8
                 width: 230; height: 70
-                PreviewTitle { colors: sheet.colors; active: false; text: "Inactive Window" }
+                PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; active: false; text: "Inactive Window" }
             }
 
             PreviewBevel {
-                face: sheet.colors.face
+                face: sheet.shownColors.face; flat: sheet.shownSkin.flat
                 x: 26; y: 32
                 width: 250; height: 116
-                PreviewTitle { colors: sheet.colors; active: true; text: "Active Window" }
+                PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; active: true; text: "Active Window" }
 
                 // menu bar: Normal / Disabled / Selected
                 Rectangle {
                     x: 3; y: 20
                     width: parent.width - 6; height: 17
-                    color: sheet.colors.menu
+                    color: sheet.shownColors.menu
                     Row {
                         x: 4
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 10
-                        Text { text: "Normal"; color: sheet.colors.menuText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
-                        Text { text: "Disabled"; color: Wayland95Settings.edgeColors(sheet.colors.menu).shadow; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                        Text { text: "Normal"; color: sheet.shownColors.menuText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                        Text { text: "Disabled"; color: Wayland95Settings.edgeColors(sheet.shownColors.menu).shadow; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                         Rectangle {
                             width: selText.implicitWidth + 8; height: 15
-                            color: sheet.colors.selection
-                            Text { id: selText; anchors.centerIn: parent; text: "Selected"; color: sheet.colors.selectionText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                            color: sheet.shownColors.selection
+                            Text { id: selText; anchors.centerIn: parent; text: "Selected"; color: sheet.shownColors.selectionText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                         }
                     }
                 }
                 // window area with a scrollbar
                 PreviewBevel {
-                    face: sheet.colors.face
+                    face: sheet.shownColors.face; flat: sheet.shownSkin.flat
                     x: 5; y: 40
                     width: parent.width - 10; height: parent.height - 45
                     raised: false
                     Rectangle {
                         x: 2; y: 2
                         width: parent.width - 4 - 14; height: parent.height - 4
-                        color: sheet.colors.window
-                        Text { x: 4; y: 3; text: "Window Text"; color: sheet.colors.windowText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                        color: sheet.shownColors.window
+                        Text { x: 4; y: 3; text: "Window Text"; color: sheet.shownColors.windowText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                     }
                     Rectangle {
                         x: parent.width - 16; y: 2
                         width: 14; height: parent.height - 4
-                        color: Wayland95Settings.edgeColors(sheet.colors.face).light
-                        PreviewBevel { face: sheet.colors.face; width: 14; height: 14 }
-                        PreviewBevel { face: sheet.colors.face; y: 18; width: 14; height: 18 }
+                        color: Wayland95Settings.edgeColors(sheet.shownColors.face).light
+                        PreviewBevel { face: sheet.shownColors.face; flat: sheet.shownSkin.flat; width: 14; height: 14 }
+                        PreviewBevel { face: sheet.shownColors.face; flat: sheet.shownSkin.flat; y: 18; width: 14; height: 18 }
                     }
                 }
             }
 
             PreviewBevel {
-                face: sheet.colors.face
+                face: sheet.shownColors.face; flat: sheet.shownSkin.flat
                 x: 150; y: 88
                 width: 150; height: 64
-                PreviewTitle { colors: sheet.colors; active: true; text: "Message Box" }
-                Text { x: 10; y: 24; text: "Message Text"; color: sheet.colors.windowText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; active: true; text: "Message Box" }
+                Text { x: 10; y: 24; text: "Message Text"; color: sheet.shownColors.windowText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 PreviewBevel {
-                    face: sheet.colors.face
+                    face: sheet.shownColors.face; flat: sheet.shownSkin.flat
                     x: 50; y: 40
                     width: 50; height: 18
-                    Text { anchors.centerIn: parent; text: "OK"; color: sheet.colors.windowText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                    Text { anchors.centerIn: parent; text: "OK"; color: sheet.shownColors.windowText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 }
             }
         }
 
         // ---- scheme / item / colors ---------------------------------------
         Text {
-            y: appearancePreview.height + 12
+            y: appearancePreview.height + 10
+            height: 21
+            verticalAlignment: Text.AlignVCenter
+            textFormat: Text.StyledText
+            text: "S<u>k</u>in:"
+            color: Theme.ink
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+        }
+        ComboBox95 {
+            x: 60
+            y: appearancePreview.height + 10
+            width: parent.width - x
+            popupMenu: sheet.popupMenu
+            model: sheet.skins.map(function (s) { return s.name; })
+            currentIndex: sheet.skins.findIndex(function (s) { return s.id === sheet.shownSkin.id; })
+            onActivated: (i) => sheet.chooseSkin(sheet.skins[i].id)
+        }
+        // (a skin with colors of its own doesn't use the scheme's)
+        Text {
+            color: sheet.shownSkin.ownColors ? Theme.disabledText : Theme.ink
+            y: appearancePreview.height + 36
             height: 21
             verticalAlignment: Text.AlignVCenter
             textFormat: Text.StyledText
@@ -550,8 +595,10 @@ PropertySheet {
         }
         ComboBox95 {
             x: 60
-            y: appearancePreview.height + 12
+            y: appearancePreview.height + 36
             width: parent.width - x
+            enabled: !sheet.shownSkin.ownColors
+            opacity: enabled ? 1 : 0.5
             popupMenu: sheet.popupMenu
             model: sheet.schemeNames()
             currentIndex: Math.max(0, model.indexOf(sheet.scheme))
@@ -559,7 +606,9 @@ PropertySheet {
         }
 
         GroupBox95 {
-            y: appearancePreview.height + 42
+            y: appearancePreview.height + 62
+            enabled: !sheet.shownSkin.ownColors
+            opacity: enabled ? 1 : 0.5
             width: parent.width
             height: parent.height - y - 26
             title: "Item"
@@ -1119,6 +1168,7 @@ PropertySheet {
                         required property var modelData
                         spacing: 8
                         Text {
+                            color: Theme.ink
                             width: 110
                             height: 21
                             verticalAlignment: Text.AlignVCenter

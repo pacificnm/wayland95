@@ -48,6 +48,7 @@ PropertySheet {
                                            "performance": "High performance" })
 
     component Label: Text {
+        color: Theme.ink
         height: 21
         verticalAlignment: Text.AlignVCenter
         font.family: Theme.fontFamily
@@ -142,12 +143,14 @@ PropertySheet {
 
                 Item { width: 1; height: 16 }
                 Text {
+                    color: Theme.ink
                     text: "Plugged in"
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                     font.bold: true
                 }
                 Text {
+                    color: Theme.ink
                     visible: Battery.present
                     text: "On batteries"
                     font.family: Theme.fontFamily
@@ -207,6 +210,7 @@ PropertySheet {
             spacing: 6
             visible: Battery.present
             Text {
+                color: Theme.ink
                 text: Battery.percent + "%"
                 font.family: Theme.fontFamily
                 font.pixelSize: 28

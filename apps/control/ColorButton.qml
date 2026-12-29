@@ -12,6 +12,7 @@ Column {
     spacing: 1
 
     Text {
+        color: Theme.ink
         text: cb.label
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize - 1
@@ -27,6 +28,7 @@ Column {
             border.color: Theme.dark
         }
         Text {
+            color: Theme.ink
             x: 31
             anchors.verticalCenter: parent.verticalCenter
             text: "▼"

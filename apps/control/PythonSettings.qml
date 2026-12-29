@@ -61,6 +61,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         wrapMode: Text.Wrap
         textFormat: Text.StyledText
         font.family: Theme.fontFamily
@@ -313,6 +314,7 @@ PropertySheet {
                 });
             }
             Text {
+                color: Theme.ink
                 x: 12
                 y: 16
                 text: "<u>N</u>ame:"
@@ -373,6 +375,7 @@ PropertySheet {
                 sheet.pip(["install"].concat(specs), "Installing " + specs.join(", ") + "...");
             }
             Text {
+                color: Theme.ink
                 x: 12
                 y: 12
                 width: 306

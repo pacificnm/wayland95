@@ -53,6 +53,7 @@ PropertySheet {
                 width: parent.width
 
                 Text {
+                    color: Theme.ink
                     textFormat: Text.StyledText
                     text: "Repeat <u>d</u>elay:"
                     font.family: Theme.fontFamily
@@ -60,16 +61,17 @@ PropertySheet {
                 }
                 Row {
                     spacing: 8
-                    Text { y: 6; text: "Long"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                    Text { color: Theme.ink; y: 6; text: "Long"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                     Slider95 {
                         width: 220
                         from: 0; to: 3; stepSize: 1; tickCount: 4
                         value: sheet.delayIndex(sheet.delay)
                         onMoved: { sheet.delay = sheet.delays[value]; sheet.dirty = true; }
                     }
-                    Text { y: 6; text: "Short"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                    Text { color: Theme.ink; y: 6; text: "Short"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 }
                 Text {
+                    color: Theme.ink
                     textFormat: Text.StyledText
                     text: "Repeat <u>r</u>ate:"
                     font.family: Theme.fontFamily
@@ -77,14 +79,14 @@ PropertySheet {
                 }
                 Row {
                     spacing: 8
-                    Text { y: 6; text: "Slow"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                    Text { color: Theme.ink; y: 6; text: "Slow"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                     Slider95 {
                         width: 220
                         from: 2; to: 40; stepSize: 1; tickCount: 11
                         value: sheet.rate
                         onMoved: { sheet.rate = value; sheet.dirty = true; }
                     }
-                    Text { y: 6; text: "Fast"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                    Text { color: Theme.ink; y: 6; text: "Fast"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 }
             }
         }
@@ -95,6 +97,7 @@ PropertySheet {
             width: parent.width
             spacing: 4
             Text {
+                color: Theme.ink
                 textFormat: Text.StyledText
                 text: "Click here and hold down a key to <u>t</u>est repeat rate:"
                 font.family: Theme.fontFamily
@@ -127,7 +130,7 @@ PropertySheet {
                     }
                 }
                 Item { width: 6; height: 1 }
-                Text { y: 6; text: "Slow"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; y: 6; text: "Slow"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 Slider95 {
                     width: 200
                     from: 0; to: 10; stepSize: 1; tickCount: 11
@@ -135,7 +138,7 @@ PropertySheet {
                     value: Math.round((2000 - sheet.flashTime) / 170)
                     onMoved: { sheet.flashTime = 2000 - value * 170; sheet.dirty = true; }
                 }
-                Text { y: 6; text: "Fast"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; y: 6; text: "Fast"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
             }
         }
 
@@ -154,6 +157,7 @@ PropertySheet {
     Item {
         Text {
             id: layoutLabel
+            color: Theme.ink
             textFormat: Text.StyledText
             text: "Keyboard <u>l</u>ayout:"
             font.family: Theme.fontFamily

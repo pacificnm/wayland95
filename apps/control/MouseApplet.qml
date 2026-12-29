@@ -29,6 +29,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         height: 21
         verticalAlignment: Text.AlignVCenter
         font.family: Theme.fontFamily
@@ -45,7 +46,7 @@ PropertySheet {
             Row {
                 y: 8
                 spacing: 8
-                Text { y: 6; text: "Slow"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; y: 6; text: "Slow"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 Slider95 {
                     id: speed
                     width: 200
@@ -57,10 +58,11 @@ PropertySheet {
                         sheet.dirty = true;
                     }
                 }
-                Text { y: 6; text: "Fast"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
+                Text { color: Theme.ink; y: 6; text: "Fast"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
             }
 
             Text {
+                color: Theme.ink
                 y: 52
                 text: "Test area:"
                 font.family: Theme.fontFamily
@@ -111,7 +113,7 @@ PropertySheet {
                         Rectangle {
                             width: 20; height: 20; radius: 10
                             color: "#ffff00"; border.color: "#000000"
-                            Text { anchors.centerIn: parent; text: "☺"; font.pixelSize: 16 }
+                            Text { color: Theme.ink; anchors.centerIn: parent; text: "☺"; font.pixelSize: 16 }
                         }
                         Repeater {
                             model: 4
@@ -150,6 +152,7 @@ PropertySheet {
     Item {
         Text {
             id: deviceName
+            color: Theme.ink
             width: parent.width
             elide: Text.ElideRight
             // inside another desktop, that desktop runs the touchpad

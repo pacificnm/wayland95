@@ -72,6 +72,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         wrapMode: Text.Wrap
         textFormat: Text.StyledText
         font.family: Theme.fontFamily
@@ -357,6 +358,7 @@ PropertySheet {
                 keyField.forceActiveFocus();
             }
             Text {
+                color: Theme.ink
                 x: 12
                 y: 12
                 width: 346

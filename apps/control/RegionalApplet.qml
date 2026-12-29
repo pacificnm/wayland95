@@ -44,6 +44,7 @@ PropertySheet {
     }
 
     component Para: Text {
+        color: Theme.ink
         width: parent ? parent.width : 300
         wrapMode: Text.Wrap
         font.family: Theme.fontFamily
@@ -56,6 +57,7 @@ PropertySheet {
         readonly property var list: sheet.choices(key)
         spacing: 8
         Text {
+            color: Theme.ink
             height: 21
             verticalAlignment: Text.AlignVCenter
             text: "<u>F</u>ormat like:"
@@ -83,6 +85,7 @@ PropertySheet {
             Repeater {
                 model: samples.rows.reduce(function (all, r) { return all.concat(r); }, [])
                 Text {
+                    color: Theme.ink
                     required property string modelData
                     required property int index
                     text: modelData
@@ -250,6 +253,7 @@ PropertySheet {
             Row {
                 spacing: 8
                 Text {
+                    color: Theme.ink
                     height: 21
                     verticalAlignment: Text.AlignVCenter
                     text: "First day of the <u>w</u>eek:"

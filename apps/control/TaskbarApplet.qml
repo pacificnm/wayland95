@@ -195,7 +195,7 @@ PropertySheet {
                             Rectangle { width: 5; height: 5; color: "#0000ff" }
                             Rectangle { width: 5; height: 5; color: "#ffcc00" }
                         }
-                        Text { text: "Start"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; font.bold: true }
+                        Text { color: Theme.ink; text: "Start"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; font.bold: true }
                     }
                 }
                 Bevel {
@@ -208,6 +208,7 @@ PropertySheet {
                     style: "thinSunken"
                     Text {
                         id: clockText
+                        color: Theme.ink
                         anchors.centerIn: parent
                         text: Qt.formatTime(new Date(), sheet.clock24 ? "HH:mm" : "h:mm ap")
                         font.family: Theme.fontFamily
@@ -239,6 +240,7 @@ PropertySheet {
             y: preview.height + 16
             spacing: 8
             Text {
+                color: Theme.ink
                 height: 13
                 text: "Start menu size:"
                 font.family: Theme.fontFamily

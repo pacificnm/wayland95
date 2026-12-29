@@ -103,6 +103,7 @@ PropertySheet {
     }
 
     component Label: Text {
+        color: Theme.ink
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
     }
@@ -438,6 +439,7 @@ PropertySheet {
                     : "'" + pairDialog.deviceName + "' wants to pair with this computer. Allow it?"
             }
             Text {
+                color: Theme.ink
                 x: 12
                 y: 62
                 width: parent.width - 24

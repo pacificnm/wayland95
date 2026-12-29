@@ -83,6 +83,7 @@ PropertySheet {
     onCurrentTabChanged: if (currentTab === 1 && Network.wifiNetworks.length === 0) Network.refreshWifi(false)
 
     component Label: Text {
+        color: Theme.ink
         width: 110
         height: 21
         verticalAlignment: Text.AlignVCenter
@@ -96,6 +97,7 @@ PropertySheet {
         style: "sunken"
         face: Theme.face // read-only: gray, like Win95's disabled fields
         Text {
+            color: Theme.ink
             x: 4
             width: parent.width - 8
             anchors.verticalCenter: parent.verticalCenter
@@ -143,6 +145,7 @@ PropertySheet {
     Item {
         Text {
             id: installedLabel
+            color: Theme.ink
             text: Network.available ? "The following network components are installed:"
                                     : "NetworkManager isn't running, so network settings aren't available."
             font.family: Theme.fontFamily
@@ -261,6 +264,7 @@ PropertySheet {
                         !sheet.device.controllable ? "Managed outside NetworkManager (for example by Docker or a VPN tool)." : "",
                     ].filter(function (s) { return s.length > 0; })
                     Text {
+                        color: Theme.ink
                         required property string modelData
                         width: parent.width
                         elide: Text.ElideRight
@@ -294,6 +298,7 @@ PropertySheet {
 
         Text {
             id: availableLabel
+            color: Theme.ink
             y: wifiToggle.height + 8
             text: "Available wireless networks:"
             font.family: Theme.fontFamily
@@ -448,6 +453,7 @@ PropertySheet {
     Item {
         Text {
             id: identIntro
+            color: Theme.ink
             width: parent.width
             wrapMode: Text.Wrap
             text: "This is how your computer identifies itself on the network."
@@ -511,12 +517,14 @@ PropertySheet {
                         required property var modelData
                         spacing: 8
                         Text {
+                            color: Theme.ink
                             width: 100
                             text: parent.modelData[0] + ":"
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize
                         }
                         Text {
+                            color: Theme.ink
                             width: 230
                             wrapMode: Text.WrapAnywhere
                             text: parent.modelData[1]
@@ -565,6 +573,7 @@ PropertySheet {
 
             Text {
                 id: keyIntro
+                color: Theme.ink
                 x: 12
                 y: 12
                 width: parent.width - 24
@@ -577,6 +586,7 @@ PropertySheet {
                 font.pixelSize: Theme.fontSize
             }
             Text {
+                color: Theme.ink
                 x: 12
                 y: keyIntro.y + keyIntro.height + 12
                 height: 21

@@ -49,6 +49,7 @@ DialogWindow95 {
     onAccepted: done()
 
     Text {
+        color: Theme.ink
         x: 12
         y: 12
         width: dialog.width - 24

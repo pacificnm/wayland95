@@ -58,6 +58,7 @@ Window {
     }
 
     component Label: Text {
+        color: Theme.ink
         height: 21
         verticalAlignment: Text.AlignVCenter
         font.family: Theme.fontFamily
@@ -178,6 +179,7 @@ Window {
             interactive: false
             Text {
                 id: detailText
+                color: Theme.ink
                 width: detailFlick.width
                 wrapMode: Text.Wrap
                 textFormat: Text.StyledText

@@ -63,6 +63,7 @@ DialogWindow95 {
         kind: dialog.path ? Win95Fs.iconKind(dialog.path) : "file"
     }
     Text {
+        color: Theme.ink
         x: 56
         y: 12
         width: dialog.width - x - 12
@@ -77,6 +78,7 @@ DialogWindow95 {
 
     Text {
         id: typeLabel
+        color: Theme.ink
         x: 12
         y: 84
         width: dialog.width - 24
@@ -86,6 +88,7 @@ DialogWindow95 {
         font.pixelSize: Theme.fontSize
     }
     Text {
+        color: Theme.ink
         x: 12
         y: 106
         textFormat: Text.StyledText

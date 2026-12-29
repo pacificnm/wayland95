@@ -43,6 +43,7 @@ PropertySheet {
     Item {
         Text {
             id: eventsLabel
+            color: Theme.ink
             textFormat: Text.StyledText
             text: "<u>E</u>vents:"
             font.family: Theme.fontFamily
@@ -147,6 +148,7 @@ PropertySheet {
 
             Text {
                 id: nameLabel
+                color: Theme.ink
                 y: 2
                 height: 21
                 verticalAlignment: Text.AlignVCenter
@@ -164,6 +166,7 @@ PropertySheet {
                 style: "sunken"
                 face: Theme.window
                 Text {
+                    color: Theme.ink
                     x: 4
                     width: parent.width - 8
                     anchors.verticalCenter: parent.verticalCenter
@@ -237,6 +240,7 @@ PropertySheet {
             return 0;
         }
         component Label: Text {
+            color: Theme.ink
             height: 21
             verticalAlignment: Text.AlignVCenter
             font.family: Theme.fontFamily
@@ -244,6 +248,7 @@ PropertySheet {
         }
 
         Text {
+            color: Theme.ink
             visible: !Audio.available
             width: parent.width
             wrapMode: Text.Wrap

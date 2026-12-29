@@ -415,6 +415,7 @@ Window {
         onClosed: window.focusEditor()
 
         Text {
+            color: Theme.ink
             x: 10
             y: 12
             height: 21
@@ -472,6 +473,7 @@ Window {
                 color: Theme.face
                 Text {
                     id: groupLabel
+                    color: Theme.ink
                     x: 2
                     text: "Direction"
                     font.family: Theme.fontFamily

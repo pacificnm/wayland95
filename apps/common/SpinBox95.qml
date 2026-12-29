@@ -63,10 +63,12 @@ FocusScope {
                     width: 7
                     height: 4
                     property bool up: parent.modelData > 0
+                    property color ink: Theme.ink
+                    onInkChanged: requestPaint()
                     onPaint: {
                         var ctx = getContext("2d");
                         ctx.reset();
-                        ctx.fillStyle = "#000000";
+                        ctx.fillStyle = ink;
                         ctx.beginPath();
                         if (up) { ctx.moveTo(0, 4); ctx.lineTo(7, 4); ctx.lineTo(3.5, 0.5); }
                         else { ctx.moveTo(0, 0); ctx.lineTo(7, 0); ctx.lineTo(3.5, 3.5); }

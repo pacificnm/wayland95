@@ -1,12 +1,22 @@
 import QtQuick
 
-// The Win95 dotted focus rectangle (alternating pixels).
+// The Win95 dotted focus rectangle (alternating pixels); a thin rounded
+// line with a flat skin.
 Canvas {
     id: rect
-    property color color: "#000000"
+    property color color: Theme.flat ? Theme.accentBorder : Theme.ink
     onPaint: {
         var ctx = getContext("2d");
         ctx.clearRect(0, 0, width, height);
+        if (Theme.flat) {
+            var r = Math.min(4, width / 2, height / 2);
+            ctx.strokeStyle = rect.color;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundedRect(0.5, 0.5, width - 1, height - 1, r, r);
+            ctx.stroke();
+            return;
+        }
         ctx.fillStyle = rect.color;
         var w = Math.floor(width), h = Math.floor(height);
         for (var x = 0; x < w; x += 2) {

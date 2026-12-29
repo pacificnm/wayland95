@@ -73,6 +73,13 @@ FocusScope {
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
+            if (Theme.flat) {
+                ctx.fillStyle = Theme.accent;
+                ctx.beginPath();
+                ctx.arc(10, height / 2, 5, 0, Math.PI * 2);
+                ctx.fill();
+                return;
+            }
             var w = width, h = height, tip = 5;
             ctx.fillStyle = Theme.face;
             ctx.beginPath();

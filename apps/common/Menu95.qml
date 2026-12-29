@@ -298,6 +298,9 @@ Item {
             visible: row.hot
             anchors.fill: parent
             color: Theme.selection
+            radius: Theme.selectionRadius
+            border.width: Theme.flat ? 1 : 0
+            border.color: Theme.selectionBorder
         }
 
         Text {
@@ -334,7 +337,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 4
             height: 7
-            readonly property color ink: !row.isEnabled ? Theme.shadow : row.hot ? Theme.selectionText : Theme.menuText
+            readonly property color ink: !row.isEnabled ? Theme.disabledText : row.hot ? Theme.selectionText : Theme.menuText
             onInkChanged: requestPaint()
             onPaint: {
                 var ctx = getContext("2d");
@@ -373,7 +376,7 @@ Item {
         width: menu.panelWidth({ text: menu.textColumn, shortcut: menu.shortcutColumn, sub: menu.hasSubmenus })
         height: menu.rowsHeight + 6
 
-        Bevel { anchors.fill: parent; style: "raised"; face: Theme.menu }
+        Bevel { anchors.fill: parent; style: "raised"; face: Theme.menu; role: "menu" }
 
         MouseArea { anchors.fill: parent } // swallow clicks on the frame
 
@@ -396,7 +399,7 @@ Item {
         width: menu.panelWidth(menu.subMetrics)
         height: menu.subMetrics.height + 6
 
-        Bevel { anchors.fill: parent; style: "raised"; face: Theme.menu }
+        Bevel { anchors.fill: parent; style: "raised"; face: Theme.menu; role: "menu" }
 
         MouseArea { anchors.fill: parent } // swallow clicks on the frame
 

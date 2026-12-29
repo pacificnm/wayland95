@@ -47,6 +47,7 @@ FocusScope {
         width: parent.width
         height: parent.height - y
         style: "raised"
+        role: "panel"
     }
 
     Item {
@@ -69,33 +70,46 @@ FocusScope {
 
                 width: label.implicitWidth + 16
                 height: tabs.tabHeight + (selected ? 2 : 0)
-                y: selected ? -2 : 0
+                y: selected && !Theme.flat ? -2 : 0
                 z: selected ? 1 : 0
 
-                Rectangle { // face, covering the page's top edge when selected
-                    x: 1; y: 1
-                    width: parent.width - 2
-                    height: parent.height - (tab.selected ? 0 : 1)
-                    color: Theme.face
+                Item {
+                    anchors.fill: parent
+                    visible: !Theme.flat
+                    Rectangle { // face, covering the page's top edge when selected
+                        x: 1; y: 1
+                        width: parent.width - 2
+                        height: parent.height - (tab.selected ? 0 : 1)
+                        color: Theme.face
+                    }
+                    Rectangle { x: 2; y: 0; width: parent.width - 4; height: 1; color: Theme.highlight }   // top
+                    Rectangle { x: 0; y: 2; width: 1; height: parent.height - 2; color: Theme.highlight }  // left
+                    Rectangle { x: 1; y: 1; width: 1; height: 1; color: Theme.highlight }                  // corner
+                    Rectangle { x: parent.width - 2; y: 2; width: 1; height: parent.height - 2; color: Theme.shadow } // right
+                    Rectangle { x: parent.width - 1; y: 2; width: 1; height: parent.height - 2; color: Theme.dark }
+                    Rectangle { x: parent.width - 2; y: 1; width: 1; height: 1; color: Theme.dark }
                 }
-                Rectangle { x: 2; y: 0; width: parent.width - 4; height: 1; color: Theme.highlight }   // top
-                Rectangle { x: 0; y: 2; width: 1; height: parent.height - 2; color: Theme.highlight }  // left
-                Rectangle { x: 1; y: 1; width: 1; height: 1; color: Theme.highlight }                  // corner
-                Rectangle { x: parent.width - 2; y: 2; width: 1; height: parent.height - 2; color: Theme.shadow } // right
-                Rectangle { x: parent.width - 1; y: 2; width: 1; height: parent.height - 2; color: Theme.dark }
-                Rectangle { x: parent.width - 2; y: 1; width: 1; height: 1; color: Theme.dark }
+                Rectangle { // a flat skin's: a pill above the page
+                    visible: Theme.flat
+                    x: 1
+                    width: parent.width - 2
+                    height: tabs.tabHeight - 2
+                    radius: Math.min(Theme.buttonRadius, height / 2)
+                    color: tab.selected ? Theme.accentFill : "transparent"
+                    border.color: tab.selected ? Theme.accentBorder : "transparent"
+                }
 
                 Text {
                     id: label
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: tab.selected ? -1 : 1
+                    anchors.verticalCenterOffset: Theme.flat ? (tab.selected ? -2 : -1) : tab.selected ? -1 : 1
                     text: tab.modelData
-                    color: Theme.text
+                    color: Theme.flat && tab.selected ? Theme.accentText : Theme.text
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }
                 Loader {
-                    active: tab.selected && tabs.activeFocus
+                    active: tab.selected && tabs.activeFocus && !Theme.flat
                     x: label.x - 2
                     y: label.y - 1
                     width: label.implicitWidth + 4

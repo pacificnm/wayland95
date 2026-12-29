@@ -61,6 +61,7 @@ Item {
                     style: bar.openIndex === title.index ? "thinSunken"
                                                          : (titleMouse.containsMouse ? "thinRaised" : "raised")
                     filled: false
+                    role: "button"
                     visible: bar.openIndex === title.index || titleMouse.containsMouse
                 }
                 Text {
@@ -69,7 +70,7 @@ Item {
                     anchors.horizontalCenterOffset: bar.openIndex === title.index ? 1 : 0
                     anchors.verticalCenterOffset: bar.openIndex === title.index ? 1 : 0
                     text: title.modelData.title
-                    color: Theme.menuText
+                    color: Theme.flat && bar.openIndex === title.index ? Theme.accentText : Theme.menuText
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }

@@ -16,6 +16,8 @@ FocusScope {
         anchors.fill: parent
         style: "sunken"
         face: Theme.window
+        role: "field"
+        active: input.activeFocus
     }
 
     TextInput {

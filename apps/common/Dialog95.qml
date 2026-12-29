@@ -76,9 +76,9 @@ FocusScope {
     Item {
         id: box
         width: dialog.embedded ? dialog.width : dialog.dialogWidth
-        height: dialog.embedded ? dialog.height : dialog.dialogHeight
+        height: dialog.embedded ? dialog.height : dialog.dialogHeight + Theme.dialogExtraHeight
 
-        Bevel { anchors.fill: parent; style: "raised"; visible: !dialog.embedded }
+        Bevel { anchors.fill: parent; style: "raised"; role: "window"; visible: !dialog.embedded }
 
         // clicks on the dialog itself never reach the window behind it
         MouseArea {
@@ -87,21 +87,16 @@ FocusScope {
             onWheel: (wheel) => { wheel.accepted = true; }
         }
 
-        Rectangle {
+        TitleFill95 {
             id: titleBar
             visible: !dialog.embedded
-            x: 3
-            y: dialog.embedded ? 0 : 3
-            width: parent.width - 6
-            height: dialog.embedded ? 0 : 18
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.titleActiveStart }
-                GradientStop { position: 1; color: Theme.titleActiveEnd }
-            }
+            x: Theme.flat ? 1 : 3
+            y: dialog.embedded ? 0 : x
+            width: parent.width - 2 * x
+            height: dialog.embedded ? 0 : Theme.dialogTitleHeight
 
             Text {
-                x: 4
+                x: titleBar.textX
                 anchors.verticalCenter: parent.verticalCenter
                 text: dialog.title
                 color: Theme.titleActiveText
@@ -127,7 +122,7 @@ FocusScope {
             Item {
                 id: closeButton
                 anchors.right: parent.right
-                anchors.rightMargin: 2
+                anchors.rightMargin: Theme.flat ? 7 : 2
                 anchors.verticalCenter: parent.verticalCenter
                 width: 16
                 height: 14
@@ -139,7 +134,7 @@ FocusScope {
                     anchors.verticalCenterOffset: closeButton.down ? 1 : 0
                     text: "✕"
                     font.pixelSize: 9
-                    font.bold: true
+                    font.bold: !Theme.flat
                     color: Theme.text
                 }
                 MouseArea {
@@ -153,7 +148,7 @@ FocusScope {
         Item {
             id: body
             x: dialog.embedded ? 0 : 3
-            y: titleBar.y + titleBar.height
+            y: titleBar.y + titleBar.height + (Theme.flat && !dialog.embedded ? 2 : 0) // (as deep as Win95's)
             width: box.width - 2 * x
             height: box.height - y - (dialog.embedded ? 0 : 3)
         }

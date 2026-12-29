@@ -23,6 +23,7 @@ Item {
         // checked-but-not-pressed buttons get the dithered look; a lighter
         // face is a close, cheap stand-in
         face: button.checked && !mouse.pressed ? Theme.light : Theme.face
+        role: "button"
     }
 
     Row {
@@ -36,6 +37,7 @@ Item {
             visible: button.glyph.length > 0
             anchors.verticalCenter: parent.verticalCenter
             text: button.glyph
+            color: button.checked && Theme.flat ? Theme.accentText : Theme.text
             enabled: button.enabled
             pixelSize: 14
             bold: true
@@ -44,6 +46,7 @@ Item {
             visible: button.text.length > 0
             anchors.verticalCenter: parent.verticalCenter
             text: button.text
+            color: button.checked && Theme.flat ? Theme.accentText : Theme.text
             enabled: button.enabled
         }
     }

@@ -21,13 +21,15 @@ FocusScope {
         color: "transparent"
         border.color: Theme.dark
         border.width: 1
-        visible: button.isDefault || button.activeFocus
+        visible: !Theme.flat && (button.isDefault || button.activeFocus)
     }
 
     Bevel {
         anchors.fill: parent
-        anchors.margins: (button.isDefault || button.activeFocus) ? 1 : 0
+        anchors.margins: !Theme.flat && (button.isDefault || button.activeFocus) ? 1 : 0
         style: button.down ? "thinSunken" : "raised"
+        role: "button"
+        active: button.isDefault
     }
 
     EtchedText {
@@ -37,11 +39,22 @@ FocusScope {
         anchors.verticalCenterOffset: button.down ? 1 : 0
         text: button.text
         enabled: button.enabled
+        color: Theme.flat && button.isDefault ? Theme.accentText : Theme.text
+        bold: Theme.flat && button.isDefault
+    }
+
+    // with a flat skin, the keyboard's button has a brighter line round it
+    Rectangle {
+        visible: Theme.flat && button.activeFocus
+        anchors.fill: parent
+        color: "transparent"
+        radius: Math.min(Theme.buttonRadius, Math.floor(Math.min(width, height) / 2))
+        border.color: Theme.accent
     }
 
     // dotted focus rectangle
     Rectangle {
-        visible: button.activeFocus
+        visible: !Theme.flat && button.activeFocus
         anchors.fill: parent
         anchors.margins: 4
         color: "transparent"

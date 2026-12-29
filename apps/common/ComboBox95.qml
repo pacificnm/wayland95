@@ -43,6 +43,8 @@ FocusScope {
         anchors.fill: parent
         style: "sunken"
         face: Theme.window
+        role: "field"
+        active: combo.activeFocus
     }
 
     Rectangle {
@@ -50,14 +52,14 @@ FocusScope {
         y: 3
         width: parent.width - button.width - 7
         height: parent.height - 6
-        color: combo.activeFocus ? Theme.selection : "transparent"
+        color: combo.activeFocus && !Theme.flat ? Theme.selection : "transparent"
         Text {
-            x: 2
-            width: parent.width - 4
+            x: Theme.flat ? 5 : 2
+            width: parent.width - x - 2
             anchors.verticalCenter: parent.verticalCenter
             text: combo.currentText
             elide: Text.ElideRight
-            color: combo.activeFocus ? Theme.selectionText : Theme.text
+            color: combo.activeFocus && !Theme.flat ? Theme.selectionText : Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
         }
@@ -71,12 +73,12 @@ FocusScope {
         width: 16
         height: parent.height - 4
         readonly property bool down: mouse.pressed
-        Bevel { anchors.fill: parent; style: button.down ? "thinSunken" : "raised" }
+        Bevel { anchors.fill: parent; style: button.down ? "thinSunken" : "raised"; visible: !Theme.flat }
         Text {
             anchors.centerIn: parent
             text: "▼"
             font.pixelSize: 7
-            color: Theme.text
+            color: Theme.flat ? Theme.shadow : Theme.text
         }
     }
 

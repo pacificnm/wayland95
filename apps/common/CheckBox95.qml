@@ -24,14 +24,16 @@ FocusScope {
         height: 13
         anchors.verticalCenter: parent.verticalCenter
         style: "sunken"
-        face: Theme.window
+        face: Theme.flat && box.checked ? Theme.accentFill : Theme.window
+        role: "panel"
+        active: box.checked
 
         Text {
             visible: box.checked
             anchors.centerIn: parent
             text: "✔"
             font.pixelSize: 10
-            color: Theme.text
+            color: Theme.flat ? Theme.accentText : Theme.text
         }
     }
 

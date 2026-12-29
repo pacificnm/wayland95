@@ -52,6 +52,10 @@ Item {
         readonly property real length: bar.vertical ? height : width
         onPaint: {
             var ctx = getContext("2d");
+            if (Theme.flat) {
+                ctx.clearRect(0, 0, width, height);
+                return;
+            }
             ctx.fillStyle = Theme.face;
             ctx.fillRect(0, 0, width, height);
             ctx.fillStyle = Theme.highlight;
@@ -64,6 +68,8 @@ Item {
         // repaint when the color scheme changes
         property color faceColor: Theme.face
         onFaceColorChanged: requestPaint()
+        property bool flat: Theme.flat
+        onFlatChanged: requestPaint()
 
         MouseArea {
             id: troughMouse
@@ -96,10 +102,19 @@ Item {
         width: bar.vertical ? bar.width : length
         height: bar.vertical ? length : bar.height
 
-        Bevel { anchors.fill: parent; style: "raised" }
+        Bevel { anchors.fill: parent; style: "raised"; visible: !Theme.flat }
+        Rectangle { // a flat skin's: a narrow pill
+            visible: Theme.flat
+            anchors.centerIn: parent
+            width: bar.vertical ? 8 : parent.width - 4
+            height: bar.vertical ? parent.height - 4 : 8
+            radius: 4
+            color: thumbMouse.pressed ? Theme.accentBorder : thumbMouse.containsMouse ? Theme.shadow : Theme.dark
+        }
 
         MouseArea {
             id: thumbMouse
+            hoverEnabled: Theme.flat
             anchors.fill: parent
             property real startMouse: 0
             property real startPos: 0
@@ -126,14 +141,14 @@ Item {
         width: bar.buttonSize
         height: bar.buttonSize
         readonly property bool down: arrowMouse.pressed && arrowMouse.containsMouse
-        Bevel { anchors.fill: parent; style: arrowButton.down ? "thinSunken" : "raised" }
+        Bevel { anchors.fill: parent; style: arrowButton.down ? "thinSunken" : "raised"; visible: !Theme.flat || arrowButton.down }
         Text {
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: arrowButton.down ? 1 : 0
             anchors.verticalCenterOffset: arrowButton.down ? 1 : 0
             text: arrowButton.glyph
             font.pixelSize: 7
-            color: Theme.text
+            color: Theme.flat ? Theme.shadow : Theme.text
         }
         MouseArea {
             id: arrowMouse

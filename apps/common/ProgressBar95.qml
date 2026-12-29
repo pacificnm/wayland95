@@ -36,7 +36,7 @@ Item {
                 x: index * (bar.blockWidth + bar.gap)
                 width: bar.blockWidth
                 height: inside.height
-                color: Theme.selection
+                color: Theme.flat ? Theme.accent : Theme.selection
                 visible: bar.value >= 0
                          ? index < Math.round(inside.slots * Math.min(bar.value, 100) / 100)
                          : index > inside.sweep - 5 && index <= inside.sweep

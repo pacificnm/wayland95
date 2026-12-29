@@ -56,23 +56,19 @@ FocusScope {
     Item {
         id: dialog
         width: Math.min(box.width - 20, Math.max(260, messageText.implicitWidth + 90))
-        height: Theme.fontSize + 12 + body.height + 60
+        height: Theme.fontSize + 12 + body.height + 60 + Theme.dialogExtraHeight
         anchors.centerIn: parent
 
-        Bevel { anchors.fill: parent; style: "raised" }
+        Bevel { anchors.fill: parent; style: "raised"; role: "window" }
 
-        Rectangle {
+        TitleFill95 {
             id: titleBar
-            x: 3; y: 3
-            width: parent.width - 6
-            height: 18
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.titleActiveStart }
-                GradientStop { position: 1; color: Theme.titleActiveEnd }
-            }
+            x: Theme.flat ? 1 : 3
+            y: x
+            width: parent.width - 2 * x
+            height: Theme.dialogTitleHeight
             Text {
-                x: 4
+                x: titleBar.textX
                 anchors.verticalCenter: parent.verticalCenter
                 text: box.title
                 color: Theme.titleActiveText
@@ -92,27 +88,28 @@ FocusScope {
             // the icon: a colored disc/triangle with a symbol
             Item {
                 id: iconItem
+                readonly property color mark: box.icon === "error" ? Theme.alert : Theme.accentText // (a flat skin's)
                 width: 32; height: 32
                 Rectangle {
                     visible: box.icon !== "warning"
                     anchors.fill: parent
                     radius: 16
-                    color: box.icon === "error" ? "#ff0000" : (box.icon === "question" ? "#ffffff" : "#ffffff")
-                    border.color: box.icon === "error" ? "#800000" : "#000080"
+                    color: Theme.flat ? Theme.accentFill : box.icon === "error" ? "#ff0000" : (box.icon === "question" ? "#ffffff" : "#ffffff")
+                    border.color: Theme.flat ? iconItem.mark : box.icon === "error" ? "#800000" : "#000080"
                     border.width: 1
                 }
                 Text {
                     visible: box.icon === "warning"
                     anchors.centerIn: parent
                     text: "⚠"
-                    color: "#e0c000"
+                    color: Theme.warning
                     font.pixelSize: 32
                 }
                 Text {
                     visible: box.icon !== "warning"
                     anchors.centerIn: parent
                     text: box.icon === "error" ? "✕" : (box.icon === "question" ? "?" : "i")
-                    color: box.icon === "error" ? "white" : "#000080"
+                    color: Theme.flat ? iconItem.mark : box.icon === "error" ? "white" : "#000080"
                     font.family: "Liberation Serif"
                     font.pixelSize: 22
                     font.bold: true

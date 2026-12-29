@@ -11,6 +11,8 @@
 #include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
+#include "skin.h"
+
 class QJSEngine;
 class QQmlEngine;
 
@@ -43,6 +45,14 @@ class Wayland95Settings : public QObject
     // derived 3D edge colors light/highlight/shadow/dark
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
     Q_PROPERTY(QString colorScheme READ colorScheme NOTIFY changed)
+    // the color scheme's own (what Appearance edits), also while the skin's
+    // colors are the ones in use
+    Q_PROPERTY(QVariantMap schemeColors READ schemeColors NOTIFY changed)
+    // the skin (skins/README.md) that's chosen, by id, and the look in use:
+    // its shapes, metrics and fonts (Skin::style()). With High Contrast on
+    // the look is Windows 95's, whatever is chosen.
+    Q_PROPERTY(QString skin READ skin WRITE setSkin NOTIFY changed)
+    Q_PROPERTY(QVariantMap skinStyle READ skinStyle NOTIFY changed)
     // GTK programs and web browsers take this look too (src/programlook.cpp)
     Q_PROPERTY(bool otherProgramsLook READ otherProgramsLook WRITE setOtherProgramsLook NOTIFY changed)
     // X11 programs drawn at a scaled display's own pixels (compositor/xscale.c)
@@ -117,6 +127,17 @@ public:
     void setWallpaperMode(const QString &mode);
 
     QVariantMap colors() const;
+    QVariantMap schemeColors() const;
+    QString skin() const { return m_chosenSkin.id; }
+    void setSkin(const QString &id);
+    QVariantMap skinStyle() const { return m_skinStyle; }
+    Q_INVOKABLE QVariantList skins() const; // [{ id, name, ownColors, flat }], Windows 95 first
+    // a skin's own colors ({} if it uses the color scheme's)
+    Q_INVOKABLE QVariantMap skinColors(const QString &id) const;
+    // the desktop with that skin: { backgroundColor, wallpaper, mode }. A
+    // skin with a desktop of its own keeps what's changed there apart, so
+    // each skin gets its own back.
+    Q_INVOKABLE QVariantMap skinDesktop(const QString &id) const;
     QString colorScheme() const { return m_colorScheme; }
     // all stored color keys plus the scheme name ("" or "(Custom)" if edited)
     Q_INVOKABLE void setColors(const QVariantMap &colors, const QString &schemeName);
@@ -216,6 +237,9 @@ private:
     void store(const QString &key, const QVariant &value);
     void watch();
     void applyStyleHints();
+    QString desktopKey(const Skin &skin, const char *key) const;
+    QVariantMap skinColors(const Skin &skin) const;
+    QVariantMap desktopWith(const Skin &skin) const;
 
     QSettings m_settings;
     QFileSystemWatcher m_watcher;
@@ -224,7 +248,11 @@ private:
     QColor m_backgroundColor;
     QString m_wallpaper;
     QString m_wallpaperMode;
-    QHash<QString, QColor> m_colors;
+    QHash<QString, QColor> m_colors; // the color scheme's
+    QString m_skinSetting;           // as in the file
+    Skin m_chosenSkin;               // Windows 95 if that one is missing or broken
+    Skin m_skin;                     // in use
+    QVariantMap m_skinStyle = Skin().style();
     QString m_colorScheme;
     bool m_showClock = true;
     bool m_otherProgramsLook = true;

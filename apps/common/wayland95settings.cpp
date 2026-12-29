@@ -1,6 +1,7 @@
 #include "wayland95settings.h"
 #include <QSysInfo>
 
+#include <QDebug>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
@@ -189,11 +190,30 @@ void Wayland95Settings::applyStyleHints()
 
 void Wayland95Settings::load()
 {
-    const QColor bg(m_settings.value(QStringLiteral("Display/BackgroundColor"), QStringLiteral("#008080")).toString());
-    const QString wallpaper = m_settings.value(QStringLiteral("Display/Wallpaper")).toString();
-    QString mode = m_settings.value(QStringLiteral("Display/WallpaperMode"), QStringLiteral("center")).toString();
-    if (mode != QLatin1String("tile") && mode != QLatin1String("stretch"))
-        mode = QStringLiteral("center");
+    // the skin first: the desktop's background can be its own
+    const QString skinSetting = m_settings.value(QStringLiteral("Appearance/Skin"), Skin::DefaultId).toString();
+    if (skinSetting != m_skinSetting) {
+        m_skinSetting = skinSetting;
+        QString error;
+        if (!Skin::load(skinSetting.isEmpty() ? Skin::DefaultId : skinSetting, &m_chosenSkin, &error)) {
+            qWarning().noquote() << QStringLiteral("skin \"%1\": %2; using Windows 95").arg(skinSetting, error);
+            m_chosenSkin = Skin();
+        }
+    }
+    // High Contrast is a color scheme: the skin gives way while it's on
+    const QString contrast = m_settings.value(QStringLiteral("Accessibility/highContrast")).toString();
+    const Skin skin = contrast == QLatin1String("true") || contrast == QLatin1String("1") ? Skin() : m_chosenSkin;
+    const bool skinDiffers = skin.id != m_skin.id;
+    if (skinDiffers) {
+        m_skin = skin;
+        m_skinStyle = skin.style();
+        skin.loadFonts();
+    }
+
+    const QVariantMap desktop = desktopWith(m_skin);
+    const QColor bg = desktop.value(QStringLiteral("backgroundColor")).value<QColor>();
+    const QString wallpaper = desktop.value(QStringLiteral("wallpaper")).toString();
+    const QString mode = desktop.value(QStringLiteral("mode")).toString();
 
     QHash<QString, QColor> colors;
     const ColorScheme &standard = kSchemes[0];
@@ -236,7 +256,7 @@ void Wayland95Settings::load()
     const QString soundScheme = m_settings.value(QStringLiteral("SoundScheme/Name"),
                                                  QStringLiteral("Wayland 95 Default")).toString();
 
-    const bool differs = bg != m_backgroundColor || wallpaper != m_wallpaper || mode != m_wallpaperMode
+    const bool differs = skinDiffers || bg != m_backgroundColor || wallpaper != m_wallpaper || mode != m_wallpaperMode
         || colors != m_colors || colorScheme != m_colorScheme || showClock != m_showClock || otherPrograms != m_otherProgramsLook || sharpX11 != m_sharpX11
         || clock24 != m_clock24Hour || showVolume != m_showVolume || showNotifications != m_showNotifications || doNotDisturb != m_doNotDisturb || showNetwork != m_showNetwork || showBluetooth != m_showBluetooth || showBattery != m_showBattery || showDrives != m_showDrives || showClipboard != m_showClipboard || showAppIcons != m_showAppIcons || startMenuSize != m_startMenuSize || layout != m_keyboardLayout || delay != m_keyRepeatDelay
         || rate != m_keyRepeatRate || flash != m_cursorFlashTime || dblClick != m_doubleClickInterval
@@ -283,7 +303,7 @@ void Wayland95Settings::load()
     m_screenSaverWait = saverWait;
     m_screenSaverOptions = saverOptions;
 
-    m_backgroundColor = bg.isValid() ? bg : QColor(0x00, 0x80, 0x80);
+    m_backgroundColor = bg;
     m_wallpaper = wallpaper;
     m_wallpaperMode = mode;
     m_colors = colors;
@@ -410,6 +430,7 @@ void Wayland95Settings::setAccessibility(const QVariantMap &values)
         m_settings.setValue(QStringLiteral("Accessibility/") + it.key(), it.value());
     m_settings.sync();
     watch();
+    load(); // (High Contrast puts the skin aside)
     emit changed();
 }
 
@@ -555,12 +576,40 @@ void Wayland95Settings::store(const QString &key, const QVariant &value)
 
 // ---- display ---------------------------------------------------------------
 
+// Display/... in the settings, or the skin's own group if it brings a
+// desktop of its own
+QString Wayland95Settings::desktopKey(const Skin &skin, const char *key) const
+{
+    const bool own = skin.colors.contains(QStringLiteral("desktop")) || !skin.wallpaper.isEmpty();
+    return (own ? QStringLiteral("Skin-%1/").arg(skin.id) : QStringLiteral("Display/")) + QLatin1String(key);
+}
+
+QVariantMap Wayland95Settings::desktopWith(const Skin &skin) const
+{
+    const QColor color = skin.colors.value(QStringLiteral("desktop"), QColor(0x00, 0x80, 0x80));
+    const QColor chosen(m_settings.value(desktopKey(skin, "BackgroundColor")).toString());
+    QString mode = m_settings.value(desktopKey(skin, "WallpaperMode"), skin.wallpaperMode).toString();
+    if (mode != QLatin1String("tile") && mode != QLatin1String("stretch"))
+        mode = QStringLiteral("center");
+    return {
+        {QStringLiteral("backgroundColor"), chosen.isValid() ? chosen : color},
+        {QStringLiteral("wallpaper"), m_settings.value(desktopKey(skin, "Wallpaper"), skin.wallpaper).toString()},
+        {QStringLiteral("mode"), mode},
+    };
+}
+
+QVariantMap Wayland95Settings::skinDesktop(const QString &id) const
+{
+    Skin s;
+    return desktopWith(Skin::load(id, &s) ? s : Skin());
+}
+
 void Wayland95Settings::setBackgroundColor(const QColor &c)
 {
     if (c == m_backgroundColor || !c.isValid())
         return;
     m_backgroundColor = c;
-    store(QStringLiteral("Display/BackgroundColor"), c.name());
+    store(desktopKey(m_skin, "BackgroundColor"), c.name());
 }
 
 void Wayland95Settings::setWallpaper(const QString &path)
@@ -568,7 +617,7 @@ void Wayland95Settings::setWallpaper(const QString &path)
     if (path == m_wallpaper)
         return;
     m_wallpaper = path;
-    store(QStringLiteral("Display/Wallpaper"), path);
+    store(desktopKey(m_skin, "Wallpaper"), path);
 }
 
 void Wayland95Settings::setWallpaperMode(const QString &mode)
@@ -576,7 +625,7 @@ void Wayland95Settings::setWallpaperMode(const QString &mode)
     if (mode == m_wallpaperMode)
         return;
     m_wallpaperMode = mode;
-    store(QStringLiteral("Display/WallpaperMode"), mode);
+    store(desktopKey(m_skin, "WallpaperMode"), mode);
 }
 
 // ---- appearance --------------------------------------------------------------
@@ -606,6 +655,47 @@ QVariantMap Wayland95Settings::edgeColors(const QColor &face) const
 }
 
 QVariantMap Wayland95Settings::colors() const
+{
+    return m_skin.ownColors() ? skinColors(m_skin) : schemeColors();
+}
+
+QVariantMap Wayland95Settings::skinColors(const Skin &skin) const
+{
+    if (!skin.ownColors())
+        return {};
+    // what it leaves out is worked out from its other colors
+    QVariantMap map = edgeColors(skin.colors.value(QStringLiteral("face")));
+    for (auto it = skin.colors.cbegin(); it != skin.colors.cend(); ++it)
+        map.insert(it.key(), it.value());
+    return map;
+}
+
+QVariantMap Wayland95Settings::skinColors(const QString &id) const
+{
+    Skin s;
+    return Skin::load(id, &s) ? skinColors(s) : QVariantMap();
+}
+
+QVariantList Wayland95Settings::skins() const
+{
+    QVariantList list;
+    for (const Skin &s : Skin::all())
+        list << QVariantMap{{QStringLiteral("id"), s.id}, {QStringLiteral("name"), s.name},
+                            {QStringLiteral("ownColors"), s.ownColors()}, {QStringLiteral("flat"), s.flat}};
+    return list;
+}
+
+void Wayland95Settings::setSkin(const QString &id)
+{
+    if (id == m_chosenSkin.id)
+        return;
+    m_settings.setValue(QStringLiteral("Appearance/Skin"), id);
+    m_settings.sync();
+    watch();
+    load(); // (says so: changed)
+}
+
+QVariantMap Wayland95Settings::schemeColors() const
 {
     QVariantMap map;
     for (auto it = m_colors.cbegin(); it != m_colors.cend(); ++it)

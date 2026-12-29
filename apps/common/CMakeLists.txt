@@ -19,6 +19,7 @@ qt_add_qml_module(win95ui
     QML_FILES
         Theme.qml
         Bevel.qml
+        TitleFill95.qml
         EtchedText.qml
         ToolButton95.qml
         Button95.qml
@@ -57,6 +58,8 @@ qt_add_qml_module(win95ui
         win95fs.cpp
         wayland95settings.h
         wayland95settings.cpp
+        skin.h
+        skin.cpp
         audiomixer.h
         audiomixer.cpp
         mediaplayers.h
@@ -99,3 +102,7 @@ target_link_libraries(win95ui PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 # public: the D-Bus symbols end up in every program linking this static library
 target_link_libraries(win95ui PUBLIC Qt6::DBus util) # util: forkpty() before glibc 2.34
 target_include_directories(win95ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+# where skins are installed (skin.cpp; they're also looked for next to the programs)
+set_source_files_properties(skin.cpp PROPERTIES
+    COMPILE_DEFINITIONS "WAYLAND95_SKINS_DIR=\"${CMAKE_INSTALL_FULL_DATADIR}/wayland95/skins\"")

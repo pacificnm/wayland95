@@ -23,6 +23,16 @@ FocusScope {
             var ctx = getContext("2d");
             ctx.reset();
             ctx.lineWidth = 1;
+            if (Theme.flat) {
+                ctx.fillStyle = radio.checked ? Theme.accentFill : Theme.window;
+                ctx.strokeStyle = radio.checked ? Theme.accentBorder : Theme.buttonBorder;
+                ctx.beginPath(); ctx.arc(6, 6, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                if (radio.checked) {
+                    ctx.fillStyle = Theme.accent;
+                    ctx.beginPath(); ctx.arc(6, 6, 2.5, 0, Math.PI * 2); ctx.fill();
+                }
+                return;
+            }
             // sunken edge: dark top-left, light bottom-right
             ctx.strokeStyle = Theme.shadow;
             ctx.beginPath(); ctx.arc(6, 6, 5.5, Math.PI * 0.75, Math.PI * 1.75); ctx.stroke();

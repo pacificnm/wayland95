@@ -179,6 +179,7 @@ Dialog95 {
     // ---- Look in ----------------------------------------------------------
     Text {
         id: lookInLabel
+        color: Theme.ink
         x: 10
         y: 12
         height: 21
@@ -202,6 +203,7 @@ Dialog95 {
             spacing: 4
             FileIcon95 { kind: "folder"; size: 16; anchors.verticalCenter: parent.verticalCenter }
             Text {
+                color: Theme.ink
                 anchors.verticalCenter: parent.verticalCenter
                 text: Win95Fs.displayName(fd.folder)
                 font.family: Theme.fontFamily
@@ -344,6 +346,7 @@ Dialog95 {
 
     // ---- File name / Files of type ----------------------------------------
     Text {
+        color: Theme.ink
         x: 10
         y: nameField.y
         height: 21
@@ -373,6 +376,7 @@ Dialog95 {
     }
 
     Text {
+        color: Theme.ink
         visible: fd.mode !== "folder"
         x: 10
         y: typeCombo.y

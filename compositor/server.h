@@ -32,12 +32,24 @@
 struct wlr_xwayland;
 struct wlr_xwayland_surface;
 
-// The Win95 window frame (decoration.c): a 3-pixel border (2-pixel bevel
-// and 1 of face) and a 22-pixel title bar, as the Qt compositor drew them.
-#define FRAME_BORDER 3
-#define FRAME_TITLE 22
-#define FRAME_TOP (FRAME_BORDER + FRAME_TITLE)
-#define FRAME_RESIZE_MARGIN 4 // invisible grab zone outside the border
+// What a skin says about window frames (skin.c, skins/README.md). Windows
+// 95's: a 3-pixel border (2-pixel bevel and 1 of face), a 22-pixel title bar
+// and 16x14 buttons, in the colour scheme's colours.
+struct skin {
+	char id[64];
+	char font[64];
+	bool flat;       // a thin line, rounded top corners and line symbols, not Win95's bevels
+	bool own_colors; // instead of the colour scheme's
+	int border, title;
+	int radius;        // of the top corners
+	int resize_margin; // invisible grab zone outside the border
+	int button_w, button_h, button_radius, button_gap;
+	int button_right;  // from the title bar's right end
+	float face[4], text[4], accent[4];
+	float active_title[4], active_title2[4], active_title_text[4];
+	float inactive_title[4], inactive_title2[4], inactive_title_text[4];
+	float frame_active[4], frame_inactive[4]; // the line around the window
+};
 
 enum frame_part {
 	PART_NONE, PART_TITLE, PART_MINIMIZE, PART_MAXIMIZE, PART_CLOSE, PART_EDGE,
@@ -49,7 +61,7 @@ struct settings {
 	float face[4], light[4], highlight[4], shadow[4], dark[4];
 	float active_title[4], active_title2[4], active_title_text[4];
 	float inactive_title[4], inactive_title2[4], inactive_title_text[4];
-	char font[64];
+	struct skin skin;
 	char layout[64]; // "us", "de(nodeadkeys)"...
 	int repeat_delay, repeat_rate;
 	int double_click_ms;
@@ -66,6 +78,7 @@ struct settings {
 		bool toggle_keys, toggle_shortcut;
 		bool mouse_keys, mouse_keys_numlock_on, mouse_keys_shortcut;
 		int mouse_keys_speed, mouse_keys_acceleration; // 1-10
+		bool high_contrast; // (on: in Windows 95's shapes, whatever the skin)
 		bool high_contrast_shortcut;
 	} a11y;
 };
@@ -407,12 +420,17 @@ void settings_init(struct server *server);
 void settings_apply_keyboard(struct server *server, struct wlr_keyboard *keyboard);
 void settings_apply_pointer(struct server *server, struct wlr_input_device *device);
 
+// skin.c
+void skin_defaults(struct skin *skin);
+bool skin_load(const char *id, struct skin *skin); // (Windows 95's if it can't: false)
+
 // decoration.c
 void frame_update(struct view *view); // create, redraw, or remove as needed
 void frame_destroy(struct view *view);
 enum frame_part frame_part_at(struct view *view, double lx, double ly, uint32_t *edges);
 void frame_set_pressed(struct view *view, enum frame_part part);
 void snap_outline_show(struct server *server, const struct wlr_box *box); // NULL hides it
+void frame_metrics_changed(struct server *server, const struct skin *before); // another skin: windows refit
 const char *frame_cursor(enum frame_part part, uint32_t edges);
 // the frame's extent around the window (0 without a frame)
 void view_frame_insets(struct view *view, int *left, int *top, int *right, int *bottom);

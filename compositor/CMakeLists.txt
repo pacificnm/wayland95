@@ -8,6 +8,7 @@ pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
 # window frames (decoration.c), settings (settings.c)
 pkg_check_modules(CAIRO REQUIRED IMPORTED_TARGET cairo)
 pkg_check_modules(PANGOCAIRO REQUIRED IMPORTED_TARGET pangocairo)
+pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig) # (a skin's own fonts: skin.c)
 pkg_check_modules(DRM REQUIRED IMPORTED_TARGET libdrm)
 pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
 # asking GL which it is (main.c: no real GPU, draw with pixman)
@@ -68,12 +69,12 @@ add_custom_command(
     DEPENDS ${WAYLAND_PROTOCOLS_DIR}/staging/xdg-dialog/xdg-dialog-v1.xml)
 
 set(SOURCES main.c output.c input.c view.c xdg.c xwayland.c layers.c protocols.c
-    decoration.c settings.c shell.c accessibility.c dialog.c xscale.c
+    decoration.c settings.c skin.c shell.c accessibility.c dialog.c xscale.c
     displays.c places.c crash.c server.h ${PROTOCOL_HEADERS}
     ${GEN}/wayland95-shell-v1-protocol.c ${GEN}/wlr-foreign-toplevel-management-unstable-v1-protocol.c
     ${GEN}/xdg-dialog-v1-protocol.c ${GEN}/xdg-shell-protocol.c ${GEN}/xdg-output-unstable-v1-protocol.c)
 set(LIBS PkgConfig::WLROOTS PkgConfig::WL_SERVER PkgConfig::XKB PkgConfig::PIXMAN PkgConfig::XCB
-    PkgConfig::CAIRO PkgConfig::PANGOCAIRO PkgConfig::DRM PkgConfig::LIBINPUT PkgConfig::EGL m)
+    PkgConfig::CAIRO PkgConfig::PANGOCAIRO PkgConfig::FONTCONFIG PkgConfig::DRM PkgConfig::LIBINPUT PkgConfig::EGL m)
 
 add_executable(wayland95-compositor ${SOURCES})
 set_target_properties(wayland95-compositor PROPERTIES
@@ -81,6 +82,9 @@ set_target_properties(wayland95-compositor PROPERTIES
     C_STANDARD_REQUIRED ON
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 target_compile_definitions(wayland95-compositor PRIVATE WLR_USE_UNSTABLE)
+include(GNUInstallDirs)
+set_source_files_properties(skin.c PROPERTIES
+    COMPILE_DEFINITIONS "WAYLAND95_SKINS_DIR=\"${CMAKE_INSTALL_FULL_DATADIR}/wayland95/skins\"")
 target_compile_options(wayland95-compositor PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_include_directories(wayland95-compositor PRIVATE ${GEN})
 target_link_libraries(wayland95-compositor PRIVATE ${LIBS})

@@ -295,8 +295,9 @@ static void maximized_box(struct view *view, struct wlr_box *box)
 	struct output *output = output_for_view(view);
 	*box = output ? output->usable : (struct wlr_box){0, 0, 640, 480};
 	if (view->ssd) {
-		box->y += FRAME_TOP - FRAME_BORDER;
-		box->height -= FRAME_TOP - FRAME_BORDER;
+		int title = view->server->settings.skin.title;
+		box->y += title;
+		box->height -= title;
 	}
 }
 

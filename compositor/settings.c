@@ -1,5 +1,5 @@
 // Settings from ~/.config/wayland95/settings.ini (written by the Control
-// Panel, through QSettings): the colour scheme for window frames, the
+// Panel, through QSettings): the skin and colour scheme for window frames, the
 // keyboard layout and repeat, the double-click time, and touchpad options.
 // The file is watched; changes apply at once.
 #define _GNU_SOURCE
@@ -80,7 +80,6 @@ static void defaults(struct settings *s)
 	set_color(s->inactive_title, 0x808080);
 	set_color(s->inactive_title2, 0xb5b5b5);
 	set_color(s->inactive_title_text, 0xc0c0c0);
-	snprintf(s->font, sizeof s->font, "Liberation Sans");
 	s->sharp_x11 = true;
 	s->layout[0] = 0;
 	s->repeat_delay = 600;
@@ -107,6 +106,7 @@ static void defaults(struct settings *s)
 	s->a11y.mouse_keys_shortcut = true;
 	s->a11y.mouse_keys_speed = 5;
 	s->a11y.mouse_keys_acceleration = 5;
+	s->a11y.high_contrast = false;
 	s->a11y.high_contrast_shortcut = true;
 }
 
@@ -134,6 +134,7 @@ static void load(struct server *server)
 {
 	struct settings *s = &server->settings;
 	defaults(s);
+	char skin[128] = "";
 	char dir[512], path[600];
 	snprintf(path, sizeof path, "%s/settings.ini", config_dir(dir, sizeof dir));
 	FILE *f = fopen(path, "r");
@@ -165,6 +166,7 @@ static void load(struct server *server)
 				else if (strcmp(key, "inactiveTitle") == 0) parse_color(value, s->inactive_title);
 				else if (strcmp(key, "inactiveTitle2") == 0) parse_color(value, s->inactive_title2);
 				else if (strcmp(key, "inactiveTitleText") == 0) parse_color(value, s->inactive_title_text);
+				else if (strcmp(key, "Skin") == 0) snprintf(skin, sizeof skin, "%.127s", value);
 			} else if (strcmp(group, "Keyboard") == 0) {
 				if (strcmp(key, "Layout") == 0) snprintf(s->layout, sizeof s->layout, "%.63s", value);
 				else if (strcmp(key, "RepeatDelay") == 0) s->repeat_delay = clampi(atoi(value), 100, 2000);
@@ -195,10 +197,25 @@ static void load(struct server *server)
 				else if (strcmp(key, "mouseKeysShortcut") == 0) s->a11y.mouse_keys_shortcut = is_true(value);
 				else if (strcmp(key, "mouseKeysSpeed") == 0) s->a11y.mouse_keys_speed = clampi(atoi(value), 1, 10);
 				else if (strcmp(key, "mouseKeysAcceleration") == 0) s->a11y.mouse_keys_acceleration = clampi(atoi(value), 1, 10);
+				else if (strcmp(key, "highContrast") == 0) s->a11y.high_contrast = is_true(value);
 				else if (strcmp(key, "highContrastShortcut") == 0) s->a11y.high_contrast_shortcut = is_true(value);
 			}
 		}
 		fclose(f);
+	}
+	// the skin's own colours in place of the scheme's (which stays in the
+	// file, for when the skin is Windows 95 again). High Contrast is a colour
+	// scheme, so it needs a skin that takes those.
+	skin_load(s->a11y.high_contrast ? "" : skin, &s->skin);
+	if (s->skin.own_colors) {
+		const struct skin *k = &s->skin;
+		memcpy(s->face, k->face, sizeof s->face);
+		memcpy(s->active_title, k->active_title, sizeof s->face);
+		memcpy(s->active_title2, k->active_title2, sizeof s->face);
+		memcpy(s->active_title_text, k->active_title_text, sizeof s->face);
+		memcpy(s->inactive_title, k->inactive_title, sizeof s->face);
+		memcpy(s->inactive_title2, k->inactive_title2, sizeof s->face);
+		memcpy(s->inactive_title_text, k->inactive_title_text, sizeof s->face);
 	}
 	derive_edges(s);
 }
@@ -300,7 +317,9 @@ static int settings_changed(int fd, uint32_t mask, void *data)
 		}
 	}
 	if (ours) {
+		struct skin before = server->settings.skin;
 		load(server);
+		frame_metrics_changed(server, &before);
 		apply_all(server);
 		wlr_log(WLR_INFO, "settings.ini changed: applied");
 	}

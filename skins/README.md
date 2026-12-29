@@ -1,0 +1,64 @@
+# Skins
+
+A skin changes the desktop's whole look: shapes and edges, sizes, colors,
+fonts and wallpaper. A color scheme changes only the colors. Choose one in
+Control Panel > Display > Appearance > **Skin**; it applies at once to window
+frames, the taskbar, the Start menu and every Wayland 95 program.
+
+| Folder | Skin |
+|---|---|
+| `windows95` | Windows 95, the default: the 3D edges, and any of the color schemes |
+| `home-panel` | Home Panel: dark, thin lines, rounded corners, cyan for what's active |
+
+A skin is data only: a folder named after its id (`a`-`z`, `0`-`9` and `-`)
+with a `skin.ini` and the files it names. Nothing in it is ever run.
+Installed skins are in `share/wayland95/skins`; in a build tree they are in
+`build/skins`, next to the programs. (`WAYLAND95_SKINS_DIR` names another
+folder instead, for tests.) Installing skins from files isn't there yet.
+
+## skin.ini
+
+`key=value` lines in groups; a line that starts with `;` is a comment.
+
+- **[Skin]** `Format=1`, `Name` (shown in the list) and `Style`: `bevel` (Win95's
+  3D edges) or `flat` (thin lines, rounded corners).
+- **[Colors]** `#rrggbb` or `#aarrggbb`. Leave the group out to use the color
+  scheme's. With it, these are needed: `face`, `window`, `windowText`, `menu`,
+  `menuText`, `selection`, `selectionText`, `activeTitle`, `activeTitle2`,
+  `activeTitleText`, `inactiveTitle`, `inactiveTitle2`, `inactiveTitleText`.
+  The others are in `home-panel/skin.ini`.
+- **[Metrics]** whole numbers from 0 to 200, in pixels: `frame...` (the border,
+  title bar, top corners and the strip to resize by), `caption...` (the title
+  bar's buttons), `taskbar...`, and the radii of buttons, fields, menus, panels
+  and selected items.
+- **[Fonts]** `Family`, `Heading` (above the Start menu), `Clock`, and `File1` to
+  `File8`: font files in the folder.
+- **[Desktop]** `Wallpaper` (a file in the folder) and `WallpaperMode` (`center`,
+  `tile`, `stretch`).
+- **[StartMenu]** `Sidebar=false` for none, and `Heading`.
+
+A skin that is missing, or has anything wrong in the first three groups, isn't
+used at all: the desktop is Windows 95's and the log says why. The compositor
+([skin.c](../compositor/skin.c)) and the programs
+([skin.cpp](../apps/common/skin.cpp)) check the same things, so they always
+agree; change both together.
+
+## What is kept
+
+The choice is `Appearance/Skin` in `~/.config/wayland95/settings.ini`. The color
+scheme and wallpaper you had stay there untouched, so choosing Windows 95 again
+brings them back. A wallpaper or desktop color chosen while a skin with a
+desktop of its own is on is kept for that skin alone (`[Skin-home-panel]`).
+High Contrast is a color scheme: while it's on, the look is Windows 95's.
+
+## In QML
+
+Colors, radii and fonts are in `Theme`, edges in `Bevel` (`role` says what
+it's the edge of, `active` draws it in the accent color). Text that Windows
+95 draws in black uses `Theme.ink`, never no color or `"#000000"`: a dark
+skin has light ink.
+
+## Fonts
+
+Inter, JetBrains Mono and Space Grotesk are under the SIL Open Font License
+(`home-panel/fonts/OFL-*.txt`).

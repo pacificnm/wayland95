@@ -200,6 +200,7 @@ endif()
 # the same output directory as win95shell so its Launcher finds it.
 
 # the compositor (wlroots, C) and the test tools (w95input...)
+include(GNUInstallDirs)
 add_subdirectory(compositor)    # wayland95-compositor
 add_subdirectory(tests/tools)   # w95input... (tests/run.sh; not installed)
 
@@ -258,6 +259,18 @@ install(FILES session/wayland95-portals.conf DESTINATION ${CMAKE_INSTALL_DATADIR
 install(FILES session/wayland95-mimeapps.list DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 # the session's fonts (FONTCONFIG_FILE, from wayland95-session)
 install(FILES session/wayland95-fonts.conf DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland95 RENAME fonts.conf)
+# the skins (skins/README.md): installed, and next to the programs for
+# running from the build tree
+install(DIRECTORY skins/ DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland95/skins PATTERN README.md EXCLUDE)
+file(GLOB_RECURSE _skin_files CONFIGURE_DEPENDS RELATIVE ${CMAKE_SOURCE_DIR}/skins skins/*/*)
+set(_skin_copies)
+foreach(_f ${_skin_files})
+    add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/skins/${_f}
+        COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/skins/${_f} ${CMAKE_BINARY_DIR}/skins/${_f}
+        DEPENDS ${CMAKE_SOURCE_DIR}/skins/${_f})
+    list(APPEND _skin_copies ${CMAKE_BINARY_DIR}/skins/${_f})
+endforeach()
+add_custom_target(skins ALL DEPENDS ${_skin_copies})
 # win95portal: D-Bus starts it on demand; xdg-desktop-portal only looks for
 # backends in its own folder (/usr/share/... whatever our prefix is)
 configure_file(session/org.freedesktop.impl.portal.desktop.wayland95.service.in

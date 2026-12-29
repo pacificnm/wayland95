@@ -859,7 +859,7 @@ void input_begin_keyboard_grab(struct view *view, enum cursor_mode mode)
 	view_geometry(view, &geo);
 	// the pointer to the middle of the title bar, or the bottom right corner
 	if (mode == CURSOR_MOVE)
-		wlr_cursor_warp(server->cursor, NULL, view->x + geo.width / 2.0, view->y - FRAME_TITLE / 2.0);
+		wlr_cursor_warp(server->cursor, NULL, view->x + geo.width / 2.0, view->y - server->settings.skin.title / 2.0);
 	else
 		wlr_cursor_warp(server->cursor, NULL, view->x + geo.width, view->y + geo.height);
 	view_begin_interactive(view, mode, mode == CURSOR_RESIZE ? WLR_EDGE_RIGHT | WLR_EDGE_BOTTOM : 0);

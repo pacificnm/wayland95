@@ -5,10 +5,12 @@
 // the scene (the top with the title bar, the bottom, left and right edges:
 // a picture the size of the window would be megabytes of nothing, redrawn
 // at every step of a resize), and redrawn only when its size, title, state
-// or the colour scheme changes.
+// or the colour scheme changes. Sizes and shapes are the skin's (skin.c):
+// what's described here is Windows 95's; a flat skin has a thin line, rounded
+// top corners and line symbols instead (draw_flat).
 //
 // Layout, in frame coordinates (0,0 is the frame's outer corner; the
-// window's content starts at FRAME_BORDER, FRAME_TOP):
+// window's content starts at the border's width, and that and the title's):
 //
 //   ┌───────────────────────────────────────────┐ bevel: highlight, light /
 //   │ ▓▓▓ Title text...          [_][□]  [X] ▓▓ │ shadow, dark (as Bevel.qml)
@@ -26,10 +28,6 @@
 
 #include "server.h"
 
-#define BUTTON_W 16
-#define BUTTON_H 14
-#define BUTTON_GAP 2
-#define BUTTON_RIGHT 3 // from the title bar's right end
 #define CORNER 16      // resizing along an edge this close to a corner takes both
 
 // ------------------------------------------------- a cairo image as a buffer
@@ -69,28 +67,46 @@ static const struct wlr_buffer_impl fb_impl = {
 
 // ------------------------------------------------------------------ layout
 
+static const struct skin *skin_of(struct view *view)
+{
+	return &view->server->settings.skin;
+}
+
+static int frame_top(const struct skin *k)
+{
+	return k->border + k->title;
+}
+
 static void frame_size(struct view *view, int *fw, int *fh)
 {
-	*fw = view->frame_w + 2 * FRAME_BORDER;
-	*fh = view->frame_h + FRAME_TOP + FRAME_BORDER;
+	const struct skin *k = skin_of(view);
+	*fw = view->frame_w + 2 * k->border;
+	*fh = view->frame_h + frame_top(k) + k->border;
+}
+
+// the top corners' radius now: square at the screen's edge
+static int corner_radius(struct view *view)
+{
+	return view->maximized ? 0 : skin_of(view)->radius;
 }
 
 // the button's box in frame coordinates
-static struct wlr_box button_box(int fw, enum frame_part part)
+static struct wlr_box button_box(const struct skin *k, int fw, enum frame_part part)
 {
-	int x = fw - FRAME_BORDER - BUTTON_RIGHT - BUTTON_W; // close
+	int x = fw - k->border - k->button_right - k->button_w; // close
 	if (part == PART_MAXIMIZE)
-		x -= BUTTON_W + BUTTON_GAP;
+		x -= k->button_w + k->button_gap;
 	else if (part == PART_MINIMIZE)
-		x -= 2 * (BUTTON_W + BUTTON_GAP);
-	return (struct wlr_box){x, FRAME_BORDER + (FRAME_TITLE - BUTTON_H) / 2, BUTTON_W, BUTTON_H};
+		x -= 2 * (k->button_w + k->button_gap);
+	return (struct wlr_box){x, k->border + (k->title - k->button_h) / 2, k->button_w, k->button_h};
 }
 
 void view_frame_insets(struct view *view, int *left, int *top, int *right, int *bottom)
 {
 	bool on = view->ssd && !view->fullscreen;
-	*left = *right = *bottom = on ? FRAME_BORDER : 0;
-	*top = on ? FRAME_TOP : 0;
+	const struct skin *k = skin_of(view);
+	*left = *right = *bottom = on ? k->border : 0;
+	*top = on ? frame_top(k) : 0;
 }
 
 // ----------------------------------------------------------------- drawing
@@ -173,17 +189,171 @@ static void draw_glyph(cairo_t *cr, const struct settings *s, enum frame_part pa
 static void draw_button(cairo_t *cr, const struct settings *s, int fw, enum frame_part part,
 		bool pressed, bool maximized)
 {
-	struct wlr_box b = button_box(fw, part);
+	struct wlr_box b = button_box(&s->skin, fw, part);
 	bevel(cr, s, b.x, b.y, b.width, b.height, !pressed);
 	int off = pressed ? 1 : 0;
-	draw_glyph(cr, s, part, maximized, b.x + off, b.y + off);
+	// (its symbols are drawn for a 16x14 button: in the middle of another)
+	draw_glyph(cr, s, part, maximized, b.x + (b.width - 16) / 2 + off, b.y + (b.height - 14) / 2 + off);
+}
+
+// the title, cut short with "..." before the buttons
+static void draw_title(cairo_t *cr, const struct settings *s, bool active, const char *title,
+		int x, int w, PangoWeight weight)
+{
+	if (!title || !*title || w <= 8)
+		return;
+	cairo_set_antialias(cr, CAIRO_ANTIALIAS_DEFAULT);
+	PangoLayout *layout = pango_cairo_create_layout(cr);
+	PangoFontDescription *font = pango_font_description_new();
+	pango_font_description_set_family(font, s->skin.font);
+	pango_font_description_set_weight(font, weight);
+	pango_font_description_set_absolute_size(font, 11 * PANGO_SCALE);
+	pango_layout_set_font_description(layout, font);
+	pango_layout_set_text(layout, title, -1);
+	pango_layout_set_width(layout, w * PANGO_SCALE);
+	pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
+	pango_layout_set_single_paragraph_mode(layout, TRUE);
+	int lw, lh;
+	pango_layout_get_pixel_size(layout, &lw, &lh);
+	const float *tc = active ? s->active_title_text : s->inactive_title_text;
+	cairo_set_source_rgb(cr, tc[0], tc[1], tc[2]);
+	cairo_move_to(cr, x, s->skin.border + (s->skin.title - lh) / 2);
+	pango_cairo_show_layout(cr, layout);
+	pango_font_description_free(font);
+	g_object_unref(layout);
+}
+
+// ---- a flat skin's frame
+
+static void color(cairo_t *cr, const float c[4])
+{
+	cairo_set_source_rgba(cr, c[0], c[1], c[2], c[3]);
+}
+
+static void white(cairo_t *cr, double alpha)
+{
+	cairo_set_source_rgba(cr, 1, 1, 1, alpha);
+}
+
+// a box with its top corners rounded by R, and its bottom ones by B
+static void round_path(cairo_t *cr, double x, double y, double w, double h, double r, double b)
+{
+	const double q = 1.5707963267948966;
+	cairo_new_sub_path(cr);
+	cairo_arc(cr, x + r, y + r, r, 2 * q, 3 * q);
+	cairo_arc(cr, x + w - r, y + r, r, 3 * q, 4 * q);
+	cairo_arc(cr, x + w - b, y + h - b, b, 0, q);
+	cairo_arc(cr, x + b, y + h - b, b, q, 2 * q);
+	cairo_close_path(cr);
+}
+
+static void draw_flat_button(cairo_t *cr, const struct settings *s, int fw, enum frame_part part,
+		bool pressed, bool maximized, const float ink[4])
+{
+	struct wlr_box b = button_box(&s->skin, fw, part);
+	double r = s->skin.button_radius;
+	if (r > b.height / 2.0)
+		r = b.height / 2.0;
+	round_path(cr, b.x, b.y, b.width, b.height, r, r);
+	white(cr, pressed ? 0.22 : 0.08);
+	cairo_fill(cr);
+	r = r > 0.5 ? r - 0.5 : 0;
+	round_path(cr, b.x + 0.5, b.y + 0.5, b.width - 1, b.height - 1, r, r);
+	white(cr, 0.16);
+	cairo_set_line_width(cr, 1);
+	cairo_stroke(cr);
+	// the symbol: one-pixel lines around the button's middle
+	double x = b.x + b.width / 2, y = b.y + b.height / 2;
+	color(cr, ink);
+	switch (part) {
+	case PART_CLOSE:
+		cairo_set_line_width(cr, 1.2);
+		cairo_move_to(cr, x - 3, y - 3);
+		cairo_line_to(cr, x + 3, y + 3);
+		cairo_move_to(cr, x + 3, y - 3);
+		cairo_line_to(cr, x - 3, y + 3);
+		break;
+	case PART_MAXIMIZE:
+		if (maximized) { // two windows, one behind the other
+			cairo_rectangle(cr, x - 3.5, y - 1.5, 5, 5);
+			cairo_move_to(cr, x - 1.5, y - 3.5);
+			cairo_line_to(cr, x + 3.5, y - 3.5);
+			cairo_line_to(cr, x + 3.5, y + 1.5);
+		} else {
+			cairo_rectangle(cr, x - 3.5, y - 3.5, 7, 7);
+		}
+		break;
+	default:
+		cairo_move_to(cr, x - 3.5, y + 2.5);
+		cairo_line_to(cr, x + 3.5, y + 2.5);
+		break;
+	}
+	cairo_stroke(cr);
+}
+
+static void draw_flat(struct view *view, cairo_t *cr, int fw, int fh, const char *title, bool with_title)
+{
+	const struct settings *s = &view->server->settings;
+	const struct skin *k = &s->skin;
+	bool active = view->frame_active;
+	double r = corner_radius(view);
+
+	cairo_set_antialias(cr, CAIRO_ANTIALIAS_DEFAULT);
+	round_path(cr, 0, 0, fw, fh, r, 0);
+	if (with_title) {
+		const float *c1 = active ? s->active_title : s->inactive_title;
+		const float *c2 = active ? s->active_title2 : s->inactive_title2;
+		cairo_pattern_t *grad = cairo_pattern_create_linear(k->border, 0, fw - k->border, 0);
+		cairo_pattern_add_color_stop_rgb(grad, 0, c1[0], c1[1], c1[2]);
+		cairo_pattern_add_color_stop_rgb(grad, 1, c2[0], c2[1], c2[2]);
+		cairo_set_source(cr, grad);
+		cairo_pattern_destroy(grad);
+	} else {
+		cairo_set_source_rgb(cr, s->face[0], s->face[1], s->face[2]);
+	}
+	cairo_fill(cr);
+	// the line around it
+	double half = k->border / 2.0;
+	round_path(cr, half, half, fw - k->border, fh - k->border, r > half ? r - half : 0, 0);
+	color(cr, active ? k->frame_active : k->frame_inactive);
+	cairo_set_line_width(cr, k->border);
+	cairo_stroke(cr);
+	if (!with_title)
+		return;
+
+	const float *ink = active ? s->active_title_text : s->inactive_title_text;
+	enum frame_part pressed = view->frame_pressed;
+	draw_flat_button(cr, s, fw, PART_MINIMIZE, pressed == PART_MINIMIZE, false, ink);
+	draw_flat_button(cr, s, fw, PART_MAXIMIZE, pressed == PART_MAXIMIZE, view->maximized, ink);
+	draw_flat_button(cr, s, fw, PART_CLOSE, pressed == PART_CLOSE, false, ink);
+
+	// a dot: filled in the active window, hollow in the others
+	double dx = k->border + 13, dy = k->border + k->title / 2.0;
+	cairo_new_sub_path(cr);
+	if (active) {
+		cairo_arc(cr, dx, dy, 3, 0, 6.283185307179586);
+		color(cr, k->accent);
+		cairo_fill(cr);
+	} else {
+		cairo_arc(cr, dx, dy, 2.5, 0, 6.283185307179586);
+		color(cr, ink);
+		cairo_set_line_width(cr, 1);
+		cairo_stroke(cr);
+	}
+	int text_x = k->border + 22;
+	draw_title(cr, s, active, title, text_x, button_box(k, fw, PART_MINIMIZE).x - 6 - text_x, PANGO_WEIGHT_SEMIBOLD);
 }
 
 // (in frame coordinates; each strip is drawn through its own window on them)
 static void draw(struct view *view, cairo_t *cr, int fw, int fh, const char *title, bool with_title)
 {
 	const struct settings *s = &view->server->settings;
+	const struct skin *k = &s->skin;
 	bool active = view->frame_active;
+	if (k->flat) {
+		draw_flat(view, cr, fw, fh, title, with_title);
+		return;
+	}
 
 	cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
 
@@ -197,15 +367,16 @@ static void draw(struct view *view, cairo_t *cr, int fw, int fh, const char *tit
 	fill(cr, br1, fw - 2, 1, 1, fh - 2);
 	fill(cr, br0, 0, fh - 1, fw, 1);
 	fill(cr, br0, fw - 1, 0, 1, fh);
-	fill(cr, s->face, 2, 2, fw - 4, 1);                      // top
-	fill(cr, s->face, 2, fh - 3, fw - 4, 1);                 // bottom
-	fill(cr, s->face, 2, 2, 1, fh - 4);                      // left
-	fill(cr, s->face, fw - 3, 2, 1, fh - 4);                 // right
+	int ring = k->border - 2;
+	fill(cr, s->face, 2, 2, fw - 4, ring);                      // top
+	fill(cr, s->face, 2, fh - k->border, fw - 4, ring);         // bottom
+	fill(cr, s->face, 2, 2, ring, fh - 4);                      // left
+	fill(cr, s->face, fw - k->border, 2, ring, fh - 4);         // right
 	if (!with_title)
 		return;
 
 	// the title bar: a gradient from left to right
-	int tx = FRAME_BORDER, ty = FRAME_BORDER, tw = fw - 2 * FRAME_BORDER, th = FRAME_TITLE;
+	int tx = k->border, ty = k->border, tw = fw - 2 * k->border, th = k->title;
 	const float *c1 = active ? s->active_title : s->inactive_title;
 	const float *c2 = active ? s->active_title2 : s->inactive_title2;
 	cairo_pattern_t *grad = cairo_pattern_create_linear(tx, 0, tx + tw, 0);
@@ -222,30 +393,8 @@ static void draw(struct view *view, cairo_t *cr, int fw, int fh, const char *tit
 	draw_button(cr, s, fw, PART_MAXIMIZE, pressed == PART_MAXIMIZE, view->maximized);
 	draw_button(cr, s, fw, PART_CLOSE, pressed == PART_CLOSE, false);
 
-	// the title, bold, cut short with "..." before the buttons
 	int text_x = tx + 4;
-	int text_w = button_box(fw, PART_MINIMIZE).x - 4 - text_x;
-	if (title && *title && text_w > 8) {
-		cairo_set_antialias(cr, CAIRO_ANTIALIAS_DEFAULT);
-		PangoLayout *layout = pango_cairo_create_layout(cr);
-		PangoFontDescription *font = pango_font_description_new();
-		pango_font_description_set_family(font, s->font);
-		pango_font_description_set_weight(font, PANGO_WEIGHT_BOLD);
-		pango_font_description_set_absolute_size(font, 11 * PANGO_SCALE);
-		pango_layout_set_font_description(layout, font);
-		pango_layout_set_text(layout, title, -1);
-		pango_layout_set_width(layout, text_w * PANGO_SCALE);
-		pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
-		pango_layout_set_single_paragraph_mode(layout, TRUE);
-		int lw, lh;
-		pango_layout_get_pixel_size(layout, &lw, &lh);
-		const float *tc = active ? s->active_title_text : s->inactive_title_text;
-		cairo_set_source_rgb(cr, tc[0], tc[1], tc[2]);
-		cairo_move_to(cr, text_x, ty + (th - lh) / 2);
-		pango_cairo_show_layout(cr, layout);
-		pango_font_description_free(font);
-		g_object_unref(layout);
-	}
+	draw_title(cr, s, active, title, text_x, button_box(k, fw, PART_MINIMIZE).x - 4 - text_x, PANGO_WEIGHT_BOLD);
 }
 
 // ------------------------------------------------------------ create, update
@@ -276,10 +425,8 @@ void frame_update(struct view *view)
 	if (!view->frame_tree) {
 		view->frame_tree = wlr_scene_tree_create(view->scene_tree);
 		wlr_scene_node_lower_to_bottom(&view->frame_tree->node); // behind the program
-		wlr_scene_node_set_position(&view->frame_tree->node, -FRAME_BORDER, -FRAME_TOP);
 		static const float clear[4] = {0, 0, 0, 0};
 		view->resize_zone = wlr_scene_rect_create(view->frame_tree, 1, 1, clear);
-		wlr_scene_node_set_position(&view->resize_zone->node, -FRAME_RESIZE_MARGIN, -FRAME_RESIZE_MARGIN);
 		for (int i = 0; i < 4; ++i)
 			view->frame[i] = wlr_scene_buffer_create(view->frame_tree, NULL);
 		view->frame_w = view->frame_h = 0;
@@ -302,7 +449,9 @@ void frame_update(struct view *view)
 	if (same)
 		return;
 	// (the edges only change with the size)
-	bool resized = geo.width != view->frame_w || geo.height != view->frame_h || scale != view->frame_scale;
+	// (or, a flat skin's line, with whether the window is the active one)
+	bool edges = geo.width != view->frame_w || geo.height != view->frame_h || scale != view->frame_scale
+			|| (skin_of(view)->flat && (view->frame_drawn_active != view->frame_active));
 	view->frame_scale = scale;
 	view->frame_w = geo.width;
 	view->frame_h = geo.height;
@@ -314,18 +463,22 @@ void frame_update(struct view *view)
 
 	int fw, fh;
 	frame_size(view, &fw, &fh);
+	const struct skin *k = skin_of(view);
+	const int border = k->border, top = frame_top(k), margin = k->resize_margin;
+	wlr_scene_node_set_position(&view->frame_tree->node, -border, -top);
+	wlr_scene_node_set_position(&view->resize_zone->node, -margin, -margin);
 	// no resizing from the edges of a maximized window
 	wlr_scene_node_set_enabled(&view->resize_zone->node, !view->maximized);
-	wlr_scene_rect_set_size(view->resize_zone, fw + 2 * FRAME_RESIZE_MARGIN, fh + 2 * FRAME_RESIZE_MARGIN);
+	wlr_scene_rect_set_size(view->resize_zone, fw + 2 * margin, fh + 2 * margin);
 
 	// the strips: top (with the title bar), bottom, left, right
 	const struct wlr_box strips[4] = {
-		{0, 0, fw, FRAME_TOP},
-		{0, fh - FRAME_BORDER, fw, FRAME_BORDER},
-		{0, FRAME_TOP, FRAME_BORDER, fh - FRAME_TOP - FRAME_BORDER},
-		{fw - FRAME_BORDER, FRAME_TOP, FRAME_BORDER, fh - FRAME_TOP - FRAME_BORDER},
+		{0, 0, fw, top},
+		{0, fh - border, fw, border},
+		{0, top, border, fh - top - border},
+		{fw - border, top, border, fh - top - border},
 	};
-	for (int i = 0; i < (resized ? 4 : 1); ++i) {
+	for (int i = 0; i < (edges ? 4 : 1); ++i) {
 		const struct wlr_box *b = &strips[i];
 		struct frame_buffer *fb = calloc(1, sizeof(*fb));
 		// (drawn finer on a scaled display: sharp title text and edges)
@@ -346,13 +499,49 @@ void frame_update(struct view *view)
 		wlr_scene_node_set_position(&view->frame[i]->node, b->x, b->y);
 		wlr_scene_buffer_set_buffer(view->frame[i], &fb->base);
 		wlr_scene_buffer_set_dest_size(view->frame[i], b->width, b->height);
-		// every pixel of a strip is drawn: nothing behind it shows
+		// every pixel of a strip is drawn: nothing behind it shows, but
+		// past the top's rounded corners
 		pixman_region32_t opaque;
-		pixman_region32_init_rect(&opaque, 0, 0, b->width, b->height);
+		int r = i == 0 ? corner_radius(view) : 0;
+		if (r > 0 && b->width > 2 * r) {
+			pixman_region32_init_rect(&opaque, r, 0, b->width - 2 * r, b->height);
+			if (b->height > r)
+				pixman_region32_union_rect(&opaque, &opaque, 0, r, b->width, b->height - r);
+		} else if (r > 0) {
+			pixman_region32_init(&opaque);
+		} else {
+			pixman_region32_init_rect(&opaque, 0, 0, b->width, b->height);
+		}
 		wlr_scene_buffer_set_opaque_region(view->frame[i], &opaque);
 		pixman_region32_fini(&opaque);
 		wlr_buffer_drop(&fb->base); // the scene holds it now
 	}
+}
+
+// another skin: the windows' frames keep their outer corner where it was
+// (the title bar never goes off the screen), and maximized and snapped
+// windows fill what the new frame leaves
+void frame_metrics_changed(struct server *server, const struct skin *before)
+{
+	const struct skin *now = &server->settings.skin;
+	int dx = now->border - before->border, dy = frame_top(now) - frame_top(before);
+	if (!dx && !dy)
+		return;
+	struct view *view;
+	wl_list_for_each(view, &server->views, link) {
+		if (!view->ssd)
+			continue;
+		if (view->maximized || view->fullscreen || view->snap_edge) {
+			if (view->saved.width > 0) {
+				view->saved.x += dx;
+				view->saved.y += dy;
+			}
+		} else {
+			view_move(view, view->x + dx, view->y + dy);
+		}
+	}
+	view_arrange_all(server);
+	input_refresh_pointer(server);
 }
 
 void frame_set_pressed(struct view *view, enum frame_part part)
@@ -372,17 +561,27 @@ enum frame_part frame_part_at(struct view *view, double lx, double ly, uint32_t 
 		return PART_NONE;
 	int fw, fh;
 	frame_size(view, &fw, &fh);
+	const struct skin *k = skin_of(view);
+	const int border = k->border;
 	// frame coordinates
-	double fx = lx - (view->x - FRAME_BORDER), fy = ly - (view->y - FRAME_TOP);
-	int m = view->maximized ? 0 : FRAME_RESIZE_MARGIN;
+	double fx = lx - (view->x - border), fy = ly - (view->y - frame_top(k));
+	int m = view->maximized ? 0 : k->resize_margin;
 	if (fx < -m || fy < -m || fx >= fw + m || fy >= fh + m)
 		return PART_NONE;
 
+	// past a rounded corner, where the window isn't drawn: its corner to resize by
+	const double r = corner_radius(view);
+	bool past_corner = false;
+	if (r > 0 && fy < r && (fx < r || fx >= fw - r)) {
+		double cx = fx < r ? r - fx : fx - (fw - r), cy = r - fy;
+		past_corner = cx * cx + cy * cy > r * r;
+	}
+
 	// the title bar and its buttons
-	if (fx >= FRAME_BORDER && fx < fw - FRAME_BORDER && fy >= FRAME_BORDER && fy < FRAME_BORDER + FRAME_TITLE) {
+	if (!past_corner && fx >= border && fx < fw - border && fy >= border && fy < frame_top(k)) {
 		static const enum frame_part buttons[] = {PART_CLOSE, PART_MAXIMIZE, PART_MINIMIZE};
 		for (int i = 0; i < 3; ++i) {
-			struct wlr_box b = button_box(fw, buttons[i]);
+			struct wlr_box b = button_box(k, fw, buttons[i]);
 			if (fx >= b.x && fx < b.x + b.width && fy >= b.y && fy < b.y + b.height)
 				return buttons[i];
 		}
@@ -391,8 +590,8 @@ enum frame_part frame_part_at(struct view *view, double lx, double ly, uint32_t 
 	if (view->maximized)
 		return PART_TITLE; // the border of a maximized window: nothing to resize
 
-	bool left = fx < FRAME_BORDER, right = fx >= fw - FRAME_BORDER;
-	bool top = fy < FRAME_BORDER, bottom = fy >= fh - FRAME_BORDER;
+	bool left = fx < border, right = fx >= fw - border;
+	bool top = fy < border || past_corner, bottom = fy >= fh - border;
 	if (!left && !right && !top && !bottom)
 		return PART_NONE; // inside (the program's hole)
 	// near a corner, an edge resizes both ways

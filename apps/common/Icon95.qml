@@ -33,6 +33,17 @@ Item {
         "quote", "code", "rule"
     ]
 
+    // made of black and navy lines only: drawn in the skin's ink where that
+    // isn't black (the others are filled, with a black outline)
+    readonly property var lineArt: [
+        "undo", "redo", "cut", "find", "add", "remove", "first", "previous", "next", "last", "back", "forward",
+        "up", "down", "filter", "sort", "chart", "cart", "flag", "lock", "music", "play", "pause", "stop",
+        "bullets", "numbers", "checks", "indent", "outdent", "quote", "code", "rule", "link"
+    ]
+    readonly property bool inInk: Theme.adapts && lineArt.indexOf(name) >= 0
+    readonly property string inkColor: inInk ? String(Theme.ink) : "#000000"
+    readonly property string navyColor: inInk ? String(Theme.onWindow("#000080")) : "#000080"
+
     // enabled: the icon; disabled, a white copy a pixel down and right
     // under a grey one (each draws the icon's dark colors in its own
     // color, its light ones erasing what they're drawn over)
@@ -45,7 +56,7 @@ Item {
         width: icon.width
         height: icon.height
         visible: icon.known
-        property string drawn: icon.name + "/" + mode + "/" + icon.size
+        property string drawn: icon.name + "/" + mode + "/" + icon.size + "/" + icon.inkColor
         onDrawnChanged: requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -70,7 +81,7 @@ Item {
                 return true;
             return 0.3 * parseInt(m[1], 16) + 0.59 * parseInt(m[2], 16) + 0.11 * parseInt(m[3], 16) < 190;
         }
-        var w = {};
+        var w = { flattened: true };
         ["beginPath", "moveTo", "lineTo", "closePath", "arc", "ellipse", "quadraticCurveTo", "bezierCurveTo",
          "save", "restore", "translate", "scale", "rotate", "fill", "stroke", "fillRect", "fillText"].forEach(function (m) {
             w[m] = function () { return ctx[m].apply(ctx, arguments); };
@@ -88,7 +99,8 @@ Item {
     }
 
     function draw(ctx, name) {
-        var ink = "#000000", navy = "#000080", blue = "#0000ff", red = "#ff0000", dred = "#800000",
+        var dimmed = ctx.flattened === true;
+        var ink = dimmed ? "#000000" : icon.inkColor, navy = dimmed ? "#000080" : icon.navyColor, blue = "#0000ff", red = "#ff0000", dred = "#800000",
             green = "#008000", yellow = "#ffff00", gold = "#e0b000", white = "#ffffff", grey = "#c0c0c0", dgrey = "#808080";
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
         function frame(x, y, w, h, fill) { rect(x, y, w, h, ink); rect(x + 1, y + 1, w - 2, h - 2, fill); }

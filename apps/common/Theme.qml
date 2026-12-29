@@ -24,6 +24,41 @@ QtObject {
     readonly property color menuText: c.menuText
     // text and marks that Windows 95 draws in black whatever the scheme
     readonly property color ink: c.ink || "#000000"
+    // colors that mean something, chosen for Windows 95's light windows (red
+    // for an error, green for a gain): as they are, unless the skin brings
+    // ink of its own (never with Windows 95 and its color schemes). Then
+    // onWindow() is that hue, light or dark enough to read on the skin's
+    // window, and tint() that hue as a background for the skin's ink.
+    readonly property bool adapts: !!c.ink
+    function luminance(color) {
+        const part = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        return 0.2126 * part(color.r) + 0.7152 * part(color.g) + 0.0722 * part(color.b);
+    }
+    function contrast(a, b) {
+        const x = luminance(a), y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+    function onWindow(color) {
+        if (!adapts)
+            return color;
+        const meant = Qt.color(color), step = luminance(face) < 0.2 ? 0.04 : -0.04;
+        const hue = Math.max(0, meant.hslHue), saturation = Math.min(0.8, meant.hslSaturation);
+        let l = meant.hslLightness, out = meant;
+        // (the lighter of the two it may stand on: face and window)
+        while (Math.min(contrast(out, face), contrast(out, window)) < 5.5 && l > 0 && l < 1) {
+            l = Math.max(0, Math.min(1, l + step));
+            out = Qt.hsla(hue, saturation, l, 1);
+        }
+        return out;
+    }
+    function tint(color) {
+        if (!adapts || luminance(face) > 0.2)
+            return color;
+        const meant = Qt.color(color);
+        if (meant.hslSaturation < 0.1)
+            return meant.hslLightness > 0.97 ? window : light;
+        return Qt.hsla(meant.hslHue, Math.min(0.45, meant.hslSaturation), 0.15, 1);
+    }
 
     readonly property color titleActiveStart: c.activeTitle
     readonly property color titleActiveEnd: c.activeTitle2

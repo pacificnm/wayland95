@@ -85,7 +85,10 @@ Item {
         radius: {
             var r = 0;
             switch (bevel.kind) {
-            case "button":  r = Theme.buttonRadius; break;
+            case "button":
+                // (a small one, like a minefield's cell, would be a circle)
+                r = Math.min(width, height) < 20 ? Math.min(Theme.buttonRadius, Math.min(width, height) / 4) : Theme.buttonRadius;
+                break;
             case "field":   r = Theme.fieldRadius; break;
             case "well":
             case "pane":

@@ -93,6 +93,9 @@ start_compositor() { # [WIDTHxHEIGHT]  (COMP_EXTRA: more arguments)
     CONFIG=$WORK/config-$RUN; mkdir -p "$CONFIG/wayland95"
     # where windows were (windows.tsv), as from a session before
     [ -n "${SEED_PLACES:-}" ] && cp "$SEED_PLACES" "$CONFIG/wayland95/windows.tsv"
+    # any suite with another skin, to look at its pictures (clicks land where
+    # they should only if the skin's sizes are Windows 95's)
+    [ -n "${TEST_SKIN:-}" ] && printf '[Appearance]\nSkin=%s\n' "$TEST_SKIN" >"$CONFIG/wayland95/settings.ini"
     XDG_CONFIG_HOME=$CONFIG "$COMPOSITOR" --socket "$SOCKET" --headless "$size" "${COMP_EXTRA[@]}" >"$CLOG" 2>&1 &
     COMP_PID=$!
     PIDS+=($!)
@@ -5918,6 +5921,8 @@ suite_skins() {
     # one with 3D edges, the scheme's colors and a taller title bar
     mkdir -p "$dir/tall"; printf '[Skin]\nFormat=1\nName=Tall\nStyle=bevel\n[Metrics]\nframeTitle=40\n' >"$dir/tall/skin.ini"
 
+    local unread; unread=$(python3 -I "$HERE/readable.py")
+    expect_true $? "every skin's text can be read on its colors, and no program's text is left black" "$unread"
     export WAYLAND95_SKINS_DIR=$dir
     fresh
     unset WAYLAND95_SKINS_DIR
@@ -6153,6 +6158,34 @@ suite_lookprograms() {
     pointer click:55,66 wait:0.6; look notepad-menu; pointer key:Escape wait:0.4 key:alt+F4 wait:0.8
     look_app win95calc; look calc; look_close
     look_app win95volume; look volume; look_close
+}
+suite_lookapps1() { # the rest of the programs
+    look_start || return
+    magick -size 320x200 gradient:orange-navy "$FHOME/Pictures/one.png"; magick -size 200x200 gradient:white-green "$FHOME/Pictures/two.png"
+    printf '# Plan\n\nSome *text*, a [link](https://example.org) and `code`.\n\n- one\n- two\n\n> quoted\n\n| a | b |\n|---|---|\n| 1 | 2 |\n' >"$FHOME/plan.md"
+    look_app win95calc; pointer key:alt+v wait:0.4 key:s wait:0.6; look calc-scientific; look_close
+    W95_GAMES_SEED=7 look_app win95mines; pointer click:200,200 wait:0.5; look mines; look_close
+    W95_GAMES_SEED=7 look_app win95solitaire; look solitaire; look_close
+    look_app win95markdown "$FHOME/plan.md"; look markdown; look_close
+    look_app win95photos "$FHOME/Pictures"; sleep 1; look photos; look_close
+    look_app win95photos "$FHOME/Pictures/one.png"; sleep 1; look photos-one; look_close
+    look_app win95terminal; look terminal; look_close
+    look_app win95archive; look archive; look_close
+    look_app win95calendar; look calendar; look_close
+    look_app win95sysmon; look sysmon; look_close
+}
+suite_lookapps2() {
+    look_start || return
+    look_app win95studio; sleep 1; look studio; look_close
+    look_app win95tradinglab; sleep 1; look tradinglab; look_close
+    look_app win95athenaeum; sleep 1; look athenaeum; look_close
+    look_app win95imagewriter; look imagewriter; look_close
+    look_app win95keyring; look keyring; look_close
+    look_app win95netmanager; look netmanager; look_close
+    look_app win95disks; look disks; look_close
+    look_app win95email; look email; look_close
+    look_app win95repos; look repos; look_close
+    look_app win95web about:blank; sleep 1; look web; look_close
 }
 suite_lookcontrol() {
     look_start || return

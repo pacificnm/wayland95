@@ -1,3 +1,9 @@
+wayland95 (0.43.0) trixie; urgency=medium
+
+  * Skins: Solaris 11, after its GNOME desktop with the Nimbus theme: pale, shaded controls, orange, green and red window buttons, an Applications menu, and its own icons and wallpaper. Choose it in Control Panel > Display > Appearance; Windows 95 is still the default
+
+ -- Wayland 95 <wayland95@localhost>  Wed, 30 Dec 2026 05:58:34 -0800
+
 wayland95 (0.42.0) trixie; urgency=medium
 
   * Skins: Control Panel > Display > Appearance has a Skin list, with Windows 95 (still the default) and Home Panel, a dark look with its own window frames, colors, fonts and icons, down to the check marks, Solitaire and Mines; other programs' icons take its color. The log-on screen can have the Home Panel look too, chosen separately with the Log-on Screen button

@@ -34,11 +34,15 @@ folder instead, for tests.) Installing skins from files isn't there yet.
   and selected items.
 - **[Frame]** `Title=center`: window titles in the middle, not at the left.
 - **[Fonts]** `Family`, `Heading` (above the Start menu), `Clock`, and `File1` to
-  `File8`: font files in the folder.
+  `File8`: font files in the folder. `Sharp=true` puts the letters' strokes on
+  whole pixels, for fonts with hinting (as DejaVu Sans); without it text is
+  drawn smoothly between them.
 - **[Desktop]** `Wallpaper` (a file in the folder) and `WallpaperMode` (`center`,
   `tile`, `stretch`).
 - **[StartMenu]** `Sidebar=false` for none, `Heading`, and `Label`, what the Start
-  button says ("Start" without it).
+  button says ("Start" without it). `Button=curved` (flat skins): instead of
+  words, a shaded button as high as the taskbar with curved sides and the
+  `start` icon, which the skin then has to have.
 - **[Icons]** `Programs=tint`: other companies' programs' icons in the skin's
   color. Leave it out to show them as they are.
 
@@ -65,7 +69,12 @@ agree; change both together.
 ## Icons
 
 `icons/NAME.svg` is the skin's drawing for an icon, `icons/small/NAME.svg` a
-simpler one for 20 pixels and less, if the big one isn't clear there. An icon
+simpler one for 20 pixels and less, if the big one isn't clear there.
+`icons/16/NAME.svg`, `icons/20/` and `icons/24/`, on grids of those sizes, are
+used at exactly 16, 20 and 24 pixels, as in toolbars, menus and lists: at 16 a 24
+grid drawing's lines are two thirds of a pixel wide and lie between pixels, which
+looks blurry. `python3 tests/fiticons.py skins/solaris-11` makes these from the
+others, except those drawn by hand; run it after changing an icon. An icon
 the skin has none for is Windows 95's own drawing, so a skin can have all, some
 or none; nothing in `skin.ini` names them. `python3 tests/skinicons.py --list`
 prints the names the desktop uses and says which a skin lacks.

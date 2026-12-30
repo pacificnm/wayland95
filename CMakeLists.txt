@@ -13,6 +13,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # IMPORTS/DEPENDENCIES syntax (QTP0005) from 6.8 onward.
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick DBus)
 find_package(PkgConfig REQUIRED)
+find_package(Fontconfig REQUIRED) # (how a skin's fonts are hinted: apps/common/skin.cpp)
 
 qt_standard_project_setup(REQUIRES 6.4)
 

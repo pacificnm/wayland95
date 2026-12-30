@@ -6,6 +6,10 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <fontconfig/fontconfig.h>
+#include <functional>
 #include <QGuiApplication>
 #include <QRegularExpression>
 #include <QSet>
@@ -166,12 +170,14 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
         else
             s.fontFiles << path;
     }
+    s.sharpText = values.value(QStringLiteral("Fonts/Sharp")) == QLatin1String("true");
     s.wallpaper = asset(folder, values.value(QStringLiteral("Desktop/Wallpaper")));
     const QString mode = values.value(QStringLiteral("Desktop/WallpaperMode"));
     if (mode == QLatin1String("tile") || mode == QLatin1String("stretch"))
         s.wallpaperMode = mode;
     s.sidebar = values.value(QStringLiteral("StartMenu/Sidebar")) != QLatin1String("false");
     s.startLabel = values.value(QStringLiteral("StartMenu/Label"));
+    s.startCurved = s.flat && values.value(QStringLiteral("StartMenu/Button")) == QLatin1String("curved");
     s.titleCentered = s.flat && values.value(QStringLiteral("Frame/Title")) == QLatin1String("center");
     s.heading = values.value(QStringLiteral("StartMenu/Heading"));
     // (names are looked up, so nothing outside the folder is ever named)
@@ -188,6 +194,7 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
     s.tintPrograms = values.value(QStringLiteral("Icons/Programs")) == QLatin1String("tint");
     s.icons = icons("/icons");
     s.smallIcons = icons("/icons/small");
+    s.sizedIcons = {{16, icons("/icons/16")}, {20, icons("/icons/20")}, {24, icons("/icons/24")}};
     *skin = s;
     return true;
 }
@@ -196,8 +203,10 @@ QString Skin::icon(const QStringList &names, int size) const
 {
     for (const QString &name : names) {
         const auto it = icons.constFind(name);
-        if (it != icons.cend())
-            return size <= 20 ? smallIcons.value(name, *it) : *it;
+        if (it == icons.cend())
+            continue;
+        const QString sized = sizedIcons.value(size).value(name);
+        return !sized.isEmpty() ? sized : size <= 20 ? smallIcons.value(name, *it) : *it;
     }
     return {};
 }
@@ -230,11 +239,50 @@ QVariantMap Skin::style() const
         {QStringLiteral("sidebar"), sidebar},
         {QStringLiteral("heading"), heading},
         {QStringLiteral("startLabel"), startLabel},
+        {QStringLiteral("startCurved"), startCurved},
         {QStringLiteral("titleCentered"), titleCentered},
     };
     for (auto it = defaultMetrics().cbegin(); it != defaultMetrics().cend(); ++it)
         map.insert(it.key(), metrics.value(it.key(), it.value()));
     return map;
+}
+
+// Qt Quick draws text from scalable shapes, the same at any size but with its
+// strokes between pixels: smeared over two or three. The native way draws each
+// size by itself, and with full hinting the font's own instructions put the
+// strokes on whole pixels. Fontconfig is where Qt asks how to hint a font.
+void Skin::applyText() const
+{
+    static QSet<QString> hinted;
+    if (sharpText)
+        for (const QString &family : {fontFamily, headingFamily, clockFamily}) {
+            if (hinted.contains(family))
+                continue;
+            hinted.insert(family);
+            const QByteArray rule = QStringLiteral(
+                "<?xml version=\"1.0\"?><!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\"><fontconfig>"
+                "<match target=\"pattern\"><test qual=\"first\" name=\"family\"><string>%1</string></test>"
+                "<edit name=\"hintstyle\" mode=\"assign\" binding=\"strong\"><const>hintfull</const></edit>"
+                "</match></fontconfig>").arg(family.toHtmlEscaped()).toUtf8();
+            FcConfigParseAndLoadFromMemory(FcConfigGetCurrent(), reinterpret_cast<const FcChar8 *>(rule.constData()), FcTrue);
+        }
+    const auto type = sharpText ? QQuickWindow::NativeTextRendering : QQuickWindow::QtTextRendering;
+    if (type == QQuickWindow::textRenderType())
+        return;
+    QQuickWindow::setTextRenderType(type); // (for text made from now on)
+    if (!qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return;
+    const std::function<void(QQuickItem *)> change = [&change, type](QQuickItem *item) {
+        if (item->metaObject()->indexOfProperty("renderType") >= 0)
+            item->setProperty("renderType", int(type));
+        const QList<QQuickItem *> children = item->childItems();
+        for (QQuickItem *child : children)
+            change(child);
+    };
+    const QWindowList windows = QGuiApplication::allWindows();
+    for (QWindow *w : windows)
+        if (auto *window = qobject_cast<QQuickWindow *>(w))
+            change(window->contentItem());
 }
 
 void Skin::loadFonts() const

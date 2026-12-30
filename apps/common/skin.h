@@ -28,16 +28,20 @@ public:
     QString headingFamily = QStringLiteral("Liberation Sans");
     QString clockFamily = QStringLiteral("Liberation Sans");
     QStringList fontFiles;           // absolute
+    bool sharpText = false;          // strokes on whole pixels ([Fonts] Sharp=true)
     QString wallpaper;               // absolute, "" for none of its own
     QString wallpaperMode = QStringLiteral("center");
     bool sidebar = true;             // the Start menu's
     // its own icons, by name: SVG files (icons/), and simpler ones for 20
-    // pixels and less (icons/small/). What it has none for is Windows 95's.
+    // pixels and less (icons/small/) or for one size, with lines on whole
+    // pixels (icons/16/, 20/ and 24/). What it has none for is Windows 95's.
     QHash<QString, QString> icons, smallIcons;
+    QHash<int, QHash<QString, QString>> sizedIcons;
     // other companies' programs' icons in its own color (its accentText),
     // not as they are ([Icons] Programs=tint)
     bool tintPrograms = false;
     QString startLabel;              // the Start button's ("" for "Start")
+    bool startCurved = false;        // it's a curved shape with the icon only (CurvedStart95.qml)
     bool titleCentered = false;      // window titles in the middle, not at the left
     QString heading;                 // above the Start menu's entries ("" for none)
 
@@ -48,6 +52,8 @@ public:
     QString icon(const QStringList &names, int size) const;
     // makes its fonts available to this program (once)
     void loadFonts() const;
+    // draws this program's text its way, in the windows it has and new ones
+    void applyText() const;
 
     // the skin of that name; false (and *error) if there's none or it's broken
     static bool load(const QString &id, Skin *skin, QString *error = nullptr);

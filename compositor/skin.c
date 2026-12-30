@@ -218,6 +218,8 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 		} else if (strcmp(group, "Fonts") == 0) {
 			if (strcmp(key, "Family") == 0 && *value)
 				snprintf(s->font, sizeof s->font, "%s", value);
+			else if (strcmp(key, "Sharp") == 0)
+				s->sharp_text = strcmp(value, "true") == 0;
 			else if (strncmp(key, "File", 4) == 0 && key[4] >= '1' && key[4] <= '0' + MAX_FONTS && !key[5])
 				snprintf(fonts[key[4] - '1'], 256, "%s", value);
 		}

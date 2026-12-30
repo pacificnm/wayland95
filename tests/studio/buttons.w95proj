@@ -1,0 +1,75 @@
+{
+  "format": 1,
+  "app": {
+    "name": "buttons",
+    "title": "Buttons",
+    "version": "1.0",
+    "startForm": "Main"
+  },
+  "database": {
+    "driver": "sqlite",
+    "file": "buttons.db"
+  },
+  "tables": [],
+  "forms": [
+    {
+      "name": "Main",
+      "width": 260,
+      "height": 110,
+      "props": {
+        "title": "Buttons"
+      },
+      "code": {},
+      "controls": [
+        {
+          "type": "Button",
+          "name": "save",
+          "x": 20,
+          "y": 20,
+          "width": 100,
+          "height": 26,
+          "props": {
+            "text": "Save",
+            "isDefault": true
+          }
+        },
+        {
+          "type": "Button",
+          "name": "plain",
+          "x": 140,
+          "y": 20,
+          "width": 100,
+          "height": 26,
+          "props": {
+            "text": "Close"
+          }
+        },
+        {
+          "type": "Button",
+          "name": "off",
+          "x": 20,
+          "y": 64,
+          "width": 100,
+          "height": 26,
+          "props": {
+            "text": "Rip All",
+            "isDefault": true,
+            "enabled": false
+          }
+        },
+        {
+          "type": "Button",
+          "name": "own",
+          "x": 140,
+          "y": 64,
+          "width": 100,
+          "height": 26,
+          "props": {
+            "text": "Own color",
+            "backColor": "#ffd0d0"
+          }
+        }
+      ]
+    }
+  ]
+}

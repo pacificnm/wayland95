@@ -4,6 +4,13 @@ import Win95Ui as Ui
 Item {
     id: taskButton
     width: 150
+    clip: narrow
+    // with many windows open there's room for little more than the icon
+    readonly property bool narrow: width < 24 + 2 * inset + 12
+    readonly property int iconX: narrow ? Math.round((width - 16) / 2) + shift : 4 + shift + inset
+    readonly property bool titleCut: narrow || label.truncated
+    readonly property bool hovered: mouse.containsMouse
+    signal pressed()
 
     property string text: ""
     property bool active: false
@@ -25,7 +32,7 @@ Item {
     // a flat skin's: the dot the active window's frame has too
     Rectangle {
         id: dot
-        visible: Theme.flat && taskButton.active && !Ui.Theme.shaded
+        visible: Theme.flat && taskButton.active && !Ui.Theme.shaded && taskButton.width >= 70
         anchors.right: parent.right
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
@@ -40,7 +47,7 @@ Item {
     readonly property int inset: Theme.flat ? 4 : 0 // clear of a rounded corner
     Image {
         id: appIcon
-        x: 4 + taskButton.shift + taskButton.inset
+        x: taskButton.iconX
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: taskButton.shift
         width: 16
@@ -52,7 +59,7 @@ Item {
         smooth: true
     }
     MenuIcon {
-        x: 4 + taskButton.shift + taskButton.inset
+        x: taskButton.iconX
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: taskButton.shift
         size: 16
@@ -61,6 +68,8 @@ Item {
     }
 
     Text {
+        id: label
+        visible: !taskButton.narrow
         color: Theme.flat && taskButton.active ? Ui.Theme.accentText : Theme.ink
         anchors.left: parent.left
         anchors.leftMargin: 24 + taskButton.shift + taskButton.inset
@@ -76,8 +85,11 @@ Item {
     }
 
     MouseArea {
+        id: mouse
         anchors.fill: parent
+        hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onPressed: taskButton.pressed()
         onClicked: (mouse) => {
             if (mouse.button === Qt.RightButton)
                 taskButton.menuRequested(mouse.x, mouse.y);

@@ -38,6 +38,7 @@ qt_add_qml_module(win95ui
         Graph95.qml
         Icon95.qml
         SkinIcon.qml
+        CurvedStart95.qml
         Mark95.qml
         FileIcon95.qml
         TabWidget95.qml
@@ -103,7 +104,7 @@ qt_add_qml_module(win95ui
         repoactions.cpp
 )
 
-target_link_libraries(win95ui PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+target_link_libraries(win95ui PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Fontconfig::Fontconfig)
 # public: the D-Bus symbols end up in every program linking this static library
 target_link_libraries(win95ui PUBLIC Qt6::DBus util) # util: forkpty() before glibc 2.34
 target_include_directories(win95ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

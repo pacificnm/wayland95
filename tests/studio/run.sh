@@ -22,6 +22,8 @@ export QT_QPA_PLATFORM=offscreen
 # (nothing the tests run shows on the desktop's sound menu)
 export W95APP_NO_MPRIS=1
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/wayland95-studio.XXXXXX")
+# Windows 95's look, whatever this desktop's own settings (skin, colors) are
+export XDG_CONFIG_HOME=$WORK/config
 # ${secret:...} from a file of the tests' own, never the desktop's keyring
 export W95APP_SECRETS_FILE=$WORK/secrets.json
 pass=0 fail=0
@@ -676,7 +678,7 @@ controls = []
 for i, e in enumerate(reg["elements"]):
     props = e["props"] + sum((reg[s] for s in e["sets"]), []) + reg["common"]
     controls.append({"type": e["type"], "name": e["prefix"] + "1", "x": 8, "y": 8 + i * 30, "width": e["size"][0], "height": e["size"][1],
-                     "props": {p["name"]: value(p) for p in props},
+                     "props": {p["name"]: 1 if p["name"] == "tabPage" else value(p) for p in props},
                      "events": {ev["name"]: "console.log(\"%s\");" % ev["name"] for ev in e["events"]}})
 form = {"name": "Everything", "width": 400, "height": 400,
         "props": {p["name"]: value(p) for p in reg["form"]["props"]},
@@ -920,11 +922,11 @@ expect_true $code "a DataGrid's rows and a table's into PDFs, in groups, a page 
 if command -v pdftotext >/dev/null; then
     page() { (cd "$WORK/reports" && pdftotext -layout "$@" - | tr -s ' ' | sed 's/^ //'); }
     all=$(page register.pdf); last=$(page -f 3 -l 3 register.pdf)
-    [ "$(grep -c "^2026-" <<<"$all")" = 120 ] && [ "$(grep -c "^Day Payee Kind Amount Notes" <<<"$all")" = 3 ] && grep -q "^120 .*13,3" <<<"$last" \
+    [ "$(grep -c "^2026-" <<<"$all")" = 120 ] && [ "$(grep -c "^Day Payee Kind Amount Notes" <<<"$all")" = 3 ] && grep -q '^Total 120 \$10,811.00' <<<"$last" \
         && grep -q "Page 3 of 3" <<<"$last"
     expect_true $? "every row, the headings on each page, the summary and the pages' numbers" "$(head -5 <<<"$all"; tail -8 <<<"$last")"
     got=$(page groups.pdf | grep -E "^(Rent|Food|Car|40|120) ?" | tr '\n' ',')
-    [ "$(grep -o "[A-Z][a-z]*,40" <<<"$got" | wc -l)" = 0 ] && [ "$(page groups.pdf | grep -cE "^40 ")" = 3 ] && [ "$(page groups.pdf | grep -cE "^(Rent|Food|Car)$")" = 3 ]
+    [ "$(grep -o "[A-Z][a-z]*,40" <<<"$got" | wc -l)" = 3 ] && [ "$(page groups.pdf | grep -cE "^40 ")" = 3 ] && [ "$(page groups.pdf | grep -cE "^(Rent|Food|Car)$")" = 3 ]
     expect_true $? "in groups: each one's name, and its totals" "$got"
     page rows.pdf | grep -q "^Total 13.5"; expect_true $? "code's own rows, with their total" "$(page rows.pdf)"
 else

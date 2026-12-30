@@ -45,28 +45,45 @@ Item {
     readonly property int inset: margin + (Theme.flat ? 5 : 3) // its buttons'
     Bevel { anchors.fill: parent; anchors.margins: taskbar.margin; raised: true; role: "taskbar" }
 
+    // The windows' buttons share what's between Start and the notification
+    // area: 150 pixels each while there's room, and narrower with more windows,
+    // so that they never run over the notification area and the clock. A slot
+    // is a button and the gap after it.
+    readonly property real buttonRoom: Math.max(0, width - 2 * inset - startButton.width
+        - (tray.visible ? tray.width + 1 : 0))
+    readonly property real slot: Math.min(154, (buttonRoom - buttons.spacing) / Math.max(1, windowButtons.count))
+
     Row {
+        id: buttons
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.margins: taskbar.inset
-        spacing: 4
+        spacing: taskbar.buttonRoom / Math.max(1, windowButtons.count) < 24 ? 1 : 4
 
         StartButton {
+            id: startButton
             height: taskbar.height - 2 * taskbar.inset
+            barMargin: taskbar.inset - taskbar.margin
             active: startMenu.visible
             onClicked: taskbar.toggleStartMenu()
         }
 
         Repeater {
+            id: windowButtons
             model: WindowManager
             delegate: TaskButton {
                 id: button
+                // (whole pixels, which add up to the room there is)
+                width: Math.max(1, Math.floor((index + 1) * taskbar.slot) - Math.floor(index * taskbar.slot) - buttons.spacing)
                 height: taskbar.height - 2 * taskbar.inset
                 text: model.title
                 appId: model.appId || ""
                 active: model.active && !model.minimized
                 onClicked: WindowManager.toggleFromTaskbar(index)
+                // its whole title, where the button has no room for it
+                onHoveredChanged: hovered && titleCut ? tray.showToolTip(button, text) : tray.hideToolTip()
+                onPressed: tray.hideToolTip()
                 onMenuRequested: (mx, my) => {
                     var p = button.mapToItem(windowMenu, mx, my);
                     taskbar.openWindowMenu(model.frame, model.title, p.x, p.y);

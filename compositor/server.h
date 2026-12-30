@@ -38,6 +38,7 @@ struct wlr_xwayland_surface;
 struct skin {
 	char id[64];
 	char font[64];
+	bool sharp_text;   // strokes on whole pixels
 	bool flat;       // a thin line, rounded top corners and line symbols, not Win95's bevels
 	bool own_colors; // instead of the colour scheme's
 	int border, title;

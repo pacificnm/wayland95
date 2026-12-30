@@ -182,7 +182,14 @@ PropertySheet {
                 style: "raised"
                 role: Theme.shaded ? "taskbar" : ""
 
+                CurvedStart95 {
+                    visible: Theme.skin.startCurved === true
+                    x: 4; y: 1
+                    height: parent.height - 2
+                    iconSize: 18
+                }
                 Bevel {
+                    visible: !Theme.skin.startCurved
                     x: 3; y: 3; width: Theme.skin.startLabel ? 92 : 54; height: 20
                     style: "raised"
                     Row {

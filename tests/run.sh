@@ -7,7 +7,7 @@
 #
 #   tests/run.sh [SUITE...]        all suites, or some of: input (Chromium) firefox
 #                                  windows popups x11 clipboard qt frames snap places alttab
-#                                  settings shell startitems dialogs notifications clipboardtray session screensaver power
+#                                  settings shell taskbar startitems dialogs notifications clipboardtray session screensaver power
 #                                  capture accessibility windowkeys shellstart timezone network
 #                                  games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio monitors screen
 #                                  classic vscode
@@ -1105,6 +1105,46 @@ TASKBAR_Y=783                 # the middle of the 34-pixel taskbar at the bottom
 START_X=35
 task_button() { echo $((77 + 154 * $1 + 75)); }  # the middle of the Nth (0, 1...) window's button (150 wide, 4 apart)
 windows_of() { query list | grep -c "|$1|"; }
+
+suite_taskbar() {
+    say "taskbar: many windows' buttons share the room, clear of the notification area and the clock"
+    [ -x "$SHELL_BIN" ] || { bad "win95shell" "not built"; return; }
+    export WAYLAND95_SKINS_DIR=$REPO/skins
+    fresh; settings_write "[Taskbar]
+ShowClock=true"
+    start_shell || return
+    local skin n=1 k off
+    many() { # SKIN SHOT
+        settings_write "[Appearance]
+Skin=$1
+[Taskbar]
+ShowClock=true"
+        sleep 0.6; pointer move:640,300 wait:0.3; shot "$2"
+    }
+    start_probe W1 qt cc0000 || return
+    away; shot one
+    expect_pixel "one window: its button is 150 pixels wide" one 226 783 ffffff
+    while [ $n -lt 45 ]; do n=$((n + 1)); start_probe W$n qt cc0000 || return; [ $n = 9 ] && { away; shot nine; }; done
+    expect_pixel "nine: narrower ones, the first's right edge" nine 188 783 000000
+    # With 45, then with one: the notification area and the clock are the same.
+    # (All in one minute, or the clock itself is another.)
+    k=$(date +%-S); [ "$k" -lt 20 ] || sleep $((61 - k))
+    for skin in windows95 home-panel solaris-11; do many $skin $skin-45; done
+    k=$(date +%H:%M)
+    pointer move:1100,$TASKBAR_Y wait:1.2; shot tip
+    expect_color "and pointing at it shows its title above it" tip 1093 755 ffffbf
+    pointer click:1107,$TASKBAR_Y wait:0.5
+    query list | grep -q "^W45|.*minimized"; expect_true $? "with 45, a click on the last one's narrow button minimizes it" "$(query list | grep W45)"
+    query activate W1; for n in $(seq 2 45); do query close W$n; done; sleep 0.8
+    for skin in windows95 home-panel solaris-11; do many $skin $skin-1; done
+    [ "$k" = "$(date +%H:%M)" ] || say "(the clock turned meanwhile)"
+    for skin in windows95 home-panel solaris-11; do
+        off=$(magick compare -fuzz 1% -metric AE "$WORK/$SUITE-$skin-45.png[153x30+1127+769]" "$WORK/$SUITE-$skin-1.png[153x30+1127+769]" null: 2>&1 | cut -d' ' -f1)
+        [ "$off" = 0 ]; expect_true $? "$skin: with 45 windows open none of their buttons is over the notification area or the clock" "$off pixels differ: $SUITE-$skin-45.png, $SUITE-$skin-1.png"
+    done
+    away; shot last
+    expect_color "with the others closed, the one left has its 150 pixels back" last 210 783 6c7280
+}
 
 suite_shell() {
     say "shell: the desktop, taskbar and Start menu (win95shell)"
@@ -5475,6 +5515,67 @@ JS
 # A project in a folder that isn't a repository yet: started as one, committed,
 # published to (stand-in) GitHub, a branch made, committed, merged, pushed; and
 # Repositories, asked by the Studio, shows it.
+# --- the form designer with Tabs and a StatusBar: elements dropped on a page, a tab clicked,
+# the bar along the bottom ---
+suite_studioforms() {
+    say "studioforms: the form designer: Tabs and what's on their pages, a StatusBar along the bottom"
+    [ -x "$BUILD/win95studio" ] || { bad "win95studio" "not built"; return; }
+    fresh
+    start_shell || return
+    STHOME=$WORK/home-$SUITE
+    rm -rf "$STHOME"; mkdir -p "$STHOME"
+    python3 - "$STHOME/contacts.w95proj" <<'PY'
+import json, sys
+json.dump({"format": 1, "app": {"name": "forms", "title": "Forms", "version": "1.0", "startForm": "Main"}, "database": {"driver": "sqlite", "file": "forms.db"},
+           "tables": [], "forms": [{"name": "Main", "width": 440, "height": 320, "props": {"title": "Forms"}, "code": {}, "controls": []}]}, open(sys.argv[1], "w"))
+PY
+    HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        "$BUILD/win95studio" "$STHOME/contacts.w95proj" >"$WORK/$SUITE-studio.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
+    sleep 1.5
+    # (the form's inside starts at 177,197 on the canvas)
+    stform() { echo "$((177 + $1)) $((197 + $2))"; }
+    pointer $(sttool TabControl 1)
+    drag $(stform 16 16) $(stform 336 216)
+    away; shot tabs
+    pointer $(sttool Button 1)
+    drag $(stform 40 64) $(stform 120 96)
+    away; shot button
+    pointer key:ctrl+s wait:0.6
+    [ "$(stjson Main tabControl1 'c["type"]')" = TabControl ] && [ "$(stjson Main button1 '(c["props"].get("tabControl"), c["props"].get("tabPage", 0))')" = "('tabControl1', 0)" ]
+    expect_true $? "a Button drawn on the Tabs' page is on that page" "$(stjson Main button1 c)"
+    away; shot saved
+    # its second tab, clicked: that page, without the Button, and a TextBox put there
+    pointer click:$(stform 90 27 | tr ' ' ,) wait:0.5
+    away; shot page2
+    expect_pixel "a click on the second tab shows its page: the Button's gone from sight" page2 $(stform 60 65) c0c0c0
+    pointer $(sttool TextBox 1)
+    drag $(stform 40 120) $(stform 200 144)
+    pointer key:ctrl+s wait:0.6
+    [ "$(stjson Main textBox1 '(c["props"].get("tabControl"), c["props"].get("tabPage"))')" = "('tabControl1', 1)" ]
+    expect_true $? "a TextBox drawn there is on the second page" "$(stjson Main textBox1 c)"
+    # a StatusBar: along the bottom, as wide as the form
+    pointer $(sttool StatusBar 2) wait:0.5
+    pointer key:ctrl+s wait:0.6
+    away; shot statusbar
+    [ "$(stjson Main statusBar1 '(c["x"], c["width"] - f["width"], c["y"] + c["height"] - f["height"])')" = "(0, 0, 0)" ]
+    expect_true $? "a StatusBar lies along the bottom" "$(stjson Main statusBar1 c)"
+    # the Tabs moved: what's on both pages goes along
+    drag $(stform 300 180) $(stform 332 188)
+    pointer key:ctrl+s wait:0.6
+    away; shot moved
+    [ "$(stjson Main tabControl1 '(c["x"], c["y"])')" = "(48, 24)" ] && [ "$(stjson Main button1 '(c["x"], c["y"])')" = "(72, 72)" ] \
+        && [ "$(stjson Main textBox1 '(c["x"], c["y"])')" = "(72, 128)" ]
+    expect_true $? "the Tabs moved: the elements on both pages go with it" "$(stjson Main tabControl1 '[(c["name"], c["x"], c["y"]) for c in f["controls"]]')"
+    # deleted: they go too, and Undo brings them all back
+    pointer key:Delete wait:0.4 key:ctrl+s wait:0.6
+    gone=$(stjson Main statusBar1 '[c["name"] for c in f["controls"]]')
+    pointer key:ctrl+z wait:0.4 key:ctrl+s wait:0.6
+    [ "$gone" = "['statusBar1']" ] && [ "$(stjson Main statusBar1 'len(f["controls"])')" = 4 ]
+    expect_true $? "deleted, with what's on it; Undo brings it all back" "$gone, $(stjson Main statusBar1 'len(f["controls"])')"
+}
+
 # --- breakpoints: a running app paused at a line, stepped through, its variables read ---
 suite_studiodebug() {
     say "studiodebug: Wayland Studio's breakpoints: pausing, stepping, variables, errors"
@@ -6168,9 +6269,17 @@ Skin=solaris-11"
     away; shot solaris
     expect_color "a dark line round it" solaris 200 0 2b2e33
     expect_color "the title bar shades down, to the frame's gray" solaris 200 22 aaafb9
-    expect_color "minimize is orange" solaris 575 19 c36d16
-    expect_color "maximize green" solaris 599 19 6b7e13
-    expect_color "close red" solaris 623 19 9b1610
+    expect_color "minimize is orange" solaris 575 18 c36d16
+    expect_color "maximize green" solaris 599 18 6b7e13
+    expect_color "close red" solaris 623 18 9b1610
+    # as much of the bar above the buttons as below: they start 4 below the
+    # frame's top (its line and 3) and the line round the program is 4 under them
+    expect_color "the buttons are in the middle of the bar: its shade above them" solaris 626 3 e1e3e6
+    expect_color "their top edge" solaris 626 4 430100
+    expect_color "their bottom edge" solaris 626 20 430100
+    expect_color "a line of light under them" solaris 626 21 ccced4
+    expect_color "the bar below that" solaris 626 23 aaafb9
+    expect_color "and the line round the program" solaris 626 24 6c7280
     pointer click:$((5 + 10)),15 wait:0.5; away
     [ "$(size_of A)" = "630x770" ]; expect_true $? "a click on the menu button at the left moves and resizes nothing" "size $(size_of A)"
 
@@ -6309,10 +6418,44 @@ Skin=solaris-11"
     locate_probe M 300 250 || return
     away; shot solaris
     expect_color "Solaris 11: the taskbar shades from dark to light" solaris 640 797 f3f3f3
+    query maximize M; sleep 0.8; away; shot solaris-max
+    expect_color "maximized, the bar is 1 pixel above the close button" solaris-max 1266 0 d9dce0
+    expect_color "its top edge is on the screen" solaris-max 1266 1 430100
+    query maximize M; sleep 0.8
     pointer click:$((PX + 9)),$((PY - 10)) wait:0.8; away; shot solaris-menu
     expect_color "the menu button opens the window menu, below the title bar" solaris-menu $((PX + 8)) $((PY + 8)) eff0f2
     pointer key:Escape wait:0.4
     query close M; sleep 0.6
+
+    # its Start button: a curved, shaded one with the icon only
+    away; shot solaris-start
+    pointer click:1,798 wait:0.8; away; shot solaris-start-open
+    pointer key:Escape wait:0.5; away; shot solaris-start-closed
+    expect_color "its Start button: shaded" solaris-start 20 783 e9eaee
+    expect_color "from the bar's top edge" solaris-start 20 769 fafafb
+    expect_color "to its bottom one" solaris-start 20 798 f4f7fc
+    expect_color "its right side bends out in the middle" solaris-start 56 783 6f7482
+    expect_color "(not at the top)" solaris-start 56 770 97989a
+    expect_color "and its left side the same way" solaris-start 9 783 707583
+    expect_color "with no words" solaris-start 80 783 c1c1c2
+    # small icons: those in the notification area have lines a whole pixel wide
+    local solid; solid=$(magick "$WORK/$SUITE-solaris-start.png" -crop 100x30+1180+769 +repage txt: | grep -ci '#34495F')
+    [ "$solid" -ge 10 ]; expect_true $? "its small icons' lines are on whole pixels" "$solid pixels in the lines' own color"
+    expect_color "a click in the very corner of the screen opens the menu" solaris-start-open 120 730 eff0f2
+    expect_color "with the button blue meanwhile" solaris-start-open 20 783 a6bacd
+    expect_color "and not afterwards" solaris-start-closed 20 783 e9eaee
+    # its tabs: all as high as the chosen one, with room above their text
+    HOME=$WORK/home-$SUITE XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        "$BUILD/win95control" --applet taskbar >"$WORK/$SUITE-tabs.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do query list | grep -q "^Taskbar Properties|" && break; sleep 0.25; done
+    sleep 1; query maximize "Taskbar Properties"; sleep 0.8; away; shot solaris-tabs
+    expect_color "Solaris 11: the chosen tab's top edge" solaris-tabs 40 28 4a5f73
+    expect_color "the other tab is as high" solaris-tabs 160 28 6c7280
+    local room; room=$(magick "$WORK/$SUITE-solaris-tabs.png" -crop 120x4+122+29 +repage -colorspace gray -format '%[fx:round(minima*255)]' info:)
+    [ "$room" -ge 230 ]; expect_true $? "with 4 pixels between it and the text" "something as dark as $room there"
+    expect_color "(then the text)" solaris-tabs 160 33 2b2e33
+    query close "Taskbar Properties"; sleep 0.6
 
     # a missing skin: the shell and the programs fall back as the frames do
     settings_write "$mine
@@ -6325,6 +6468,72 @@ BackgroundColor=#400000"
     expect_true $? "(the shell says why)" "$(tail -3 "$WORK/$SUITE-shell.log")"
     unset WAYLAND95_SKINS_DIR
 }
+# A Studio app's buttons with each skin (AppButton.qml): the one Enter presses
+# has a black frame only where Windows 95's look does.
+suite_studiobuttons() {
+    say "studiobuttons: a Studio app's default, disabled and focused buttons, with each skin"
+    [ -x "$BUILD/win95apprun" ] || { bad "win95apprun" "not built"; return; }
+    fresh
+    start_shell || return
+    STHOME=$WORK/home-$SUITE
+    rm -rf "$STHOME"; mkdir -p "$STHOME"; cp "$REPO/tests/studio/buttons.w95proj" "$STHOME/"
+    export WAYLAND95_SKINS_DIR=$REPO/skins
+    local skin
+    for skin in none home-panel solaris-11; do
+        settings_write "[Appearance]
+Skin=$skin"
+        sleep 0.6
+        ( cd "$STHOME" && HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+            exec "${APPRUN:-$BUILD/win95apprun}" buttons.w95proj >"$WORK/$SUITE-app.log" 2>&1 ) &
+        PIDS+=($!)
+        for _ in $(seq 40); do query list | grep -q "^Buttons|" && break; sleep 0.25; done
+        sleep 1
+        away; shot "$skin"
+        pointer key:Tab wait:0.4; away; shot "$skin-tab1"
+        pointer key:Tab wait:0.4; away; shot "$skin-tab2"
+        query close Buttons; sleep 0.8
+    done
+    # a program that's running when the skin changes looks as one started with it
+    settings_write "[Appearance]
+Skin=none"
+    sleep 0.6
+    ( cd "$STHOME" && HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        exec "${APPRUN:-$BUILD/win95apprun}" buttons.w95proj >"$WORK/$SUITE-app.log" 2>&1 ) &
+    PIDS+=($!)
+    for _ in $(seq 40); do query list | grep -q "^Buttons|" && break; sleep 0.25; done
+    sleep 1
+    settings_write "[Appearance]
+Skin=solaris-11"
+    sleep 1.5; away; shot live
+    # (it opened inside Windows 95's frame, 2 pixels narrower at the left)
+    magick "$WORK/$SUITE-live.png" -crop 240x90+47+60 +repage "$WORK/$SUITE-live-crop.png"
+    magick "$WORK/$SUITE-solaris-11.png" -crop 240x90+45+60 +repage "$WORK/$SUITE-started-crop.png"
+    local off; off=$(magick compare -fuzz 1.2% -metric AE "$WORK/$SUITE-live-crop.png" "$WORK/$SUITE-started-crop.png" null: 2>&1 | cut -d' ' -f1)
+    [ "$off" = 0 ]; expect_true $? "Solaris 11 chosen while the program runs: its buttons and text are as if started with it" "$off pixels differ: $SUITE-live.png, $SUITE-solaris-11.png"
+    query close Buttons; sleep 0.8
+    # its text: strokes on whole pixels, gray and not in the colors of a smoothed
+    # one, and charcoal, not black ("Close", on an almost gray button)
+    local tint dark
+    tint=$(magick "$WORK/$SUITE-solaris-11.png" -crop 34x12+216+82 +repage -colorspace HSV -channel S -separate -format '%[fx:round(maxima*100)]' info:)
+    [ "$tint" -le 30 ]; expect_true $? "Solaris 11's text has no colored edges" "the most colorful pixel: $tint%"
+    dark=$(magick "$WORK/$SUITE-solaris-11.png" -crop 34x12+216+82 +repage -colorspace gray -format '%[fx:round(minima*255)]' info:)
+    [ "$dark" -ge 38 ] && [ "$dark" -le 60 ]; expect_true $? "it's charcoal, and its strokes are as dark as that" "the darkest pixel: $dark, expected about 46"
+    unset WAYLAND95_SKINS_DIR
+    expect_color "Windows 95: a black frame round the default button" none 63 75 000000
+    expect_color "it goes to the one with the keyboard" none-tab2 183 75 000000
+    expect_color "which has the dotted line" none-tab2 187 85 000000
+    expect_color "Solaris 11: no frame round the default button's corner" solaris-11 63 75 e8e9ed
+    expect_color "it's shaded blue" solaris-11 72 90 a8bcce
+    expect_color "nor round a disabled one's" solaris-11 63 119 e8e9ed
+    expect_color "which isn't blue" solaris-11 72 134 e9eaee
+    expect_color "with the keyboard on another, that one is blue" solaris-11-tab2 192 90 a8bcce
+    expect_color "with a dotted line in it" solaris-11-tab2 187 79 4a5f73
+    expect_color "(dots, not a line)" solaris-11-tab2 188 79 e2e9ef
+    expect_color "and the default one is plain" solaris-11-tab2 72 90 e9eaee
+    expect_color "Home Panel: no frame round the default button's corner" home-panel 63 75 12151c
+    expect_color "it's in the accent color" home-panel 72 90 1e373f
+}
+
 # --- pictures of the desktop, to compare two builds or two skins ------------------
 # Not a test (it isn't in ALL): the same scenes saved to $LOOK_DIR, with what
 # changes by itself (the clock, the text cursor) turned off. Two builds that
@@ -6444,7 +6653,7 @@ $(echo "$colors" | tr ' ' '\n')"
     done < <(python3 -I "$HERE/schemes.py" "$REPO/apps/common/wayland95settings.cpp")
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiomcp studiopanes studiodebug studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioforms studiodebug studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

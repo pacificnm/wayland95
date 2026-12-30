@@ -7,7 +7,7 @@
 #
 #   tests/run.sh [SUITE...]        all suites, or some of: input (Chromium) firefox
 #                                  windows popups x11 clipboard qt frames snap places alttab
-#                                  settings shell startitems dialogs notifications clipboardtray session screensaver power
+#                                  settings shell taskbar startitems dialogs notifications clipboardtray session screensaver power
 #                                  capture accessibility windowkeys shellstart timezone network
 #                                  games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio monitors screen
 #                                  classic vscode
@@ -1105,6 +1105,46 @@ TASKBAR_Y=783                 # the middle of the 34-pixel taskbar at the bottom
 START_X=35
 task_button() { echo $((77 + 154 * $1 + 75)); }  # the middle of the Nth (0, 1...) window's button (150 wide, 4 apart)
 windows_of() { query list | grep -c "|$1|"; }
+
+suite_taskbar() {
+    say "taskbar: many windows' buttons share the room, clear of the notification area and the clock"
+    [ -x "$SHELL_BIN" ] || { bad "win95shell" "not built"; return; }
+    export WAYLAND95_SKINS_DIR=$REPO/skins
+    fresh; settings_write "[Taskbar]
+ShowClock=true"
+    start_shell || return
+    local skin n=1 k off
+    many() { # SKIN SHOT
+        settings_write "[Appearance]
+Skin=$1
+[Taskbar]
+ShowClock=true"
+        sleep 0.6; pointer move:640,300 wait:0.3; shot "$2"
+    }
+    start_probe W1 qt cc0000 || return
+    away; shot one
+    expect_pixel "one window: its button is 150 pixels wide" one 226 783 ffffff
+    while [ $n -lt 45 ]; do n=$((n + 1)); start_probe W$n qt cc0000 || return; [ $n = 9 ] && { away; shot nine; }; done
+    expect_pixel "nine: narrower ones, the first's right edge" nine 188 783 000000
+    # With 45, then with one: the notification area and the clock are the same.
+    # (All in one minute, or the clock itself is another.)
+    k=$(date +%-S); [ "$k" -lt 20 ] || sleep $((61 - k))
+    for skin in windows95 home-panel solaris-11; do many $skin $skin-45; done
+    k=$(date +%H:%M)
+    pointer move:1100,$TASKBAR_Y wait:1.2; shot tip
+    expect_color "and pointing at it shows its title above it" tip 1093 755 ffffbf
+    pointer click:1107,$TASKBAR_Y wait:0.5
+    query list | grep -q "^W45|.*minimized"; expect_true $? "with 45, a click on the last one's narrow button minimizes it" "$(query list | grep W45)"
+    query activate W1; for n in $(seq 2 45); do query close W$n; done; sleep 0.8
+    for skin in windows95 home-panel solaris-11; do many $skin $skin-1; done
+    [ "$k" = "$(date +%H:%M)" ] || say "(the clock turned meanwhile)"
+    for skin in windows95 home-panel solaris-11; do
+        off=$(magick compare -fuzz 1% -metric AE "$WORK/$SUITE-$skin-45.png[153x30+1127+769]" "$WORK/$SUITE-$skin-1.png[153x30+1127+769]" null: 2>&1 | cut -d' ' -f1)
+        [ "$off" = 0 ]; expect_true $? "$skin: with 45 windows open none of their buttons is over the notification area or the clock" "$off pixels differ: $SUITE-$skin-45.png, $SUITE-$skin-1.png"
+    done
+    away; shot last
+    expect_color "with the others closed, the one left has its 150 pixels back" last 210 783 6c7280
+}
 
 suite_shell() {
     say "shell: the desktop, taskbar and Start menu (win95shell)"

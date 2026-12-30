@@ -101,6 +101,8 @@ compositor's; that one is built only with `cmake -B build
 - **Taskbar buttons** show each window's program icon and title: the icon
   its `.desktop` file names (found by its Wayland app id or X11 class),
   Wayland 95's own drawn icons for its programs, or a plain window icon.
+  With many windows open the buttons get narrower, down to the icon, so they
+  never run over the notification area; pointing at one shows its whole title.
 - **Right-click a taskbar button** for the window's menu: Restore, Minimize,
   Maximize, Close (asks the program) and End Task (ends it at once, even if
   it's frozen, after asking you).

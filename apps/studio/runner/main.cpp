@@ -1,3 +1,4 @@
+#include <QAbstractEventDispatcher>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -6,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlContext>
+#include <QQmlDebuggingEnabler>
 #include <QQmlEngine>
 #include <QQuickWindow>
 #include <QStandardPaths>
@@ -18,6 +20,7 @@
 #include <QTemporaryDir>
 #include <functional>
 #include <QtQml/qqmlextensionplugin.h>
+#include <QtGui/qpa/qplatformwindow_p.h>
 
 #include "aiclient.h"
 #include "appcompiler.h"
@@ -46,7 +49,8 @@ Q_IMPORT_QML_PLUGIN(Win95AppPlugin)
 //   win95apprun --shot PROJECT [FORM] -o FILE.png
 //                                            a picture of a form as it opens (its load
 //                                            code run), off the screen: what's wrong on
-//                                            stderr (win95studio-mcp's show_form)
+//                                            stderr (win95studio-mcp's show_form). --page NAME=PAGE:
+//                                            a TabControl's page to show (its title or number)
 //   win95apprun --eval SCRIPT.js PROJECT     run a script with the project's database as Db and
 //                                            Test.out(text) to print (tests/studio/run.sh)
 //   win95apprun --test SCRIPT.js PROJECT [--data DIR] [--timeout SECONDS] [--no-start]
@@ -86,6 +90,50 @@ public:
     int holdSeconds = 60;
     Q_INVOKABLE void hold(int seconds = 60) { held = true; holdSeconds = seconds; }
     Q_INVOKABLE void done() { QCoreApplication::exit(0); }
+};
+
+// Paused at a breakpoint the app can't say anything, and the Studio comes to the
+// front then: a program may only hand its own turn on (xdg-activation). So as it's
+// clicked and typed at, it tells the Studio a token to come forward with.
+// `_w95debug` in the forms' code: paused() is asked by the Studio when it has paused
+// the app; back in its event loop after that, the app says so (what was being
+// stepped through has ended).
+class DebugTurn : public QObject
+{
+    Q_OBJECT
+public:
+    explicit DebugTurn(QObject *parent)
+        : QObject(parent)
+    {
+        connect(QAbstractEventDispatcher::instance(), &QAbstractEventDispatcher::aboutToBlock, this, [this] {
+            if (m_paused)
+                QTextStream(stdout) << "@@w95idle" << Qt::endl;
+            m_paused = false;
+        });
+    }
+    Q_INVOKABLE void paused() { m_paused = true; }
+
+protected:
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        if (event->type() != QEvent::MouseButtonPress && event->type() != QEvent::KeyPress)
+            return false;
+        auto *window = qobject_cast<QWindow *>(object);
+        auto *wayland = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+        auto *native = window && wayland ? window->nativeInterface<QNativeInterface::Private::QWaylandWindow>() : nullptr;
+        if (!native)
+            return false;
+        connect(native, &QNativeInterface::Private::QWaylandWindow::xdgActivationTokenCreated, this, &DebugTurn::tell, Qt::UniqueConnection);
+        native->requestXdgActivationToken(wayland->lastInputSerial());
+        return false;
+    }
+
+private:
+    void tell(const QString &token)
+    {
+        QTextStream(stdout) << "@@w95turn " << token << Qt::endl;
+    }
+    bool m_paused = false;
 };
 
 void say(const QString &text)
@@ -214,6 +262,12 @@ const char *testPrelude = R"JS(var Test = (function () {
     }
     function kind(e) { return String(e).replace(/^App/, "").replace(/(_QMLTYPE)?_\d+.*$/, "").replace(/\(.*$/, ""); }
     function usable(e, what) {
+        // (on a TabControl's page that isn't showing: a person would have to choose its tab first)
+        for (var at = e, t = e.form.tabsOf(e); t; at = t, t = e.form.tabsOf(t)) {
+            if (t.currentPage !== at.tabPage)
+                throw new Error(e.form.formName + ", " + e.objectName + ": can't be " + what + " (it's on " + t.objectName + "'s page "
+                                + str(t.pages[at.tabPage]) + ", which isn't showing: Test.pick(form, \"" + t.objectName + "\", page))");
+        }
         if (!e.enabled || !e.visible)
             throw new Error(e.form.formName + ", " + e.objectName + ": can't be " + what + " (" + (!e.visible ? "not Visible" : "not Enabled") + ")");
     }
@@ -243,6 +297,9 @@ const char *testPrelude = R"JS(var Test = (function () {
                 if (!it) throw new Error(e.objectName + " has no item named " + item);
                 if (it.enabled === false) throw new Error(e.objectName + ": " + item + " isn't enabled");
                 e.choose(it);
+            } else if (k === "StatusBar") {
+                if (!(Number(item || 0) < e.count)) throw new Error(e.objectName + " has no panel " + item);
+                e.click(Number(item || 0));
             } else if (k === "CheckBox") {
                 e.toggle();
             } else if (k === "OptionButton") {
@@ -295,6 +352,13 @@ const char *testPrelude = R"JS(var Test = (function () {
             } else if (k === "DataGrid") {
                 if (row === undefined || row < 0 || row >= e.rows.length) throw new Error(e.objectName + " has no row " + row);
                 e.select(row, true);
+            } else if (k === "TreeView") {
+                var node = e.located(row);
+                if (!node) throw new Error(e.objectName + " has no node " + str(row));
+                e.reveal(node.key);
+                e.choose(node.key);
+                if (node.node.lazy === true || (node.node.children || []).length) e.setOpen(node.key, true);
+                e.doubleClicked();
             } else if (k === "TabPlayer") {
                 // (a bar, from 1: it plays from there)
                 if (!e.loaded || !e.clickBar(Math.round(Number(row) || 0))) throw new Error(e.objectName + " has no bar " + row);
@@ -311,6 +375,13 @@ const char *testPrelude = R"JS(var Test = (function () {
             var e = element(f, name);
             usable(e, "typed in");
             if (e.readOnly) throw new Error(e.objectName + " is Locked");
+            if (kind(e) === "NumberBox") {
+                var n = e.read(text);
+                if (n === undefined) throw new Error(e.objectName + " takes a number, not " + str(text));
+                e.put(n === null ? (e.bound ? null : e.value) : e.within(n));
+                if (enter) e.accepted();
+                return;
+            }
             e.text = String(text);
             e.changed();
             if (enter) e.accepted();
@@ -353,12 +424,29 @@ const char *testPrelude = R"JS(var Test = (function () {
             e.resizedColumn = field;
             e.columnResized();
         },
-        // a ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value
+        // a ComboBox's or ListBox's item, a TabControl's page (its index from 0, or its text); a
+        // Slider's or NumberBox's value; a TreeView's node (its text, or its path: ["Queen", "Jazz"])
         pick: function (f, name, what) {
             var e = element(f, name), k = kind(e);
             usable(e, "changed");
             if (k === "Slider") {
                 e.moved(Number(what));
+                return;
+            }
+            if (k === "NumberBox") {
+                e.put(e.within(Number(what)));
+                return;
+            }
+            if (k === "TreeView") {
+                var node = e.located(what);
+                if (!node) throw new Error(e.objectName + " has no node " + str(what));
+                e.reveal(node.key);
+                e.choose(node.key);
+                return;
+            }
+            if (k === "TabControl") {
+                if (e.pageNumber(what) < 0) throw new Error(e.objectName + " has no page " + str(what) + " (" + str(e.pages) + ")");
+                e.choose(e.pageNumber(what));
                 return;
             }
             var i = typeof what === "number" ? what : (e.items || []).indexOf(String(what));
@@ -591,6 +679,7 @@ int main(int argc, char *argv[])
     QString mode;
     QString projectPath;
     QString shotForm, shotPath;
+    QStringList shotPages;
     QString testScript, testData;
     QString startUrl; // (a web address of the app's own: myapp://...)
     double testTimeout = 20;
@@ -628,6 +717,8 @@ int main(int argc, char *argv[])
                 script = args.at(++i);
             } else if (a == QLatin1String("--test-all")) {
                 mode = QStringLiteral("test-all");
+            } else if (a == QLatin1String("--page") && i + 1 < args.size()) {
+                shotPages << args.at(++i);
             } else if (a == QLatin1String("--only") && i + 1 < args.size()) {
                 onlyTest = args.at(++i);
             } else if (a == QLatin1String("--test") && i + 1 < args.size()) {
@@ -806,6 +897,23 @@ int main(int argc, char *argv[])
     // the project's key, for its AI Chats (Project > Properties)
     AiClient::setProjectKey(compiled.value(QLatin1String("ai")).toObject().value(QLatin1String("apiKey")).toString());
 
+    // The Studio's breakpoints (a project it runs, never a finished program): Qt's
+    // JavaScript debugger, before there's an engine; it waits for the Studio.
+    DebugTurn *debugTurn = nullptr;
+    const QString debugAt = qEnvironmentVariable("W95APP_DEBUG");
+    if (!debugAt.isEmpty() && !projectPath.isEmpty() && testScript.isEmpty() && shotPath.isEmpty()) {
+        qunsetenv("W95APP_DEBUG"); // (not for what it starts)
+        // Only the forms' code is debugged: the elements' own stays the compiled one
+        // it always is (faster; from its source, a method can't be named print).
+        qputenv("QML_FORCE_DISK_CACHE", "1");
+        QQmlDebuggingEnabler::enableDebugging(false);
+        QQmlDebuggingEnabler::setServices({ QStringLiteral("V8Debugger") });
+        if (QQmlDebuggingEnabler::connectToLocalDebugger(debugAt, QQmlDebuggingEnabler::WaitForClient))
+            app.installEventFilter(debugTurn = new DebugTurn(&app));
+        else
+            say(QStringLiteral("Breakpoints don't work here: Qt's debugger isn't installed (the package qt6-qmltooling-plugins)."));
+    }
+
     QQmlEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/qt/qml")); // Qt 6.4 doesn't search it by default
     engine.addImageProvider(QStringLiteral("app"), new AppImages(compiled.value(QLatin1String("assets")).toObject()));
@@ -817,6 +925,8 @@ int main(int argc, char *argv[])
     AppRuntime runtime(compiled, &engine, &db);
     engine.rootContext()->setContextProperty(QStringLiteral("App"), &runtime);
     engine.rootContext()->setContextProperty(QStringLiteral("Db"), &db);
+    if (debugTurn)
+        engine.rootContext()->setContextProperty(QStringLiteral("_w95debug"), debugTurn);
     // the address it started with, and any sent since: for App.onUrl
     runtime.setStartUrl(startUrl);
     running = &runtime;
@@ -944,6 +1054,20 @@ int main(int argc, char *argv[])
             // (openForm has said why)
             say(QStringLiteral("The form %1 didn't open.").arg(shotForm));
             return 1;
+        }
+        for (const QString &p : std::as_const(shotPages)) {
+            const QString tabs = p.section(QLatin1Char('='), 0, 0), page = p.section(QLatin1Char('='), 1);
+            QObject *found = window->findChild<QObject *>(tabs);
+            const QStringList titles = found ? found->property("pages").toStringList() : QStringList();
+            bool isNumber = false;
+            int number = int(titles.indexOf(page));
+            if (number < 0)
+                number = page.toInt(&isNumber);
+            if (number < 0 || number >= titles.size() || (page != titles.at(number) && !isNumber)) {
+                say(QStringLiteral("There's no page %1 on %2.").arg(page, tabs));
+                return 1;
+            }
+            found->setProperty("currentPage", number);
         }
         int status = 1;
         QTimer::singleShot(700, &app, [&]() {

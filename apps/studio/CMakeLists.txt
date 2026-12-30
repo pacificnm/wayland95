@@ -35,6 +35,7 @@ set(win95app_qml
     AppShape.qml
     AppDataGrid.qml
     AppMenuBar.qml
+    AppNumberBox.qml
     AppToolBar.qml
     AppDateTimePicker.qml
     AppMediaPlayer.qml
@@ -42,13 +43,18 @@ set(win95app_qml
     AppGraph.qml
     AppTimer.qml
     AppSlider.qml
+    AppProgressBar.qml
     AppVisualizer.qml
     AppEqualizer.qml
     AppRecorder.qml
     AppWaveform.qml
+    AppStatusBar.qml
+    AppTabControl.qml
     AppTabPlayer.qml
+    AppTreeView.qml
     AppTuner.qml
     AppPrintWindow.qml
+    AppPrinting.qml
     AppFileWindow.qml
     AppSecretsPrompt.qml
 )
@@ -58,13 +64,14 @@ foreach(f ${win95app_qml})
     list(APPEND win95app_qml_paths runtime/${f})
 endforeach()
 set_source_files_properties(runtime/elements.json PROPERTIES QT_RESOURCE_ALIAS elements.json)
+set_source_files_properties(runtime/anchors.js PROPERTIES QT_RESOURCE_ALIAS anchors.js)
 
 qt_add_qml_module(win95apprt
     URI Win95App
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
     QML_FILES ${win95app_qml_paths}
-    RESOURCES runtime/elements.json
+    RESOURCES runtime/elements.json runtime/anchors.js
     SOURCES
         runtime/appdatabase.h
         runtime/appdatabase.cpp
@@ -146,6 +153,8 @@ qt_add_qml_module(win95apprt
         runtime/tabaudio.cpp
         runtime/tabpaint.h
         runtime/tabpaint.cpp
+        runtime/reportprint.h
+        runtime/reportprint.cpp
         runtime/tabprint.h
         runtime/tabprint.cpp
         runtime/appprinters.h
@@ -165,6 +174,7 @@ target_include_directories(win95apprun PRIVATE runtime)
 target_link_libraries(win95apprun PRIVATE
     Qt6::Core
     Qt6::Gui
+    Qt6::GuiPrivate
     Qt6::Qml
     Qt6::Quick
     Qt6::Sql
@@ -180,6 +190,8 @@ qt_add_executable(win95studio
     src/main.cpp
     src/studiotools.h
     src/studiotools.cpp
+    src/appdebugger.h
+    src/appdebugger.cpp
     src/projectfiles.h
     src/projectfiles.cpp
     src/codehighlighter.h
@@ -205,6 +217,7 @@ qt_add_qml_module(win95studio
         CodeWindow.qml
         TableDesigner.qml
         PropertyGrid.qml
+        DebugPane.qml
         StudioDialogs.qml
         NetworkWindow.qml
         SourceControl.qml

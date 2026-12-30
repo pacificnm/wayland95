@@ -45,6 +45,7 @@ Click the form's empty space (or its title) to select it.
 | Picture | A picture, tiled behind its elements. |
 | DataTable | The table whose records it shows, one at a time, in its elements with a DataField. |
 | Resizable | Whether its window's size can be changed. |
+| MinWidth, MinHeight | The smallest it can be made (0: 120 by 60). |
 | ShowErrors | When Save is refused, a message box lists what's wrong (the elements are marked in red either way). |
 | Width, Height | Its size inside the frame. |
 
@@ -80,10 +81,38 @@ Data Designer](data-designer.md).
 | Enabled | Whether it can be used (it's drawn grey when it can't). |
 | ToolTipText | What it says when the pointer rests on it. |
 | Left, Top, Width, Height | Where it is on the form, and its size. |
+| TabControl, TabPage | The page it's on, on a form with [Tabs](#tabs). |
+| AnchorAcross, AnchorDown | What it does when the form gets wider or taller ([Forms that resize](#forms-that-resize)). |
 
 Most also have **ForeColor**, **BackColor**, **FontName**, **FontSize**,
 **FontBold**, **FontItalic** and **FontUnderline** (blank or 0: the
 desktop's), and the ones that can show a field have **DataField**.
+
+### Forms that resize
+
+When the window's size changes, each element does what its anchors say:
+
+| AnchorAcross | AnchorDown | |
+|---|---|---|
+| Left | Top | It stays where it is (as they all do unless you say otherwise). |
+| Right | Bottom | It keeps its distance from that edge: OK and Cancel. |
+| Stretch | Stretch | It gets wider or taller with the form: a DataGrid. |
+| Center | Center | It moves half as far, so it stays in the middle. |
+| Proportional | Proportional | It shares the room with what's beside it: two lists side by side each get half of it. |
+
+A usual form: the DataGrid with **Stretch** both ways, the boxes under it
+with AnchorDown **Bottom**, and the buttons at the right with AnchorAcross
+**Right**. Select several elements to set theirs together. A Menu and a
+ToolBar are always as wide as the form.
+
+The Studio does the same when you size the form there, so its elements
+keep their places. The form's **MinWidth** and **MinHeight** stop the
+window from being made too small for what's on it; code that puts an element
+somewhere else is respected, and the anchors go on from there.
+
+What's on a page of [Tabs](#tabs) goes by the Tabs' size instead of the
+form's: with the Tabs on Stretch, a button on **Right** follows the Tabs'
+right edge.
 
 ## The elements
 
@@ -103,6 +132,26 @@ bar), **Locked** (it can be read and copied but not changed),
 **Password** (dots for what's typed), **MaxLength** (0: no limit),
 **Alignment**. Events: **changed** (the text was edited), **accepted**
 (Enter was pressed), **gotFocus**, **lostFocus**.
+
+### NumberBox
+
+A number to type, or to step with its two small arrows (hold one to keep
+going), the **Up** and **Down** keys, **Page Up** and **Page Down** (ten
+steps) or the mouse wheel. For bit rates, track numbers, copies, amounts.
+
+| Property | What it is |
+|---|---|
+| Value | What it starts with. |
+| Min, Max | The least and the most it can be: 0 and 100 unless you say. A number typed outside them is brought inside when you leave the box. |
+| Step | How far an arrow moves it. |
+| Decimals | How many figures after the point: 2 for money. |
+| Thousands | Commas in big numbers: `12,500`. |
+| Suffix | A word after the number: `kbps`, `ms`, `%`. |
+| Locked | It can be read but not changed. |
+
+With a **DataField** it shows and changes a number field, and can be left
+empty (`numberBox1.blank`). Events: **changed** (`numberBox1.value`) and
+**accepted** (Enter).
 
 ### Button
 
@@ -136,10 +185,86 @@ Event: **changed**.
 A list, several items showing. **List**, **ListIndex**. Events:
 **changed**, **doubleClicked**.
 
+### TreeView
+
+Things inside things, opened and closed with their **+** and **-** boxes:
+folders, or artist, album and track. What's in it comes from one of:
+
+- **A table, with no code.** Its **DataTable**, and **GroupBy** the fields to
+  group its records by, outermost first, one on each line (`Artist`, then
+  `Album`). The records are shown by **LabelField** (the first field if it's
+  blank), in order of **OrderBy**. It follows the table as records change.
+- **Nodes**, typed in: one on each line, with two spaces in front of what's
+  inside the line above.
+- **Code**, in the form's load event, say:
+
+```
+treeView1.nodes = [
+    { text: "Queen", icon: "people", children: [
+        { text: "Jazz", children: [ { text: "Mustapha", file: "/music/1.mp3" } ] } ] },
+    { text: "Rush", icon: "people" } ];
+```
+
+A node can hold anything else you give it (`file` there), and
+`treeView1.selected` is the chosen node, with all of it. **LevelIcons** gives
+each level one of Wayland 95's icons, outermost first (`people`, `book`,
+`music`), and **OpenLevels** says how many levels are open to start with.
+
+Click a node to choose it; double-click, or the **Left** and **Right** keys,
+to open and close it. Events: **changed** (another node was chosen:
+`treeView1.selected`, `path`, and with a table `record`, which is null for a
+group), **doubleClicked** (or Enter), and **opening**.
+
+For something big, like the folders of a disk, give a node `lazy: true`
+instead of its children: it has a **+** all the same, and its first opening
+runs the **opening** event, whose code reads what's in it:
+
+```
+var node = treeView1.openedNode;
+treeView1.setChildren(node, App.listFolders(node.folder).map(function (f) {
+    return { text: f.name, folder: f.path, icon: "folder", lazy: true };
+}));
+```
+
+`treeView1.select(["Queen", "Jazz"])` chooses one from code (opening what
+it's in), `expand` and `collapse` open and close one, `expandAll()` and
+`collapseAll()` all of them. Code that changes what's inside `nodes` calls
+`treeView1.refresh()` to show it.
+
 ### Frame
 
 A captioned frame, to group elements. **Caption**. It's drawn behind the
 others: elements on it don't move with it unless you select them too.
+
+### Tabs
+
+A **TabControl**: pages, one showing at a time, for a settings window or a
+form with more on it than fits. **Pages** has their titles, one on each
+line, and **CurrentPage** is the one it opens with.
+
+**Click a tab on the form** to work on its page, then put elements there as
+you would on the form: drawn, dragged or pasted onto a page, an element is on
+that page, and dragged off, it's on the form again. (Its **TabControl** and
+**TabPage** properties say which, and can be set there too.) Tabs drawn
+around elements that are there already take them on their first page.
+
+What's on the pages goes with the Tabs: moved, copied, deleted, hidden or
+greyed with it. Pages put in another order keep what's on them; what was on a
+page you take away goes to the last one. Tabs can be on a page of other Tabs.
+
+As the program runs, a click on a tab shows its page, and so do the arrow
+keys on the tabs and Ctrl+Tab from anywhere on the page. Its event is
+**changed**: the person chose another page. In code:
+
+```
+tabControl1.currentPage = 1;            // the second page
+if (tabControl1.page === "Colors")      // the showing page's title
+    colorList.refresh();
+```
+
+Every element's Name works in code whichever page shows. OptionButtons
+clear each other on their own page only. When Save is refused, the page
+with the first element that's wrong shows by itself.
 
 ### Image
 
@@ -485,6 +610,46 @@ From code, `grid.menuItems` can also be set, and an item can be
 there in the grid, and `grid.chooseMenuItem("View")` runs an item as
 choosing it does.
 
+#### Printing a DataGrid
+
+`grid1.print()` opens the **Print** window: the printer, or a PDF file, which
+pages, how many copies, and the paper. It prints every row that gets through
+the filters (not only the page showing), with the grid's columns, headings,
+formats, colors and summary, black on white whatever the skin. Long text goes
+on to more lines, the headings are on each page, and each page has its number
+and the date. With no code, a menu item or tool button with the Action **Print
+the form's DataGrid** does it.
+
+```
+grid1.print({ title: "Register", groupBy: "Category" });
+grid1.printToPdf("~/register.pdf", { landscape: true }, function (r) {
+    form.msgBox(r.ok ? r.pages + " pages saved." : r.error);
+});
+```
+
+| Option | What it is |
+|---|---|
+| `title`, `subtitle` | Over the first page (the title is the form's unless you say). |
+| `groupBy` | A field: rows with the same value together, under it, each group with its own totals (the grid's Summary). |
+| `columns` | Other columns than the grid's, written as its Columns are. |
+| `labels` | Other headings: `{ Day: "Date" }`. |
+| `paper`, `landscape` | `"A4"`, `"Letter"`..., and sideways. |
+| `from`, `to` | Only these pages. |
+
+With `print`, `r` is `{ ok, cancelled, error, pages, printer, path }`; with
+`printToPdf`, `{ ok, error, pages, all, path }`.
+
+**A report without a grid**: `form.printReport(options, done)` and
+`form.reportToPdf(path, options, done)` take the same options, and what to
+print: a `table` with `where`, `orderBy` and `search`, or `rows` of your own;
+`columns` with their widths and formats; and `summary`, `formats`, `computed`,
+`rowStyle` and `cellStyle` as a DataGrid has them:
+
+```
+form.printReport({ title: "Rent this year", table: "Payments", where: { Kind: "Rent" }, orderBy: "Day",
+                   columns: ["Day:80", "Payee:200", "Amount:90:money"], summary: { Amount: "sum" } });
+```
+
 ### Menu and ToolBar
 
 A **Menu** is the form's menu bar; a **ToolBar** a row of buttons. Both go
@@ -555,6 +720,22 @@ Money and more. **Choose…** in the Menu Editor, or **…** on a Button's
 **(None)** takes the icon away. A disabled button draws its icon grey,
 as Windows 95 did. They come with the app when it's made into a program;
 there's nothing to copy.
+
+### StatusBar
+
+Messages and counts along the bottom of the form, as wide as it is and
+always at the bottom, whatever size the window is made.
+**Panels** is what each panel says as the form opens, one on each line; a
+width after a colon (`0 songs:120`) keeps a panel that wide, and the others
+share what's left. **ShowGrip** is the corner to drag to size the window,
+on a form that's Resizable.
+
+```
+statusBar1.text = "Copying...";                       // the first panel
+statusBar1.setText(1, Db.count("Songs") + " songs");  // the second
+```
+
+Its event is **clicked** (`statusBar1.panel`: which, 0 is the first).
 
 ### DateTimePicker
 
@@ -1064,6 +1245,26 @@ is **changed**: it was moved (`slider1.value`).
 
 A volume control: Min 0, Max 100, and in its changed code
 `player1.volume = volumeSlider.value;`.
+
+### ProgressBar
+
+How far along something is, from **Min** to **Max**; **Value** is where
+it is now. It's drawn the desktop's way, and in the skin's color unless
+**BarColor** says another. **ShowPercent** writes `42%` at its right.
+**Busy** is for when how far along isn't known: blocks sweep across until
+code turns it off. With a **DataField** it shows a number field. It has
+no events; code moves it:
+
+```
+progress1.max = songs.length;
+progress1.value = 0;
+// after each one:
+progress1.value += 1;
+```
+
+`progress1.percent` is how far along it is, 0 to 100. A function that
+reports a fraction (0 to 1), such as `App.audio.encodeMp3`, fits a Max
+of 1: `progress1.value = fraction;`.
 
 ### Timer
 

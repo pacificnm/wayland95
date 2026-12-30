@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import Win95Ui
+import "anchors.js" as Anchors
 
 // A form: one window of an app made in Wayland Studio. The compiler writes
 // one of these for each form, with the form's elements inside and its
@@ -38,6 +39,9 @@ Window {
     property string table: ""
     property bool resizable: true
     property bool showErrors: true
+    // the smallest it can be made (0: 120 x 60, or as it was designed if it isn't resizable)
+    property int minWidth: 0
+    property int minHeight: 0
 
     // (the runner's: the database and the app)
     property var db: Db
@@ -62,9 +66,9 @@ Window {
 
     visible: false
     color: backColor !== "" ? backColor : Theme.face
-    minimumWidth: resizable ? 120 : width
+    minimumWidth: resizable ? (minWidth > 0 ? minWidth : 120) : width
     maximumWidth: resizable ? 16384 : width
-    minimumHeight: resizable ? 60 : height
+    minimumHeight: resizable ? (minHeight > 0 ? minHeight : 60) : height
     maximumHeight: resizable ? 16384 : height
 
     // --- the record ------------------------------------------------------
@@ -164,7 +168,7 @@ Window {
     // a DataField to what the Properties window gave them, no errors marked,
     // and (with a DataTable) a new record of the fields' defaults
     function reset() {
-        var items = body.children;
+        var items = elements();
         for (var i = 0; i < items.length; ++i) {
             if (typeof items[i].resetValue === "function")
                 items[i].resetValue();
@@ -201,6 +205,10 @@ Window {
         var r = isNew ? db.insert(table, values) : db.update(table, recordId, values);
         if (!r.ok) {
             errors = r.errors || ({});
+            // (the first one it's about, if its page isn't the one showing)
+            var wrong = elements().filter(function (e) { return e.fieldError !== undefined && e.fieldError !== ""; })[0];
+            if (wrong)
+                showPageOf(wrong);
             validationFailed();
             if (showErrors)
                 msgBox((r.messages || [r.error]).join("\n"), title, "warning");
@@ -250,7 +258,7 @@ Window {
     // A menu item's or a tool button's Action: "openForm" (`target` is the
     // form: shown, or brought to the front if it's open), "closeForm",
     // "newRecord", "save", "deleteRecord" (asks first), "first",
-    // "previous", "next", "last", "quit", "fillFromClipboard" (Claude fills
+    // "previous", "next", "last", "quit", "print" (its DataGrid), "fillFromClipboard" (Claude fills
     // the record from the copied text: fillFromText); "" does nothing (its code runs).
     function runAction(action, target) {
         switch (action || "") {
@@ -273,6 +281,14 @@ Window {
         case "previous": previous(); break;
         case "next": next(); break;
         case "last": last(); break;
+        case "print":
+            // the first DataGrid (or TabPlayer) that's showing
+            var paper = elements().filter(function (e) { return e.visible && typeof e.print === "function"; })[0];
+            if (paper)
+                paper.print();
+            else
+                msgBox("There's nothing here to print.", title, "info", ["OK"], null);
+            break;
         case "fillFromClipboard":
             fillFromText(app.clipboard, function (r) {
                 if (!r.ok)
@@ -284,10 +300,52 @@ Window {
         }
     }
 
+    // --- reports -----------------------------------------------------------
+
+    // A table's records (or code's own rows) on paper, with no DataGrid to see:
+    //   form.printReport({ table: "Songs", where: { Genre: "Rock" }, orderBy: "Artist",
+    //                      columns: ["Title:200", "Price:80:money"], groupBy: "Artist",
+    //                      summary: { Price: "sum" }, title: "Songs" }, done)
+    //   form.reportToPdf(path, options, done)
+    // rows: [...] instead of table. The rest is as a DataGrid has it (formats, computed,
+    // rowStyle, cellStyle, currencySymbol, negativeColor) and prints it (AppDataGrid.printed).
+    function reportGrid(options) {
+        var set = { form: form, visible: false, width: 700, height: 100 };
+        ["table", "search", "orderBy", "descending", "summary", "formats", "computed", "rowStyle", "cellStyle", "currencySymbol", "negativeColor",
+         "summaryLabel"].forEach(function (k) { if (options[k] !== undefined) set[k] = options[k]; });
+        // (rows of code's own: each column's a value as it is)
+        var own = Array.isArray(options.rows);
+        if (options.columns)
+            set.columns = options.columns.map(function (c) { return own && String(c).charAt(0) !== "=" ? "=" + c : c; });
+        else if (own)
+            set.columns = Object.keys(options.rows[0] || {}).map(function (k) { return "=" + k; });
+        var grid = reportPart.createObject(form.contentItem, set);
+        if (own)
+            grid.matching = grid.sortedHere(grid.withComputed(options.rows));
+        else if (options.where)
+            grid.matching = grid.sortedHere(grid.withComputed(db.select(grid.source, { where: options.where, search: options.search || "",
+                                                                                      orderBy: options.orderBy || "", descending: !!options.descending })));
+        return grid;
+    }
+    function report(options, run) {
+        var how = Object.assign({ title: title }, options || {}), grid = reportGrid(how);
+        delete how.columns; // (the grid has them)
+        var p = run(grid, how);
+        p.then(function () { grid.destroy(); });
+        return p;
+    }
+    function printReport(options, done) { return report(options, function (grid, how) { return grid.print(how, done); }); }
+    function reportToPdf(path, options, done) { return report(options, function (grid, how) { return grid.printToPdf(path, how, done); }); }
+    Component { id: reportPart; AppDataGrid {} }
+
     // --- its elements ------------------------------------------------------
 
-    // the elements on the form, in the order they were placed
+    // the elements on the form, in the order they were placed (those on a
+    // TabControl's pages too)
+    property var placed: null
     function elements() {
+        if (placed)
+            return placed.slice();
         var out = [], items = body.children;
         for (var i = 0; i < items.length; ++i) {
             if (items[i].objectName !== "" && items[i].form === form)
@@ -304,6 +362,89 @@ Window {
         }
         return null;
     }
+
+    // --- TabControls: an element whose TabControl names one goes on its page
+
+    // the TabControl an element is on, or null
+    function tabsOf(item) {
+        var t = item && !item.docked && item.tabControl ? element(item.tabControl) : null;
+        return t && typeof t.sheet === "function" && t !== item ? t : null;
+    }
+    function seat() {
+        placed = elements();
+        placed.forEach(function (e) {
+            if (typeof e.sheet === "function")
+                e.origin = Qt.point(e.x, e.y);
+        });
+        placed.forEach(function (e) {
+            var t = tabsOf(e);
+            // (not one inside another inside the first)
+            for (var up = t, n = 0; up; up = tabsOf(up)) {
+                if (up === e || ++n > 20)
+                    return;
+            }
+            if (t)
+                e.parent = t.sheet(e.tabPage);
+        });
+    }
+    // the page an element is on showing
+    function showPageOf(item) {
+        for (var t = tabsOf(item), n = 0; t && n < 20; item = t, t = tabsOf(t), ++n)
+            t.currentPage = item.tabPage;
+    }
+
+    // --- anchors: the elements that move and stretch with the window --------
+
+    // its size as designed, and where each element was designed
+    // ({ item, x, y, width, height, now }: `now` is where arrange() last put it)
+    property var designedSize: null
+    property var anchored: []
+
+    function startAnchors() {
+        anchored = elements().filter(function (e) { return !e.docked; }).map(function (e) {
+            var at = { x: e.x, y: e.y, width: e.width, height: e.height };
+            return { item: e, x: e.x, y: e.y, width: e.width, height: e.height, now: at, was: at, on: tabsOf(e) };
+        });
+        designedSize = { x: 0, y: 0, width: width, height: height };
+        // (a TabControl that code makes bigger, too)
+        anchored.forEach(function (a) {
+            if (typeof a.item.sheet === "function") {
+                a.item.widthChanged.connect(arrange);
+                a.item.heightChanged.connect(arrange);
+            }
+        });
+    }
+    property bool arranging: false
+    function arrange() {
+        if (arranging || !designedSize || !anchored.length || width <= 0 || height <= 0)
+            return;
+        arranging = true;
+        arrangeIn(null, designedSize, form);
+        arranging = false;
+    }
+    // what's on the form (null), then on each TabControl's pages: in the room it has
+    function arrangeIn(on, was, room) {
+        var keys = ["x", "y", "width", "height"], here = anchored.filter(function (a) { return a.on === on; });
+        // (the others are left alone: their place may be a binding of the form's code)
+        var moving = here.filter(function (a) { return Anchors.moves(a.item.anchorAcross, a.item.anchorDown); });
+        var places = Anchors.arrange(moving.map(function (a) {
+            // (code moved or sized it since: that much further, whatever the form's size)
+            keys.forEach(function (k) { a[k] += a.item[k] - a.now[k]; });
+            return { x: a.x - was.x, y: a.y - was.y, width: a.width, height: a.height, across: a.item.anchorAcross, down: a.item.anchorDown };
+        }), was, room);
+        moving.forEach(function (a, i) {
+            places[i].x += was.x;
+            places[i].y += was.y;
+            keys.forEach(function (k) { a.item[k] = places[i][k]; });
+            a.now = places[i];
+        });
+        here.forEach(function (a) {
+            if (typeof a.item.sheet === "function")
+                arrangeIn(a.item, a.was, a.item);
+        });
+    }
+    onWidthChanged: arrange()
+    onHeightChanged: arrange()
 
     // --- windows -----------------------------------------------------------
 
@@ -326,6 +467,8 @@ Window {
     }
 
     Component.onCompleted: {
+        seat();
+        startAnchors();
         if (table !== "")
             newRecord();
         load();

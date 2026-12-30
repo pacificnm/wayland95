@@ -6,7 +6,8 @@ import QtQuick
 Item {
     id: bar
 
-    property int value: 0           // 0-100, or -1
+    property real value: 0          // 0-100, or -1
+    property color barColor: Theme.progress
     readonly property int blockWidth: 8
     readonly property int gap: 2
 
@@ -27,9 +28,9 @@ Item {
         width: bar.value < 0 ? run * 5 / (inside.slots + 5) : run * Math.min(bar.value, 100) / 100
         height: parent.height - 2
         gradient: Gradient {
-            GradientStop { position: 0; color: Qt.lighter(Theme.progress, 1.7) }
-            GradientStop { position: 0.55; color: Theme.progress }
-            GradientStop { position: 1; color: Qt.lighter(Theme.progress, 1.25) }
+            GradientStop { position: 0; color: Qt.lighter(bar.barColor, 1.7) }
+            GradientStop { position: 0.55; color: bar.barColor }
+            GradientStop { position: 1; color: Qt.lighter(bar.barColor, 1.25) }
         }
     }
 
@@ -52,7 +53,7 @@ Item {
                 x: index * (bar.blockWidth + bar.gap)
                 width: bar.blockWidth
                 height: inside.height
-                color: Theme.progress
+                color: bar.barColor
                 visible: bar.value >= 0
                          ? index < Math.round(inside.slots * Math.min(bar.value, 100) / 100)
                          : index > inside.sweep - 5 && index <= inside.sweep

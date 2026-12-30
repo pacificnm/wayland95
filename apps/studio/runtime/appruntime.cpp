@@ -10,6 +10,7 @@
 #include "apptabs.h"
 #include "appfiles.h"
 #include "soundfiles.h"
+#include <QQmlContext>
 #include <QClipboard>
 #include <QFile>
 #include <QSettings>
@@ -538,12 +539,39 @@ QQmlComponent *AppRuntime::component(const QString &name)
     if (QQmlComponent *made = m_components.value(name))
         return made;
     const QJsonObject forms = m_compiled.value(QLatin1String("forms")).toObject();
-    if (!forms.contains(name))
+    const bool shared = name == QLatin1String("_shared");
+    if (!shared && !forms.contains(name))
         return nullptr;
     auto *c = new QQmlComponent(m_engine, this);
-    c->setData(forms.value(name).toString().toUtf8(), QUrl(QStringLiteral("qrc:/w95app/%1.qml").arg(name)));
+    c->setData((shared ? m_compiled.value(QLatin1String("shared")) : forms.value(name)).toString().toUtf8(), QUrl(QStringLiteral("qrc:/w95app/%1.qml").arg(name)));
     m_components.insert(name, c);
     return c;
+}
+
+QObject *AppRuntime::shared()
+{
+    formContext();
+    return m_shared;
+}
+
+QQmlContext *AppRuntime::formContext()
+{
+    if (m_formContext)
+        return m_formContext;
+    m_formContext = new QQmlContext(m_engine->rootContext(), this);
+    if (m_compiled.value(QLatin1String("shared")).toString().isEmpty())
+        return m_formContext;
+    QQmlComponent *c = component(QStringLiteral("_shared"));
+    m_shared = c->create(m_engine->rootContext());
+    if (!m_shared) {
+        for (const QQmlError &e : c->errors())
+            qWarning("%s", qPrintable(describe(QStringLiteral("_shared"), e.line()) + QStringLiteral(": ") + e.description()));
+        return m_formContext;
+    }
+    m_shared->setParent(this);
+    QQmlEngine::setObjectOwnership(m_shared, QQmlEngine::CppOwnership);
+    m_formContext->setContextObject(m_shared);
+    return m_formContext;
 }
 
 // "Form1, button1.clicked, line 2" for a line of Form1's QML
@@ -553,6 +581,8 @@ QString AppRuntime::describe(const QString &form, int line) const
     for (const QJsonValue &l : lines) {
         const QJsonObject range = l.toObject();
         const int from = range.value(QLatin1String("from")).toInt();
+        if (form == QLatin1String("_shared"))
+            return QStringLiteral("Shared Code, line %1").arg(qMax(1, line - from + 1));
         if (line >= from && line <= range.value(QLatin1String("to")).toInt())
             return QStringLiteral("%1, %2, line %3").arg(form, range.value(QLatin1String("what")).toString()).arg(line - from + 1);
     }
@@ -578,7 +608,10 @@ QString AppRuntime::located(const QString &message) const
 QStringList AppRuntime::check()
 {
     QStringList problems;
-    for (const QString &name : formNames()) {
+    QStringList names = formNames();
+    if (!m_compiled.value(QLatin1String("shared")).toString().isEmpty())
+        names.prepend(QStringLiteral("_shared"));
+    for (const QString &name : std::as_const(names)) {
         QQmlComponent *c = component(name);
         if (!c || !c->isError())
             continue;
@@ -601,7 +634,7 @@ QObject *AppRuntime::openForm(const QString &name, const QVariantMap &args)
             qWarning("%s", qPrintable(describe(name, e.line()) + QStringLiteral(": ") + e.description()));
         return nullptr;
     }
-    QObject *form = c->createWithInitialProperties({ { QStringLiteral("args"), args } }, m_engine->rootContext());
+    QObject *form = c->createWithInitialProperties({ { QStringLiteral("args"), args } }, formContext());
     if (!form) {
         for (const QQmlError &e : c->errors())
             qWarning("%s", qPrintable(describe(name, e.line()) + QStringLiteral(": ") + e.description()));
@@ -970,6 +1003,22 @@ QStringList AppRuntime::listFiles(const QString &folder, const QJSValue &pattern
     collator.setNumericMode(true);
     collator.setCaseSensitivity(Qt::CaseInsensitive);
     std::sort(out.begin(), out.end(), [&](const QString &a, const QString &b) { return collator.compare(a, b) < 0; });
+    return out;
+}
+
+QVariantList AppRuntime::listFolders(const QString &folder) const
+{
+    const QString dir = expandHome(folder);
+    QVariantList out;
+    if (dir.isEmpty() || !QFileInfo(dir).isDir())
+        return out;
+    QFileInfoList found = QDir(dir).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Readable | QDir::Executable);
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(found.begin(), found.end(), [&](const QFileInfo &a, const QFileInfo &b) { return collator.compare(a.fileName(), b.fileName()) < 0; });
+    for (const QFileInfo &f : std::as_const(found))
+        out << QVariantMap{ { QStringLiteral("name"), f.fileName() }, { QStringLiteral("path"), f.absoluteFilePath() } };
     return out;
 }
 

@@ -36,6 +36,17 @@ FocusScope {
     property var resizeRect: ({ x: 0, y: 0, w: 0, h: 0 })
     property var bandRect: ({ x: 0, y: 0, w: 0, h: 0 })
     property var formRect: ({ w: 0, h: 0 })
+    // where the anchored elements are while the form is being sized
+    readonly property var formPlaces: mode === "form" && form ? studio.anchoredPlaces(form, formRect.w, formRect.h)
+                                     : mode === "resize" && resizing && resizing.type === "TabControl"
+                                       ? studio.placesOn(form, resizing, { x: resizeRect.x, y: resizeRect.y, width: resizeRect.w, height: resizeRect.h })
+                                     : ({})
+    readonly property var resizing: mode === "resize" ? controlNamed(resizeName) : null
+    // what moves with the drag: the selection, and what's on its TabControls' pages
+    readonly property var movingNames: {
+        studio.revision;
+        return mode === "move" && form ? studio.family(form, studio.selected()).map(function (c) { return c.name; }) : [];
+    }
 
     function snap(v, free) { return free ? Math.round(v) : Math.round(v / grid) * grid; }
 
@@ -49,6 +60,8 @@ FocusScope {
     function controlAt(x, y) {
         for (var i = controls.length - 1; i >= 0; --i) {
             var c = controls[i];
+            if (!studio.isShown(form, c))
+                continue;
             if (x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height)
                 return c;
         }
@@ -60,8 +73,14 @@ FocusScope {
         if (!c)
             return { x: 0, y: 0, w: 0, h: 0 };
         // (a Menu or ToolBar stays across the top)
-        if (selected && mode === "move" && !studio.isDocked(c))
+        if (mode === "move" && movingNames.indexOf(c.name) >= 0 && !studio.isDocked(c))
             return { x: c.x + dragDx, y: c.y + dragDy, w: c.width, h: c.height };
+        if (mode === "form" && studio.isDocked(c))
+            return { x: 0, y: studio.atBottom(c) ? c.y + formRect.h - form.height : c.y, w: formRect.w, h: c.height };
+        if (formPlaces[c.name]) {
+            var p = formPlaces[c.name];
+            return { x: p.x, y: p.y, w: p.width, h: p.height };
+        }
         if (mode === "resize" && resizeName === c.name)
             return resizeRect;
         return { x: c.x, y: c.y, w: c.width, h: c.height };
@@ -255,6 +274,7 @@ FocusScope {
                 }
 
                 Repeater {
+                    id: holders
                     model: designer.controls.length
                     delegate: Item {
                         id: holder
@@ -264,6 +284,9 @@ FocusScope {
                         readonly property string name: { studio.revision; return control ? control.name : ""; }
                         readonly property bool selected: studio.selection.indexOf(name) >= 0
                         readonly property var live: designer.liveRect(control, selected)
+                        readonly property alias item: loader.item
+                        // (on a page that isn't showing)
+                        visible: { studio.revision; studio.shownPages; return control !== null && designer.form !== null && studio.isShown(designer.form, control); }
                         x: live.x
                         y: live.y
                         width: live.w
@@ -284,6 +307,8 @@ FocusScope {
                                     v = StudioTools.pictureUrl(studio.projectDir, v);
                                 item[p.name] = v;
                             }
+                            if (c.type === "TabControl")
+                                item.currentPage = studio.shownPage(designer.form, c);
                             if (c.type === "DataGrid")
                                 item.designColumns = studio.gridColumns(c);
                         }
@@ -297,6 +322,10 @@ FocusScope {
                         Connections {
                             target: studio
                             function onRevisionChanged() { holder.apply(); }
+                            function onShownPagesChanged() {
+                                if (holder.type === "TabControl")
+                                    holder.apply();
+                            }
                         }
                         // one that won't be seen in the program: hatched over
                         Rectangle {
@@ -393,6 +422,13 @@ FocusScope {
                             designer.mode = "resize";
                             return;
                         }
+                        if (c && c.type === "TabControl") {
+                            // a tab: its page
+                            var drawn = holders.itemAt(designer.controls.indexOf(c));
+                            var tab = drawn && drawn.item ? drawn.item.tabAt(x - c.x, y - c.y) : -1;
+                            if (tab >= 0)
+                                studio.showPage(c, tab);
+                        }
                         if (c) {
                             var at = studio.selection.indexOf(c.name);
                             if (more) {
@@ -483,7 +519,7 @@ FocusScope {
                             var names = (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) ? studio.selection.slice() : [];
                             for (var i = 0; i < designer.controls.length; ++i) {
                                 var c = designer.controls[i];
-                                if (c.x < r.x + r.w && c.x + c.width > r.x && c.y < r.y + r.h && c.y + c.height > r.y
+                                if (studio.isShown(designer.form, c) && c.x < r.x + r.w && c.x + c.width > r.x && c.y < r.y + r.h && c.y + c.height > r.y
                                     && names.indexOf(c.name) < 0)
                                     names.push(c.name);
                             }

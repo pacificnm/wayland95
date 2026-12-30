@@ -81,12 +81,12 @@ if [ -n "$DEB" ]; then
     mkdir -p "$RUN/www"
     cp "$DEB" "$RUN/www/package.deb"
     port=$((20000 + RANDOM % 20000))
-    python3 -m http.server "$port" --bind 127.0.0.1 --directory "$RUN/www" >/dev/null 2>&1 &
+    python3 -m http.server "$port" --bind 127.0.0.1 --directory "$RUN/www" >"$RUN/www.log" 2>&1 &
     SERVER=$!
     sleep 1
     Q keys ctrl+esc; sleep 1; Q keys r; sleep 1.5
     Q type "win95terminal"$'\n'; sleep 5
-    Q type "curl -fsS -o /tmp/p.deb http://10.0.2.2:$port/package.deb && sudo -n apt-get update -q >/tmp/i.log 2>&1 && sudo -n apt-get install -y --reinstall /tmp/p.deb >>/tmp/i.log 2>&1 && sudo -n systemctl restart sddm"$'\n'
+    Q type "curl -fsS -o /tmp/p.deb http://10.0.2.2:$port/package.deb && sudo -n apt-get update -q >/tmp/i.log 2>&1 && sudo -n apt-get install -y --reinstall /tmp/p.deb >>/tmp/i.log 2>&1 && { curl -s http://10.0.2.2:$port/has-\$(dpkg-query -W -f '\${Package}=\${db:Status-Status},' wayland95 qt6-qmltooling-plugins); sudo -n systemctl restart sddm; }"$'\n'
     # the Terminal (black) stays until it's installed and the login
     # screen logs in again: then the desktop shows there
     centre() { Q shot "$RUN/i.ppm" 2>/dev/null && python3 -c "
@@ -101,6 +101,13 @@ print('%d,%d,%d' % tuple(d[i:i + 3]))"; }
     if [ -z "$installed" ]; then
         Q shot "$RUN/stuck.png"; mkdir -p "$OUT"; cp "$RUN/stuck.png" "$OUT/install-stuck.png"
         echo "FAIL  installing the package (see $OUT/install-stuck.png)"
+        exit 1
+    fi
+    # (the VM says so by asking for a page with this name)
+    if grep -q "has-wayland95=installed,qt6-qmltooling-plugins=installed," "$RUN/www.log"; then
+        echo "PASS  apt installed it with the Qt package the Studio's breakpoints need"
+    else
+        echo "FAIL  the package and qt6-qmltooling-plugins are installed"; grep has- "$RUN/www.log"
         exit 1
     fi
     sleep 3

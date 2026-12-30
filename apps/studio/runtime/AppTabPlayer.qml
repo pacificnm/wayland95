@@ -246,7 +246,6 @@ AppElement {
     }
     function cancelExports() { return view.cancelExports(); }
 
-    property var printWindow: null
     function print(options, done) {
         if (typeof options === "function") { done = options; options = {}; }
         return printWith(options || {}, "Print", done);
@@ -256,73 +255,12 @@ AppElement {
         return printWith(Object.assign({}, options || {}, { chords: true }), "Print Chords", done);
     }
     function printWith(options, title, done) {
-        var app = form && form.app ? form.app : null;
-        return new Promise(function (resolve) {
-            function end(r) {
-                resolve(r);
-                if (typeof done === "function")
-                    done(r);
-                else if (!r.ok && !r.cancelled && app)
-                    app.msgBox(r.error, "error", ["OK"]);
-            }
-            function cancelled() { end({ ok: false, cancelled: true, error: "cancelled", pages: 0, path: "", printer: "" }); }
-            function intoFile(how) {
-                var name = [view.info.artist, view.info.title].filter(function (s) { return !!s; }).join(" - ").replace(/[\/\x00-\x1f]/g, "_") || "Song";
-                app.chooseSaveFile({ title: title, name: name + (options.chords ? " (chords)" : "") + ".pdf", suffix: "pdf", filters: ["PDF files (*.pdf)"] }, function (path) {
-                    if (path === "")
-                        cancelled();
-                    else
-                        printToPdf(path, how, function (r) { end(Object.assign({ cancelled: false, printer: "" }, r)); });
-                });
-            }
-            if (!view.ready || !app) {
-                end({ ok: false, cancelled: false, error: "There's no song loaded to print.", pages: 0, path: "", printer: "" });
-                return;
-            }
-            if (app.testing) { // (nothing is printed: Test.choose says where its pages go)
-                intoFile(options);
-                return;
-            }
-            if (printWindow) {
-                printWindow.requestActivate();
-                cancelled();
-                return;
-            }
-            printWindow = printDialog.createObject(player, { title: title, landscape: !!options.landscape, what: view.info.title, transientParent: form });
-            printWindow.answered.connect(function (choice) {
-                printWindow.destroy();
-                printWindow = null;
-                if (choice === null) {
-                    cancelled();
-                    return;
-                }
-                var how = Object.assign({}, options, { from: choice.from, to: choice.to, paper: choice.paper, landscape: choice.landscape });
-                if (choice.printer === "") {
-                    intoFile(how);
-                    return;
-                }
-                var file = printerList.temporaryFile(), song = String(view.info.title);
-                printToPdf(file, how, function (r) {
-                    function told(ok, error) { end({ ok: ok, cancelled: false, error: error, pages: ok ? r.pages : 0, path: "", printer: choice.printer }); }
-                    if (!r.ok) {
-                        printerList.removeFile(file);
-                        told(false, r.error);
-                        return;
-                    }
-                    function sent(ok, error) {
-                        printerList.sent.disconnect(sent);
-                        printerList.removeFile(file);
-                        told(ok, ok ? "" : choice.printer + ": " + error);
-                    }
-                    printerList.sent.connect(sent);
-                    printerList.print(file, choice.printer, choice.copies, choice.paper, song);
-                });
-            });
-            printWindow.visible = true;
-        });
+        var name = [view.info.artist, view.info.title].filter(function (s) { return !!s; }).join(" - ");
+        return printing.run({ form: form, title: title, what: view.info.title, options: options, toPdf: printToPdf,
+                              fileName: printing.fileNameOf((name || "Song") + (options.chords ? " (chords)" : ""), "Song"),
+                              error: view.ready ? "" : "There's no song loaded to print." }, done);
     }
-    PrinterList { id: printerList }
-    Component { id: printDialog; AppPrintWindow { printers: printerList } }
+    AppPrinting { id: printing }
 
     // --- selection ----------------------------------------------------------------
     function selectBarRange(start, end) { view.select(Math.round(Number(start)) || 0, Math.round(Number(end === undefined ? start : end)) || 0); }

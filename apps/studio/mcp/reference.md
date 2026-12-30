@@ -121,6 +121,9 @@ event code, `forms.md` and `data-designer.md` say what everything does.
 - `code`: the form's events (`load`, `current`, `saved`,
   `validationFailed`, `unload`) and `general`: functions and variables
   that the form's other code can use.
+- A function several forms use goes once in the project's `shared` (a
+  string, like `general`; set_code with `shared: true`): every form's code
+  calls it by name. It has no `form` or elements: pass them in.
 
 ## An element
 
@@ -137,8 +140,16 @@ event code, `forms.md` and `data-designer.md` say what everything does.
 - Menu and ToolBar sit across the top of the form: their x, y and width
   are set for them (a Menu first, 20 high; ToolBars below it, 28 high).
   Start the other elements below them.
+- A StatusBar is along the bottom the same way (22 high): leave room.
+  `panels`: `["Ready", "0 songs:120"]`; code `statusBar1.text`, `setText(1, "12 songs")`.
+- A TreeView's nodes: a `table` with `groupBy: ["Artist", "Album"]`, or
+  code's `treeView1.nodes = [{ text, icon, children }]`.
 - Frame and Shape are drawn behind the other elements; put the elements
   that are "in" a Frame inside its rectangle (there is no nesting).
+- A TabControl has pages (`pages`: their titles). An element is on one
+  with `"tabControl": "tabControl1", "tabPage": 0` (0 is the first page);
+  its x and y are still the form's, inside the TabControl's rectangle and
+  at least 30 below its top. `show_form` with `page` shows each.
 - A Timer is only seen in the Studio (28x28; put it in a corner): its
   `timer` event runs every `interval` ms while it's `enabled`.
 - A Visualizer's and an Equalizer's `player` is the Name of a MediaPlayer
@@ -205,6 +216,8 @@ Event code is JavaScript, run with the form's elements by name and:
 - `form`: `form.record`, `form.save()`, `form.newRecord()`,
   `form.loadRecord(id)`, `form.msgBox(text, title, icon, buttons, fn)`...
 - `App`: `App.openForm("Name", args)`, `App.msgBox(...)`, `App.quit()`.
+- Printing: `grid1.print({ groupBy })`, `grid1.printToPdf(path, options, fn)`,
+  `form.printReport({ title, table, where, columns, summary })`; Action `print`.
 - `Db`: `Db.select("Books", { where: { Genre: "Fiction" }, orderBy: "Title" })`,
   `Db.get`, `Db.insert`, `Db.update`, `Db.remove`, `Db.count`.
 - `AppDates`: dates as they're kept (`2026-11-17`, `14:30:00`).

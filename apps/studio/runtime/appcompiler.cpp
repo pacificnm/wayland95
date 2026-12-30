@@ -212,6 +212,22 @@ QString nameProblem(const QString &name, bool element)
     return QString();
 }
 
+QString sharedQml(const QJsonObject &project, QJsonArray *lines)
+{
+    const QString code = project.value(QLatin1String("shared")).toString();
+    if (code.trimmed().isEmpty())
+        return QString();
+    Writer out;
+    out.add(QStringLiteral("// Shared Code - written by Wayland Studio; change the project, not this\n"
+                           "import QtQuick\nimport Win95Ui\nimport Win95App\n\nQtObject {\n"));
+    const int from = out.line;
+    out.add(indented(code, QStringLiteral("    ")) + QLatin1Char('\n'));
+    if (lines)
+        lines->append(QJsonObject{ { QStringLiteral("from"), from }, { QStringLiteral("to"), out.line - 1 } });
+    out.add(QStringLiteral("}\n"));
+    return out.text;
+}
+
 QString formQml(const QJsonObject &form, const QJsonObject &project, const QString &projectDir,
                 QJsonObject *assets, QJsonArray *lines, QStringList *problems)
 {
@@ -277,6 +293,15 @@ QString formQml(const QJsonObject &form, const QJsonObject &project, const QStri
     QHash<QString, QString> typeOf;
     for (const QJsonValue &c : controls)
         typeOf.insert(c.toObject().value(QLatin1String("name")).toString(), c.toObject().value(QLatin1String("type")).toString());
+    // (and the page each one's on)
+    QHash<QString, QString> homeOf;
+    QHash<QString, int> pagesOf;
+    for (const QJsonValue &c : controls) {
+        const QString controlName = c.toObject().value(QLatin1String("name")).toString();
+        const QJsonObject p = c.toObject().value(QLatin1String("props")).toObject();
+        homeOf.insert(controlName, p.value(QLatin1String("tabControl")).toString());
+        pagesOf.insert(controlName, int(p.value(QLatin1String("pages")).toArray().size()));
+    }
     for (const QJsonValue &c : controls) {
         const QJsonObject control = c.toObject();
         const QString type = control.value(QLatin1String("type")).toString();
@@ -300,7 +325,12 @@ QString formQml(const QJsonObject &form, const QJsonObject &project, const QStri
         out.add(in2 + QStringLiteral("id: %1\n").arg(name));
         out.add(in2 + QStringLiteral("objectName: %1\n").arg(quoted(name)));
         out.add(in2 + QStringLiteral("form: form\n"));
-        if (info.value(QLatin1String("dock")).toBool()) {
+        if (info.value(QLatin1String("edge")).toString() == QLatin1String("bottom")) {
+            // along the bottom: where it was from there, whatever the form's size
+            out.add(in2 + QStringLiteral("x: 0; y: form.height - %1; width: form.width; height: %2\n")
+                              .arg(form.value(QLatin1String("height")).toInt() - control.value(QLatin1String("y")).toInt())
+                              .arg(qMax(1, control.value(QLatin1String("height")).toInt())));
+        } else if (info.value(QLatin1String("dock")).toBool()) {
             // across the top: as wide as the form, whatever its size
             out.add(in2 + QStringLiteral("x: 0; y: %1; width: form.width; height: %2\n")
                               .arg(control.value(QLatin1String("y")).toInt())
@@ -314,6 +344,19 @@ QString formQml(const QJsonObject &form, const QJsonObject &project, const QStri
         }
         const QJsonObject props = control.value(QLatin1String("props")).toObject();
         const QJsonArray propList = elementProps(type);
+        if (const QString home = homeOf.value(name); typeOf.value(home) == QLatin1String("TabControl")) {
+            const int page = props.value(QLatin1String("tabPage")).toInt();
+            if (info.value(QLatin1String("dock")).toBool())
+                problem(name, QStringLiteral("a %1 is along the form's %2, not on a page of %3")
+                                  .arg(type, info.value(QLatin1String("edge")).toString(QStringLiteral("top")), home));
+            else if (page < 0 || page >= pagesOf.value(home))
+                problem(name, QStringLiteral("its TabPage is %1, but %2 has pages 0 to %3").arg(page).arg(home).arg(pagesOf.value(home) - 1));
+            QString up = home;
+            for (int n = 0; !up.isEmpty() && up != name && n < 50; ++n)
+                up = homeOf.value(up);
+            if (up == name)
+                problem(name, QStringLiteral("it's on a page of its own (its TabControl is %1)").arg(home));
+        }
         for (const QJsonValue &p : propList) {
             const QJsonObject prop = p.toObject();
             const QString propName = prop.value(QLatin1String("name")).toString();
@@ -491,6 +534,12 @@ QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStri
     if (order.isEmpty() && problems)
         problems->append(QStringLiteral("The project has no forms."));
 
+    // ("_shared": no form can have that name)
+    QJsonArray sharedLines;
+    const QString shared = sharedQml(project, &sharedLines);
+    if (!shared.isEmpty())
+        lines.insert(QStringLiteral("_shared"), sharedLines);
+
     QJsonObject app = project.value(QLatin1String("app")).toObject();
     QString start = app.value(QLatin1String("startForm")).toString();
     if (!forms.contains(start)) {
@@ -510,6 +559,7 @@ QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStri
              // (Project > Secrets: what each ${secret:NAME} is, for the first run's questions; never their values)
              { QStringLiteral("secrets"), project.value(QLatin1String("secrets")) },
              { QStringLiteral("forms"), forms },
+             { QStringLiteral("shared"), shared },
              { QStringLiteral("order"), order },
              { QStringLiteral("lines"), lines },
              { QStringLiteral("assets"), assets },

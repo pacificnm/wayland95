@@ -678,7 +678,8 @@ controls = []
 for i, e in enumerate(reg["elements"]):
     props = e["props"] + sum((reg[s] for s in e["sets"]), []) + reg["common"]
     controls.append({"type": e["type"], "name": e["prefix"] + "1", "x": 8, "y": 8 + i * 30, "width": e["size"][0], "height": e["size"][1],
-                     "props": {p["name"]: value(p) for p in props},
+                     "props": {p["name"]: 1 if p["name"] == "tabPage" else value(p) for p in props
+                               if not (p["name"] in ("tabControl", "tabPage") and (e.get("dock") or e["type"] == "TabControl"))},
                      "events": {ev["name"]: "console.log(\"%s\");" % ev["name"] for ev in e["events"]}})
 form = {"name": "Everything", "width": 400, "height": 400,
         "props": {p["name"]: value(p) for p in reg["form"]["props"]},
@@ -853,6 +854,84 @@ cleared ""'
         "$(sed -n 's/^qml: T //p' "$WORK/media/program.out" | head -5; ls -R "$WORK/media/away/cache" 2>&1 | head)"
 else
     echo "SKIP  sound and video (no ffmpeg to make them)"
+fi
+
+echo "== The ProgressBar"
+mkdir "$WORK/progress"
+python3 "$HERE/progress.py" "$WORK/progress"
+out=$(cd "$WORK/progress" && timeout 60 "$RUN" progress.w95proj 2>&1 | sed -n 's/^qml: T //p')
+want='starts 40 0 0
+3 of 12 25
+past the end 100
+before the start 0
+fraction 25.5
+bound 70
+reset 0 10 true'
+[ "$out" = "$want" ]; expect_true $? "its percent from Min, Max and Value, a DataField, form.reset()" "$(diff <(echo "$want") <(echo "$out"))"
+
+echo "== Anchors"
+mkdir "$WORK/anchors"
+python3 "$HERE/anchors.py" "$WORK/anchors"
+out=$(cd "$WORK/anchors" && timeout 60 "$RUN" anchors.w95proj 2>&1 | sed -n 's/^qml: T //p')
+want='bigger: menu1 0,0,600,20 | still 8,28,80,17 | middle 260,28,80,17 | leftList 8,52,286,300 | rightList 306,52,286,300 | okButton 512,368,80,24
+back: menu1 0,0,400,20 | still 8,28,80,17 | middle 160,28,80,17 | leftList 8,52,188,200 | rightList 204,52,188,200 | okButton 312,268,80,24
+moved by code: menu1 0,0,500,20 | still 8,28,80,17 | middle 210,28,80,17 | leftList 8,52,237,200 | rightList 255,52,237,200 | okButton 402,268,80,24
+smaller: menu1 0,0,300,20 | still 8,28,80,17 | middle 110,28,80,17 | leftList 8,52,139,200 | rightList 153,52,139,200 | okButton 302,268,80,24'
+[ "$out" = "$want" ]; expect_true $? "each anchor as the form is resized, back to where it was, and after code moved one" "$(diff <(echo "$want") <(echo "$out"))"
+
+echo "== Shared Code"
+mkdir "$WORK/shared"
+python3 "$HERE/shared.py" "$WORK/shared"
+out=$(cd "$WORK/shared" && timeout 60 "$RUN" shared.w95proj 2>&1 | sed -n 's/^qml: T //p; /ReferenceError/p')
+want='first 1:05 Hello shared
+second Hello its own
+visits 2 First,Second 2 0:05
+set 10
+Shared Code, line 6: ReferenceError: nothingHere is not defined'
+[ "$out" = "$want" ]; expect_true $? "every form's code calls it by name and shares its properties; a form's own comes first; its errors say where" "$(diff <(echo "$want") <(echo "$out"))"
+out=$("$RUN" --check "$WORK/shared/broken.w95proj" 2>&1)
+code=$?; echo "$out" | grep -q '^Shared Code, line 2: ' && [ $code -ne 0 ]; expect_true $? "a mistake in it is found by Check for Problems, once" "$out"
+
+echo "== The TabControl"
+mkdir "$WORK/tabcontrol"
+python3 "$HERE/tabcontrol.py" "$WORK/tabcontrol"
+out=$(cd "$WORK/tabcontrol" && timeout 60 "$RUN" --test tabcontrol.test.js tabcontrol.w95proj 2>&1); code=$?
+expect_true $code "pages, a page in a page, option buttons, anchors, what's wrong shown, form.reset()" "$(grep -v "^\[pass" <<<"$out")"
+got=$(sed -n 's/.*T \(changed\|deep\)/\1/p' <<<"$out" | tr '\n' ',')
+[ "$got" = "changed to 1 Colors,deep clicked," ]; expect_true $? "changed when a person chooses a page, not when code does" "$got"
+sed 's/"tabPage": 1/"tabPage": 5/' "$WORK/tabcontrol/tabcontrol.w95proj" | python3 -c 'import json, sys
+p = json.load(sys.stdin); p["forms"][0]["controls"][0]["props"]["tabControl"] = "nobody"; json.dump(p, sys.stdout)' >"$WORK/tabcontrol/bad.w95proj"
+out=$(timeout 60 "$RUN" --check "$WORK/tabcontrol/bad.w95proj" 2>&1)
+grep -q "TabPage is 5, but tabs1 has pages 0 to 1" <<<"$out" && grep -q "TabControl nobody isn't an element" <<<"$out"
+expect_true $? "--check finds a page and a TabControl that aren't there" "$out"
+
+echo "== The TreeView, the NumberBox and the StatusBar"
+mkdir "$WORK/morelements"
+python3 "$HERE/morelements.py" "$WORK/morelements"
+out=$(cd "$WORK/morelements" && timeout 60 "$RUN" --test morelements.test.js morelements.w95proj 2>&1); code=$?
+expect_true $code "trees of a table, of code's nodes and of typed ones; numbers stepped, typed and empty; a status bar's panels" "$(grep -v "^\[pass" <<<"$out")"
+got=$(sed -n 's/.*T \(chose\|opening\|rate\|panel\)/\1/p' <<<"$out" | tr '\n' ',')
+[ "$got" = "chose Queen > Jazz > Bicycle Race #2,chose Queen,opening Home,rate 288,rate 32,rate 320,panel 2," ]
+expect_true $? "their events" "$got"
+
+echo "== Printing: a DataGrid, and reports"
+mkdir "$WORK/reports"
+python3 "$HERE/reports.py" "$WORK/reports"
+out=$(cd "$WORK/reports" && timeout 60 "$RUN" --test reports.test.js reports.w95proj 2>&1); code=$?
+expect_true $code "a DataGrid's rows and a table's into PDFs, in groups, a page of one, Print from a menu, and what can't be" "$(grep -v "^\[pass" <<<"$out")"
+[ ! -e "$WORK/reports/none.pdf" ]; expect_true $? "no file for a page there isn't"
+if command -v pdftotext >/dev/null; then
+    page() { (cd "$WORK/reports" && pdftotext -layout "$@" - | tr -d '\f' | tr -s ' ' | sed 's/^ //'); }
+    all=$(page register.pdf); last=$(page -f 3 -l 3 register.pdf)
+    [ "$(grep -c "^2026-" <<<"$all")" = 120 ] && [ "$(grep -c "^Day Payee Kind Amount Notes" <<<"$all")" = 3 ] && grep -q '^Total 120 \$10,811.00' <<<"$last" \
+        && grep -q "Page 3 of 3" <<<"$last"
+    expect_true $? "every row, the headings on each page, the summary and the pages' numbers" "$(head -5 <<<"$all"; tail -8 <<<"$last")"
+    got=$(page groups.pdf | grep -E "^(Rent|Food|Car|40|120) ?" | tr '\n' ',')
+    [ "$(grep -o "[A-Z][a-z]*,40" <<<"$got" | wc -l)" = 3 ] && [ "$(page groups.pdf | grep -cE "^40 ")" = 3 ] && [ "$(page groups.pdf | grep -cE "^(Rent|Food|Car)$")" = 3 ]
+    expect_true $? "in groups: each one's name, and its totals" "$got"
+    page rows.pdf | grep -q "^Total 13.5"; expect_true $? "code's own rows, with their total" "$(page rows.pdf)"
+else
+    echo "SKIP  what's in the PDFs (no pdftotext)"
 fi
 
 echo "== Files, timers, sliders, song tags, the visualizer, column widths"

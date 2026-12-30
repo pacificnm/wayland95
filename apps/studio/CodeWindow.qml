@@ -20,6 +20,7 @@ FocusScope {
     // "" is the form itself
     readonly property string target: studio.codeObject
     readonly property string eventName: studio.codeEvent
+    readonly property bool shared: target === studio.sharedCode
 
     readonly property var objectNames: {
         studio.revision;
@@ -27,6 +28,7 @@ FocusScope {
         if (form) {
             for (var i = 0; i < form.controls.length; ++i)
                 names.push(form.controls[i].name);
+            names.push(studio.sharedCode);
         }
         return names;
     }
@@ -38,12 +40,17 @@ FocusScope {
             return [{ name: "general", hint: "The form's own functions and properties, for every event's code to use:\n"
                                               + "function total() { ... }   property int count: 0" }]
                 .concat(studio.registry.form.events);
+        if (shared)
+            return [{ name: "general", hint: "Functions and properties for every form's code, by name: function clock(ms) { ... }\n"
+                                              + "There's one of each property for the whole app. It has no form: give a function what it needs." }];
         var c = studio.controlOf(form, target);
         return c ? (studio.elementInfo(c.type).events || []) : [];
     }
     function stored(name) {
         if (!form)
             return "";
+        if (shared)
+            return studio.project.shared || "";
         if (target === "")
             return (form.code && form.code[name]) || "";
         var c = studio.controlOf(form, target);
@@ -86,16 +93,20 @@ FocusScope {
         var list = [];
         if (f && object === "") {
             list = ["general"].concat(studio.registry.form.events.map(function (e) { return e.name; }));
+        } else if (f && object === studio.sharedCode) {
+            list = ["general"];
         } else if (f) {
             var c = studio.controlOf(f, object);
             list = c ? (studio.elementInfo(c.type).events || []).map(function (e) { return e.name; }) : [];
         }
         var can = f !== null && list.indexOf(name) >= 0;
-        var key = can ? f.name + "/" + object + "/" + name : "";
+        var key = can ? (object === studio.sharedCode ? "" : f.name) + "/" + object + "/" + name : "";
         if (key !== loadedKey)
             flush();
         var text = "";
-        if (can && object === "")
+        if (can && object === studio.sharedCode)
+            text = studio.project.shared || "";
+        else if (can && object === "")
             text = (f.code && f.code[name]) || "";
         else if (can)
             text = (studio.controlOf(f, object).events || {})[name] || "";
@@ -107,6 +118,7 @@ FocusScope {
         loadedTarget = object;
         loadedEvent = name;
         loadedText = text;
+        brokenText = text;
         if (editor.text !== text)
             editor.text = text;
     }
@@ -118,6 +130,76 @@ FocusScope {
         target: code.studio
         function onRevisionChanged() { code.reload(); }
     }
+    // --- breakpoints ----------------------------------------------------------
+
+    readonly property string breakKey: form && editable ? studio.breakKey(form.name, target, eventName) : ""
+    readonly property var breakLines: breakKey !== "" ? studio.breakpoints[breakKey] || [] : []
+    // the line the running app's paused at, here (0: it isn't)
+    readonly property int pausedLine: {
+        var p = studio.pausedAt;
+        return p && breakKey !== "" && breakKey === p.form + "/" + p.what ? p.line : 0;
+    }
+    readonly property real lineHeight: editor.contentHeight / Math.max(1, editor.lineCount)
+    // the line that code can pause at, from `line` on: not an empty one, a comment, a
+    // lone bracket or a function's first (0: there's none)
+    function pauseLine(line) {
+        var lines = editor.text.split("\n"), comment = false;
+        for (var i = 1; i <= lines.length; ++i) {
+            var t = lines[i - 1].trim(), inside = comment;
+            if (!comment && t.indexOf("/*") === 0 || comment) {
+                inside = true;
+                comment = t.indexOf("*/") < 0;
+            }
+            if (i < line || inside || t === "" || t.indexOf("//") === 0 || /^[})\];,\s]*(else)?\s*\{?$/.test(t)
+                || /^function\s+\w+\s*\([^)]*\)\s*\{?$/.test(t) || (eventName === "general" && /^(readonly\s+)?property\s/.test(t)))
+                continue;
+            return i;
+        }
+        return 0;
+    }
+    function toggleBreakpoint(line) {
+        if (breakKey === "")
+            return;
+        if (line === undefined)
+            line = editor.text.substring(0, editor.cursorPosition).split("\n").length;
+        var have = breakLines;
+        if (have.indexOf(line) < 0)
+            line = pauseLine(line);
+        if (line > 0)
+            studio.setBreaks(breakKey, have.indexOf(line) >= 0 ? have.filter(function (l) { return l !== line; }) : have.concat([line]));
+    }
+    // lines typed in or taken out above a breakpoint: it stays on its own line
+    function shiftBreaks(was, now) {
+        if (breakLines.length === 0 || was === now)
+            return;
+        var a = was.split("\n"), b = now.split("\n");
+        if (a.length === b.length)
+            return;
+        var same = 0;
+        while (same < a.length && same < b.length && a[same] === b[same])
+            ++same;
+        var tail = 0;
+        while (tail < a.length - same && tail < b.length - same && a[a.length - 1 - tail] === b[b.length - 1 - tail])
+            ++tail;
+        var out = [];
+        breakLines.forEach(function (l) {
+            var to = l <= same ? l : l > a.length - tail ? l + b.length - a.length : l <= b.length - tail ? l : 0;
+            if (to > 0 && out.indexOf(to) < 0)
+                out.push(to);
+        });
+        studio.setBreaks(breakKey, out);
+    }
+    // the text the breakpoints' lines are of
+    property string brokenText: ""
+    function showLine(line) {
+        var lines = editor.text.split("\n"), at = 0;
+        for (var i = 0; i < line - 1 && i < lines.length; ++i)
+            at += lines[i].length + 1;
+        editor.cursorPosition = Math.min(at, editor.text.length);
+        flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, (line - 1) * lineHeight - flick.height / 2));
+        editor.forceActiveFocus();
+    }
+
     function focusEditor() { editor.forceActiveFocus(); }
 
     // --- completion -----------------------------------------------------------
@@ -144,7 +226,7 @@ FocusScope {
             }
         });
         return {
-            elements: f.controls.map(function (c) { return { name: c.name, type: c.type }; }),
+            elements: shared ? [] : f.controls.map(function (c) { return { name: c.name, type: c.type }; }),
             table: (f.props && f.props.table) || "",
             fields: fields,
             tables: p.tables.map(function (t) { return t.name; }),
@@ -152,7 +234,7 @@ FocusScope {
             forms: p.forms.map(function (x) { return x.name; }),
             items: items,
             gridTables: gridTables,
-            general: eventName === "general" ? "" : ((f.code && f.code.general) || ""),
+            general: shared ? "" : (p.shared || "") + "\n" + (eventName === "general" ? "" : ((f.code && f.code.general) || "")),
             registry: studio.registry,
         };
     }
@@ -247,6 +329,7 @@ FocusScope {
             font.family: Theme.monoFamily
             color: Theme.shadow
             text: !code.editable ? "(this element has no events)"
+                : code.shared ? "// functions and properties for every form"
                 : code.eventName === "general" ? "// " + (code.form ? code.form.name : "") + ": functions and properties"
                 : "function " + (code.target === "" ? "form" : code.target) + "_" + code.eventName + "() {"
         }
@@ -285,6 +368,48 @@ FocusScope {
                     }
                 }
             }
+            // a click beside a line: its breakpoint, on or off
+            MouseArea {
+                anchors.fill: parent
+                enabled: code.editable
+                onClicked: (mouse) => {
+                    var line = Math.floor((mouse.y - editor.topPadding) / code.lineHeight) + 1;
+                    if (line >= 1 && line <= editor.lineCount)
+                        code.toggleBreakpoint(line);
+                }
+            }
+        }
+        // the line it's paused at
+        Rectangle {
+            visible: code.pausedLine > 0
+            x: gutter.width
+            y: editor.topPadding + (code.pausedLine - 1) * code.lineHeight
+            width: flick.contentWidth - x
+            height: code.lineHeight
+            color: Theme.window.hslLightness < 0.5 ? "#5a5210" : "#ffff80"
+        }
+        Repeater {
+            model: code.breakLines
+            delegate: Rectangle {
+                required property int modelData
+                x: 3
+                y: editor.topPadding + (modelData - 0.5) * code.lineHeight - height / 2
+                width: 9
+                height: 9
+                radius: 5
+                color: "#c00000"
+                border.color: "#600000"
+            }
+        }
+        Text {
+            visible: code.pausedLine > 0
+            x: 2
+            y: editor.topPadding + (code.pausedLine - 1) * code.lineHeight
+            height: code.lineHeight
+            verticalAlignment: Text.AlignVCenter
+            text: "▶"
+            color: code.breakLines.indexOf(code.pausedLine) >= 0 ? "#ffff00" : Theme.text
+            font.pixelSize: Theme.fontSize - 2
         }
 
         TextEdit {
@@ -313,6 +438,10 @@ FocusScope {
                 }
             }
             onTextChanged: {
+                if (text !== code.brokenText && code.loadedKey !== "") {
+                    code.shiftBreaks(code.brokenText, text);
+                    code.brokenText = text;
+                }
                 if (!code.typed)
                     return;
                 code.typed = false;
@@ -516,7 +645,7 @@ FocusScope {
             width: parent.width - 10
             elide: Text.ElideRight
             color: Theme.shadow
-            text: "JavaScript. In reach: form, App, Db and each element by name. A . or a few letters shows what can go there (Ctrl+Space: any time)."
+            text: "JavaScript: form, App, Db and each element by name. Ctrl+Space: what can go here. A click beside a line pauses there (F9)."
         }
     }
 }

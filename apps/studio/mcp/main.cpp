@@ -353,8 +353,21 @@ void redock(QJsonObject &form)
     QJsonArray controls = form.value(QLatin1String("controls")).toArray();
     QList<int> docked;
     for (int i = 0; i < controls.size(); ++i) {
-        if (elementInfo(controls.at(i).toObject().value(QLatin1String("type")).toString()).value(QLatin1String("dock")).toBool())
+        const QJsonObject info = elementInfo(controls.at(i).toObject().value(QLatin1String("type")).toString());
+        if (info.value(QLatin1String("dock")).toBool() && info.value(QLatin1String("edge")).toString() != QLatin1String("bottom"))
             docked << i;
+    }
+    // (StatusBars along the bottom, the last one lowest)
+    int bottom = form.value(QLatin1String("height")).toInt();
+    for (int i = int(controls.size()) - 1; i >= 0; --i) {
+        QJsonObject c = controls.at(i).toObject();
+        if (elementInfo(c.value(QLatin1String("type")).toString()).value(QLatin1String("edge")).toString() != QLatin1String("bottom"))
+            continue;
+        bottom -= c.value(QLatin1String("height")).toInt();
+        c.insert(QStringLiteral("x"), 0);
+        c.insert(QStringLiteral("y"), bottom);
+        c.insert(QStringLiteral("width"), form.value(QLatin1String("width")).toInt());
+        controls.replace(i, c);
     }
     std::stable_sort(docked.begin(), docked.end(), [&](int a, int b) {
         const int ma = controls.at(a).toObject().value(QLatin1String("type")).toString() == QLatin1String("Menu") ? 0 : 1;
@@ -371,6 +384,27 @@ void redock(QJsonObject &form)
         controls.replace(i, c);
     }
     form.insert(QStringLiteral("controls"), controls);
+}
+
+// the elements on a TabControl's pages (and on the pages of those on them)
+QStringList onPagesOf(const QJsonArray &controls, const QString &name)
+{
+    QStringList out;
+    if (name.isEmpty())
+        return out;
+    QStringList look{ name };
+    while (!look.isEmpty()) {
+        const QString home = look.takeFirst();
+        for (const QJsonValue &c : controls) {
+            const QString n = c.toObject().value(QLatin1String("name")).toString();
+            if (c.toObject().value(QLatin1String("props")).toObject().value(QLatin1String("tabControl")).toString() == home
+                && n != name && !out.contains(n)) {
+                out << n;
+                look << n;
+            }
+        }
+    }
+    return out;
 }
 
 // a form, its defaults filled in; what's wrong in `errors`
@@ -533,7 +567,7 @@ QStringList crossChecks(const QJsonObject &project)
     static const QStringList actions{ QStringLiteral("openForm"), QStringLiteral("closeForm"), QStringLiteral("quit"),
                                       QStringLiteral("newRecord"), QStringLiteral("save"), QStringLiteral("deleteRecord"),
                                       QStringLiteral("first"), QStringLiteral("previous"), QStringLiteral("next"),
-                                      QStringLiteral("last"), QStringLiteral("fillFromClipboard"), QStringLiteral("showHelp") };
+                                      QStringLiteral("last"), QStringLiteral("print"), QStringLiteral("fillFromClipboard"), QStringLiteral("showHelp") };
     for (const QJsonValue &fv : forms) {
         const QJsonObject form = fv.toObject();
         const QString fname = str(form, "name");
@@ -1321,6 +1355,23 @@ QList<Tool> tools()
                    el = checkElement(str(a, "form"), el, &errors);
                    if (!errors.isEmpty())
                        return fail(QStringLiteral("Nothing was changed:\n- ") + errors.join(QStringLiteral("\n- ")));
+                   // (a TabControl that moves takes what's on its pages with it)
+                   QStringList along;
+                   if (ei >= 0 && str(el, "type") == QLatin1String("TabControl")) {
+                       const QJsonObject old = controls.at(ei).toObject();
+                       const int dx = el.value(QLatin1String("x")).toInt() - old.value(QLatin1String("x")).toInt();
+                       const int dy = el.value(QLatin1String("y")).toInt() - old.value(QLatin1String("y")).toInt();
+                       if (dx || dy) {
+                           along = onPagesOf(controls, str(el, "name"));
+                           for (const QString &n : std::as_const(along)) {
+                               const int i = indexNamed(controls, n);
+                               QJsonObject c = controls.at(i).toObject();
+                               c.insert(QStringLiteral("x"), c.value(QLatin1String("x")).toInt() + dx);
+                               c.insert(QStringLiteral("y"), c.value(QLatin1String("y")).toInt() + dy);
+                               controls.replace(i, c);
+                           }
+                       }
+                   }
                    if (ei >= 0)
                        controls.replace(ei, el);
                    else
@@ -1336,11 +1387,13 @@ QList<Tool> tools()
                                                        .arg(placed.value(QLatin1String("x")).toInt())
                                                        .arg(placed.value(QLatin1String("y")).toInt())
                                                        .arg(placed.value(QLatin1String("width")).toInt())
-                                                       .arg(placed.value(QLatin1String("height")).toInt()));
+                                                       .arg(placed.value(QLatin1String("height")).toInt())
+                                                   + (along.isEmpty() ? QString()
+                                                                      : QStringLiteral(" What's on its pages moved with it: %1.").arg(along.join(QStringLiteral(", ")))));
                } };
 
     t << Tool{ QStringLiteral("remove_element"),
-               QStringLiteral("Take an element off a form."),
+               QStringLiteral("Take an element off a form (a TabControl: with what's on its pages)."),
                schema({ { QStringLiteral("path"), prop("string", pathHelp) },
                         { QStringLiteral("form"), prop("string", QStringLiteral("The form")) },
                         { QStringLiteral("name"), prop("string", QStringLiteral("The element")) } },
@@ -1358,28 +1411,43 @@ QList<Tool> tools()
                    const int ei = indexNamed(controls, str(a, "name"));
                    if (ei < 0)
                        return fail(QStringLiteral("There's no element %1 on %2.").arg(str(a, "name"), str(a, "form")));
+                   const QStringList with = onPagesOf(controls, str(a, "name"));
                    controls.removeAt(ei);
+                   for (const QString &n : with)
+                       controls.removeAt(indexNamed(controls, n));
                    form.insert(QStringLiteral("controls"), controls);
                    redock(form);
                    forms.replace(fi, form);
                    l.project.insert(QStringLiteral("forms"), forms);
-                   return saved(l.path, l.project, QStringLiteral("Removed %1 from %2.").arg(str(a, "name"), str(a, "form")));
+                   return saved(l.path, l.project, QStringLiteral("Removed %1 from %2.").arg((QStringList{ str(a, "name") } + with).join(QStringLiteral(", ")), str(a, "form")));
                } };
 
     t << Tool{ QStringLiteral("set_code"),
                QStringLiteral("Set the JavaScript for one event: an element's (element and event, like clicked) or the form's "
                               "(no element; event load, current, saved, validationFailed, unload, or general for functions and "
-                              "variables the form's code shares). Empty code takes it away. studio_manual code.md has the API."),
+                              "variables the form's code shares). shared: true (no form, no event): the project's Shared Code, all of it: "
+                              "functions and properties every form's code has by name. Empty code takes it away. studio_manual "
+                              "code.md has the API."),
                schema({ { QStringLiteral("path"), prop("string", pathHelp) },
                         { QStringLiteral("form"), prop("string", QStringLiteral("The form")) },
                         { QStringLiteral("element"), prop("string", QStringLiteral("The element (none: the form's own code)")) },
                         { QStringLiteral("event"), prop("string", QStringLiteral("The event")) },
+                        { QStringLiteral("shared"), prop("boolean", QStringLiteral("The project's Shared Code, not a form's")) },
                         { QStringLiteral("code"), prop("string", QStringLiteral("JavaScript")) } },
-                      { QStringLiteral("path"), QStringLiteral("form"), QStringLiteral("event"), QStringLiteral("code") }),
+                      { QStringLiteral("path"), QStringLiteral("code") }),
                [](const QJsonObject &a) {
                    Loaded l = loadArg(a);
                    if (!l.ok())
                        return fail(l.error);
+                   if (a.value(QLatin1String("shared")).toBool()) {
+                       const QString code = str(a, "code");
+                       if (code.trimmed().isEmpty())
+                           l.project.remove(QStringLiteral("shared"));
+                       else
+                           l.project.insert(QStringLiteral("shared"), code);
+                       return saved(l.path, l.project, code.trimmed().isEmpty() ? QStringLiteral("Took away the Shared Code.")
+                                                                                : QStringLiteral("Set the Shared Code."));
+                   }
                    QJsonArray forms = l.project.value(QLatin1String("forms")).toArray();
                    const int fi = indexNamed(forms, str(a, "form"));
                    if (fi < 0)
@@ -1453,7 +1521,8 @@ QList<Tool> tools()
                               "the inside of the window without the title bar. Look at it after changing a form: alignment, "
                               "text that doesn't fit, overlaps. What the form's code said or got wrong while it opened comes "
                               "with it. No form: the start form."),
-               schema({ { QStringLiteral("path"), prop("string", pathHelp) }, { QStringLiteral("form"), prop("string", QStringLiteral("The form")) } },
+               schema({ { QStringLiteral("path"), prop("string", pathHelp) }, { QStringLiteral("form"), prop("string", QStringLiteral("The form")) },
+                        { QStringLiteral("page"), prop("string", QStringLiteral("A TabControl's page to show, NAME=PAGE: tabControl1=Colors (or its number, from 0)")) } },
                       { QStringLiteral("path") }),
                [](const QJsonObject &a) {
                    const Loaded l = loadArg(a);
@@ -1464,6 +1533,8 @@ QList<Tool> tools()
                    QStringList args{ QStringLiteral("--shot"), l.path };
                    if (!str(a, "form").isEmpty())
                        args << str(a, "form");
+                   if (!str(a, "page").isEmpty())
+                       args << QStringLiteral("--page") << str(a, "page");
                    args << QStringLiteral("-o") << png;
                    const Ran r = runRunner(args, 30000);
                    QFile file(png);
@@ -1486,7 +1557,7 @@ QList<Tool> tools()
                               "event and line). The start form is open when the script starts; App, Db and the forms are in "
                               "reach, and `Test`: Test.click(form, element[, menuItemName | gridRow | gridHeadingField][, \"ctrl\"|\"shift\"]), Test.rightClick(form, grid, row, menuItem), Test.doubleClick(form, grid, "
                               "row | headingField (fits the column)), Test.filter(form, grid, field, text) (its filter box), "
-                              "Test.dragColumn(form, grid, field, pixels) (a heading's edge), Test.type(form, textBox, text[, pressEnter]), Test.pick(form, comboOrList, indexOrText | slider, "
+                              "Test.dragColumn(form, grid, field, pixels) (a heading's edge), Test.type(form, textBox, text[, pressEnter]), Test.pick(form, comboOrListOrTabControl, indexOrText | slider, "
                               "value), Test.tick(form, timer), Test.answer(buttonTextOrIndex) for the next message box (else its "
                               "first button), Test.choose(pathOrPaths) for the next file box (else it's cancelled), "
                               "Test.check(ok, what), Test.equal(got, want, what), Test.log(...), Test.wait(ms, function), "

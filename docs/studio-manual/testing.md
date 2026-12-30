@@ -70,7 +70,7 @@ app's code can, `App` and `Db` included, and `Test`:
 | `Test.filter(form, name, field, text)` | Type into a DataGrid's filter box, under the field's heading (ShowFilters). |
 | `Test.dragColumn(form, name, field, pixels)` | Drag a DataGrid heading's right edge so many pixels right (less than 0: left). |
 | `Test.type(form, name, text, enter)` | Type into a TextBox: what was there is replaced. `true` last presses Enter after it. |
-| `Test.pick(form, name, what)` | Choose a ComboBox's or ListBox's item, by its text or its index (from 0); set a Slider. |
+| `Test.pick(form, name, what)` | Choose a ComboBox's or ListBox's item, or a TabControl's page, by its text or its index (from 0), or a TreeView's node, by its text or its path (`["Queen", "Jazz"]`); set a Slider or a NumberBox. |
 | `Test.tick(form, name)` | A Timer goes off now. |
 | `Test.answer(button)` | How to answer the next message box: a button's text or index. Without it, its first button. |
 | `Test.choose(path)` | How to answer the next file box: a path, or a list of them. Without it, it's cancelled. |

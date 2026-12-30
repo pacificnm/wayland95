@@ -3,6 +3,7 @@ import QtQuick.Window
 import Win95Ui
 import Win95App
 import Win95Studio
+import "qrc:/qt/qml/Win95App/anchors.js" as Anchors
 
 // Wayland Studio: make Wayland 95 apps.
 //
@@ -81,6 +82,7 @@ Window {
     property alias db: db
 
     readonly property bool modalOpen: fileDialog.visible || msgBox.visible || popup.visible || dialogs.open
+    readonly property bool showingShared: viewKind === "form" && viewMode === "code" && codeObject === sharedCode
     readonly property bool designing: viewKind === "form" && viewMode === "object"
 
     Component.onCompleted: {
@@ -187,6 +189,7 @@ Window {
         var before = JSON.stringify(project);
         fn();
         project.forms.forEach(redock);
+        project.forms.forEach(reseat);
         if (JSON.stringify(project) === before)
             return;
         var stack = undoStack;
@@ -200,9 +203,18 @@ Window {
     }
     // A Menu and ToolBars sit across the top of the form, a Menu first,
     // in the order they were added: x, y and width are kept so here.
+    // A StatusBar is along the bottom the same way.
     function isDocked(c) { return elementInfo(c.type).dock === true; }
+    function atBottom(c) { return elementInfo(c.type).edge === "bottom"; }
     function redock(form) {
-        var docked = form.controls.filter(isDocked);
+        var bottom = form.height;
+        form.controls.filter(atBottom).reverse().forEach(function (c) {
+            bottom -= c.height;
+            c.x = 0;
+            c.y = bottom;
+            c.width = form.width;
+        });
+        var docked = form.controls.filter(function (c) { return isDocked(c) && !atBottom(c); });
         docked.sort(function (a, b) {
             var ma = a.type === "Menu" ? 0 : 1, mb = b.type === "Menu" ? 0 : 1;
             return ma !== mb ? ma - mb : form.controls.indexOf(a) - form.controls.indexOf(b);
@@ -218,6 +230,134 @@ Window {
     function dockedHeight(form) {
         return form.controls.filter(isDocked).reduce(function (h, c) { return h + c.height; }, 0);
     }
+    // --- TabControls: an element on a page has its TabControl's Name and the
+    // page's number (props.tabControl, props.tabPage); its x and y are the
+    // form's all the same
+
+    // the page each TabControl shows here ("Form1/tabControl1": 1), when it
+    // isn't the one the program opens with
+    property var shownPages: ({})
+    function shownPage(form, tabs) {
+        var n = shownPages[form.name + "/" + tabs.name];
+        if (n === undefined)
+            n = (tabs.props && tabs.props.currentPage) || 0;
+        return Math.max(0, Math.min(n, ((tabs.props && tabs.props.pages) || []).length - 1));
+    }
+    function showPage(tabs, page) {
+        var form = currentForm(), s = Object.assign({}, shownPages);
+        s[form.name + "/" + tabs.name] = page;
+        shownPages = s;
+        selection = selection.filter(function (n) { return isShown(form, controlOf(form, n)); });
+    }
+    // the TabControl an element is on, or null
+    function homeOf(form, c) {
+        var t = c && c.props && c.props.tabControl ? controlOf(form, c.props.tabControl) : null;
+        return t && t.type === "TabControl" && t !== c && !isDocked(c) ? t : null;
+    }
+    function isOn(form, c, tabs) {
+        for (var t = homeOf(form, c), n = 0; t && n < 20; t = homeOf(form, t), ++n) {
+            if (t === tabs)
+                return true;
+        }
+        return false;
+    }
+    // whether the pages it's on are the ones showing
+    function isShown(form, c) {
+        for (var t = homeOf(form, c), n = 0; t && n < 20; c = t, t = homeOf(form, t), ++n) {
+            if (((c.props && c.props.tabPage) || 0) !== shownPage(form, t))
+                return false;
+        }
+        return c !== null;
+    }
+    // (chosen in the Properties window's list, or by a mistake's double-click)
+    onSelectionChanged: {
+        var form = currentForm(), c = form && selection.length ? controlOf(form, selection[selection.length - 1]) : null;
+        if (!c || isShown(form, c))
+            return;
+        var s = Object.assign({}, shownPages);
+        for (var t = homeOf(form, c), n = 0; t && n < 20; c = t, t = homeOf(form, t), ++n)
+            s[form.name + "/" + t.name] = (c.props && c.props.tabPage) || 0;
+        shownPages = s;
+    }
+    // these elements, and what's on the pages of the TabControls among them
+    function family(form, list) {
+        var tabs = list.filter(function (c) { return c.type === "TabControl"; });
+        return form.controls.filter(function (c) {
+            return list.indexOf(c) >= 0 || tabs.some(function (t) { return isOn(form, c, t); });
+        });
+    }
+    function setHome(c, tabs, page) {
+        if (!c.props)
+            c.props = {};
+        delete c.props.tabControl;
+        delete c.props.tabPage;
+        if (tabs) {
+            c.props.tabControl = tabs.name;
+            if (page > 0)
+                c.props.tabPage = page;
+        }
+    }
+    // elements put somewhere: on the page showing there, if there's a TabControl
+    function rehome(form, list) {
+        list.forEach(function (c) {
+            if (isDocked(c) || list.some(function (o) { return o !== c && isOn(form, c, o); }))
+                return;
+            var x = c.x + c.width / 2, y = c.y + c.height / 2, over = null;
+            form.controls.forEach(function (t) {
+                if (t.type === "TabControl" && t !== c && !isOn(form, t, c) && isShown(form, t)
+                    && x >= t.x && x < t.x + t.width && y >= t.y + 20 && y < t.y + t.height)
+                    over = t;
+            });
+            if (over && homeOf(form, c) === over)
+                return;
+            setHome(c, over, over ? shownPage(form, over) : 0);
+            reseat(form);
+        });
+    }
+    // drawn after (over) the TabControl it's on; one that's on none that's there is on the form
+    function reseat(form) {
+        var out = [], put = {}, waiting = {};
+        function place(c) {
+            out.push(c);
+            put[c.name] = true;
+            (waiting[c.name] || []).forEach(place);
+            delete waiting[c.name];
+        }
+        form.controls.forEach(function (c) {
+            var t = homeOf(form, c);
+            if (!t && c.props && (c.props.tabControl !== undefined || c.props.tabPage !== undefined))
+                setHome(c, null);
+            if (!t || put[t.name])
+                place(c);
+            else
+                waiting[t.name] = (waiting[t.name] || []).concat([c]);
+        });
+        // (one on another that's on the first)
+        Object.keys(waiting).forEach(function (k) {
+            (waiting[k] || []).forEach(function (c) {
+                setHome(c, null);
+                if (!put[c.name])
+                    place(c);
+            });
+        });
+        if (out.some(function (c, i) { return c !== form.controls[i]; }))
+            form.controls = out;
+    }
+    // an element moved and sized, with what's on its pages
+    function place(form, c, r) {
+        r = { x: Math.round(r.x), y: Math.round(r.y), width: Math.max(1, Math.round(r.width)), height: Math.max(1, Math.round(r.height)) };
+        var with_ = c.type === "TabControl" ? placesOn(form, c, r) : {};
+        form.controls.forEach(function (o) {
+            if (with_[o.name])
+                Object.assign(o, with_[o.name]);
+        });
+        Object.assign(c, r);
+    }
+    function placesOn(form, tabs, r) {
+        return Anchors.places(form.controls, tabs, tabs || { x: 0, y: 0, width: form.width, height: form.height }, r,
+                              function (c) { return homeOf(form, c); }, isDocked);
+    }
+
     // the form's other elements down (or up) by `dy`, and the form taller
     // (or shorter) with them
     function shiftUndocked(form, dy) {
@@ -271,7 +411,7 @@ Window {
         }
         var form = currentForm();
         selection = form ? selection.filter(function (n) { return controlOf(form, n) !== null; }) : [];
-        if (codeObject !== "" && (!form || !controlOf(form, codeObject))) {
+        if (codeObject !== "" && codeObject !== sharedCode && (!form || !controlOf(form, codeObject))) {
             codeObject = "";
             codeEvent = "general";
         }
@@ -282,6 +422,8 @@ Window {
     function setProject(p, path) {
         closeData();
         project = JSON.parse(JSON.stringify(p));
+        if (path !== projectPath || path === "")
+            breakpoints = {};
         projectPath = path;
         StudioTools.watchProject(path);
         modified = false;
@@ -423,7 +565,10 @@ Window {
         if (!form)
             return;
         var events, have;
-        if (name === "") {
+        if (name === sharedCode) {
+            events = [{ name: "general" }];
+            have = {};
+        } else if (name === "") {
             events = registry.form.events;
             have = form.code || {};
         } else {
@@ -443,12 +588,21 @@ Window {
         viewMode = "code";
         codeWindow.focusEditor();
     }
+    // the code window's Object for the project's Shared Code (no element can have that name)
+    readonly property string sharedCode: "(Shared Code)"
+    function openSharedCode() {
+        if (!currentForm() && project.forms.length)
+            openForm(project.forms[0].name, "code");
+        viewCode(sharedCode);
+    }
     function setCode(target, eventName, text) {
         var form = currentForm();
         if (!form)
             return;
         change(function () {
-            if (target === "") {
+            if (target === sharedCode) {
+                project.shared = text;
+            } else if (target === "") {
                 if (!form.code)
                     form.code = {};
                 form.code[eventName] = text;
@@ -797,7 +951,11 @@ Window {
             }
             control.height = type === "Menu" ? info.size[1] : (h >= 20 ? h : info.size[1]);
             change(function () {
-                shiftUndocked(form, control.height);
+                // (a StatusBar: the form's taller, and nothing moves)
+                if (atBottom(control))
+                    form.height += control.height;
+                else
+                    shiftUndocked(form, control.height);
                 form.controls.push(control);
             });
             selection = [name];
@@ -810,6 +968,15 @@ Window {
                 form.controls.unshift(control);
             else
                 form.controls.push(control);
+            rehome(form, [control]);
+            // (a TabControl drawn around what's there already: that goes on its first page)
+            if (type === "TabControl")
+                form.controls.forEach(function (c) {
+                    if (c !== control && !isDocked(c) && homeOf(form, c) === homeOf(form, control) && isShown(form, c)
+                        && c.x >= control.x && c.x + c.width <= control.x + control.width
+                        && c.y >= control.y + 20 && c.y + c.height <= control.y + control.height)
+                        setHome(c, control, 0);
+                });
         });
         selection = [name];
         formDesigner.forceActiveFocus();
@@ -844,51 +1011,57 @@ Window {
         return out;
     }
     function moveSelected(dx, dy) {
-        var list = selected();
+        var list = selected(), form = currentForm();
         change(function () {
-            for (var i = 0; i < list.length; ++i) {
-                list[i].x += dx;
-                list[i].y += dy;
-            }
+            family(form, list).forEach(function (c) {
+                c.x += dx;
+                c.y += dy;
+            });
+            rehome(form, list);
         });
     }
     function resizeSelected(dw, dh) {
-        var list = selected();
+        var list = selected(), form = currentForm();
         change(function () {
-            for (var i = 0; i < list.length; ++i) {
-                list[i].width = Math.max(1, list[i].width + dw);
-                list[i].height = Math.max(1, list[i].height + dh);
-            }
+            list.forEach(function (c) { place(form, c, { x: c.x, y: c.y, width: c.width + dw, height: c.height + dh }); });
         });
     }
     function setGeometry(name, x, y, w, h) {
-        var c = controlOf(currentForm(), name);
+        var form = currentForm(), c = controlOf(form, name);
         if (!c)
             return;
-        change(function () {
-            c.x = Math.round(x);
-            c.y = Math.round(y);
-            c.width = Math.max(1, Math.round(w));
-            c.height = Math.max(1, Math.round(h));
-        });
+        change(function () { place(form, c, { x: x, y: y, width: w, height: h }); });
+    }
+    // where the anchored elements go when the form is made w x h: { name: { x, y, width, height } }
+    function anchoredPlaces(form, w, h) {
+        return placesOn(form, null, { x: 0, y: 0, width: w, height: h });
     }
     function setFormSize(w, h) {
         var form = currentForm();
         if (!form)
             return;
+        w = Math.max(48, Math.round(w));
+        h = Math.max(24, Math.round(h));
         change(function () {
-            form.width = Math.max(48, Math.round(w));
-            form.height = Math.max(24, Math.round(h));
+            var places = anchoredPlaces(form, w, h);
+            form.controls.forEach(function (c) {
+                if (places[c.name])
+                    Object.assign(c, places[c.name]);
+            });
+            form.width = w;
+            form.height = h;
         });
     }
     function deleteSelected() {
         var form = currentForm();
         if (!form || selection.length === 0)
             return;
-        var names = selection;
+        var names = family(form, selected()).map(function (c) { return c.name; });
         change(function () {
-            var freed = form.controls.filter(function (c) { return names.indexOf(c.name) >= 0 && isDocked(c); })
-                                     .reduce(function (h, c) { return h + c.height; }, 0);
+            var going = form.controls.filter(function (c) { return names.indexOf(c.name) >= 0 && isDocked(c); });
+            var tall = function (list) { return list.reduce(function (h, c) { return h + c.height; }, 0); };
+            var freed = tall(going.filter(function (c) { return !atBottom(c); }));
+            form.height = Math.max(24, form.height - tall(going.filter(atBottom)));
             form.controls = form.controls.filter(function (c) { return names.indexOf(c.name) < 0; });
             if (freed > 0)
                 shiftUndocked(form, -freed);
@@ -896,7 +1069,10 @@ Window {
         selection = [];
     }
     function copy() {
-        clipboard = selected().map(function (c) { return JSON.parse(JSON.stringify(c)); });
+        var form = currentForm();
+        if (!form)
+            return;
+        clipboard = family(form, selected()).map(function (c) { return JSON.parse(JSON.stringify(c)); });
     }
     function cut() {
         copy();
@@ -906,20 +1082,30 @@ Window {
         var form = currentForm();
         if (!form || clipboard.length === 0 || !designing)
             return;
-        var taken = form.controls.map(function (c) { return c.name; }), names = [];
+        var taken = form.controls.map(function (c) { return c.name; }), names = [], renamed = {};
         var copies = clipboard.map(function (c) {
             var n = JSON.parse(JSON.stringify(c));
             n.name = taken.indexOf(c.name) < 0 ? c.name : uniqueName(elementInfo(c.type).prefix, taken);
             taken.push(n.name);
             names.push(n.name);
+            renamed[c.name] = n.name;
             n.x += gridSize * 2;
             n.y += gridSize * 2;
             return n;
         });
-        change(function () {
-            for (var i = 0; i < copies.length; ++i)
-                form.controls.push(copies[i]);
+        // (what's on the pages of a TabControl that's pasted too goes on the new one's)
+        var tops = copies.filter(function (n) {
+            var home = n.props ? renamed[n.props.tabControl] : undefined;
+            if (home !== undefined)
+                n.props.tabControl = home;
+            return home === undefined;
         });
+        change(function () {
+            tops.forEach(function (c) { setHome(c, null); });
+            copies.forEach(function (c) { form.controls.push(c); });
+            rehome(form, tops);
+        });
+        names = tops.map(function (c) { return c.name; });
         // (pasting again steps on from these)
         clipboard = copies.map(function (c) { return JSON.parse(JSON.stringify(c)); });
         selection = names;
@@ -927,12 +1113,13 @@ Window {
     function selectAll() {
         var form = currentForm();
         if (form && designing)
-            selection = form.controls.map(function (c) { return c.name; });
+            selection = form.controls.filter(function (c) { return isShown(form, c); }).map(function (c) { return c.name; });
     }
     function restack(front) {
-        var form = currentForm(), names = selection;
-        if (!form || names.length === 0)
+        var form = currentForm();
+        if (!form || selection.length === 0)
             return;
+        var names = family(form, selected()).map(function (c) { return c.name; });
         change(function () {
             var picked = form.controls.filter(function (c) { return names.indexOf(c.name) >= 0; });
             var rest = form.controls.filter(function (c) { return names.indexOf(c.name) < 0; });
@@ -945,6 +1132,8 @@ Window {
         if (list.length === 0)
             return;
         var lead = list[list.length - 1];
+        // (what's on a TabControl that's selected too goes with it)
+        list = list.filter(function (c) { return !list.some(function (o) { return isOn(form, c, o); }); });
         change(function () {
             if (how === "centerH" || how === "centerV") {
                 var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
@@ -954,16 +1143,18 @@ Window {
                 });
                 var dx = how === "centerH" ? Math.round((form.width - (x2 - x1)) / 2) - x1 : 0;
                 var dy = how === "centerV" ? Math.round((form.height - (y2 - y1)) / 2) - y1 : 0;
-                list.forEach(function (c) { c.x += dx; c.y += dy; });
+                family(form, list).forEach(function (c) { c.x += dx; c.y += dy; });
                 return;
             }
             list.forEach(function (c) {
-                if (how === "left") c.x = lead.x;
-                else if (how === "right") c.x = lead.x + lead.width - c.width;
-                else if (how === "top") c.y = lead.y;
-                else if (how === "bottom") c.y = lead.y + lead.height - c.height;
-                else if (how === "width") c.width = lead.width;
-                else if (how === "height") c.height = lead.height;
+                var r = { x: c.x, y: c.y, width: c.width, height: c.height };
+                if (how === "left") r.x = lead.x;
+                else if (how === "right") r.x = lead.x + lead.width - c.width;
+                else if (how === "top") r.y = lead.y;
+                else if (how === "bottom") r.y = lead.y + lead.height - c.height;
+                else if (how === "width") r.width = lead.width;
+                else if (how === "height") r.height = lead.height;
+                place(form, c, r);
             });
         });
     }
@@ -1003,7 +1194,9 @@ Window {
                 r.placeholder = "(none)";
             if (p.type === "element") {
                 r.type = "choice";
-                r.values = [{ value: "", label: "(none)" }].concat(form.controls.filter(function (o) { return !p.of || p.of.split("|").indexOf(o.type) >= 0; })
+                r.values = [{ value: "", label: "(none)" }].concat(form.controls.filter(function (o) {
+                    return (!p.of || p.of.split("|").indexOf(o.type) >= 0) && (p.name !== "tabControl" || (o !== c && !isOn(form, o, c)));
+                })
                                                                        .map(function (o) { return { value: o.name, label: o.name }; }));
             }
             if (p.type === "field") {
@@ -1011,7 +1204,7 @@ Window {
                 r.values = fieldChoices;
             } else if (p.type === "table") {
                 r.type = "choice";
-                r.values = [{ value: "", label: isForm ? "(none)" : "(the form's)" }].concat(tableChoices);
+                r.values = [{ value: "", label: isForm || (c && c.type === "TreeView") ? "(none)" : "(the form's)" }].concat(tableChoices);
             }
             return r;
         }
@@ -1032,9 +1225,32 @@ Window {
         var props = propsOf(c.type);
         for (i = 0; i < props.length; ++i) {
             p = props[i];
+            if (isDocked(c) && (p.name === "anchorAcross" || p.name === "anchorDown"))
+                continue;
+            // (a page to be on, when there's a TabControl)
+            if (p.name === "tabControl" && (isDocked(c) || !form.controls.some(function (o) { return o.type === "TabControl" && o !== c; })))
+                continue;
+            if (p.name === "tabPage" && !homeOf(form, c))
+                continue;
             var r = row(p, c.props && c.props[p.name] !== undefined ? c.props[p.name] : p["default"], false);
             if (p.name === "value" && c.type === "Slider")
                 r.hint = "Where it starts, from Min to Max (with a DataField: the field's number instead).";
+            if (c.type === "ProgressBar")
+                r.hint = ({ min: "The value it's empty at.", max: "The value it's full at: 100, or how many there are to do.",
+                            value: "How far along it starts, from Min to Max (with a DataField: the field's number instead).",
+                            foreColor: "The bar's color. Blank: the desktop's, which follows the skin." })[p.name] || r.hint;
+            if (p.name === "tabPage" || (p.name === "currentPage" && c.type === "TabControl")) {
+                // (a page's number, by its title)
+                r.type = "choice";
+                r.values = (((p.name === "tabPage" ? homeOf(form, c) : c).props || {}).pages || []).map(function (t, n) { return { value: n, label: t }; });
+            }
+            if (c.type === "NumberBox")
+                r.hint = ({ value: "What it starts with (with a DataField: the field's number instead).", min: "The least it can be.",
+                            max: "The most it can be: raise it for an amount or a year." })[p.name] || r.hint;
+            if (c.type === "TreeView")
+                r.hint = ({ items: "What's in it, one on each line; two spaces in for what's inside the line above. Or give it a DataTable, or code: treeView1.nodes = [{ text: \"Queen\", children: [...] }]",
+                            table: "Fill it from this table's records, inside a node for each value of GroupBy's fields.",
+                            orderBy: "The field its records are in order of (Track, say). Blank: the LabelField." })[p.name] || r.hint;
             if (p.name === "enabled" && c.type === "Timer")
                 r.hint = "Whether it's running. Code starts and stops it: timer1.enabled = true, or timer1.start().";
             if (p.name === "field" && c.type === "Label")
@@ -1065,6 +1281,24 @@ Window {
             picture: "A picture file" + (isForm ? ", tiled behind the form's elements." : ".") + " It is put inside the program when it's made.",
             table: isForm ? "The table whose records this form shows, one at a time (form.record), in the elements with a DataField."
                           : "The table whose records it lists. Blank: the form's DataTable.",
+            anchorAcross: "When the form gets wider: stay (Left), move with the right edge (Right), get wider (Stretch), stay in the middle (Center), or share the room with what's beside it (Proportional).",
+            anchorDown: "When the form gets taller: stay (Top), move with the bottom edge (Bottom), get taller (Stretch), stay in the middle (Center), or share the room with what's above and below (Proportional).",
+            tabControl: "The TabControl it's on a page of. Dragging it onto a page sets it, and dragging it off clears it.",
+            tabPage: "The page it's on.",
+            step: "How far an arrow moves it (Page Up and Page Down: ten times that).",
+            decimals: "How many figures after the point: 2 for money.",
+            thousands: "Commas in big numbers: 12,500.",
+            suffix: "A word after the number: kbps, ms, %.",
+            groupBy: "The fields to group by, outermost first, one on each line: Artist, then Album.",
+            labelField: "The field a record is shown by. Blank: the table's first.",
+            levelIcons: "An icon for each level, outermost first, one on each line: people, book, music (the names the Icon chooser has).",
+            openLevels: "How many levels are open to start with. 0: none.",
+            panels: "Its panels, one on each line, with what each says as the form opens. A width after a colon (0 songs:120); the others share what's left. Code: statusBar1.setText(1, \"12 songs\").",
+            showGrip: "The corner to drag to size the window (when the form is Resizable).",
+            pages: "The pages, one on each line, as their tabs say. Click a tab on the form to work on its page.",
+            currentPage: "The page it opens with.",
+            minWidth: "The narrowest the window can be made. 0: 120.",
+            minHeight: "The shortest the window can be made. 0: 60.",
             resizable: "Whether the window's size can be changed.",
             showErrors: "Show a message box listing what validation refused when Save fails (the elements are marked either way).",
             text: "The text it shows.",
@@ -1104,6 +1338,8 @@ Window {
             max: "The value at the right (or the top).",
             smallChange: "How far an arrow key moves it, and the steps it stops at.",
             largeChange: "How far Page Up and Page Down move it.",
+            busy: "How far along isn't known: blocks sweep across until code sets progress1.busy = false.",
+            showPercent: "Write the percentage at its right.",
             tickCount: "How many tick marks under it (or beside it), from end to end. 0: none.",
             orientation: "Across (Horizontal) or up and down (Vertical).",
             interval: "How often its timer event runs, in milliseconds: 1000 is once a second. The program doesn't show a Timer; Enabled False stops it.",
@@ -1157,7 +1393,14 @@ Window {
         if (name === "(name)") {
             renameControl(form, lead, String(value).trim());
         } else if (name === "x" || name === "y" || name === "width" || name === "height") {
-            change(function () { lead[name] = name === "x" || name === "y" ? value : Math.max(1, value); });
+            var r = { x: lead.x, y: lead.y, width: lead.width, height: lead.height };
+            r[name] = value;
+            change(function () {
+                place(form, lead, r);
+                rehome(form, [lead]);
+            });
+        } else if (name === "pages" && lead.type === "TabControl") {
+            setPages(form, lead, value);
         } else {
             // every selected element that has this property
             change(function () {
@@ -1166,10 +1409,41 @@ Window {
                         if (!c.props)
                             c.props = {};
                         c.props[name] = value;
+                        if (name === "tabControl") {
+                            var t = homeOf(form, c);
+                            setHome(c, t, t ? shownPage(form, t) : 0);
+                        }
                     }
                 });
             });
+            if (name === "currentPage" && lead.type === "TabControl")
+                showPage(lead, value);
+            else if (name === "tabPage" && homeOf(form, lead))
+                showPage(homeOf(form, lead), value);
         }
+    }
+    // a TabControl's pages: what's on one stays with it when they're put in
+    // another order; what was on one that's gone is on the last
+    function setPages(form, tabs, pages) {
+        var was = (tabs.props && tabs.props.pages) || [];
+        var alike = function (list) { return list.some(function (t, i) { return list.indexOf(t) !== i; }); };
+        var to = was.map(function (title, i) {
+            var at = alike(was) || alike(pages) ? -1 : pages.indexOf(title);
+            return at >= 0 ? at : Math.max(0, Math.min(i, pages.length - 1));
+        });
+        change(function () {
+            if (!tabs.props)
+                tabs.props = {};
+            tabs.props.pages = pages;
+            if (tabs.props.currentPage >= pages.length)
+                tabs.props.currentPage = Math.max(0, pages.length - 1);
+            form.controls.forEach(function (c) {
+                if (homeOf(form, c) === tabs) {
+                    var n = c.props.tabPage || 0;
+                    setHome(c, tabs, to[n] === undefined ? 0 : to[n]);
+                }
+            });
+        });
     }
     function renameControl(form, control, name) {
         if (name === control.name)
@@ -1195,6 +1469,7 @@ Window {
         selection = selection.map(function (n) { return n === old ? name : n; });
         if (codeObject === old)
             codeObject = name;
+        moveBreaks(form.name + "/" + old + ".", form.name + "/" + name + ".");
     }
     function renameForm(form, name) {
         if (name === form.name)
@@ -1207,6 +1482,7 @@ Window {
             return;
         }
         var old = form.name;
+        moveBreaks(old + "/", name + "/");
         change(function () {
             form.name = name;
             if (project.app.startForm === old)
@@ -1298,6 +1574,11 @@ Window {
                         var source = (c.props && c.props.table) || form.props.table || "";
                         if (form.props.table === table.name && c.props && c.props.field === old)
                             c.props.field = value;
+                        if (c.type === "TreeView" && source === table.name) {
+                            ["labelField", "orderBy"].forEach(function (k) { if (c.props[k] === old) c.props[k] = value; });
+                            if (c.props.groupBy)
+                                c.props.groupBy = c.props.groupBy.map(function (n) { return n === old ? value : n; });
+                        }
                         if (source === table.name && c.props && c.props.columns)
                             c.props.columns = c.props.columns.map(function (n) {
                                 var m = /^\s*([^:]+?)\s*(:.*)?$/.exec(String(n));
@@ -1716,7 +1997,77 @@ Window {
         }
         return r.ok;
     }
+    // --- breakpoints ---------------------------------------------------------
+    // The lines Run > Start pauses at, by where they are: { "Main/button1.clicked": [2, 5],
+    // "Main/(General)": [...], "Main/form.load": [...], "_shared/": [...] }. The Studio's
+    // own, not the project's: they're gone when it closes.
+    property var breakpoints: ({})
+    property bool pauseOnErrors: false
+    readonly property bool hasBreakpoints: Object.keys(breakpoints).length > 0
+    function breakKey(form, object, eventName) {
+        return object === sharedCode ? "_shared/"
+            : form + "/" + (object === "" ? (eventName === "general" ? "(General)" : "form." + eventName) : object + "." + eventName);
+    }
+    function breakPlaces() {
+        var out = [];
+        for (var key in breakpoints) {
+            var cut = key.indexOf("/");
+            breakpoints[key].forEach(function (line) { out.push({ form: key.substring(0, cut), what: key.substring(cut + 1), line: line }); });
+        }
+        return out;
+    }
+    function setBreaks(key, lines) {
+        var b = Object.assign({}, breakpoints);
+        if (lines.length)
+            b[key] = lines.slice().sort(function (x, y) { return x - y; });
+        else
+            delete b[key];
+        breakpoints = b;
+        AppDebugger.setBreakpoints(breakPlaces());
+    }
+    // an element's or a form's new name: its breakpoints go with it
+    function moveBreaks(from, to) {
+        var b = {};
+        for (var key in breakpoints)
+            b[key.indexOf(from) === 0 ? to + key.substring(from.length) : key] = breakpoints[key];
+        breakpoints = b;
+    }
+    // where the app's paused ({ form, what, line }), in the code window
+    readonly property var pausedAt: AppDebugger.paused && debugPane.frame >= 0 ? AppDebugger.frames[debugPane.frame] || null : null
+    function showPlace(p) {
+        if (!p)
+            return;
+        if (p.form === "_shared") {
+            openSharedCode();
+        } else {
+            if (!formNamed(p.form))
+                return;
+            if (viewKind !== "form" || viewName !== p.form)
+                openForm(p.form, "code");
+            var cut = p.what.lastIndexOf("."), object = cut > 0 ? p.what.substring(0, cut) : "";
+            if (object === "form")
+                object = "";
+            viewCode(object);
+            codeEvent = cut > 0 ? p.what.substring(cut + 1) : "general";
+        }
+        Qt.callLater(function () { codeWindow.showLine(p.line); });
+    }
+    Connections {
+        target: AppDebugger
+        function onPausedChanged() {
+            if (!AppDebugger.paused)
+                return;
+            studio.showOutput = true;
+            studio.showPlace(AppDebugger.frames[0]);
+            StudioTools.takeTurn();
+            studio.requestActivate();
+        }
+    }
     function start() {
+        if (AppDebugger.paused) {
+            AppDebugger.resume();
+            return;
+        }
         if (StudioTools.running)
             return;
         ensureSaved(function () {
@@ -1727,7 +2078,9 @@ Window {
                 return;
             studio.say("--- " + studio.project.app.name + " started ---");
             networkWindow.clear();
-            StudioTools.run(studio.projectPath);
+            // (only with something to pause at: Qt's debugger makes code slower)
+            StudioTools.run(studio.projectPath, studio.hasBreakpoints || studio.pauseOnErrors
+                            ? AppDebugger.listen(studio.project, studio.projectPath, studio.breakPlaces(), studio.pauseOnErrors) : "");
         });
     }
     // Run > Run Tests: every test kept with the project (NAME.tests/), each
@@ -1808,9 +2161,10 @@ Window {
     Connections {
         target: StudioTools
         function onOutput(line) { studio.say(line); }
+        function onAppIdle() { AppDebugger.returned(); }
         function onNetwork(entry) { networkWindow.add(entry); }
         // (a crash says so in the line before: StudioTools)
-        function onFinished(code) { studio.say("--- ended" + (code > 0 ? " (exit " + code + ")" : "") + " ---"); }
+        function onFinished(code) { AppDebugger.close(); studio.say("--- ended" + (code > 0 ? " (exit " + code + ")" : "") + " ---"); }
         function onTestsFinished(passed, failed) {
             studio.say("--- Tests: " + passed + " passed, " + failed + " failed ---");
             if (failed > 0)
@@ -1950,6 +2304,7 @@ Window {
         return [
             { text: "Add &Form", action: addForm },
             { text: "Add &Table", action: addTable },
+            { text: "&Shared Code", enabled: project.forms.length > 0, action: openSharedCode },
             { text: "Add &Help Page...", action: addHelpPage },
             { text: "New Pla&n...", action: function () { studio.newProjectFile("plan", ""); } },
             { text: "New Spe&c...", action: function () { studio.newProjectFile("spec", ""); } },
@@ -2028,15 +2383,31 @@ Window {
             { text: "&Send to Back", enabled: some, action: function () { studio.restack(false); } },
         ];
     }
+    readonly property bool codeShown: viewKind === "form" && viewMode === "code"
     function runMenu() {
         return [
-            { text: "&Start", shortcut: "F5", enabled: !StudioTools.running, action: start },
+            { text: AppDebugger.paused ? "&Continue" : "&Start", shortcut: "F5", enabled: !StudioTools.running || AppDebugger.paused, action: start },
             { text: "&End", enabled: StudioTools.running, action: function () { StudioTools.stop(); } },
             { separator: true },
             { text: "&Check for Problems", action: function () {
                 studio.ensureSaved(function () { studio.checkProject(false); });
             } },
             { text: "Run &Tests", enabled: !StudioTools.testing, action: runTests },
+            { separator: true },
+            { text: "Toggle &Breakpoint", shortcut: "F9", enabled: codeShown, action: function () { codeWindow.toggleBreakpoint(); } },
+            { text: "C&lear All Breakpoints", enabled: hasBreakpoints, action: function () {
+                studio.breakpoints = {};
+                AppDebugger.setBreakpoints([]);
+            } },
+            { text: "Pause on E&rrors", checked: pauseOnErrors, action: function () {
+                studio.pauseOnErrors = !studio.pauseOnErrors;
+                AppDebugger.setPauseOnErrors(studio.pauseOnErrors);
+            } },
+            { separator: true },
+            { text: "&Pause", enabled: AppDebugger.active && !AppDebugger.paused, action: function () { AppDebugger.pause(); } },
+            { text: "Step &Into", shortcut: "F8", enabled: AppDebugger.paused, action: function () { AppDebugger.stepInto(); } },
+            { text: "Step &Over", shortcut: "Shift+F8", enabled: AppDebugger.paused, action: function () { AppDebugger.stepOver(); } },
+            { text: "Step O&ut", shortcut: "Ctrl+Shift+F8", enabled: AppDebugger.paused, action: function () { AppDebugger.stepOut(); } },
         ];
     }
     // the manual, in the Markdown Editor
@@ -2130,6 +2501,10 @@ Window {
     Shortcut { sequence: "Ctrl+S"; enabled: !studio.modalOpen; onActivated: studio.save() }
     Shortcut { sequence: "Ctrl+Shift+G"; enabled: !studio.modalOpen && studio.projectPath !== ""; onActivated: sourceControl.open(studio.projectDir) }
     Shortcut { sequence: "F5"; enabled: !studio.modalOpen; onActivated: studio.start() }
+    Shortcut { sequence: "F9"; enabled: !studio.modalOpen && studio.codeShown; onActivated: codeWindow.toggleBreakpoint() }
+    Shortcut { sequence: "F8"; enabled: !studio.modalOpen && AppDebugger.paused; onActivated: AppDebugger.stepInto() }
+    Shortcut { sequence: "Shift+F8"; enabled: !studio.modalOpen && AppDebugger.paused; onActivated: AppDebugger.stepOver() }
+    Shortcut { sequence: "Ctrl+Shift+F8"; enabled: !studio.modalOpen && AppDebugger.paused; onActivated: AppDebugger.stepOut() }
     Shortcut { sequence: "Ctrl+Shift+A"; enabled: !studio.modalOpen; onActivated: studio.toggleAssistant() }
     Shortcut { sequence: "F7"; enabled: !studio.modalOpen && studio.viewKind === "form"; onActivated: studio.setMode("code") }
     Shortcut { sequence: "Shift+F7"; enabled: !studio.modalOpen && studio.viewKind === "form"; onActivated: studio.setMode("object") }
@@ -2179,7 +2554,7 @@ Window {
         ToolButton95 { height: 24; text: "Undo"; enabled: studio.undoStack.length > 0; onClicked: studio.undo() }
         ToolButton95 { height: 24; text: "Redo"; enabled: studio.redoStack.length > 0; onClicked: studio.redo() }
         Item { width: 8; height: 1 }
-        ToolButton95 { height: 24; glyph: "▶"; icon: "play"; text: "Start"; enabled: !StudioTools.running; onClicked: studio.start() }
+        ToolButton95 { height: 24; glyph: "▶"; icon: "play"; text: "Start"; enabled: !StudioTools.running || AppDebugger.paused; onClicked: studio.start() }
         ToolButton95 { height: 24; glyph: "■"; icon: "stop"; text: "End"; enabled: StudioTools.running; onClicked: StudioTools.stop() }
         ToolButton95 { height: 24; text: "Make Program"; onClicked: studio.makeProgram() }
         Item { width: 8; height: 1 }
@@ -2190,7 +2565,8 @@ Window {
     readonly property int rightWidth: 264
     readonly property int assistantWidth: showAssistant ? 320 : 0
     readonly property int rightEdge: width - (showAssistant ? assistantWidth + 4 : 0)
-    readonly property int outputHeight: showOutput ? 124 : 0
+    // (taller beside the paused app's variables)
+    readonly property int outputHeight: showOutput ? (debugPane.visible ? 224 : 124) : 0
     readonly property int bottomEdge: height - 24 - outputHeight
 
     // the Toolbox
@@ -2300,7 +2676,7 @@ Window {
                 color: Theme.titleActiveText
                 font.bold: true
                 text: studio.viewKind === "" ? "Nothing is open"
-                    : studio.viewName + (studio.viewKind === "form" ? " (Form)" : " (Table)")
+                    : studio.showingShared ? "Shared Code" : studio.viewName + (studio.viewKind === "form" ? " (Form)" : " (Table)")
             }
         }
         Row {
@@ -2381,6 +2757,9 @@ Window {
             studio.project.forms.forEach(function (f) {
                 out.push({ kind: "form", name: f.name, note: studio.project.app.startForm === f.name ? "  (startup)" : "" });
             });
+            // (Project > Shared Code starts it)
+            if ((studio.project.shared || "").trim() !== "" || studio.showingShared)
+                out.push({ kind: "shared", name: "Shared Code", note: "" });
             out.push({ kind: "head", label: "Tables" });
             studio.project.tables.forEach(function (t) { out.push({ kind: "table", name: t.name, note: t.source === "api" ? "  (" + t.api + " API)" : "" }); });
             out.push({ kind: "head", label: "Help", help: true });
@@ -2422,7 +2801,8 @@ Window {
                 readonly property bool head: modelData.kind === "head"
                 readonly property bool isFile: modelData.kind === "file"
                 readonly property bool current: isFile ? studio.selectedFile === modelData.file
-                    : !head && studio.viewKind === modelData.kind && studio.viewName === modelData.name
+                    : modelData.kind === "shared" ? studio.showingShared
+                    : !head && !studio.showingShared && studio.viewKind === modelData.kind && studio.viewName === modelData.name
                 // (a file's indent, by how deep it is)
                 readonly property int indent: isFile ? 6 + modelData.depth * 14 : 0
                 width: explorerList.width
@@ -2509,6 +2889,10 @@ Window {
                                     { separator: true },
                                     { text: "&Remove", action: function () { studio.removeHelpPage(file); } },
                                 ]);
+                            return;
+                        }
+                        if (entry.modelData.kind === "shared") {
+                            studio.openSharedCode();
                             return;
                         }
                         if (!entry.current) {
@@ -2654,7 +3038,7 @@ Window {
         visible: studio.showOutput
         x: 4
         y: studio.bottomEdge + 4
-        width: parent.width - 8
+        width: parent.width - 8 - (debugPane.visible ? debugPane.width + 4 : 0)
         height: studio.outputHeight - 4
 
         readonly property string allText: studio.outputLines.join("\n")
@@ -2752,6 +3136,17 @@ Window {
         ScrollBar95 { id: outputBar; flickable: outputView; anchors.right: parent.right; anchors.rightMargin: 2; y: 22; height: outputView.height }
     }
 
+    // an app running with breakpoints: where it's paused, and its variables
+    DebugPane {
+        id: debugPane
+        visible: studio.showOutput && AppDebugger.active
+        studio: studio
+        x: parent.width - width - 4
+        y: output.y
+        width: Math.max(360, Math.round(parent.width * 0.5))
+        height: output.height
+    }
+
     // what Output and View > Network show, kept for the Assistant (its
     // studio_output tool) a moment after they change
     Timer {
@@ -2781,7 +3176,8 @@ Window {
             width: parent.width - 272
             height: parent.height
             elide: Text.ElideRight
-            text: StudioTools.running ? "Running " + studio.project.app.name + "..."
+            text: AppDebugger.paused ? "Paused: " + debugPane.placeText(studio.pausedAt) + "   F5 goes on, F8 a line at a time."
+                : StudioTools.running ? "Running " + studio.project.app.name + "..."
                 : studio.tool !== "" ? "Drag on the form where the " + studio.tool + " goes (or double-click it in the Toolbox)."
                 : studio.projectPath !== "" ? studio.projectPath : "Not saved yet"
         }

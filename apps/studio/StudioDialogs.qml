@@ -1467,6 +1467,7 @@ Item {
             { value: "previous", label: "Previous record" },
             { value: "next", label: "Next record" },
             { value: "last", label: "Last record" },
+            { value: "print", label: "Print the form's DataGrid" },
             { value: "fillFromClipboard", label: "Fill from the clipboard, with Claude" },
             { value: "showHelp", label: "Show the help (F1)" },
             { value: "quit", label: "Quit the program" },

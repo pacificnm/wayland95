@@ -114,6 +114,8 @@ selected last); **Center in Form** across or down; **Bring to Front**,
 project and list what's wrong, without running it), and **Run Tests**
 (every test kept with the project, PASS or FAIL each in Output:
 [Testing Your App](testing.md#tests-kept-with-the-project)).
+**Toggle Breakpoint** (F9), **Clear All Breakpoints**, **Pause on Errors**,
+**Pause** and the steps: [Breakpoints](code.md#breakpoints-pausing-to-look).
 
 **Help**: this manual (**Contents**: F1, and its main chapters, AI Chat,
 Reference and Testing included), **Open the Book Club Sample**, **Build Apps with Claude...**
@@ -126,7 +128,9 @@ Reference and Testing included), **Open the Book Club Sample**, **Build Apps wit
 |---|---|
 | F1 | This manual. |
 | Ctrl+N, Ctrl+O, Ctrl+S | New, Open and Save the project. |
-| F5 | Start the app. |
+| F5 | Start the app; when it's paused, go on. |
+| F9 | A breakpoint on the line of code the cursor's on, or off it. |
+| F8, Shift+F8, Ctrl+Shift+F8 | Paused: step into, over, out. |
 | F7, Shift+F7 | A form's code; the form itself. |
 | F4 | In the Properties window: the current row's list or dialog (a Menu's Menus: the Menu Editor). |
 | Ctrl+Z, Ctrl+Y | Undo, Redo. |

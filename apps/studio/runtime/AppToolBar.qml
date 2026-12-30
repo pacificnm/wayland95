@@ -16,6 +16,7 @@ import Win95Ui
 //   toolBar1.setEnabled("saveButton", false)    toolBar1.setChecked("boldButton", true)
 AppElement {
     id: bar
+    docked: true
 
     property var buttons: []
     property bool showCaptions: true

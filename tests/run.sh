@@ -4631,6 +4631,18 @@ stf() { echo "$((177 + $1)),$((199 + $2))"; }          # a point on the form bei
 stprop() { echo "960,$((442 + 18 * $1))"; }            # the Nth property's value
 stprop_out() { echo "960,$((386 + 18 * $1))"; }        # the same with the Output pane open (after a run)
 stapp() { echo "$((73 + $1)),$((85 + $2))"; }          # a point on the running program's form
+# a TYPE in the Toolbox, for `pointer`: scrolled into view and clicked (CLICKS
+# times); its place is elements.json's. OUT: the Output pane's open (after a run)
+sttool() { # TYPE [CLICKS] [OUT]
+    python3 - "$REPO/apps/studio/runtime/elements.json" "$1" "${2:-2}" "${3:-}" <<'PY'
+import json, sys
+types = [""] + [e["type"] for e in json.load(open(sys.argv[1]))["elements"]]
+i, room = types.index(sys.argv[2]), 456 if sys.argv[4] else 580
+down = 24 * (i + 1) > room
+y = 131 + 24 * i + 12 - (24 * len(types) - room if down else 0)
+print(f"move:99,300 wheel:{30 if down else -30} wait:0.7 " + " ".join([f"click:99,{y}"] * int(sys.argv[3])))
+PY
+}
 stjson() { # FORM ELEMENT EXPRESSION(c is the element, f the form): from the saved project
     python3 - "$STHOME/contacts.w95proj" "$1" "$2" "$3" <<'PY' 2>&1
 import json, sys
@@ -4691,10 +4703,10 @@ suite_studio() {
     expect_true $? "Undo puts the Caption back" "$(stjson Main saveButton 'c["props"]')"
 
     # the Toolbox: double-click puts one in the middle; or drag out where it goes
-    pointer click:99,215 click:99,215 wait:0.5 key:ctrl+s wait:0.4
+    pointer $(sttool Button) wait:0.5 key:ctrl+s wait:0.4
     [ "$(stjson Main button1 '(c["type"], c["x"], c["y"], c["width"], c["height"], c["props"]["text"])')" = "('Button', 224, 160, 80, 24, 'Button1')" ]
     expect_true $? "double-clicking Button in the Toolbox adds button1 in the middle of the form" "$(stjson Main button1 c)"
-    pointer click:99,191 wait:0.3
+    pointer $(sttool TextBox 1) wait:0.3
     drag $(stf 16 296 | tr ',' ' ') $(stf 121 321 | tr ',' ' ')
     pointer key:ctrl+s wait:0.4
     [ "$(stjson Main textBox1 '(c["type"], c["x"], c["y"], c["width"], c["height"])')" = "('TextBox', 16, 296, 104, 24)" ]
@@ -4803,7 +4815,8 @@ amy" ]
     # Make Program: the app as a file of its own
     pointer click:60,67 wait:0.4 click:100,169 wait:0.8
     away; shot make
-    pointer key:Return wait:2
+    pointer key:Return wait:1
+    for _ in $(seq 40); do [ "$(tail -c 8 "$STHOME/contacts" 2>/dev/null)" = W95APP01 ] && break; sleep 0.25; done
     [ -x "$STHOME/contacts" ] && [ "$(tail -c 8 "$STHOME/contacts")" = W95APP01 ]
     expect_true $? "File > Make Program writes contacts, a program" "$(ls -la "$STHOME" 2>&1)"
     away; shot made
@@ -4819,7 +4832,7 @@ amy" ]
     query close Contacts; sleep 0.8
 
     # a Menu: Main again, Menu in the Toolbox (double-click): across the top, the rest moved down
-    pointer click:835,159 wait:0.6 click:99,431 click:99,431 wait:0.6 key:ctrl+s wait:0.5
+    pointer click:835,159 wait:0.6 $(sttool Menu 2 out) wait:0.6 key:ctrl+s wait:0.5
     [ "$(stjson Main menu1 '(c["x"], c["y"], c["width"], c["height"], [m["name"] for m in c["props"]["menus"]])')" = "(0, 0, 520, 20, ['fileMenu', 'helpMenu'])" ] \
         && [ "$(stjson Main saveButton 'c["y"]')" = 316 ]
     expect_true $? "Menu in the Toolbox: a menu bar across the top (File, Help to start with); what was there moves down" \
@@ -4860,7 +4873,7 @@ App.openForm("About")' ]
 
     # a DateTimePicker (Toolbox, double-click: the middle of the form, 184,168 under the Menu);
     # its changed code logs the value; in the program, ▼, Right and Enter: tomorrow
-    pointer click:69,143 wait:0.5 click:99,479 click:99,479 wait:0.6
+    pointer click:69,143 wait:0.5 $(sttool DateTimePicker 2 out) wait:0.6
     # (its changed code puts the value in the window's title, for the test to read)
     pointer click:$(stf 230 178) click:$(stf 230 178) wait:0.7 key:ctrl+a type:form key:period type:title key:space key:equal key:space \
         type:date key:shift+p type:icker1 key:period type:value wait:0.3 key:ctrl+s wait:0.5
@@ -4882,7 +4895,7 @@ App.openForm("About")' ]
     # its Source); its started code puts its title in the window's; in the program, ▶
     if command -v ffmpeg >/dev/null && "$REPO/tests/studio/make-media.sh" "$STHOME/media" 2>/dev/null; then
         query activate "contacts.w95proj - Wayland Studio"; sleep 0.4
-        pointer click:69,143 wait:0.5 click:99,503 click:99,503 wait:0.6
+        pointer click:69,143 wait:0.5 $(sttool MediaPlayer 2 out) wait:0.6
         pointer click:$(stprop_out 1) wait:0.3 type:media key:slash type:tone key:period type:wav key:Return wait:0.4
         away; shot media-designer
         pointer click:$(stf 200 120) click:$(stf 200 120) wait:0.7 key:ctrl+a type:form key:period type:title key:space key:equal key:space \
@@ -5072,7 +5085,7 @@ suite_studioplayer() {
     for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
     sleep 1.5
     away; shot studio
-    pointer click:99,527 click:99,527 wait:0.6
+    pointer $(sttool Visualizer) wait:0.6
     away; shot vis-added
     pointer click:$(stprop 1) wait:0.4 click:1012,$((442 + 18 * 1)) wait:0.6
     away; shot vis-player
@@ -5085,7 +5098,7 @@ suite_studioplayer() {
     [ "$(pjson "(c['song']['type'], c['vis1']['props'].get('player'), c['visualizer1']['props'].get('player'))")" = "('MediaPlayer', 'song', 'song')" ]
     expect_true $? "renaming the MediaPlayer renames it in each Visualizer's Player" "$(pjson "[(n, x.get('props', {}).get('player')) for n, x in c.items()]")"
     # a Timer: double-click in the Toolbox; the stopwatch is drawn
-    pointer click:99,599 click:99,599 wait:0.6 key:ctrl+s wait:0.6
+    pointer $(sttool Timer) wait:0.6 key:ctrl+s wait:0.6
     [ "$(pjson "(c['timer2']['type'], c['timer2']['width'], c['timer2']['height'])")" = "('Timer', 28, 28)" ]
     expect_true $? "Timer in the Toolbox: timer2, 28x28" "$(pjson "c.get('timer2')")"
     "$BUILD/win95apprun" --check "$STHOME/player.w95proj" >"$WORK/$SUITE-check.out" 2>&1
@@ -5438,7 +5451,7 @@ PY
     query list | grep -q "^contacts.w95proj - Wayland Studio|win95studio|"
     expect_true $? "the Studio opens the project" "$(query list | tr '\n' ' ')"
     # AIChat in the Toolbox (double-click: the middle of the form)
-    pointer click:69,143 wait:0.5 click:99,647 click:99,647 wait:0.6 key:ctrl+s wait:0.5
+    pointer click:69,143 wait:0.5 $(sttool AIChat) wait:0.6 key:ctrl+s wait:0.5
     away; shot designer
     [ "$(stjson Main chat1 '(c["type"], c["width"], c["height"])')" = "('AIChat', 320, 260)" ]
     expect_true $? "AIChat in the Toolbox: chat1 on the form" "$(stjson Main chat1 c)"
@@ -5526,7 +5539,7 @@ JS
     for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
     sleep 1.5
     # Graph in the Toolbox (double-click): the Graph Editor opens at once, on Type
-    pointer click:69,143 wait:0.5 click:99,623 click:99,623 wait:1
+    pointer click:69,143 wait:0.5 $(sttool Graph) wait:1
     away; shot editor-type
     # Pie; Data: Sales, its Region as labels, the sum of Amount; Display: a title, values on it
     pointer click:285,350 wait:0.3 click:350,215 wait:0.4
@@ -5567,6 +5580,142 @@ JS
 # A project in a folder that isn't a repository yet: started as one, committed,
 # published to (stand-in) GitHub, a branch made, committed, merged, pushed; and
 # Repositories, asked by the Studio, shows it.
+# --- the form designer with Tabs and a StatusBar: elements dropped on a page, a tab clicked,
+# the bar along the bottom ---
+suite_studioforms() {
+    say "studioforms: the form designer: Tabs and what's on their pages, a StatusBar along the bottom"
+    [ -x "$BUILD/win95studio" ] || { bad "win95studio" "not built"; return; }
+    fresh
+    start_shell || return
+    STHOME=$WORK/home-$SUITE
+    rm -rf "$STHOME"; mkdir -p "$STHOME"
+    python3 - "$STHOME/contacts.w95proj" <<'PY'
+import json, sys
+json.dump({"format": 1, "app": {"name": "forms", "title": "Forms", "version": "1.0", "startForm": "Main"}, "database": {"driver": "sqlite", "file": "forms.db"},
+           "tables": [], "forms": [{"name": "Main", "width": 440, "height": 320, "props": {"title": "Forms"}, "code": {}, "controls": []}]}, open(sys.argv[1], "w"))
+PY
+    HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        "$BUILD/win95studio" "$STHOME/contacts.w95proj" >"$WORK/$SUITE-studio.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
+    sleep 1.5
+    # (the form's inside starts at 177,197 on the canvas)
+    stform() { echo "$((177 + $1)) $((197 + $2))"; }
+    pointer $(sttool TabControl 1)
+    drag $(stform 16 16) $(stform 336 216)
+    away; shot tabs
+    pointer $(sttool Button 1)
+    drag $(stform 40 64) $(stform 120 96)
+    away; shot button
+    pointer key:ctrl+s wait:0.6
+    [ "$(stjson Main tabControl1 'c["type"]')" = TabControl ] && [ "$(stjson Main button1 '(c["props"].get("tabControl"), c["props"].get("tabPage", 0))')" = "('tabControl1', 0)" ]
+    expect_true $? "a Button drawn on the Tabs' page is on that page" "$(stjson Main button1 c)"
+    away; shot saved
+    # its second tab, clicked: that page, without the Button, and a TextBox put there
+    pointer click:$(stform 90 27 | tr ' ' ,) wait:0.5
+    away; shot page2
+    expect_pixel "a click on the second tab shows its page: the Button's gone from sight" page2 $(stform 60 65) c0c0c0
+    pointer $(sttool TextBox 1)
+    drag $(stform 40 120) $(stform 200 144)
+    pointer key:ctrl+s wait:0.6
+    [ "$(stjson Main textBox1 '(c["props"].get("tabControl"), c["props"].get("tabPage"))')" = "('tabControl1', 1)" ]
+    expect_true $? "a TextBox drawn there is on the second page" "$(stjson Main textBox1 c)"
+    # a StatusBar: along the bottom, as wide as the form
+    pointer $(sttool StatusBar 2) wait:0.5
+    pointer key:ctrl+s wait:0.6
+    away; shot statusbar
+    [ "$(stjson Main statusBar1 '(c["x"], c["width"] - f["width"], c["y"] + c["height"] - f["height"])')" = "(0, 0, 0)" ]
+    expect_true $? "a StatusBar lies along the bottom" "$(stjson Main statusBar1 c)"
+    # the Tabs moved: what's on both pages goes along
+    drag $(stform 300 180) $(stform 332 188)
+    pointer key:ctrl+s wait:0.6
+    away; shot moved
+    [ "$(stjson Main tabControl1 '(c["x"], c["y"])')" = "(48, 24)" ] && [ "$(stjson Main button1 '(c["x"], c["y"])')" = "(72, 72)" ] \
+        && [ "$(stjson Main textBox1 '(c["x"], c["y"])')" = "(72, 128)" ]
+    expect_true $? "the Tabs moved: the elements on both pages go with it" "$(stjson Main tabControl1 '[(c["name"], c["x"], c["y"]) for c in f["controls"]]')"
+    # deleted: they go too, and Undo brings them all back
+    pointer key:Delete wait:0.4 key:ctrl+s wait:0.6
+    gone=$(stjson Main statusBar1 '[c["name"] for c in f["controls"]]')
+    pointer key:ctrl+z wait:0.4 key:ctrl+s wait:0.6
+    [ "$gone" = "['statusBar1']" ] && [ "$(stjson Main statusBar1 'len(f["controls"])')" = 4 ]
+    expect_true $? "deleted, with what's on it; Undo brings it all back" "$gone, $(stjson Main statusBar1 'len(f["controls"])')"
+}
+
+# --- breakpoints: a running app paused at a line, stepped through, its variables read ---
+suite_studiodebug() {
+    say "studiodebug: Wayland Studio's breakpoints: pausing, stepping, variables, errors"
+    [ -x "$BUILD/win95studio" ] && [ -x "$BUILD/win95apprun" ] || { bad "win95studio" "not built"; return; }
+    fresh
+    start_shell || return
+    STHOME=$WORK/home-$SUITE
+    rm -rf "$STHOME"; mkdir -p "$STHOME"
+    python3 "$REPO/tests/studio/debugging.py" "$STHOME"
+    HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        "$BUILD/win95studio" "$STHOME/debug.w95proj" >"$WORK/$SUITE-studio.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
+    sleep 1.5
+    away; shot open
+    # (a line of the code is 13 high, the first at 211)
+    stline() { echo $((211 + 13 * ($1 - 1))); }
+    pointer click:253,234 click:253,234 wait:0.8
+    pointer click:65,$(stline 3) wait:0.3
+    away; shot code
+    expect_pixel "a click beside a comment: the breakpoint's on the next line with code" code 56 $(stline 5) c00000
+    pointer key:F5 wait:2
+    pointer click:$(stapp 76 36) wait:1.2
+    away; shot paused
+    expect_pixel "the app's button: paused at the breakpoint, its line shown" paused 700 $(stline 5) ffff80
+    [ ! -e "$STHOME/step.txt" ]; expect_true $? "nothing after it has run"
+    # (the Studio has come to the front: its keys work)
+    pointer key:F8 wait:0.8
+    away; shot into
+    expect_pixel "F8: into the function given to forEach" into 700 $(stline 6) ffff80
+    pointer key:F8 wait:0.8
+    away; shot shared
+    expect_pixel "F8 again: into Shared Code's twice()" shared 700 $(stline 3) ffff80
+    # Look at: what JavaScript gives there
+    pointer click:800,700 wait:0.2 'type:App.writeTextFile("~/look.txt",String(n+10))' key:Return wait:0.8
+    away; shot look
+    [ "$(cat "$STHOME/look.txt" 2>&1)" = 11 ]; expect_true $? "Look at: worked out where it's paused (n is 1)" "$(cat "$STHOME/look.txt" 2>&1)"
+    pointer key:ctrl+shift+F8 wait:0.8
+    away; shot out
+    expect_pixel "Ctrl+Shift+F8: out again, to what comes after the call" out 700 $(stline 7) ffff80
+    pointer key:F5 wait:1.2
+    away; shot on
+    [ "$(cat "$STHOME/step.txt" 2>&1)" = "Ann 6" ]; expect_true $? "F5: it goes on, to the end" "$(cat "$STHOME/step.txt" 2>&1)"
+    expect_pixel "and nothing's marked as paused" on 700 $(stline 5) ffffff
+    # a breakpoint in what's called for each: each time (F9 on the line the cursor's on)
+    pointer click:300,$(stline 5) wait:0.2 key:F9 wait:0.2 click:300,$(stline 6) wait:0.2 key:F9 wait:0.3
+    away; shot moved
+    expect_pixel "F9: the breakpoint there taken off" moved 56 $(stline 5) "$(pixel moved 56 $(stline 8))"
+    expect_pixel "and one on" moved 56 $(stline 6) c00000
+    rm -f "$STHOME/step.txt"
+    pointer click:290,783 wait:0.6 click:$(stapp 76 36) wait:1
+    pointer click:800,700 wait:0.2 'type:App.writeTextFile("~/total.txt",String(total))' key:Return wait:0.6 key:F5 wait:0.8
+    first=$(cat "$STHOME/total.txt" 2>&1)
+    pointer key:F5 wait:0.8
+    away; shot third
+    [ "$first" = 2 ] && [ "$(cat "$STHOME/total.txt" 2>&1)" = 6 ] && [ ! -e "$STHOME/step.txt" ]
+    expect_true $? "it pauses there each time round (total is 0, 2, then 6), F5 to the next" "$first, $(cat "$STHOME/total.txt" 2>&1)"
+    pointer key:F5 wait:1
+    [ "$(cat "$STHOME/step.txt" 2>&1)" = "Ann 6" ]; expect_true $? "then on to the end" "$(cat "$STHOME/step.txt" 2>&1)"
+    pointer click:300,$(stline 1) wait:0.2 key:Home wait:0.1 key:Return wait:0.4
+    away; shot typed
+    expect_pixel "a line typed in above: the breakpoint goes down with its own" typed 56 $(stline 7) c00000
+    pointer key:ctrl+z wait:0.4
+    # Pause on Errors (Run's menu), and End while it's paused
+    pointer click:65,$(stline 6) wait:0.3
+    pointer click:261,66 wait:0.4 key:Down key:Down key:Down key:Down key:Down key:Return wait:0.4
+    pointer click:290,783 wait:0.6 click:$(stapp 76 36) wait:1.2
+    away; shot error
+    expect_pixel "Pause on Errors: paused at the mistake" error 700 $(stline 10) ffff80
+    pointer click:472,94 wait:2.5
+    away; shot ended
+    [ "$(windows_of win95apprun)" = 0 ] && [ "$(windows_of win95studio)" = 1 ]
+    expect_true $? "End, while it's paused: the app ends" "$(query list | tr '\n' ' ')"
+}
+
 # --- an app's help, written in the Markdown Editor ----------------------------------
 suite_studiohelp() {
     say "studiohelp: Wayland Studio: Project > Add Help Page makes the help's first page and opens it in the Markdown Editor; another, linked from it; the Project window lists them"
@@ -5582,14 +5731,14 @@ suite_studiohelp() {
     for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
     sleep 1.5
     H=$STHOME/money/money.help
-    # Project > Add Help Page (the third item)
-    pointer click:171,66 wait:0.4 key:Down key:Down key:Down key:Return wait:2
+    # Project > Add Help Page (after Add Form, Add Table and Shared Code)
+    pointer click:171,66 wait:0.4 key:Down key:Down key:Down key:Down key:Return wait:2
     for _ in $(seq 20); do [ "$(windows_of win95markdown)" -ge 1 ] && break; sleep 0.25; done
     away; shot first
     grep -qx "# Contacts Help" "$H/index.md" 2>/dev/null && [ "$(windows_of win95markdown)" -ge 1 ]
     expect_true $? "the first page: index.md, headed with the app's title, open in the Markdown Editor" "$(cat "$H/index.md" 2>&1)"
     # back to the Studio (its taskbar button), another page, by its title
-    pointer click:150,783 wait:0.6 click:171,66 wait:0.4 key:Down key:Down key:Down key:Return wait:0.8
+    pointer click:150,783 wait:0.6 click:171,66 wait:0.4 key:Down key:Down key:Down key:Down key:Return wait:0.8
     away; shot ask
     pointer type:paying\ a\ bill key:Return wait:2
     for _ in $(seq 20); do [ "$(windows_of win95markdown)" -ge 2 ] && break; sleep 0.25; done
@@ -5870,7 +6019,7 @@ JS
     for _ in $(seq 40); do [ "$(windows_of win95studio)" -ge 1 ] && break; sleep 0.25; done
     sleep 1.5
     # Graph in the Toolbox (double-click): the Graph Editor; Candlestick
-    pointer click:69,143 wait:0.5 click:99,623 click:99,623 wait:1
+    pointer click:69,143 wait:0.5 $(sttool Graph) wait:1
     pointer click:537,334 wait:0.4
     away; shot editor-type
     # Data: Bars, a bar a Day, its Close, Open, High, Low and Volume
@@ -6571,7 +6720,7 @@ $(echo "$colors" | tr ' ' '\n')"
     done < <(python3 -I "$HERE/schemes.py" "$REPO/apps/common/wayland95settings.cpp")
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings taskbar layout traylayout shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings taskbar layout traylayout shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioforms studiodebug studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 # none may be left off that list (but the look* ones, which only make pictures)
 for s in $(declare -F | sed -n 's/^declare -f suite_//p' | grep -v '^look'); do
     case " ${ALL[*]} " in *" $s "*) ;; *) echo "suite_$s isn't in ALL: a full run would leave it out" >&2; exit 2 ;; esac

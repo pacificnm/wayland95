@@ -104,7 +104,7 @@ print('%d,%d,%d' % tuple(d[i:i + 3]))"; }
         exit 1
     fi
     # (the VM says so by asking for a page with this name)
-    if grep -q "has-wayland95=installed,qt6-qmltooling-plugins=installed," "$RUN/www.log"; then
+    if grep -q "has-qt6-qmltooling-plugins=installed,wayland95=installed," "$RUN/www.log"; then
         echo "PASS  apt installed it with the Qt package the Studio's breakpoints need"
     else
         echo "FAIL  the package and qt6-qmltooling-plugins are installed"; grep has- "$RUN/www.log"

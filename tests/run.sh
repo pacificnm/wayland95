@@ -5296,7 +5296,7 @@ PY
     away; shot editor
     pointer click:448,244 wait:0.8   # (Choose… beside Icon)
     away; shot editor-chooser
-    expect_pixel "the chooser opens over the Menu Editor (its title bar, not the editor's grey)" editor-chooser 340 230 '!c0c0c0'
+    expect_pixel "the chooser opens over the Menu Editor (its title bar, not the editor's grey)" editor-chooser 340 219 '!c0c0c0'
     pointer key:Right key:Right key:Right key:Right wait:0.3 key:Return wait:0.5
     away; shot editor-chosen
     pointer click:659,593 wait:0.5 key:ctrl+s wait:0.6   # (the Menu Editor's OK)

@@ -6238,6 +6238,19 @@ Skin=solaris-11"
     pointer key:Escape wait:0.4
     query close M; sleep 0.6
 
+    # its tabs: all as high as the chosen one, with room above their text
+    HOME=$WORK/home-$SUITE XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        "$BUILD/win95control" --applet taskbar >"$WORK/$SUITE-tabs.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do query list | grep -q "^Taskbar Properties|" && break; sleep 0.25; done
+    sleep 1; query maximize "Taskbar Properties"; sleep 0.8; away; shot solaris-tabs
+    expect_color "Solaris 11: the chosen tab's top edge" solaris-tabs 40 28 4a5f73
+    expect_color "the other tab is as high" solaris-tabs 160 28 6c7280
+    local room; room=$(magick "$WORK/$SUITE-solaris-tabs.png" -crop 120x4+122+29 +repage -colorspace gray -format '%[fx:round(minima*255)]' info:)
+    [ "$room" -ge 230 ]; expect_true $? "with 4 pixels between it and the text" "something as dark as $room there"
+    expect_color "(then the text)" solaris-tabs 160 33 2b2e33
+    query close "Taskbar Properties"; sleep 0.6
+
     # a missing skin: the shell and the programs fall back as the frames do
     settings_write "$mine
 Skin=nosuch

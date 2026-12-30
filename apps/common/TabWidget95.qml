@@ -89,11 +89,11 @@ FocusScope {
                     Rectangle { x: parent.width - 1; y: 2; width: 1; height: parent.height - 2; color: Theme.dark }
                     Rectangle { x: parent.width - 2; y: 1; width: 1; height: 1; color: Theme.dark }
                 }
-                Item { // a shaded skin's: a tab with round top corners
+                Item { // a shaded skin's: a tab with round top corners, all as
+                    // high as the selected one (which is in the accent color)
                     visible: Theme.shaded
-                    y: tab.selected ? 0 : 2
                     width: parent.width + 1
-                    height: tabs.tabHeight + 1 - y
+                    height: tabs.tabHeight + 1
                     clip: true
                     Rectangle {
                         width: parent.width
@@ -116,7 +116,8 @@ FocusScope {
                 Text {
                     id: label
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: Theme.flat ? (tab.selected ? -2 : -1) : tab.selected ? -1 : 1
+                    // (in the middle of the tab, without the 2 pixels the selected one is over the page)
+                    anchors.verticalCenterOffset: Theme.shaded ? (tab.selected ? -1 : 0) : Theme.flat ? (tab.selected ? -2 : -1) : tab.selected ? -1 : 1
                     text: tab.modelData
                     color: Theme.flat && tab.selected ? Theme.accentText : Theme.text
                     font.family: Theme.fontFamily

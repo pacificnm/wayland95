@@ -1,3 +1,9 @@
+wayland95 (0.44.0) trixie; urgency=medium
+
+  * Studio: Tabs, StatusBar, Number box, TreeView and ProgressBar elements, anchors, shared code, printing grids and reports, breakpoints. Taskbar: the battery's pop-up has a Power Settings button, and the calendar's buttons stay inside its pop-up. Solaris 11 skin: the Start button reaches the left edge of the screen. The Browse box is no longer cut off in Display, Sounds and Taskbar settings.
+
+ -- Wayland 95 <wayland95@localhost>  Wed, 30 Dec 2026 13:36:00 -0800
+
 wayland95 (0.43.2) trixie; urgency=medium
 
   * Taskbar: with many windows open their buttons get narrower instead of running over the notification area and the clock, and pointing at one shows its whole title. Solaris 11 skin: sharp charcoal text, sharp small icons, a curved Start button with just the icon, centered title bar buttons, even tabs, and no black outline on Studio apps' default buttons.

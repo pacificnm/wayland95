@@ -20,6 +20,16 @@ FocusScope {
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
+            if (W95.flat) {
+                ctx.lineWidth = 1.2;
+                ctx.strokeStyle = radio.checked ? W95.accent : W95.shadow;
+                ctx.beginPath(); ctx.arc(6, 6, 5, 0, Math.PI * 2); ctx.stroke();
+                if (radio.checked) {
+                    ctx.fillStyle = W95.accent;
+                    ctx.beginPath(); ctx.arc(6, 6, 2.4, 0, Math.PI * 2); ctx.fill();
+                }
+                return;
+            }
             ctx.lineWidth = 1;
             ctx.strokeStyle = W95.shadow;
             ctx.beginPath(); ctx.arc(6, 6, 5.5, Math.PI * 0.75, Math.PI * 1.75); ctx.stroke();
@@ -38,6 +48,7 @@ FocusScope {
         }
     }
     onCheckedChanged: circle.requestPaint()
+    Connections { target: W95; function onFlatChanged() { circle.requestPaint(); } }
 
     Text {
         id: label
@@ -57,7 +68,8 @@ FocusScope {
         width: label.implicitWidth + 4
         height: label.implicitHeight + 2
         color: "transparent"
-        border.color: W95.dark
+        border.color: W95.flat ? W95.accentLine : W95.dark
+        radius: W95.flat ? 4 : 0
         opacity: 0.6
     }
 

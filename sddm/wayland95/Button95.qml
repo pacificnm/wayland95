@@ -20,16 +20,25 @@ FocusScope {
         anchors.fill: parent
         color: "transparent"
         border.color: W95.dark
-        visible: button.isDefault || button.activeFocus
+        visible: !W95.flat && (button.isDefault || button.activeFocus)
     }
     Bevel {
         anchors.fill: parent
-        anchors.margins: (button.isDefault || button.activeFocus) ? 1 : 0
+        anchors.margins: !W95.flat && (button.isDefault || button.activeFocus) ? 1 : 0
         style: button.down ? "thinSunken" : "raised"
+        active: button.isDefault && button.enabled
+    }
+    // Home Panel: the keyboard's button has a brighter line
+    Rectangle {
+        visible: W95.flat && button.activeFocus
+        anchors.fill: parent
+        color: "transparent"
+        radius: 7
+        border.color: W95.accent
     }
 
     Text {
-        visible: !button.enabled
+        visible: !button.enabled && !W95.flat
         x: label.x + 1; y: label.y + 1
         text: label.text
         textFormat: Text.StyledText
@@ -43,14 +52,14 @@ FocusScope {
         anchors.verticalCenterOffset: button.down ? 1 : 0
         text: button.text
         textFormat: Text.StyledText
-        color: button.enabled ? W95.text : W95.disabledText
+        color: !button.enabled ? W95.disabledText : W95.flat && button.isDefault ? W95.accentText : W95.text
         font.family: W95.fontFamily
         font.pixelSize: W95.fontSize
     }
 
     // dotted focus rectangle
     Rectangle {
-        visible: button.activeFocus
+        visible: button.activeFocus && !W95.flat
         anchors.fill: parent
         anchors.margins: 4
         color: "transparent"

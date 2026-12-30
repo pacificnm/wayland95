@@ -49,7 +49,8 @@ FocusScope {
         id: box
         height: popup.items.length * popup.rowHeight + 2
         color: W95.window
-        border.color: W95.dark
+        border.color: W95.flat ? W95.accentLine : W95.dark
+        radius: W95.flat ? 6 : 0
 
         Repeater {
             model: popup.items
@@ -60,6 +61,7 @@ FocusScope {
                 y: 1 + index * popup.rowHeight
                 width: box.width - 2
                 height: popup.rowHeight
+                radius: W95.flat ? 5 : 0
                 color: popup.current === index ? W95.selection : "transparent"
                 Text {
                     x: 3

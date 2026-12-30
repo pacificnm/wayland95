@@ -1,0 +1,8 @@
+# The files the login screen's Home Panel look needs, from skins/: installed in
+# the theme's home-panel/ folder (CMakeLists.txt)
+home-panel/background.png
+home-panel/fonts/Inter.ttf
+home-panel/fonts/OFL-Inter.txt
+home-panel/icons/key.svg
+home-panel/icons/shutdown.svg
+home-panel/icons/start.svg

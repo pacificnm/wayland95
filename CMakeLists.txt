@@ -286,6 +286,13 @@ install(FILES session/wayland95.portal DESTINATION ${WAYLAND95_PORTAL_DIR})
 # /etc/sddm.conf.d/ does that (the live ISO's does, see live/config).
 set(WAYLAND95_SDDM_THEMES_DIR "/usr/share/sddm/themes" CACHE PATH "Where SDDM looks for login themes")
 install(DIRECTORY sddm/wayland95 DESTINATION ${WAYLAND95_SDDM_THEMES_DIR})
+# its Home Panel look's files: copies of the skin's, as the login screen can't
+# count on the desktop's folders (sddm/assets.txt lists them; tests/login.sh
+# reads it too)
+file(STRINGS sddm/assets.txt _login_assets REGEX "^[^#]")
+foreach(_asset IN LISTS _login_assets)
+    install(FILES skins/${_asset} DESTINATION ${WAYLAND95_SDDM_THEMES_DIR}/wayland95/home-panel)
+endforeach()
 
 # The boot menu: a GRUB theme (grub/wayland95; its pictures are drawn by
 # grub/make-theme.py), with fonts made here from Liberation Sans and Mono.

@@ -948,6 +948,21 @@ QVariantMap ServiceManager::loginScreen() const
     out.insert(QStringLiteral("preview"),
                QUrl::fromLocalFile(themes + QStringLiteral("/wayland95/preview.png")).toString());
 
+    // how ours looks: the last skin= of theme.conf, then theme.conf.user
+    QString skin = QStringLiteral("windows95");
+    for (const char *name : { "/wayland95/theme.conf", "/wayland95/theme.conf.user" }) {
+        QFile f(themes + QLatin1String(name));
+        if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+            continue;
+        const QStringList lines = QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'));
+        for (const QString &line : lines) {
+            const qsizetype eq = line.indexOf(QLatin1Char('='));
+            if (eq > 0 && line.left(eq).trimmed() == QLatin1String("skin"))
+                skin = line.mid(eq + 1).trimmed();
+        }
+    }
+    out.insert(QStringLiteral("skin"), skin);
+
     // SDDM's settings: /usr/lib/sddm/sddm.conf.d, then /etc/sddm.conf.d (each
     // in name order), then /etc/sddm.conf; a later [Theme] Current= wins
     QStringList files;

@@ -1971,7 +1971,12 @@ the box, and Caps Lock is pointed out while you type one. On big screens it's
 drawn twice (or more) the size; `theme.conf` sets that (`scale`), the
 desktop color and an optional picture. It's self-contained (the login
 screen runs before anyone logs in, so it can't use the desktop's own QML)
-and uses the Wayland 95 Standard colors.
+and uses the Wayland 95 Standard colors, or the Home Panel skin's: **Log-on
+Screen...** beside the skin in **Control Panel > Display > Appearance** gives it
+the look chosen there (with an administrator's password; OK and Apply never
+touch it). That writes `skin=home-panel` or `skin=windows95` to
+`theme.conf.user` in the theme's folder. If one of that look's files is missing
+or broken, it's the Windows 95 one.
 
 The live ISO and installs from it use it. Elsewhere it's installed but not
 chosen, since it's the login screen for every desktop on the computer:

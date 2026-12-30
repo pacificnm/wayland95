@@ -20,6 +20,7 @@ FocusScope {
     Bevel {
         anchors.fill: parent
         style: "sunken"
+        active: input.activeFocus
         face: field.enabled ? W95.window : W95.face
     }
 
@@ -33,7 +34,7 @@ FocusScope {
         clip: true
         selectByMouse: true
         echoMode: field.password ? TextInput.Password : TextInput.Normal
-        passwordCharacter: "*"
+        passwordCharacter: W95.flat ? "●" : "*"
         color: field.enabled ? W95.text : W95.disabledText
         selectionColor: W95.selection
         selectedTextColor: W95.selectionText
@@ -58,13 +59,8 @@ FocusScope {
         anchors.verticalCenter: parent.verticalCenter
         width: 16
         height: parent.height - 4
-        Bevel { anchors.fill: parent; style: dropMouse.pressed ? "thinSunken" : "raised" }
-        Text {
-            anchors.centerIn: parent
-            text: "▼"
-            font.pixelSize: 7
-            color: W95.text
-        }
+        Bevel { anchors.fill: parent; style: dropMouse.pressed ? "thinSunken" : "raised"; visible: !W95.flat }
+        Arrow95 { anchors.centerIn: parent }
         MouseArea {
             id: dropMouse
             anchors.fill: parent

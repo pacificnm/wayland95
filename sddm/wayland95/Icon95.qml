@@ -13,10 +13,21 @@ Canvas {
     smooth: false
 
     onKindChanged: requestPaint()
+    // Home Panel's drawing (Main.qml has checked that it's there)
+    Connections { target: W95; function onFlatChanged() { icon.requestPaint(); } }
+    Image {
+        anchors.fill: parent
+        source: W95.flat ? "home-panel/" + icon.kind + ".svg" : ""
+        sourceSize: Qt.size(96, 96)
+        smooth: true
+        mipmap: true
+    }
 
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (W95.flat)
+            return;
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
         function frame(x, y, w, h, fill) { rect(x, y, w, h, "#000000"); rect(x + 1, y + 1, w - 2, h - 2, fill); }
 

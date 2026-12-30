@@ -30,6 +30,7 @@ FocusScope {
     Bevel {
         anchors.fill: parent
         style: "sunken"
+        active: combo.activeFocus
         face: W95.window
     }
     Rectangle {
@@ -37,6 +38,7 @@ FocusScope {
         y: 3
         width: parent.width - button.width - 7
         height: parent.height - 6
+        radius: W95.flat ? 4 : 0
         color: combo.activeFocus ? W95.selection : "transparent"
         Text {
             x: 2
@@ -56,13 +58,8 @@ FocusScope {
         anchors.verticalCenter: parent.verticalCenter
         width: 16
         height: parent.height - 4
-        Bevel { anchors.fill: parent; style: mouse.pressed ? "thinSunken" : "raised" }
-        Text {
-            anchors.centerIn: parent
-            text: "▼"
-            font.pixelSize: 7
-            color: W95.text
-        }
+        Bevel { anchors.fill: parent; style: mouse.pressed ? "thinSunken" : "raised"; visible: !W95.flat }
+        Arrow95 { anchors.centerIn: parent }
     }
     MouseArea {
         id: mouse

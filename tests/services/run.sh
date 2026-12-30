@@ -13,7 +13,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
-command -v wg >/dev/null || { echo "Missing wg (sudo apt install wireguard-tools)" >&2; exit 2; }
+[ "${1:-}" = --setup ] || command -v wg >/dev/null || { echo "Missing wg (sudo apt install wireguard-tools)" >&2; exit 2; }
 
 ROOT=$(mktemp -d /tmp/wayland95-services.XXXXXX)
 export W95_FAKE_ROOT=$ROOT
@@ -326,6 +326,30 @@ out=$(helper login-theme default 2>&1); expect $? "(again, with nothing to remov
 for bad in "" "breeze" "../wayland95" "wayland95 extra"; do
     out=$(helper login-theme $bad 2>&1); [ $? -ne 0 ] && [ ! -e "$SDDMCONF" ]
     expect $? "login-theme '$bad': refused" "$out"
+done
+
+# how it looks (Control Panel > Display > Appearance > Log-on Screen...)
+LT=$ROOT/usr/share/sddm/themes/wayland95; LU=$LT/theme.conf.user
+out=$(helper login-skin home-panel 2>&1); [ $? -ne 0 ] && [ ! -e "$LU" ]
+expect $? "login-skin home-panel without that look's files: refused, nothing written" "$out"
+mkdir -p "$LT/home-panel"; grep '^[^#]' "$REPO/sddm/assets.txt" | while read -r f; do cp "$REPO/skins/$f" "$LT/home-panel/"; done
+out=$(helper login-skin home-panel 2>&1)
+[ $? -eq 0 ] && [ "$(cat "$LU")" = "[General]
+skin=home-panel" ] && [ "$(stat -c %a "$LU")" = 644 ] && cmp -s "$LT/theme.conf" "$REPO/sddm/wayland95/theme.conf"
+expect $? "login-skin home-panel: skin= in theme.conf.user (theme.conf left alone; readable by SDDM)" "$out $(cat "$LU" 2>&1)"
+printf '[General]\ncolor=#102030\nskin = home-panel\nscale=2\n[Other]\nskin=mine\n' >"$LU"
+out=$(helper login-skin windows95 2>&1)
+[ $? -eq 0 ] && [ "$(cat "$LU")" = "[General]
+skin=windows95
+color=#102030
+scale=2
+[Other]
+skin=mine" ]
+expect $? "login-skin windows95: only that line changes" "$out $(cat "$LU" 2>&1)"
+cp "$LU" "$ROOT/theme.conf.user.was"
+for bad in "" "win98" "../home-panel" "home-panel extra" "home-panel;id" "HOME-PANEL"; do
+    out=$(helper login-skin $bad 2>&1); [ $? -ne 0 ] && cmp -s "$LU" "$ROOT/theme.conf.user.was"
+    expect $? "login-skin '$bad': refused" "$out"
 done
 
 # --- Samba ------------------------------------------------------------------------------

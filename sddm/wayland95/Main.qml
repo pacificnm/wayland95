@@ -13,7 +13,46 @@ Rectangle {
 
     width: 1024
     height: 768
-    color: config.stringValue("color") || "#008080"
+    color: W95.flat ? "#05070d" : config.stringValue("color") || "#008080"
+
+    // --- the look (theme.conf's skin=) -----------------------------------
+    // Home Panel only once each of its files (home-panel/) has loaded: if
+    // one is missing or broken, this stays the Windows 95 look, which needs
+    // no files. Logging in never waits for it.
+    readonly property bool homePanel: config.stringValue("skin") === "home-panel"
+    FontLoader {
+        id: panelFont
+        source: root.homePanel ? "home-panel/Inter.ttf" : ""
+    }
+    Image {
+        id: panelBackground
+        anchors.fill: parent
+        visible: W95.flat && !wallpaper.visible
+        source: root.homePanel ? "home-panel/background.png" : ""
+        fillMode: Image.PreserveAspectCrop
+    }
+    Repeater {
+        id: panelIcons
+        model: root.homePanel ? ["key", "shutdown", "start"] : []
+        Image {
+            required property string modelData
+            visible: false
+            source: "home-panel/" + modelData + ".svg"
+            sourceSize: Qt.size(96, 96)
+            onStatusChanged: root.checkLook()
+        }
+    }
+    function checkLook() {
+        let ready = homePanel && panelFont.status === FontLoader.Ready && panelBackground.status === Image.Ready
+                && panelIcons.count === 3;
+        for (let i = 0; ready && i < panelIcons.count; ++i)
+            ready = !!panelIcons.itemAt(i) && panelIcons.itemAt(i).status === Image.Ready;
+        if (ready)
+            W95.flatFamily = panelFont.name;
+        W95.flat = ready;
+    }
+    Connections { target: panelFont; function onStatusChanged() { root.checkLook(); } }
+    Connections { target: panelBackground; function onStatusChanged() { root.checkLook(); } }
 
     // logical pixels: the dialog is laid out at Win95 sizes, then the
     // whole screen scaled by a whole number on big screens
@@ -171,8 +210,8 @@ Rectangle {
                 height: 54
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#000000" }
-                    GradientStop { position: 1; color: "#808080" }
+                    GradientStop { position: 0; color: W95.flat ? "#0f2229" : "#000000" }
+                    GradientStop { position: 1; color: W95.flat ? W95.face : "#808080" }
                 }
                 Image {
                     id: logo
@@ -180,8 +219,10 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 32
                     height: 32
-                    source: "logo.png"
-                    smooth: false
+                    source: W95.flat ? "home-panel/start.svg" : "logo.png"
+                    sourceSize: W95.flat ? Qt.size(96, 96) : undefined
+                    smooth: W95.flat
+                    mipmap: W95.flat
                 }
                 Row {
                     x: logo.x + logo.width + 10
@@ -190,15 +231,15 @@ Rectangle {
                     spacing: 4
                     Text {
                         text: "Wayland"
-                        color: "#c0c0c0"
-                        font.family: "Liberation Sans"
+                        color: W95.flat ? W95.text : "#c0c0c0"
+                        font.family: W95.fontFamily
                         font.pixelSize: 26
                         font.bold: true
                     }
                     Text {
                         text: "95"
-                        color: "#ffffff"
-                        font.family: "Liberation Sans"
+                        color: W95.flat ? W95.accent : "#ffffff"
+                        font.family: W95.fontFamily
                         font.pixelSize: 26
                     }
                 }
@@ -206,8 +247,8 @@ Rectangle {
             // etched line under the banner
             Column {
                 y: banner.height
-                Rectangle { width: logon.body.width; height: 1; color: W95.shadow }
-                Rectangle { width: logon.body.width; height: 1; color: W95.highlight }
+                Rectangle { width: logon.body.width; height: 1; color: W95.flat ? W95.line : W95.shadow }
+                Rectangle { width: logon.body.width; height: 1; color: W95.flat ? "transparent" : W95.highlight }
             }
 
             Icon95 {
@@ -423,7 +464,7 @@ Rectangle {
             Dialog95 {
                 title: "Shut Down"
                 width: 340
-                height: 21 + 3 + 88 + shutDown.options.length * 22
+                height: body.y + 3 + 88 + shutDown.options.length * 22
                 x: Math.round((ui.width - width) / 2)
                 y: Math.round((ui.height - height) / 2)
 
@@ -516,7 +557,10 @@ Rectangle {
         else
             userField.forceActiveFocus();
     }
-    Component.onCompleted: start()
+    Component.onCompleted: {
+        checkLook();
+        start();
+    }
     // the window gets keyboard focus a moment after it's shown
     Timer {
         interval: 200

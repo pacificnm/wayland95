@@ -17,6 +17,37 @@ PropertySheet {
     property string wallpaper: Wayland95Settings.wallpaper
     property string mode: Wayland95Settings.wallpaperMode
 
+    // ---- the log-on screen's look (wayland95-services login-skin)
+    property bool loginBusy: false
+    function useSkinAtLogOn() {
+        const title = "Log-on Screen", login = Services.loginScreen(), skin = shownSkin;
+        const say = (text, icon) => messageBox.show(title, text, icon || "info", ["OK"], function () {});
+        if (!login.installed) {
+            say("Wayland 95's log-on screen isn't installed (/usr/share/sddm/themes/wayland95).", "error");
+            return;
+        }
+        const off = login.ours ? "" : "\n\nThis computer uses another log-on screen now. To see Wayland 95's, choose it "
+                                      + "in Passwords, Log On.";
+        if (login.skin === skin.id) {
+            say("Wayland 95's log-on screen already has the " + skin.name + " look." + off);
+            return;
+        }
+        messageBox.show(title, "Give Wayland 95's log-on screen the " + skin.name + " look?\n\nIt's the same for everyone on "
+                        + "this computer, and changing it asks for an administrator's password." + off,
+                        "question", ["Yes", "No"], function (answer) {
+            if (answer !== "Yes" && answer !== 0)
+                return;
+            loginBusy = true;
+            Services.admin(["login-skin", skin.id], "", function (ok, output) {
+                loginBusy = false;
+                if (ok)
+                    say("The log-on screen has the " + skin.name + " look from the next time it shows.");
+                else
+                    say(output || "The log-on screen couldn't be changed.", "error");
+            });
+        });
+    }
+
     // ---- Screen Saver state
     property string saverId: Wayland95Settings.screenSaver
     property int saverWait: Wayland95Settings.screenSaverWait
@@ -576,11 +607,22 @@ PropertySheet {
         ComboBox95 {
             x: 60
             y: appearancePreview.height + 10
-            width: parent.width - x
+            width: parent.width - x - loginButton.width - 6
             popupMenu: sheet.popupMenu
             model: sheet.skins.map(function (s) { return s.name; })
             currentIndex: sheet.skins.findIndex(function (s) { return s.id === sheet.shownSkin.id; })
             onActivated: (i) => sheet.chooseSkin(sheet.skins[i].id)
+        }
+        // never by itself, with OK or Apply: the log-on screen is everyone's,
+        // and changing it takes an administrator
+        Button95 {
+            id: loginButton
+            anchors.right: parent.right
+            y: appearancePreview.height + 9
+            width: 104
+            text: "Log-on Screen..."
+            enabled: !sheet.loginBusy && (sheet.shownSkin.id === "windows95" || sheet.shownSkin.id === "home-panel")
+            onClicked: sheet.useSkinAtLogOn()
         }
         // (a skin with colors of its own doesn't use the scheme's)
         Text {

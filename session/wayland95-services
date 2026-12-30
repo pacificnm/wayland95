@@ -26,6 +26,9 @@
 #   update-source         Wayland 95's update repository, for apt
 #   login-theme wayland95|default   the login screen: Wayland 95's own SDDM
 #                           theme, or whatever SDDM used before
+#   login-skin windows95|home-panel   how Wayland 95's own login screen looks:
+#                           skin= in its theme.conf.user (the rest of that file
+#                           is kept)
 #   unit ... wireguard | wireguard:NAME   every tunnel, or one (wg-quick@NAME)
 #   wg-list               the tunnels (/etc/wireguard/NAME.conf): NAME enabled active
 #   wg-show NAME          one tunnel's settings and state, without its secrets
@@ -982,6 +985,30 @@ login-theme)
     esac
     ;;
 
+login-skin)
+    # (SDDM reads theme.conf.user after theme.conf; it isn't the package's, so
+    # an update leaves it alone)
+    [ $# -eq 1 ] || die "usage: login-skin windows95|home-panel"
+    theme=/usr/share/sddm/themes/wayland95
+    [ -f "$theme/Main.qml" ] || die "Wayland 95's login screen isn't installed ($theme)."
+    case "$1" in
+    windows95) ;;
+    home-panel)
+        for f in background.png Inter.ttf key.svg shutdown.svg start.svg; do
+            [ -f "$theme/home-panel/$f" ] || die "The log-on screen's Home Panel files aren't installed ($theme/home-panel/$f)."
+        done
+        ;;
+    *) die "login-skin: windows95 or home-panel" ;;
+    esac
+    conf=$theme/theme.conf.user
+    { [ ! -e "$conf" ] || cat "$conf"; } | awk -v skin="$1" '
+        /^[ \t]*\[/ { general = ($0 ~ /^[ \t]*\[General\][ \t\r]*$/) }
+        general && /^[ \t]*skin[ \t]*=/ { next }
+        { print }
+        general && !done && /^[ \t]*\[/ { print "skin=" skin; done = 1 }
+        END { if (!done) print "[General]\nskin=" skin }' | put "$conf"
+    ;;
+
 fw-save)
     command -v nft >/dev/null || die "nftables isn't installed (sudo apt install nftables)."
     enabled=no exceptions=yes ping=no log=no
@@ -1295,6 +1322,6 @@ ollama-config)
     ;;
 
 *)
-    die "usage: wayland95-services unit|ssh-config|pg-config|pg-role|my-config|my-role|my-password|nginx-config|www-own|smb-config|smb-password|wg-list|wg-show|wg-save|wg-import|wg-delete|update-source|login-theme|fw-save|journal|journal-boots|smart|smart-test|ollama-install|ollama-remove|ollama-config ..."
+    die "usage: wayland95-services unit|ssh-config|pg-config|pg-role|my-config|my-role|my-password|nginx-config|www-own|smb-config|smb-password|wg-list|wg-show|wg-save|wg-import|wg-delete|update-source|login-theme|login-skin|fw-save|journal|journal-boots|smart|smart-test|ollama-install|ollama-remove|ollama-config ..."
     ;;
 esac

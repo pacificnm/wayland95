@@ -133,7 +133,8 @@ public:
     // currentName (that theme's own name), ours (it's Wayland 95's), other /
     // otherName / otherPreview (the theme SDDM would use without ours),
     // ourFile (/etc/sddm.conf.d/wayland95.conf is there), overriddenBy (the
-    // file that wins over ours, if one does), preview (our theme's picture)
+    // file that wins over ours, if one does), preview (our theme's picture),
+    // skin (how our theme looks: "windows95" or "home-panel")
     Q_INVOKABLE QVariantMap loginScreen() const;
 
 signals:

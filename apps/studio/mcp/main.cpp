@@ -1369,17 +1369,29 @@ QList<Tool> tools()
     t << Tool{ QStringLiteral("set_code"),
                QStringLiteral("Set the JavaScript for one event: an element's (element and event, like clicked) or the form's "
                               "(no element; event load, current, saved, validationFailed, unload, or general for functions and "
-                              "variables the form's code shares). Empty code takes it away. studio_manual code.md has the API."),
+                              "variables the form's code shares). shared: true (no form, no event): the project's Shared Code, all of it: "
+                              "functions and properties every form's code has by name. Empty code takes it away. studio_manual "
+                              "code.md has the API."),
                schema({ { QStringLiteral("path"), prop("string", pathHelp) },
                         { QStringLiteral("form"), prop("string", QStringLiteral("The form")) },
                         { QStringLiteral("element"), prop("string", QStringLiteral("The element (none: the form's own code)")) },
                         { QStringLiteral("event"), prop("string", QStringLiteral("The event")) },
+                        { QStringLiteral("shared"), prop("boolean", QStringLiteral("The project's Shared Code, not a form's")) },
                         { QStringLiteral("code"), prop("string", QStringLiteral("JavaScript")) } },
-                      { QStringLiteral("path"), QStringLiteral("form"), QStringLiteral("event"), QStringLiteral("code") }),
+                      { QStringLiteral("path"), QStringLiteral("code") }),
                [](const QJsonObject &a) {
                    Loaded l = loadArg(a);
                    if (!l.ok())
                        return fail(l.error);
+                   if (a.value(QLatin1String("shared")).toBool()) {
+                       const QString code = str(a, "code");
+                       if (code.trimmed().isEmpty())
+                           l.project.remove(QStringLiteral("shared"));
+                       else
+                           l.project.insert(QStringLiteral("shared"), code);
+                       return saved(l.path, l.project, code.trimmed().isEmpty() ? QStringLiteral("Took away the Shared Code.")
+                                                                                : QStringLiteral("Set the Shared Code."));
+                   }
                    QJsonArray forms = l.project.value(QLatin1String("forms")).toArray();
                    const int fi = indexNamed(forms, str(a, "form"));
                    if (fi < 0)

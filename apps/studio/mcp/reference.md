@@ -121,6 +121,9 @@ event code, `forms.md` and `data-designer.md` say what everything does.
 - `code`: the form's events (`load`, `current`, `saved`,
   `validationFailed`, `unload`) and `general`: functions and variables
   that the form's other code can use.
+- A function several forms use goes once in the project's `shared` (a
+  string, like `general`; set_code with `shared: true`): every form's code
+  calls it by name. It has no `form` or elements: pass them in.
 
 ## An element
 

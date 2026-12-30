@@ -876,6 +876,19 @@ moved by code: menu1 0,0,500,20 | still 8,28,80,17 | middle 210,28,80,17 | leftL
 smaller: menu1 0,0,300,20 | still 8,28,80,17 | middle 110,28,80,17 | leftList 8,52,139,200 | rightList 153,52,139,200 | okButton 302,268,80,24'
 [ "$out" = "$want" ]; expect_true $? "each anchor as the form is resized, back to where it was, and after code moved one" "$(diff <(echo "$want") <(echo "$out"))"
 
+echo "== Shared Code"
+mkdir "$WORK/shared"
+python3 "$HERE/shared.py" "$WORK/shared"
+out=$(cd "$WORK/shared" && timeout 60 "$RUN" shared.w95proj 2>&1 | sed -n 's/^qml: T //p; /ReferenceError/p')
+want='first 1:05 Hello shared
+second Hello its own
+visits 2 First,Second 2 0:05
+set 10
+Shared Code, line 6: ReferenceError: nothingHere is not defined'
+[ "$out" = "$want" ]; expect_true $? "every form's code calls it by name and shares its properties; a form's own comes first; its errors say where" "$(diff <(echo "$want") <(echo "$out"))"
+out=$("$RUN" --check "$WORK/shared/broken.w95proj" 2>&1)
+code=$?; echo "$out" | grep -q '^Shared Code, line 2: ' && [ $code -ne 0 ]; expect_true $? "a mistake in it is found by Check for Problems, once" "$out"
+
 echo "== Files, timers, sliders, song tags, the visualizer, column widths"
 # newelements.py: App's file boxes (answered by code), listFiles, fileInfo, readTags; a Timer;
 # Sliders; a MediaPlayer's tags and its loaded and positionChanged events; a Visualizer of

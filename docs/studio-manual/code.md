@@ -53,6 +53,35 @@ with its parentheses, the cursor between them), **Escape** closes the
 list, and **Ctrl+Space** opens it any time. The line under the code says
 what the chosen one takes and does.
 
+### Shared Code
+
+A function that several forms need goes in the project's **Shared Code**
+once, not in each form's (General): **Project > Shared Code**, *Shared
+Code* in the Project window, or *(Shared Code)* at the end of the code
+window's **Object** list. It's written like (General):
+
+```
+property string lastFolder: "~"
+function clock(ms) {
+    var s = Math.round(ms / 1000);
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+```
+
+and every form's code calls it by its name: `timeLabel.text = clock(player1.position);`.
+
+- There's one of it for the whole app: when one form sets `lastFolder`,
+  the others see it.
+- `App`, `Db` and `AppDates` are there, but no `form` and no elements,
+  as it belongs to no form. Give a function what it needs:
+  `function warn(form, text) { form.msgBox(text, "Careful", "warning"); }`,
+  called as `warn(form, "It's full.")`.
+- A form's own function (or element) of the same name comes first there.
+- A test, or code anywhere, can also say `App.shared.clock(65000)`.
+
+To tidy up copies: put one in the Shared Code, delete the forms', and
+leave the calls as they are.
+
 ## What code can use
 
 Everything on the form is in reach by its name, and so are:

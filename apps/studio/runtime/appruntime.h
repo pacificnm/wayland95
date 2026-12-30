@@ -96,6 +96,9 @@ class AppRuntime : public QObject
     // App.tabs: Guitar Pro and MusicXML files: readInfo, readInfoMany (apptabs.h)
     Q_PROPERTY(QObject *tabs READ tabs CONSTANT)
     Q_PROPERTY(QObject *image READ image CONSTANT)
+    // the project's Shared Code: its functions and properties, which forms'
+    // code also has by name (null if there's none)
+    Q_PROPERTY(QObject *shared READ shared CONSTANT)
     // the web address of the app's own it was started with ("" if none)
     Q_PROPERTY(QString url READ url CONSTANT)
     // it has help pages (the project's NAME.help/), for App.showHelp() and F1
@@ -129,6 +132,7 @@ public:
     QObject *system();
     QObject *audio();
     QObject *image();
+    QObject *shared();
     QObject *drives();
     QObject *cd();
     QObject *tabs();
@@ -254,6 +258,9 @@ private:
     QQmlEngine *m_engine;
     AppDatabase *m_db;
     QHash<QString, QQmlComponent *> m_components;
+    QQmlContext *formContext(); // what forms are made in: the Shared Code's names, under their own
+    QQmlContext *m_formContext = nullptr;
+    QObject *m_shared = nullptr;
     QList<QPointer<QObject>> m_open;
     QPointer<QQmlComponent> m_fileWindow;
     bool m_testing = false;

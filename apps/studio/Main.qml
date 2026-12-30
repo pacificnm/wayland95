@@ -82,6 +82,7 @@ Window {
     property alias db: db
 
     readonly property bool modalOpen: fileDialog.visible || msgBox.visible || popup.visible || dialogs.open
+    readonly property bool showingShared: viewKind === "form" && viewMode === "code" && codeObject === sharedCode
     readonly property bool designing: viewKind === "form" && viewMode === "object"
 
     Component.onCompleted: {
@@ -272,7 +273,7 @@ Window {
         }
         var form = currentForm();
         selection = form ? selection.filter(function (n) { return controlOf(form, n) !== null; }) : [];
-        if (codeObject !== "" && (!form || !controlOf(form, codeObject))) {
+        if (codeObject !== "" && codeObject !== sharedCode && (!form || !controlOf(form, codeObject))) {
             codeObject = "";
             codeEvent = "general";
         }
@@ -424,7 +425,10 @@ Window {
         if (!form)
             return;
         var events, have;
-        if (name === "") {
+        if (name === sharedCode) {
+            events = [{ name: "general" }];
+            have = {};
+        } else if (name === "") {
             events = registry.form.events;
             have = form.code || {};
         } else {
@@ -444,12 +448,21 @@ Window {
         viewMode = "code";
         codeWindow.focusEditor();
     }
+    // the code window's Object for the project's Shared Code (no element can have that name)
+    readonly property string sharedCode: "(Shared Code)"
+    function openSharedCode() {
+        if (!currentForm() && project.forms.length)
+            openForm(project.forms[0].name, "code");
+        viewCode(sharedCode);
+    }
     function setCode(target, eventName, text) {
         var form = currentForm();
         if (!form)
             return;
         change(function () {
-            if (target === "") {
+            if (target === sharedCode) {
+                project.shared = text;
+            } else if (target === "") {
                 if (!form.code)
                     form.code = {};
                 form.code[eventName] = text;
@@ -1979,6 +1992,7 @@ Window {
         return [
             { text: "Add &Form", action: addForm },
             { text: "Add &Table", action: addTable },
+            { text: "&Shared Code", enabled: project.forms.length > 0, action: openSharedCode },
             { text: "Add &Help Page...", action: addHelpPage },
             { text: "New Pla&n...", action: function () { studio.newProjectFile("plan", ""); } },
             { text: "New Spe&c...", action: function () { studio.newProjectFile("spec", ""); } },
@@ -2329,7 +2343,7 @@ Window {
                 color: Theme.titleActiveText
                 font.bold: true
                 text: studio.viewKind === "" ? "Nothing is open"
-                    : studio.viewName + (studio.viewKind === "form" ? " (Form)" : " (Table)")
+                    : studio.showingShared ? "Shared Code" : studio.viewName + (studio.viewKind === "form" ? " (Form)" : " (Table)")
             }
         }
         Row {
@@ -2410,6 +2424,7 @@ Window {
             studio.project.forms.forEach(function (f) {
                 out.push({ kind: "form", name: f.name, note: studio.project.app.startForm === f.name ? "  (startup)" : "" });
             });
+            out.push({ kind: "shared", name: "Shared Code", note: (studio.project.shared || "").trim() !== "" ? "" : "  (none yet)" });
             out.push({ kind: "head", label: "Tables" });
             studio.project.tables.forEach(function (t) { out.push({ kind: "table", name: t.name, note: t.source === "api" ? "  (" + t.api + " API)" : "" }); });
             out.push({ kind: "head", label: "Help", help: true });
@@ -2451,7 +2466,8 @@ Window {
                 readonly property bool head: modelData.kind === "head"
                 readonly property bool isFile: modelData.kind === "file"
                 readonly property bool current: isFile ? studio.selectedFile === modelData.file
-                    : !head && studio.viewKind === modelData.kind && studio.viewName === modelData.name
+                    : modelData.kind === "shared" ? studio.showingShared
+                    : !head && !studio.showingShared && studio.viewKind === modelData.kind && studio.viewName === modelData.name
                 // (a file's indent, by how deep it is)
                 readonly property int indent: isFile ? 6 + modelData.depth * 14 : 0
                 width: explorerList.width
@@ -2538,6 +2554,10 @@ Window {
                                     { separator: true },
                                     { text: "&Remove", action: function () { studio.removeHelpPage(file); } },
                                 ]);
+                            return;
+                        }
+                        if (entry.modelData.kind === "shared") {
+                            studio.openSharedCode();
                             return;
                         }
                         if (!entry.current) {

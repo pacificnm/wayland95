@@ -1,5 +1,7 @@
 // tests/studio/run.sh: a DataGrid of an API table read a page at a time, without waiting
 // (Loading... meanwhile): 10 rows and More..., the next 10, the last 3; a search goes to the API
+// (open until Test.done(): with nothing to wait for the test would end, a slow answer still to come)
+Test.wait(30000, function () { Test.check(false, "it took too long"); Test.done(); });
 var g = Test.element("Main", "grid");
 // the next thing, once the grid has its rows
 function then(fn) {

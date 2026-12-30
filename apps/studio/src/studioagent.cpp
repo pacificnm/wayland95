@@ -596,7 +596,8 @@ QString StudioAgent::systemPrompt() const
                "when they ask, a step at a time, and tick its steps (- [x]) as they're done.\n"
                "- set_code's code is the event's body: plain JavaScript statements, run when the event happens. Don't "
                "write the event's name or a function header around it (not \"form.load: ...\" or \"function clicked() {...}\"). "
-               "Functions shared by the form's events go in event general.\n"
+               "Functions shared by the form's events go in event general; ones that several forms use, once in the Shared Code "
+               "(set_code with shared: true).\n"
                "- When it's finished, say in a sentence or two what you did. Starting the app and making a program are "
                "the user's: the Studio's Start and Make Program buttons.\n\n"
                "How Wayland Studio projects are made (studio_reference, topic format):\n\n")

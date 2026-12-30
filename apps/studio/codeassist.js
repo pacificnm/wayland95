@@ -52,6 +52,7 @@ var FORM = [
     fn("close", "()", "Close the form."),
 ];
 var APP = [
+    prop("shared", "The Shared Code's functions and properties (forms' code has them by name too)."),
     fn("openForm", "(name, args)", "Open a form: App.openForm(\"Orders\", { customer: 3 }). It gets args as form.args."),
     fn("showForm", "(name, args)", "Bring an open form to the front, or open it."),
     fn("form", "(name)", "An open form, or null."),

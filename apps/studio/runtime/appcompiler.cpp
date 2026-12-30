@@ -212,6 +212,22 @@ QString nameProblem(const QString &name, bool element)
     return QString();
 }
 
+QString sharedQml(const QJsonObject &project, QJsonArray *lines)
+{
+    const QString code = project.value(QLatin1String("shared")).toString();
+    if (code.trimmed().isEmpty())
+        return QString();
+    Writer out;
+    out.add(QStringLiteral("// Shared Code - written by Wayland Studio; change the project, not this\n"
+                           "import QtQuick\nimport Win95Ui\nimport Win95App\n\nQtObject {\n"));
+    const int from = out.line;
+    out.add(indented(code, QStringLiteral("    ")) + QLatin1Char('\n'));
+    if (lines)
+        lines->append(QJsonObject{ { QStringLiteral("from"), from }, { QStringLiteral("to"), out.line - 1 } });
+    out.add(QStringLiteral("}\n"));
+    return out.text;
+}
+
 QString formQml(const QJsonObject &form, const QJsonObject &project, const QString &projectDir,
                 QJsonObject *assets, QJsonArray *lines, QStringList *problems)
 {
@@ -491,6 +507,12 @@ QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStri
     if (order.isEmpty() && problems)
         problems->append(QStringLiteral("The project has no forms."));
 
+    // ("_shared": no form can have that name)
+    QJsonArray sharedLines;
+    const QString shared = sharedQml(project, &sharedLines);
+    if (!shared.isEmpty())
+        lines.insert(QStringLiteral("_shared"), sharedLines);
+
     QJsonObject app = project.value(QLatin1String("app")).toObject();
     QString start = app.value(QLatin1String("startForm")).toString();
     if (!forms.contains(start)) {
@@ -510,6 +532,7 @@ QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStri
              // (Project > Secrets: what each ${secret:NAME} is, for the first run's questions; never their values)
              { QStringLiteral("secrets"), project.value(QLatin1String("secrets")) },
              { QStringLiteral("forms"), forms },
+             { QStringLiteral("shared"), shared },
              { QStringLiteral("order"), order },
              { QStringLiteral("lines"), lines },
              { QStringLiteral("assets"), assets },

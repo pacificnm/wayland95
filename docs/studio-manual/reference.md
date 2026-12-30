@@ -1069,6 +1069,7 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 
 | | |
 |---|---|
+| `App.shared` | The Shared Code's functions and properties (forms' code has them by name too). |
 | `App.openForm(name, args)` | Open a form: App.openForm("Orders", { customer: 3 }). It gets args as form.args. |
 | `App.showForm(name, args)` | Bring an open form to the front, or open it. |
 | `App.form(name)` | An open form, or null. |

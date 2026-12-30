@@ -20,6 +20,7 @@ FocusScope {
     // "" is the form itself
     readonly property string target: studio.codeObject
     readonly property string eventName: studio.codeEvent
+    readonly property bool shared: target === studio.sharedCode
 
     readonly property var objectNames: {
         studio.revision;
@@ -27,6 +28,7 @@ FocusScope {
         if (form) {
             for (var i = 0; i < form.controls.length; ++i)
                 names.push(form.controls[i].name);
+            names.push(studio.sharedCode);
         }
         return names;
     }
@@ -38,12 +40,17 @@ FocusScope {
             return [{ name: "general", hint: "The form's own functions and properties, for every event's code to use:\n"
                                               + "function total() { ... }   property int count: 0" }]
                 .concat(studio.registry.form.events);
+        if (shared)
+            return [{ name: "general", hint: "Functions and properties for every form's code, by name: function clock(ms) { ... }\n"
+                                              + "There's one of each property for the whole app. It has no form: give a function what it needs." }];
         var c = studio.controlOf(form, target);
         return c ? (studio.elementInfo(c.type).events || []) : [];
     }
     function stored(name) {
         if (!form)
             return "";
+        if (shared)
+            return studio.project.shared || "";
         if (target === "")
             return (form.code && form.code[name]) || "";
         var c = studio.controlOf(form, target);
@@ -86,16 +93,20 @@ FocusScope {
         var list = [];
         if (f && object === "") {
             list = ["general"].concat(studio.registry.form.events.map(function (e) { return e.name; }));
+        } else if (f && object === studio.sharedCode) {
+            list = ["general"];
         } else if (f) {
             var c = studio.controlOf(f, object);
             list = c ? (studio.elementInfo(c.type).events || []).map(function (e) { return e.name; }) : [];
         }
         var can = f !== null && list.indexOf(name) >= 0;
-        var key = can ? f.name + "/" + object + "/" + name : "";
+        var key = can ? (object === studio.sharedCode ? "" : f.name) + "/" + object + "/" + name : "";
         if (key !== loadedKey)
             flush();
         var text = "";
-        if (can && object === "")
+        if (can && object === studio.sharedCode)
+            text = studio.project.shared || "";
+        else if (can && object === "")
             text = (f.code && f.code[name]) || "";
         else if (can)
             text = (studio.controlOf(f, object).events || {})[name] || "";
@@ -144,7 +155,7 @@ FocusScope {
             }
         });
         return {
-            elements: f.controls.map(function (c) { return { name: c.name, type: c.type }; }),
+            elements: shared ? [] : f.controls.map(function (c) { return { name: c.name, type: c.type }; }),
             table: (f.props && f.props.table) || "",
             fields: fields,
             tables: p.tables.map(function (t) { return t.name; }),
@@ -152,7 +163,7 @@ FocusScope {
             forms: p.forms.map(function (x) { return x.name; }),
             items: items,
             gridTables: gridTables,
-            general: eventName === "general" ? "" : ((f.code && f.code.general) || ""),
+            general: shared ? "" : (p.shared || "") + "\n" + (eventName === "general" ? "" : ((f.code && f.code.general) || "")),
             registry: studio.registry,
         };
     }
@@ -247,6 +258,7 @@ FocusScope {
             font.family: Theme.monoFamily
             color: Theme.shadow
             text: !code.editable ? "(this element has no events)"
+                : code.shared ? "// functions and properties for every form"
                 : code.eventName === "general" ? "// " + (code.form ? code.form.name : "") + ": functions and properties"
                 : "function " + (code.target === "" ? "form" : code.target) + "_" + code.eventName + "() {"
         }

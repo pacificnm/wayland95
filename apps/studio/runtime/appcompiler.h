@@ -40,6 +40,9 @@ QJsonObject compile(const QJsonObject &project, const QString &projectDir, QStri
                     const QString &helpFolder = QString());
 
 // one form's QML (what View > QML Source shows)
+// the project's Shared Code (its functions and properties, for every form's
+// code to use by name) as QML; "" if there's none
+QString sharedQml(const QJsonObject &project, QJsonArray *lines = nullptr);
 QString formQml(const QJsonObject &form, const QJsonObject &project, const QString &projectDir,
                 QJsonObject *assets = nullptr, QJsonArray *lines = nullptr, QStringList *problems = nullptr);
 

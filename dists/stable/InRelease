@@ -4,31 +4,31 @@ Hash: SHA512
 Architectures: amd64
 Codename: stable
 Components: main
-Date: Wed, 30 Dec 2026 19:23:35 +0000
+Date: Wed, 30 Dec 2026 21:44:53 +0000
 Description: Wayland 95 updates
 Label: Wayland 95
 Origin: Wayland 95
 Suite: stable
 MD5Sum:
- cd58ce1f309ec7112fdad88bf326a74e             1486 Release
- 786a10f6ec6a84882a0b52e8271116f2             9414 main/binary-amd64/Packages
- 0939b12b2487225ab385d5d4e37cd5b7             1939 main/binary-amd64/Packages.gz
+ 349528c3722810c185797b017f444a34             1486 Release
+ c27333ddea71d9454e9a7c49bf01001a             9438 main/binary-amd64/Packages
+ 2740179e1c73b6ff6a3e685562ed785d             1965 main/binary-amd64/Packages.gz
 SHA1:
- db293d67beaa55924a249191b91fa193420acb11             1486 Release
- 6ab2bf594376db2a619ba780fda26248c71bd610             9414 main/binary-amd64/Packages
- c9e1393ff8d68d0adb372332ee799910e512768b             1939 main/binary-amd64/Packages.gz
+ 6df3f1b3a23e7589bc29a221f9768669dcf9c49d             1486 Release
+ b5d0ac4f5b840dbaa41a3f850a969a4570f5da8a             9438 main/binary-amd64/Packages
+ fd95c54c6343f398acbee00c55e60ef35bf5b674             1965 main/binary-amd64/Packages.gz
 SHA256:
- e7e160b1b3a148f08054f0a588f754389eee2c47b911a01412d8add1ec9683c6             1486 Release
- 1a6e18c2ed6169b91b932069c58ed97dc5464356e02ea1243d1498e7bb53a4d7             9414 main/binary-amd64/Packages
- 43a0b1dd090b3b197ab37ab2e296ccae3b609bdee812b00ed54a366ca0b8db82             1939 main/binary-amd64/Packages.gz
+ e2e7eb86436210e0d7ebd930da3a5708df92f9622c510ec9d8a23ce97ae9d8ac             1486 Release
+ 65907ba96159fc3ac195f27515642cf9ae14ee6938f860a7aa6d90d989d0ae71             9438 main/binary-amd64/Packages
+ 6d65513a2edf2bd98a78e15d2f309c43bd4eeb167c3c3e3dbbc0292c0ddc20a3             1965 main/binary-amd64/Packages.gz
 SHA512:
- ad54ca1b9191ddb43985c50bdebfde117de3f8eb8282fb3509378be97cdf32b396237f53cb8b665dc3d81c977cbfdd821cc1ed105219acfffcd95863f697f3ad             1486 Release
- 6f4f3dd45d5a34cfcc95a1c8cb2e82afc65d1e69dde2ed25e2c27cc004e5df80dfaf9bf5d843db723c0a5ed8a7e7b3ae788cb29d4736be9e3f2fafe603e2b132             9414 main/binary-amd64/Packages
- da05b144086bed016e1c5570a46feca5853b61b0d04926dbc9d8d4b4479e57b6dda87f04eb504875ee5c3543cfc9c6096bcb2583b898c01a1934a2f309e9dfcc             1939 main/binary-amd64/Packages.gz
+ 051a6f1c4a49f201985b997df5938d2e2546a567d96ae46fbab706068a4db67a9a42e96e3883712741948d20a1414b7f333f3055ac7b9ac4a45132d1b151bc60             1486 Release
+ 533042b28ac929837d2d49092223b05d66c246729a0525b8888d9e4a95df7e122704568c9bdcd77ec51dd0ea5245fd0b53057bd2691b9cade48a57c1ad367f26             9438 main/binary-amd64/Packages
+ 3ef50792bac636287aff37b186e58ff5ae7bea31f214227a342973ad3f6d00edb2a2b25e57ddbce1b8d9a4784392464c2612bb9f637e80dc54f48c7e2a54aa36             1965 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQTNbdhKhmttJYxxjGOEtq/wPrcFngUCazVaNwAKCRCEtq/wPrcF
-njlkAP9kFzcyUWfiN2ShxOWf/7aZetGrXPkYgMkEiU8fmXL9yAD+IoQZosIWiMTY
-FMdqvD1BrPkcAogi7FdLlWzZF+pozgs=
-=MAQ0
+iHUEARYKAB0WIQTNbdhKhmttJYxxjGOEtq/wPrcFngUCazV7VQAKCRCEtq/wPrcF
+ni7EAPwIJUBNKw00sG4ZW7lB2vKi3LuFN3v87E/tCTAK4/ocjgEAgCgz9hZyvhjL
+c9Yio9kbO1fujxYjTATU4bXsNt4h7gE=
+=lLiJ
 -----END PGP SIGNATURE-----

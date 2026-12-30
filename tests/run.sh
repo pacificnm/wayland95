@@ -6080,9 +6080,17 @@ Skin=solaris-11"
     away; shot solaris
     expect_color "a dark line round it" solaris 200 0 2b2e33
     expect_color "the title bar shades down, to the frame's gray" solaris 200 22 aaafb9
-    expect_color "minimize is orange" solaris 575 19 c36d16
-    expect_color "maximize green" solaris 599 19 6b7e13
-    expect_color "close red" solaris 623 19 9b1610
+    expect_color "minimize is orange" solaris 575 18 c36d16
+    expect_color "maximize green" solaris 599 18 6b7e13
+    expect_color "close red" solaris 623 18 9b1610
+    # as much of the bar above the buttons as below: they start 4 below the
+    # frame's top (its line and 3) and the line round the program is 4 under them
+    expect_color "the buttons are in the middle of the bar: its shade above them" solaris 626 3 e1e3e6
+    expect_color "their top edge" solaris 626 4 430100
+    expect_color "their bottom edge" solaris 626 20 430100
+    expect_color "a line of light under them" solaris 626 21 ccced4
+    expect_color "the bar below that" solaris 626 23 aaafb9
+    expect_color "and the line round the program" solaris 626 24 6c7280
     pointer click:$((5 + 10)),15 wait:0.5; away
     [ "$(size_of A)" = "630x770" ]; expect_true $? "a click on the menu button at the left moves and resizes nothing" "size $(size_of A)"
 
@@ -6221,6 +6229,10 @@ Skin=solaris-11"
     locate_probe M 300 250 || return
     away; shot solaris
     expect_color "Solaris 11: the taskbar shades from dark to light" solaris 640 797 f3f3f3
+    query maximize M; sleep 0.8; away; shot solaris-max
+    expect_color "maximized, the bar is 1 pixel above the close button" solaris-max 1266 0 d9dce0
+    expect_color "its top edge is on the screen" solaris-max 1266 1 430100
+    query maximize M; sleep 0.8
     pointer click:$((PX + 9)),$((PY - 10)) wait:0.8; away; shot solaris-menu
     expect_color "the menu button opens the window menu, below the title bar" solaris-menu $((PX + 8)) $((PY + 8)) eff0f2
     pointer key:Escape wait:0.4

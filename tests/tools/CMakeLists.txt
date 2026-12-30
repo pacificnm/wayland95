@@ -62,3 +62,10 @@ if(XCB_FOUND)
     target_compile_options(w95xflip PRIVATE -Wall -Wextra -Wno-unused-parameter)
     target_link_libraries(w95xflip PRIVATE PkgConfig::XCB)
 endif()
+
+# loaded into a program (LD_PRELOAD), finds buttons and words that don't fit
+if(TARGET Qt6::Quick)
+    add_library(w95layout SHARED w95layout.cpp)
+    set_target_properties(w95layout PROPERTIES AUTOMOC OFF LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+    target_link_libraries(w95layout PRIVATE Qt6::Quick)
+endif()

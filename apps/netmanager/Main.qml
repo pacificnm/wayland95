@@ -600,7 +600,7 @@ Window {
                     spacing: 6
                     Button95 { width: 120; text: "New Device..."; onClicked: window.newDevice() }
                     Button95 {
-                        width: Theme.flat ? Math.max(150, implicitWidth) : 150
+                        width: Math.max(150, implicitWidth)
                         visible: window.gateway !== ""
                         text: "Add Your Router (" + window.gateway + ")..."
                         onClicked: window.addRouter()

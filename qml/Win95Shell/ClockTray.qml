@@ -42,7 +42,8 @@ TrayIcon {
 
     width: timeMetrics.advanceWidth + 12
     toolTip: Qt.formatDate(now, "dddd, MMMM d, yyyy")
-    popupWidth: 280
+    // (wide enough for its buttons, whose words are wider in some skins)
+    popupWidth: Math.max(280, buttons.implicitWidth + 20)
     popupHeight: 380
 
     TextMetrics {
@@ -208,6 +209,7 @@ TrayIcon {
     }
 
     Row {
+        id: buttons
         anchors.right: parent.right
         anchors.rightMargin: 10
         anchors.bottom: parent.bottom

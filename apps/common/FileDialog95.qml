@@ -43,7 +43,7 @@ Dialog95 {
     signal acceptedPaths(var paths)
 
     title: mode === "save" ? "Save As" : mode === "folder" ? "Select Folder" : "Open"
-    dialogWidth: 440
+    dialogWidth: width > 0 ? Math.min(440, width) : 440 // (some windows are narrower)
     dialogHeight: 310
 
     function openAt(dir, name) {

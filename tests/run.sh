@@ -1143,7 +1143,58 @@ ShowClock=true"
         [ "$off" = 0 ]; expect_true $? "$skin: with 45 windows open none of their buttons is over the notification area or the clock" "$off pixels differ: $SUITE-$skin-45.png, $SUITE-$skin-1.png"
     done
     away; shot last
-    expect_color "with the others closed, the one left has its 150 pixels back" last 210 783 6c7280
+    expect_color "with the others closed, the one left has its 150 pixels back" last 205 783 6c7280
+}
+
+# Buttons that stick out of their window or panel, lie over each other or are
+# narrower than their words: every program and Control Panel page in each skin,
+# all their tabs and dialogs, and the taskbar's pop-ups (tests/tools/w95layout.cpp).
+# (win95keyring has no window: its questions are win95shell's)
+LAYOUT_PROGRAMS="archive athenaeum calc calendar disks email files imagewriter markdown mines netmanager notepad photos repos solitaire studio sysmon terminal tradinglab volume"
+LAYOUT_APPLETS="accessibility programs backup bluetooth datetime display firewall fonts hardware keyboard mouse network passwords power printers problems regional services sounds taskbar system"
+layout_one() { # SKIN PROGRAM [APPLET]: until the checker has been everywhere
+    local d=$WORK/layout/$1-$2${3:-} p; mkdir -p "$d/config/wayland95" "$d/home"
+    printf '[Appearance]\nSkin=%s\n' "$1" >"$d/config/wayland95/settings.ini"
+    (cd "$d/home" && HOME=$d/home XDG_CONFIG_HOME=$d/config XDG_DATA_HOME=$d/home/data XDG_CACHE_HOME=$d/home/cache \
+        QT_QPA_PLATFORM=offscreen DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent \
+        LD_PRELOAD=$BUILD/tests/libw95layout.so W95_LAYOUT_ALL=1 W95_LAYOUT_LOG=$d/found \
+        exec "$BUILD/win95$2" ${3:+--applet "$3"} >"$d/out" 2>&1) &
+    p=$!
+    for _ in $(seq 160); do grep -qs '|done|' "$d/found" && break; kill -0 $p 2>/dev/null || break; sleep 0.25; done
+    kill $p 2>/dev/null; wait $p 2>/dev/null
+}
+suite_layout() {
+    say "layout: no button sticks out of its window or panel, in any program or skin"
+    [ -e "$BUILD/tests/libw95layout.so" ] || { bad "the layout checker" "not built"; return; }
+    export WAYLAND95_SKINS_DIR=$REPO/skins BUILD WORK
+    export -f layout_one
+    local skin n found
+    n=$(echo $LAYOUT_PROGRAMS $LAYOUT_APPLETS | wc -w)
+    for skin in windows95 home-panel solaris-11; do
+        { printf "$skin %s\n" $LAYOUT_PROGRAMS; printf "$skin control %s\n" $LAYOUT_APPLETS; }
+    done | xargs -P 4 -L1 bash -c 'layout_one "$@"' _
+    for skin in windows95 home-panel solaris-11; do
+        found=$(cat "$WORK/layout/$skin"-*/found | grep -c '|done|')
+        [ "$found" = "$n" ]; expect_true $? "$skin: all $n programs and Control Panel pages were looked at" "$found: missing $(grep -Ls '|done|' "$WORK/layout/$skin"-*/found | tr '\n' ' ')"
+        found=$(cat "$WORK/layout/$skin"-*/found | grep -v '|done|' | sort -u)
+        [ -z "$found" ]; expect_true $? "$skin: their buttons fit, on every tab and in every dialog" "$found"
+    done
+    # the taskbar's pop-ups
+    for skin in windows95 home-panel solaris-11; do
+        fresh; settings_write "[Appearance]
+Skin=$skin
+[Taskbar]
+ShowClock=true"
+        found=$WORK/layout/$skin-shell; : >"$found"
+        LD_PRELOAD=$BUILD/tests/libw95layout.so W95_LAYOUT_ALL=1 W95_LAYOUT_LOG=$found start_shell || return
+        for _ in $(seq 160); do grep -q '|done|' "$found" && break; sleep 0.25; done
+        n=$(sed -n 's/^win95shell|done|\([0-9]*\) .*/\1/p' "$found")
+        [ "${n:-0}" -ge 3 ]; expect_true $? "$skin: the taskbar's pop-ups were opened" "${n:-none}"
+        found=$(grep -v '|done|' "$found" | sort -u)
+        [ -z "$found" ]; expect_true $? "$skin: their buttons fit" "$found"
+        pointer click:1240,$TASKBAR_Y wait:0.8; shot $skin-calendar
+        pointer key:Escape wait:0.3
+    done
 }
 
 suite_shell() {
@@ -6282,19 +6333,21 @@ Skin=solaris-11"
     away; shot solaris-start
     pointer click:1,798 wait:0.8; away; shot solaris-start-open
     pointer key:Escape wait:0.5; away; shot solaris-start-closed
-    expect_color "its Start button: shaded" solaris-start 20 783 e9eaee
-    expect_color "from the bar's top edge" solaris-start 20 769 fafafb
-    expect_color "to its bottom one" solaris-start 20 798 f4f7fc
-    expect_color "its right side bends out in the middle" solaris-start 56 783 6f7482
-    expect_color "(not at the top)" solaris-start 56 770 97989a
-    expect_color "and its left side the same way" solaris-start 9 783 707583
+    expect_color "its Start button: shaded" solaris-start 6 783 e9eaee
+    expect_color "from the bar's top edge" solaris-start 6 769 fafafb
+    expect_color "to its bottom one" solaris-start 6 798 f4f7fc
+    expect_color "its right side bends out in the middle" solaris-start 51 783 6f7482
+    expect_color "(not at the top)" solaris-start 51 770 97989a
+    expect_color "and its left side is the screen's edge, all the way down" solaris-start 0 783 e9eaee
+    expect_color "(at the top)" solaris-start 0 769 fafafb
+    expect_color "(at the bottom)" solaris-start 0 798 f4f7fc
     expect_color "with no words" solaris-start 80 783 c1c1c2
     # small icons: those in the notification area have lines a whole pixel wide
     local solid; solid=$(magick "$WORK/$SUITE-solaris-start.png" -crop 100x30+1180+769 +repage txt: | grep -ci '#34495F')
     [ "$solid" -ge 10 ]; expect_true $? "its small icons' lines are on whole pixels" "$solid pixels in the lines' own color"
     expect_color "a click in the very corner of the screen opens the menu" solaris-start-open 120 730 eff0f2
-    expect_color "with the button blue meanwhile" solaris-start-open 20 783 a6bacd
-    expect_color "and not afterwards" solaris-start-closed 20 783 e9eaee
+    expect_color "with the button blue meanwhile" solaris-start-open 6 783 a6bacd
+    expect_color "and not afterwards" solaris-start-closed 6 783 e9eaee
     # its tabs: all as high as the chosen one, with room above their text
     HOME=$WORK/home-$SUITE XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
         "$BUILD/win95control" --applet taskbar >"$WORK/$SUITE-tabs.log" 2>&1 &
@@ -6504,7 +6557,11 @@ $(echo "$colors" | tr ' ' '\n')"
     done < <(python3 -I "$HERE/schemes.py" "$REPO/apps/common/wayland95settings.cpp")
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings taskbar layout shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+# none may be left off that list (but the look* ones, which only make pictures)
+for s in $(declare -F | sed -n 's/^declare -f suite_//p' | grep -v '^look'); do
+    case " ${ALL[*]} " in *" $s "*) ;; *) echo "suite_$s isn't in ALL: a full run would leave it out" >&2; exit 2 ;; esac
+done
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

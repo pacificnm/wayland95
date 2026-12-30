@@ -184,7 +184,7 @@ PropertySheet {
 
                 CurvedStart95 {
                     visible: Theme.skin.startCurved === true
-                    x: 4; y: 1
+                    y: 1
                     height: parent.height - 2
                     iconSize: 18
                 }
@@ -480,7 +480,7 @@ PropertySheet {
             id: addDialog
             title: "Add a Program"
             dialogWidth: 360
-            dialogHeight: 196
+            dialogHeight: 211
             function open() {
                 addName.text = "";
                 addCommand.text = "";
@@ -545,7 +545,7 @@ PropertySheet {
             id: renameDialog
             title: "Rename"
             dialogWidth: 320
-            dialogHeight: 120
+            dialogHeight: 137
             function open() {
                 if (!sheet.selectedRow)
                     return;

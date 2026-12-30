@@ -263,7 +263,7 @@ PropertySheet {
             id: playback
             visible: Audio.available
             width: parent.width
-            height: 108
+            height: 114
             title: "Playback"
             Grid {
                 columns: 2

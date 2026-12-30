@@ -5,10 +5,10 @@ Item {
     id: startButton
     // (a skin can call it something else: skins/README.md)
     readonly property string label: Ui.Theme.skin.startLabel || "Start"
-    // (a skin's curved one: as high as the bar, over the margin around the buttons)
+    // (a skin's curved one: as high as the bar and from its left end, over the margin around the buttons)
     readonly property bool curved: Ui.Theme.skin.startCurved === true
     property int barMargin: 0
-    width: curved ? curvedButton.implicitWidth : Ui.Theme.skin.startLabel ? Math.max(70, content.implicitWidth + 16) : 70
+    width: curved ? curvedButton.implicitWidth - barMargin : Ui.Theme.skin.startLabel ? Math.max(70, content.implicitWidth + 16) : 70
 
     signal clicked()
     property bool down: false
@@ -23,7 +23,8 @@ Item {
     Ui.CurvedStart95 {
         id: curvedButton
         visible: startButton.curved
-        width: parent.width
+        x: -startButton.barMargin
+        width: implicitWidth
         y: 1 - startButton.barMargin // (between the bar's edges)
         height: parent.height + 2 * startButton.barMargin - 2
         pushed: startButton.pushed

@@ -331,7 +331,7 @@ Item {
         z: 1600
         title: "Choose an Icon"
         dialogWidth: 436
-        dialogHeight: 352
+        dialogHeight: 375
         // (None) first, then icons.json's, in its order
         readonly property var items: [{ name: "", label: "(None)" }].concat(StudioTools.icons())
         property int index: 0
@@ -574,7 +574,7 @@ Item {
     Dialog95 {
         id: askDialog
         dialogWidth: 340
-        dialogHeight: 112
+        dialogHeight: 127
         property string label: ""
         property var callback: null
         function accept() {

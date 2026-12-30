@@ -1,7 +1,8 @@
 import QtQuick
 
 // A Win95 menu bar. `menus` is [{ title, items: function() -> Menu95 items }]
-// (a function so enabled/checked states are fresh each time it opens).
+// (a function so enabled/checked states are fresh each time it opens; or the
+// items themselves, where they're a binding that keeps up by itself).
 // `popupMenu` is the window's Menu95 instance.
 Item {
     id: bar
@@ -18,7 +19,8 @@ Item {
         openIndex = i;
         var title = titles.itemAt(i);
         var p = title.mapToItem(popupMenu, 0, title.height);
-        popupMenu.popup(p.x, p.y, menus[i].items());
+        var items = menus[i].items;
+        popupMenu.popup(p.x, p.y, typeof items === "function" ? items() : items);
     }
 
     Connections {

@@ -34,7 +34,9 @@ folder instead, for tests.) Installing skins from files isn't there yet.
   and selected items.
 - **[Frame]** `Title=center`: window titles in the middle, not at the left.
 - **[Fonts]** `Family`, `Heading` (above the Start menu), `Clock`, and `File1` to
-  `File8`: font files in the folder.
+  `File8`: font files in the folder. `Sharp=true` puts the letters' strokes on
+  whole pixels, for fonts with hinting (as DejaVu Sans); without it text is
+  drawn smoothly between them.
 - **[Desktop]** `Wallpaper` (a file in the folder) and `WallpaperMode` (`center`,
   `tile`, `stretch`).
 - **[StartMenu]** `Sidebar=false` for none, `Heading`, and `Label`, what the Start

@@ -6274,6 +6274,31 @@ Skin=$skin"
         pointer key:Tab wait:0.4; away; shot "$skin-tab2"
         query close Buttons; sleep 0.8
     done
+    # a program that's running when the skin changes looks as one started with it
+    settings_write "[Appearance]
+Skin=none"
+    sleep 0.6
+    ( cd "$STHOME" && HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        exec "${APPRUN:-$BUILD/win95apprun}" buttons.w95proj >"$WORK/$SUITE-app.log" 2>&1 ) &
+    PIDS+=($!)
+    for _ in $(seq 40); do query list | grep -q "^Buttons|" && break; sleep 0.25; done
+    sleep 1
+    settings_write "[Appearance]
+Skin=solaris-11"
+    sleep 1.5; away; shot live
+    # (it opened inside Windows 95's frame, 2 pixels narrower at the left)
+    magick "$WORK/$SUITE-live.png" -crop 240x90+47+60 +repage "$WORK/$SUITE-live-crop.png"
+    magick "$WORK/$SUITE-solaris-11.png" -crop 240x90+45+60 +repage "$WORK/$SUITE-started-crop.png"
+    local off; off=$(magick compare -fuzz 1.2% -metric AE "$WORK/$SUITE-live-crop.png" "$WORK/$SUITE-started-crop.png" null: 2>&1 | cut -d' ' -f1)
+    [ "$off" = 0 ]; expect_true $? "Solaris 11 chosen while the program runs: its buttons and text are as if started with it" "$off pixels differ: $SUITE-live.png, $SUITE-solaris-11.png"
+    query close Buttons; sleep 0.8
+    # its text: strokes on whole pixels, gray and not in the colors of a smoothed
+    # one, and charcoal, not black ("Close", on an almost gray button)
+    local tint dark
+    tint=$(magick "$WORK/$SUITE-solaris-11.png" -crop 34x12+216+82 +repage -colorspace HSV -channel S -separate -format '%[fx:round(maxima*100)]' info:)
+    [ "$tint" -le 30 ]; expect_true $? "Solaris 11's text has no colored edges" "the most colorful pixel: $tint%"
+    dark=$(magick "$WORK/$SUITE-solaris-11.png" -crop 34x12+216+82 +repage -colorspace gray -format '%[fx:round(minima*255)]' info:)
+    [ "$dark" -ge 38 ] && [ "$dark" -le 60 ]; expect_true $? "it's charcoal, and its strokes are as dark as that" "the darkest pixel: $dark, expected about 46"
     unset WAYLAND95_SKINS_DIR
     expect_color "Windows 95: a black frame round the default button" none 63 75 000000
     expect_color "it goes to the one with the keyboard" none-tab2 183 75 000000

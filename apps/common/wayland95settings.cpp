@@ -231,6 +231,20 @@ void Wayland95Settings::applyStyleHints()
     }
 }
 
+// How a program draws text is settled before its first window is made (the
+// settings are only read when something in it asks for a color).
+static void applyTextAtStart()
+{
+    const QSettings settings(settingsPath(), QSettings::IniFormat);
+    const QString contrast = settings.value(QStringLiteral("Accessibility/highContrast")).toString();
+    if (contrast == QLatin1String("true") || contrast == QLatin1String("1"))
+        return;
+    Skin skin;
+    if (Skin::load(settings.value(QStringLiteral("Appearance/Skin"), Skin::DefaultId).toString(), &skin))
+        skin.applyText();
+}
+Q_COREAPP_STARTUP_FUNCTION(applyTextAtStart)
+
 void Wayland95Settings::load()
 {
     // the skin first: the desktop's background can be its own
@@ -251,6 +265,7 @@ void Wayland95Settings::load()
         m_skin = skin;
         m_skinStyle = skin.style();
         skin.loadFonts();
+        skin.applyText();
     }
 
     const QVariantMap desktop = desktopWith(m_skin);

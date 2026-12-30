@@ -215,6 +215,16 @@ static void draw_title(cairo_t *cr, const struct settings *s, bool active, bool 
 		return;
 	cairo_set_antialias(cr, CAIRO_ANTIALIAS_DEFAULT);
 	PangoLayout *layout = pango_cairo_create_layout(cr);
+	if (s->skin.sharp_text) {
+		cairo_font_options_t *options = cairo_font_options_create();
+		cairo_font_options_set_hint_style(options, CAIRO_HINT_STYLE_FULL);
+		cairo_font_options_set_hint_metrics(options, CAIRO_HINT_METRICS_ON);
+		cairo_font_options_set_antialias(options, CAIRO_ANTIALIAS_GRAY);
+		pango_cairo_context_set_font_options(pango_layout_get_context(layout), options);
+		pango_context_set_round_glyph_positions(pango_layout_get_context(layout), TRUE);
+		cairo_font_options_destroy(options);
+		pango_layout_context_changed(layout);
+	}
 	PangoFontDescription *font = pango_font_description_new();
 	pango_font_description_set_family(font, s->skin.font);
 	pango_font_description_set_weight(font, weight);

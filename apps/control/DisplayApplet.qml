@@ -338,7 +338,7 @@ PropertySheet {
             }
             Row {
                 y: listBox.height + 32
-                spacing: Theme.flat ? 3 : 8 // (a wider font)
+                spacing: Theme.shaded ? 1 : Theme.flat ? 3 : 8 // (wider fonts)
                 Text {
                     color: Theme.ink
                     anchors.verticalCenter: parent.verticalCenter

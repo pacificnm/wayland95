@@ -28,6 +28,7 @@ public:
     QString headingFamily = QStringLiteral("Liberation Sans");
     QString clockFamily = QStringLiteral("Liberation Sans");
     QStringList fontFiles;           // absolute
+    bool sharpText = false;          // strokes on whole pixels ([Fonts] Sharp=true)
     QString wallpaper;               // absolute, "" for none of its own
     QString wallpaperMode = QStringLiteral("center");
     bool sidebar = true;             // the Start menu's
@@ -48,6 +49,8 @@ public:
     QString icon(const QStringList &names, int size) const;
     // makes its fonts available to this program (once)
     void loadFonts() const;
+    // draws this program's text its way, in the windows it has and new ones
+    void applyText() const;
 
     // the skin of that name; false (and *error) if there's none or it's broken
     static bool load(const QString &id, Skin *skin, QString *error = nullptr);

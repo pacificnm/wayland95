@@ -22,6 +22,8 @@ export QT_QPA_PLATFORM=offscreen
 # (nothing the tests run shows on the desktop's sound menu)
 export W95APP_NO_MPRIS=1
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/wayland95-studio.XXXXXX")
+# Windows 95's look, whatever this desktop's own settings (skin, colors) are
+export XDG_CONFIG_HOME=$WORK/config
 # ${secret:...} from a file of the tests' own, never the desktop's keyring
 export W95APP_SECRETS_FILE=$WORK/secrets.json
 pass=0 fail=0

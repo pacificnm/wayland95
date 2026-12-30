@@ -12,7 +12,7 @@
 Q_IMPORT_QML_PLUGIN(Win95UiPlugin)
 
 // usage: win95control --install FILE.deb   Setup: installs a program's package file
-//        win95control [--applet accessibility|backup|bluetooth|datetime|display|firewall|fonts|hardware|keyboard|mouse|network|passwords|power|printers|problems|programs|regional|services|sounds|startup|system|systemlog|taskbar [--tab N] [--check] [--uninstall DESKTOP-ID] [--log system|kernel|user] [--find TEXT]]
+//        win95control [--applet accessibility|backup|bluetooth|datetime|dbus|display|firewall|fonts|hardware|keyboard|mouse|network|passwords|power|printers|problems|programs|regional|services|sounds|startup|system|systemlog|taskbar [--tab N] [--check] [--uninstall DESKTOP-ID] [--log system|kernel|user] [--find TEXT]]
 // With --applet, only that applet's window opens (Start > Settings >
 // Taskbar... uses this), optionally on tab N (0-based), like Win95's
 // "control desk.cpl,,2"; otherwise the Control Panel folder opens.

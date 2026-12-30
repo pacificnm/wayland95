@@ -1443,6 +1443,26 @@ up next to the shell first, then on `$PATH`.
     on GitHub...** opens a new issue on github.com/pacificnm/wayland95
     filled in with the report, to look over and submit (nothing is sent
     by itself); **Copy**, **Delete** and **Delete All**. See Crashes below.
+  - **D-Bus:** what programs offer each other on D-Bus, to look at. Pick
+    the **session bus** (your programs') or the **system bus** (the
+    computer's). The list has each service with its program and process
+    number, and, grayed, the ones that aren't running but start when asked
+    for; **Show unique names** adds the connections without a name of their
+    own (`:1.x`), **Find service** narrows the list by name, program or
+    process number. A service's objects open like folders into interfaces and
+    their properties (with their values), methods and signals; underneath is
+    everything about the selected one: types in words, whole values, the
+    program's command line, or why something can't be read. The list keeps
+    up as services come and go; F5 reads the values again. **View >
+    Standard Interfaces** adds the three that every object has. Right-click
+    or the Edit menu copies the name or the details.
+    - **How it works:** a connection of its own to the bus
+      ([apps/control/src/dbusviewer.cpp](apps/control/src/dbusviewer.cpp)),
+      which only asks the bus for its lists and services for `Introspect`
+      and `Properties.Get`/`GetAll`. It calls no other methods, sets no
+      properties, and every call says not to start a service that isn't
+      running. Nothing waits: a service that hasn't answered in 5 seconds
+      is given up on, and the window works meanwhile.
   - **System Log:** the system journal, like NT's Event Viewer. **Log**
     picks System, Kernel or Your Programs; **Start-up** picks this boot or
     an earlier one; **Show** picks how bad (errors only ... everything with

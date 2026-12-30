@@ -9,7 +9,7 @@
 #                                  windows popups x11 clipboard qt frames snap places alttab
 #                                  settings shell taskbar startitems dialogs notifications clipboardtray session screensaver power
 #                                  capture accessibility windowkeys shellstart timezone network
-#                                  games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio monitors screen
+#                                  games files filemove find repos markdown markdownscroll startup dbusview drives backup calc email web dbservices nginx samba logon loginscreen studio monitors screen
 #                                  classic vscode
 #   LOOK_DIR=folder tests/run.sh look  (and lookprograms, lookcontrol, lookschemes) pictures to compare with another build's (tests/look-compare.sh)
 #   COMPOSITOR=path tests/run.sh   test another build (tests/selftest.sh)
@@ -1151,7 +1151,7 @@ ShowClock=true"
 # all their tabs and dialogs, and the taskbar's pop-ups (tests/tools/w95layout.cpp).
 # (win95keyring has no window: its questions are win95shell's)
 LAYOUT_PROGRAMS="archive athenaeum calc calendar disks email files imagewriter markdown mines netmanager notepad photos repos solitaire studio sysmon terminal tradinglab volume"
-LAYOUT_APPLETS="accessibility programs backup bluetooth datetime display firewall fonts hardware keyboard mouse network passwords power printers problems regional services sounds taskbar system"
+LAYOUT_APPLETS="accessibility programs backup bluetooth datetime dbus display firewall fonts hardware keyboard mouse network passwords power printers problems regional services sounds taskbar system"
 layout_one() { # SKIN PROGRAM [APPLET]: until the checker has been everywhere
     local d=$WORK/layout/$1-$2${3:-} p; mkdir -p "$d/config/wayland95" "$d/home"
     printf '[Appearance]\nSkin=%s\n' "$1" >"$d/config/wayland95/settings.ini"
@@ -3491,6 +3491,180 @@ MD
 }
 
 # --- Control Panel > Start Up: autostart programs and systemd services -----------------
+# --- Control Panel > D-Bus: two buses of the test's own, with made-up
+# services on them (tests/fakes/busthings.py), never this computer's.
+# The applet says what's in its lists (W95_DBUS_DEBUG).
+dbus_bus() { # NAME: starts a bus; sets BUS_ADDRESS and BUS_PID
+    local d=$WORK/dbus-$1; mkdir -p "$d/services"
+    cat >"$d/bus.conf" <<CONF
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <listen>unix:path=$d/socket</listen>
+  <auth>EXTERNAL</auth>
+  <servicedir>$d/services</servicedir>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/>
+    <deny send_destination="org.wayland95.test.Locked"/>
+  </policy>
+</busconfig>
+CONF
+    # one that could be started: starting it leaves a file behind
+    printf '[D-BUS Service]\nName=org.wayland95.test.Asleep\nExec=/bin/touch %s\n' "$d/started" >"$d/services/asleep.service"
+    dbus-daemon --config-file="$d/bus.conf" --nofork --nopidfile >"$d/log" 2>&1 &
+    BUS_PID=$!; PIDS+=($!)
+    for _ in $(seq 50); do [ -S "$d/socket" ] && break; sleep 0.1; done
+    BUS_ADDRESS=unix:path=$d/socket
+}
+bus_thing() { # ADDRESS KIND NAME...: sets THING_PID
+    local bus=$1 kind=$2; shift 2
+    DBUS_SESSION_BUS_ADDRESS=$bus python3 -I "$HERE/fakes/busthings.py" "$kind" "$WORK/dbus-calls" "$@" 2>>"$WORK/dbus-things.err" &
+    THING_PID=$!; PIDS+=($!)
+    for _ in $(seq 50); do grep -q "^$1: ready" "$WORK/dbus-calls" 2>/dev/null && break; sleep 0.1; done
+}
+# what's in a list now, and the details: the last time the applet said so
+dlast() { awk -v s="$1" '$0 ~ s {t = ""; on = 1} on {t = t $0 "\n"} /^dbus: end/ {on = 0} END {printf "%s", t}' "$WORK/$SUITE-control.log"; }
+dlist() { dlast '^dbus: [a-z]+ services '; }
+dtree() { dlast '^dbus: tree of '; }
+ddetails() { grep '^dbus: details' "$WORK/$SUITE-control.log" | tail -1; }
+dwait() { local i; for i in $(seq 50); do "$1" | grep -qE -- "$2" && return 0; sleep 0.2; done; return 1; } # dlist|dtree|ddetails REGEX
+dhas() { if dwait "$1" "$2"; then ok "$3"; else bad "$3" "$("$1" | tr '\n' '~' | cut -c1-900)"; fi; } # dlist|dtree|ddetails REGEX NAME
+dhasnt() { local got; got=$("$1"); if echo "$got" | grep -qE -- "$2"; then bad "$3" "$(echo "$got" | tr '\n' '~' | cut -c1-900)"; else ok "$3"; fi; }
+# rows are 18 high: a service's middle from 138 down, the tree's from 121 with its [+] 16 further right for each step in
+drow() { "$1" | grep '^dbus:   ' | grep -nE -- "$2" | head -1 | cut -d: -f1; }
+dservice() { local n; n=$(drow dlist "^dbus:   org.wayland95.test.$1\|"); pointer click:120,$((120 + 18 * ${n:-40})); }
+dopen() { # REGEX: the [+] or [-] of the tree's row that has it
+    local n d; n=$(drow dtree "$1"); d=$(dtree | grep '^dbus:   ' | sed -n "${n:-1}s/^dbus:   \([0-9]*\).*/\1/p")
+    pointer click:$((412 + 16 * ${d:-0})),$((103 + 18 * ${n:-40}))
+}
+drowclick() { local n; n=$(drow dtree "$1"); pointer click:600,$((103 + 18 * ${n:-40})); }
+suite_dbusview() {
+    say "dbusview: Control Panel > D-Bus on two buses of its own with made-up services"
+    [ -x "$BUILD/win95control" ] || { bad "win95control" "not built"; return; }
+    fresh
+    local session system session_pid shop
+    dbus_bus session; session=$BUS_ADDRESS; session_pid=$BUS_PID
+    dbus_bus system; system=$BUS_ADDRESS
+    bus_thing "$session" shop org.wayland95.test.Shop org.wayland95.test.Alias; shop=$THING_PID
+    bus_thing "$session" hidden org.wayland95.test.Hidden
+    bus_thing "$session" hung org.wayland95.test.Hung
+    bus_thing "$session" shop org.wayland95.test.Locked
+    bus_thing "$system" shop org.wayland95.test.Machine
+    XDG_CONFIG_HOME=$CONFIG DBUS_SESSION_BUS_ADDRESS=$session DBUS_SYSTEM_BUS_ADDRESS=$system W95_DBUS_DEBUG=1 \
+        WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland "$BUILD/win95control" --applet dbus >"$WORK/$SUITE-control.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95control)" -ge 1 ] && break; sleep 0.25; done
+    query list | grep -q "^D-Bus - Session Bus|win95control|"; expect_true $? "Control Panel > D-Bus opens on the session bus" "$(query list | tr '\n' ' ')"
+    # --- the services
+    dhas dlist "org.wayland95.test.Shop\|running\|busthings.py \(python3\)" "it lists a service, with the program it belongs to"
+    dhas dlist "org.wayland95.test.Asleep\|stopped\|" "and one that isn't running but could be started, marked so"
+    dhasnt dlist "\|:1\.|:1\.[0-9]*\|" "without the connections' unique names"
+    dservice Shop
+    dhas ddetails "org.wayland95.test.Shop~Connection: :1\.[0-9]+~Process: busthings.py \(python3\) \(PID $shop\)~User: $(id -un)~.*other names: org.wayland95.test.Alias" \
+        "clicking one tells its connection, process, user and other names"
+    # --- its objects
+    dhas dtree "0\|object\|/\|" "its objects show, from /"
+    dhas dtree "4\|object\|shop\|" "opened down to the first that has something"
+    [ "$(dtree | sed -n 's/^dbus:   5|object|\([^|]*\)|.*/\1/p' | tr '\n' ' ')" = "shelf1 shelf2 shelf10 " ]
+    expect_true $? "the objects below it in order (and none with a name that can't be)" "$(dtree | tr '\n' '~')"
+    dhas dtree "3\|object\|attic\|" "(past two ways to go: the one its name says)"
+    dhasnt dtree "\|property\|" "its interfaces closed"
+    dhasnt dtree "interface\|org.freedesktop.DBus.Properties" "without the interfaces every object has"
+    pointer click:129,66 key:s
+    dhas dtree "5\|interface\|org.freedesktop.DBus.Properties" "View > Standard Interfaces shows them"
+    pointer click:129,66 key:s
+    dhasnt dtree "interface\|org.freedesktop.DBus.Properties" "(and hides them again)"
+    dopen "interface.org.wayland95.test.Shop"
+    dhas dtree 'property\|Title\|"Corner Shop"' "an interface opens: a property and its value"
+    dhas dtree 'property\|Open\|true' "(true or false)"
+    dhas dtree 'property\|Prices\|\{"tea": 2.5, "sizes": \[1, 2, 3\]\}' "(a dictionary with a list in it)"
+    dhas dtree 'property\|Where\|\(1.5, -2.25, /org/wayland95/test/shop\)' "(a structure)"
+    dhas dtree 'property\|Picture\|\[56000 bytes: c8 c9 ca ' "(bytes)"
+    dhas dtree 'property\|Secret\|Access denied' "one that's refused says so, the others are still there"
+    dhas dtree 'property\|Pin\|\(can only be written\)' "one that can only be written isn't read"
+    dhas dtree 'method\|Buy\(s item, i count\) → b ok\|' "a method, with what it takes and returns"
+    dhas dtree 'signal\|Sold\(s item\)\|' "a signal"
+    away; shot shop
+    drowclick 'property\|Prices'
+    dhas ddetails 'org.wayland95.test.Shop.Prices~Object: /org/wayland95/test/shop~Property, can only be read~Type: a\{sv\}  -  dictionary of text to any type~\{"tea"' \
+        "a property's details: where it is, its type in words, its value"
+    drowclick 'property\|Picture'
+    dhas ddetails 'Type: ay  -  bytes~\[56000 bytes: c8 c9 ca ' "bytes: how many, and the first of them"
+    drowclick 'property\|Secret'
+    dhas ddetails 'Access denied.*~org.freedesktop.DBus.Error.AccessDenied: Not for you' "a refused one's: the service's own words"
+    drowclick 'method\|CloseUp'
+    dhas ddetails 'Method~Takes and returns nothing~org.freedesktop.DBus.Deprecated = true' "a method's (and its notes)"
+    # --- by keyboard: End is the last object, Right opens it, Right goes in
+    pointer key:End key:Right wait:0.5 key:Right key:Right wait:0.5
+    dhas dtree '7\|property\|Books\|\["Emma", "0"\]' "by keyboard: into the last object and its interface"
+    pointer key:Left
+    dhasnt dtree 'property\|Books' "Left closes it"
+    # --- F5: read again, everything still open
+    echo "Village Shop" >"$WORK/dbus-calls.title"
+    pointer key:F5
+    dhas dtree 'property\|Title\|"Village Shop"' "F5 reads the values again, with what was open still open"
+    # --- not running: looking at it mustn't start it
+    dservice Asleep
+    dhas ddetails "Asleep~Not running" "one that isn't running: it says so"
+    dhasnt dtree "\|object\|" "(and has no objects)"
+    away; shot asleep
+    # --- one that never answers, and the window meanwhile
+    dservice Hung
+    dhas dtree "note\|Reading" "one that never answers: it says it's reading"
+    dservice Shop
+    dhas dtree "tree of org.wayland95.test.Shop" "the window isn't held up by it"
+    dhas dtree "4\|object\|shop\|" "(another service opens at once)"
+    dservice Hung
+    dhas dtree "note\|The service didn't answer within 5 seconds" "and it's given up on after 5 seconds"
+    away; shot hung
+    dservice Locked
+    dhas dtree "note\|Access denied" "one the bus doesn't let you ask: access denied"
+    dservice Hidden
+    dhas dtree "0\|object\|/org/wayland95/test/Hidden\|" "one that says nothing about /: its object is found by its name"
+    dhas dtree "1\|interface\|org.wayland95.test.Shop\|" "(with its interface)"
+    # --- the choices
+    pointer click:660,93 type:hUNg
+    dhas dlist "services 6 running 1 stopped, 1 listed" "Find narrows the list"
+    pointer key:Escape
+    dhas dlist "services 6 running 1 stopped, 7 listed" "Escape shows them all again"
+    pointer click:57,524
+    dhas dlist "stopped, 6 listed" "without those that aren't running"
+    dhasnt dlist "Asleep" "(the stopped one is gone)"
+    pointer click:57,542
+    dhas dlist ":1\.[0-9]+\|running\|busthings.py" "with the unique names"
+    pointer click:57,542 click:57,524
+    # --- as services come and go
+    bus_thing "$session" shop org.wayland95.test.Late; local late=$THING_PID
+    dhas dlist "test.Late\|running" "a service that starts appears by itself"
+    dservice Late
+    dhas dtree "4\|object\|shop\|" "(and can be looked at)"
+    kill "$late"
+    dwait dtree "tree of org.wayland95.test.Late" && for _ in $(seq 25); do dlist | grep -q "test.Late" || break; sleep 0.2; done
+    dhasnt dlist "test.Late" "one that stops goes"
+    dhasnt dtree "\|object\|" "and its objects with it"
+    # --- the system bus
+    pointer click:149,93
+    dhas dlist "system services 2 running 1 stopped" "System bus: the other bus's services"
+    dhas dlist "test.Machine\|running" "(its own)"
+    query list | grep -q "^D-Bus - System Bus|"; expect_true $? "the title says which" "$(query list | tr '\n' ' ')"
+    pointer click:57,93
+    dhas dlist "session services 6 running" "and back"
+    # --- it only looks
+    [ -z "$(grep -vE ': ready$|: [^ ]+ org\.freedesktop\.DBus\.(Introspectable\.Introspect|Properties\.(Get|GetAll)) ' "$WORK/dbus-calls")" ] && grep -q Introspect "$WORK/dbus-calls"
+    expect_true $? "no service was asked anything but what it has" "$(grep -vE 'Introspect|Properties.Get' "$WORK/dbus-calls" | head -5)"
+    ! grep -q "may start it" "$WORK/dbus-calls"; expect_true $? "every call said not to start a service" "$(grep "may start it" "$WORK/dbus-calls" | head -3)"
+    [ ! -e "$WORK/dbus-session/started" ] && [ ! -e "$WORK/dbus-system/started" ]; expect_true $? "and the stopped one wasn't started" "$(ls "$WORK"/dbus-*)"
+    # --- the bus itself gone, then back
+    kill "$session_pid"
+    dhas dlist "0 running 0 stopped, 0 listed: The connection to the bus was lost" "the bus stops: it says so"
+    away; shot lost
+    rm -f "$WORK/dbus-session/socket"; dbus_bus session
+    pointer click:785,93
+    dhas dlist "session services 1 running 1 stopped" "Refresh connects again"
+    query close "D-Bus - Session Bus"; sleep 0.6
+    [ "$(windows_of win95control)" -eq 0 ]; expect_true $? "it closes" "$(query list | tr '\n' ' ')"
+    ! grep -vE '^dbus: ' "$WORK/$SUITE-control.log" | grep -q .; expect_true $? "with nothing to complain about in its log" "$(grep -vE '^dbus: ' "$WORK/$SUITE-control.log" | head -5)"
+}
+
 # systemctl and systemd-analyze are stand-ins (tests/fakes-startup) with
 # made-up services in $FAKE_SYSTEMD: nothing of this computer's is changed.
 startup_setup() {
@@ -6720,7 +6894,7 @@ $(echo "$colors" | tr ' ' '\n')"
     done < <(python3 -I "$HERE/schemes.py" "$REPO/apps/common/wayland95settings.cpp")
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings taskbar layout traylayout shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioforms studiodebug studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings taskbar layout traylayout shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup dbusview drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioforms studiodebug studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 # none may be left off that list (but the look* ones, which only make pictures)
 for s in $(declare -F | sed -n 's/^declare -f suite_//p' | grep -v '^look'); do
     case " ${ALL[*]} " in *" $s "*) ;; *) echo "suite_$s isn't in ALL: a full run would leave it out" >&2; exit 2 ;; esac

@@ -29,6 +29,8 @@ Window {
           description: "Turns Bluetooth on or off, and pairs and connects Bluetooth devices." },
         { id: "datetime", name: "Date/Time", file: "DateTimeApplet.qml",
           description: "Shows the date, time and time zone." },
+        { id: "dbus", name: "D-Bus", file: "DBusApplet.qml",
+          description: "Shows the services programs offer each other on D-Bus, and their objects, methods, properties and signals." },
         { id: "display", name: "Display", file: "DisplayApplet.qml",
           description: "Changes the wallpaper, background and window colors." },
         { id: "firewall", name: "Firewall", file: "FirewallApplet.qml",

@@ -39,6 +39,8 @@ qt_add_executable(win95control
     src/systemlog.cpp
     src/firewall.h
     src/firewall.cpp
+    src/dbusviewer.h
+    src/dbusviewer.cpp
     src/ollamamodels.h
     src/ollamamodels.cpp
     src/launcher.h
@@ -147,6 +149,7 @@ qt_add_qml_module(win95control
         OllamaSettings.qml
         SystemLogApplet.qml
         FirewallApplet.qml
+        DBusApplet.qml
     RESOURCE_PREFIX /qt/qml
 )
 

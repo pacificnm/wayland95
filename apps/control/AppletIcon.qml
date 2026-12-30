@@ -521,6 +521,18 @@ Canvas {
             ctx.beginPath(); ctx.moveTo(16, 15); ctx.bezierCurveTo(21, 20, 20, 26, 16, 29);
             ctx.bezierCurveTo(12, 26, 12, 21, 16, 15); ctx.fill();
             break;
+        case "dbus":
+            // a bus line with four programs plugged into it
+            rect(1, 14, 30, 4, "#000000");
+            rect(2, 15, 28, 2, "#ffd800");
+            var plugs = [[3, 2, "#00a0a0"], [19, 2, "#c0c0c0"], [3, 21, "#c0c0c0"], [19, 21, "#0000c0"]];
+            for (var bp = 0; bp < plugs.length; ++bp) {
+                var above = plugs[bp][1] < 14;
+                rect(plugs[bp][0] + 4, above ? 11 : 18, 2, 3, "#000000");
+                frame(plugs[bp][0], plugs[bp][1], 10, 9, plugs[bp][2]);
+                rect(plugs[bp][0] + 1, plugs[bp][1] + 1, 8, 1, "#ffffff");
+            }
+            break;
         case "systemlog":
             // a log book: an open ledger of lines, with a red error mark and a yellow warning mark
             frame(3, 3, 26, 26, "#ffffff");

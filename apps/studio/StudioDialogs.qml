@@ -1162,7 +1162,7 @@ Item {
                                                     : [{ name: "a", values: [3, 5, 2, 4] }, { name: "b", values: [2, 3, 4, 3] }]
                                 candleColors: graphEditor.g.candleColors || "Classic"
                                 lastPrice: false
-                                stacked: graphEditor.g.stacked && (tile.modelData === "Column" || tile.modelData === "Bar" || tile.modelData === "Area")
+                                stacked: !!graphEditor.g.stacked && (tile.modelData === "Column" || tile.modelData === "Bar" || tile.modelData === "Area")
                                 legend: "None"
                                 axisLabels: false
                                 gridLines: false

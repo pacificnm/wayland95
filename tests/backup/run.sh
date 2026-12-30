@@ -6,6 +6,7 @@
 #
 #   tests/backup/run.sh
 set -u
+unset KEEP SCHEDULE   # (these are conf's: KEEP=1 is tests/run.sh's way to keep its logs)
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 WORK=$(mktemp -d /tmp/wayland95-backup.XXXXXX)

@@ -1376,9 +1376,10 @@ ZETA
     zeta_menu key:Menu wait:0.3 key:s wait:1.2
     [ "$(ls "$home/Desktop" | wc -l)" -eq 1 ]; expect_true $? "adding it again doesn't make a second" "$(ls "$home/Desktop" | tr '\n' ' ')"
 
-    # one of Wayland 95's own (Calculator: the first in Accessories): its
+    # one of Wayland 95's own (Calculator: the third in Accessories, after
+    # Archive Manager and Athenaeum): its
     # shortcut runs it by name, with its drawn icon; it can't be uninstalled
-    start_menu key:p wait:0.5 key:a wait:0.5 key:Menu wait:0.3 key:u wait:0.8; away; shot own-uninstall
+    start_menu key:p wait:0.5 key:a wait:0.5 key:Down key:Down wait:0.3 key:Menu wait:0.3 key:u wait:0.8; away; shot own-uninstall
     expect_pixel "Uninstall is greyed for Wayland 95's own programs (the menu stays)" own-uninstall 120 600 c0c0c0
     pointer key:s wait:1.2
     grep -q '^Exec=win95calc$' "$home/Desktop/wayland95-calculator.desktop" \
@@ -1406,11 +1407,11 @@ ZETA
     # with the pointer: right-click the entry itself (Programs, Accessories
     # and Zeta Test are where the medium-sized menu puts them)
     pointer click:$START_X,$TASKBAR_Y wait:0.6 move:140,496 wait:0.6 move:330,490 wait:0.6 \
-        move:490,574 wait:0.6 click:490,574,right wait:0.6; away; shot right-click
-    expect_pixel "right-clicking a program in the Start menu opens its menu there" right-click 530 640 c0c0c0
+        move:490,574 wait:0.3 move:490,714 wait:0.6 click:490,714,right wait:0.6; away; shot right-click
+    expect_pixel "right-clicking a program in the Start menu opens its menu there" right-click 645 650 c0c0c0
     pointer key:Escape wait:0.4; away; shot right-click-esc
-    expect_pixel "Escape closes just that menu" right-click-esc 530 640 008080
-    expect_pixel "(the Start menu stays open)" right-click-esc 485 574 000080
+    expect_pixel "Escape closes just that menu" right-click-esc 645 650 008080
+    expect_pixel "(the Start menu stays open, Zeta Test still highlighted)" right-click-esc 585 714 000080
     pointer key:Escape wait:0.3 key:Escape wait:0.3 key:Escape wait:0.3
 
     # Uninstall...: Add/Remove Programs finds the package and asks first
@@ -2944,7 +2945,9 @@ suite_monitors() {
         "bottom left $(pixel max2 1300 760), right $(pixel max2 2290 400), on the other $(pixel max2 1270 400)"
     query unmaximize M; sleep 0.6
     pointer move:600,300 wait:0.3
-    start_probe N qt 0000cc || return
+    # (GTK: another program. A second Qt one would open where the first
+    # was, on the other display: windows remember their places)
+    start_probe N gtk 0000cc || return
     query maximize N; sleep 0.8; pointer move:600,300; shot max1
     [ "$(pixel max1 640 750)" = 0000cc ] && [ "$(pixel max1 640 790)" = c0c0c0 ] && [ "$(pixel max1 1290 400)" != 0000cc ]
     expect_true $? "one maximized on the main display stops above the taskbar, and at the display's edge" \
@@ -3207,7 +3210,10 @@ suite_markdown() {
     say "markdown: the Markdown Editor (win95markdown): open, format, lists, links, tables, the Markdown view, save"
     [ -x "$BUILD/win95markdown" ] || { bad "win95markdown" "not built"; return; }
     fresh
-    start_shell || return
+    # (this computer's own programs aren't in the Start menu: another one
+    # with M in Accessories would make M choose between them)
+    mkdir -p "$WORK/data-$SUITE"; ln -sfn /usr/share/mime "$WORK/data-$SUITE/mime"
+    XDG_DATA_DIRS=$WORK/data-$SUITE start_shell || return
     MHOME=$WORK/home-$SUITE
     rm -rf "$MHOME"; mkdir -p "$MHOME/Documents"
     magick -size 120x60 xc:'#3080ff' -fill '#ffd000' -draw 'circle 90,20 100,20' "$MHOME/Documents/sky.png"
@@ -4168,8 +4174,9 @@ web_private() {
     # a login sent in a private window: not offered for saving
     n=$(grep -c "login sent" "$WORK/$SUITE-web.log"); m=$(grep -c "POST /login tester ok" "$WEBDIR/log")
     wtype_url "127.0.0.1:$WEB_PORT/login.html"
-    # (the private window is cascaded 30,30 from the first)
-    PX=$((PX + 30)) PY=$((PY + 30)) wclick $LOGIN_USER 0.4
+    # (30,30 on from the first there's no room: the private window is put
+    # back at the top left, 10 left of the first and level with it)
+    PX=$((PX - 10)) wclick $LOGIN_USER 0.4
     pointer type:tester key:Tab type:opensesame key:Return wait:1.5
     [ "$(grep -c "POST /login tester ok" "$WEBDIR/log")" = $((m + 1)) ] && [ "$(grep -c "login sent" "$WORK/$SUITE-web.log")" = "$n" ] \
         && ! grep -q opensesame "$WEBDIR/keyring.json"
@@ -4514,9 +4521,10 @@ smbpasswd -e $(id -un)" ]
 # --- Wayland Studio (win95studio): design a form, its code, run it, the Data view, make a program ---
 # The Studio's window is 1000x680 with its inside at 43,55. A form on the
 # canvas starts at 177,199 (ST_FORM); the Properties rows are 18 apart from
-# 363; a program the Studio starts opens at 73,85 inside.
+# 442; a program the Studio starts opens at 73,85 inside.
 stf() { echo "$((177 + $1)),$((199 + $2))"; }          # a point on the form being designed
-stprop() { echo "960,$((363 + 18 * $1))"; }            # the Nth property's value
+stprop() { echo "960,$((442 + 18 * $1))"; }            # the Nth property's value
+stprop_out() { echo "960,$((386 + 18 * $1))"; }        # the same with the Output pane open (after a run)
 stapp() { echo "$((73 + $1)),$((85 + $2))"; }          # a point on the running program's form
 stjson() { # FORM ELEMENT EXPRESSION(c is the element, f the form): from the saved project
     python3 - "$STHOME/contacts.w95proj" "$1" "$2" "$3" <<'PY' 2>&1
@@ -4713,7 +4721,7 @@ amy" ]
         "$(stjson Main menu1 c) $(stjson Main saveButton c)"
     away; shot menu-added
     # the Menu Editor (Menus, F4): Help > About opens the About form
-    pointer click:960,380 wait:0.3 key:F4 wait:0.8
+    pointer click:$(stprop_out 1) wait:0.3 key:F4 wait:0.8
     away; shot menu-editor
     pointer click:370,431 wait:0.3 click:487,274 wait:0.4 key:Down key:Down key:Return wait:0.3
     pointer click:687,274 wait:0.4 key:Down key:Down key:Return wait:0.3
@@ -4770,7 +4778,7 @@ App.openForm("About")' ]
     if command -v ffmpeg >/dev/null && "$REPO/tests/studio/make-media.sh" "$STHOME/media" 2>/dev/null; then
         query activate "contacts.w95proj - Wayland Studio"; sleep 0.4
         pointer click:69,143 wait:0.5 click:99,503 click:99,503 wait:0.6
-        pointer click:$(stprop 1) wait:0.3 type:media key:slash type:tone key:period type:wav key:Return wait:0.4
+        pointer click:$(stprop_out 1) wait:0.3 type:media key:slash type:tone key:period type:wav key:Return wait:0.4
         away; shot media-designer
         pointer click:$(stf 200 120) click:$(stf 200 120) wait:0.7 key:ctrl+a type:form key:period type:title key:space key:equal key:space \
             type:player1 key:period type:title wait:0.3 key:ctrl+s wait:0.5
@@ -4823,9 +4831,9 @@ App.openForm("About")' ]
     query list | grep -q "^index.md - Markdown Reader|win95markdown|" && ! grep -q "markdown: saved\|markdown: view markdown" "$WORK/$SUITE-studio.log"
     expect_true $? "the reader doesn't edit: typing, Ctrl+S, Ctrl+N and Ctrl+M do nothing" "$(query list | tr '\n' ' ')$(grep 'markdown: ' "$WORK/$SUITE-studio.log" | tail -3)"
     query close "index.md - Markdown Reader"; sleep 0.8
-    # Help > Open the Book Club Sample (the 9th): copied to ~/Book Club, and opened
+    # Help > Open the Book Club Sample (the 10th): copied to ~/Book Club, and opened
     query activate "contacts.w95proj - Wayland Studio"; sleep 0.4
-    pointer click:296,66 wait:0.4 key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Return wait:1.5
+    pointer click:296,66 wait:0.4 key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Return wait:1.5
     query list | grep -q "^bookclub.w95proj - Wayland Studio|win95studio|" && [ -s "$STHOME/Book Club/bookclub.w95proj" ] \
         && [ -s "$STHOME/Book Club/bookclub.db" ]
     expect_true $? "Help > Open the Book Club Sample: copied to ~/Book Club, and open" "$(query list | tr '\n' ' '; ls -la "$STHOME/Book Club" 2>&1)"
@@ -4961,9 +4969,9 @@ suite_studioplayer() {
     away; shot studio
     pointer click:99,527 click:99,527 wait:0.6
     away; shot vis-added
-    pointer click:$(stprop 1) wait:0.4 click:1028,381 wait:0.6
+    pointer click:$(stprop 1) wait:0.4 click:1012,$((442 + 18 * 1)) wait:0.6
     away; shot vis-player
-    pointer click:930,417 wait:0.4 key:ctrl+s wait:0.6
+    pointer click:930,$((442 + 18 * 3)) wait:0.4 key:ctrl+s wait:0.6
     pjson() { python3 -c "import json; f=json.load(open('$STHOME/player.w95proj'))['forms'][0]; c={x['name']: x for x in f['controls']}; print($1)"; }
     [ "$(pjson "(c['visualizer1']['type'], c['visualizer1']['props'].get('player'))")" = "('Visualizer', 'player1')" ]
     expect_true $? "Visualizer in the Toolbox (double-click), and player1 chosen as its Player" "$(pjson "c.get('visualizer1')")"
@@ -5155,7 +5163,7 @@ PY
     away; shot button
     pointer click:$(stprop 2) wait:0.4
     away; shot icon-row
-    pointer click:1012,$((363 + 18 * 2)) wait:0.8
+    pointer click:1012,$((442 + 18 * 2)) wait:0.8
     away; shot chooser
     # (None) is first; Right x3: New, Open, Save
     pointer key:Right key:Right key:Right wait:0.3 key:Return wait:0.5 key:ctrl+s wait:0.6
@@ -5166,7 +5174,7 @@ PY
 
     # the ToolBar: its Buttons in the Menu Editor, Choose… for the icon
     pointer click:$(stf 160 14) wait:0.4
-    pointer click:$(stprop 1) wait:0.4 click:1028,$((363 + 18 * 1)) wait:0.8
+    pointer click:$(stprop 1) wait:0.4 click:1028,$((442 + 18 * 1)) wait:0.8
     away; shot editor
     pointer click:448,244 wait:0.8   # (Choose… beside Icon)
     away; shot editor-chooser

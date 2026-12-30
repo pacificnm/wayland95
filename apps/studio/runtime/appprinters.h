@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QStringList>
+#include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
 // The computer's printers, for a print dialog: CUPS's, through its own lpstat
@@ -25,6 +26,8 @@ public:
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void print(const QString &file, const QString &printer, int copies, const QString &paper, const QString &title);
+    // a report's pages into a PDF (reportprint.h)
+    Q_INVOKABLE QVariantMap report(const QString &path, const QVariantMap &report, const QVariantMap &options) const;
     // a new file's name in the temporary folder, only this user's; removed with removeFile
     Q_INVOKABLE QString temporaryFile() const;
     Q_INVOKABLE void removeFile(const QString &path) const;

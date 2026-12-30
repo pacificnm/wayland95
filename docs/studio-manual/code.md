@@ -57,7 +57,7 @@ what the chosen one takes and does.
 
 A function that several forms need goes in the project's **Shared Code**
 once, not in each form's (General): **Project > Shared Code**, *Shared
-Code* in the Project window, or *(Shared Code)* at the end of the code
+Code* in the Project window (once it has some), or *(Shared Code)* at the end of the code
 window's **Object** list. It's written like (General):
 
 ```
@@ -128,6 +128,7 @@ The program.
 | `App.http.events(url, options, function (e) { })` | Server-sent events, each as it comes ([Live updates](web.md#live-updates)). |
 | `App.ws.connect(url, options)` | A WebSocket: `onMessage`, `send`, `close` ([Live updates](web.md#live-updates)). |
 | `App.ai.stream(prompt, options, function (piece, soFar) { })` | `ask`, its text coming as it's written ([As it's written](ai-chat.md#as-its-written)). |
+| `form.printReport(options, function (r) { })`, `form.reportToPdf(path, options, function (r) { })` | A table's records, or rows of your own, on paper or into a PDF ([Printing a DataGrid](forms.md#printing-a-datagrid)). |
 | `form.fillFromText(text, function (r) { })` | Claude fills the record's fields from text ([Filling a form from text](ai-chat.md#filling-a-form-from-text)). |
 | `App.clipboard` | The clipboard's text (and set it). |
 | `App.ai.ask(prompt, { schema }, function (r) { })` | A question for Claude, without waiting; with a schema, `r.data` is the answer as an object ([Asking from code](ai-chat.md#asking-from-code-appai)). |
@@ -388,6 +389,7 @@ answer goes in its function.
 | `App.chooseFolder(options, function (path) { })` | Select Folder. |
 | `App.chooseSaveFile(options, function (path) { })` | Save As (it asks before replacing a file). |
 | `App.listFiles(folder, patterns, recursive)` | The paths of the files in a folder that match (`"*.mp3 *.flac"`), and in its folders too with `recursive` true; in order, the way people count (`2` before `10`); 20000 at most. |
+| `App.listFolders(folder)` | The folders in a folder, in order (not the hidden ones): `[{ name, path }]`. For a [TreeView](forms.md#treeview) of folders. |
 | `App.fileInfo(path)` | `{ exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified }`. |
 | `App.readTags(path, function (tags) { })` | A sound's or video's own tags, without playing it: `{ ok, title, artist, album, albumArtist, genre, trackNumber, trackTotal, discNumber, discTotal, year, label, comment, duration, hasVideo, coverArt, error }` (`duration` in milliseconds; `coverArt` the picture inside it, as a file an Image shows). An MP3's ID3v2 tags are read exactly as written. Several wait their turn. |
 | `App.writeTags(mp3, tags, options, function (r) { })` | An MP3's tags written, without waiting (and a Promise): see [Tags, pictures and deleting](#tags-pictures-and-deleting). |
@@ -839,6 +841,10 @@ set, and some have more:
 | Visualizer | `player`, `style`, `bars`, `analyzer` |
 | Slider | `value`, `min`, `max` |
 | ProgressBar | `value`, `min`, `max`, `percent`, `busy`, `showPercent` |
+| NumberBox | `value`, `blank`, `min`, `max`, `step`, `text` |
+| StatusBar | `text` (its first panel), `setText(panel, text)`, `textOf(panel)`, `panel` (the one clicked) |
+| TreeView | `nodes`, `selected`, `path`, `record`, `select(what)`, `expand(what)`, `collapse(what)`, `setChildren(node, nodes)`, `refresh()` |
+| TabControl | `currentPage`, `page` (its title), `pages`, `pageNumber(title)` |
 | Timer | `interval`, `enabled`, `start()`, `stop()`, `restart()`, `running`, `count` |
 
 ### Message boxes
@@ -1056,5 +1062,43 @@ A mistake in code is said in the Output window when it runs, named by
 form, event and line: `BooksForm, saveButton.clicked, line 2: ...`. Run
 **Check for Problems** to find the ones that stop a form from opening at
 all, before you start it.
+
+### Breakpoints: pausing to look
+
+When code runs but does the wrong thing, pause it and look at what it has.
+Click in the gray strip beside a line of code (or press **F9** with the
+cursor on it): a red dot, a **breakpoint**. A click on the dot takes it off.
+Beside a comment or an empty line it goes to the next line with code.
+
+Now **Start** the app and do what runs that code. Just before the line runs,
+the app stops where it is, and the Studio comes forward with the line marked
+in yellow. Beside Output are the code's variables, with what each holds; the
+**+** beside a list or an object opens it. The app's window doesn't answer
+until it goes on:
+
+| Button | Key | What it does |
+|---|---|---|
+| Continue | F5 | On, to the next breakpoint or the end. |
+| Step Into | F8 | One line; into a function of yours that it calls. |
+| Step Over | Shift+F8 | One line, with all it calls. |
+| Step Out | Ctrl+Shift+F8 | To what comes after this function's call. |
+| Pause | | While it runs: stops at the next line of your code. |
+
+- **Look at** works out any JavaScript there (`list.length`,
+  `form.record.Name`, `Db.count("Books")`) and keeps it at the top of the
+  list, worked out again at each pause. **×** takes it off. It really runs:
+  `form.save()` there saves.
+- The list over the variables says which code called this: choose one to see
+  its line and its variables.
+- **Run > Pause on Errors** stops at a line that goes wrong, breakpoint or
+  not, with the variables that made it.
+- **Run > Clear All Breakpoints** takes them all off. They're the Studio's,
+  not the project's: they aren't saved, and a finished program has none.
+- Breakpoints work in an app that was started with at least one (or with Pause
+  on Errors); then more can be set while it runs. If it was started with none,
+  End it and Start it again.
+- Changed code runs after the next Start, as always: while it's paused, the
+  line marked is the one from when it started.
+- In a statement written over several lines, put it on the first.
 
 [Contents](index.md) | Previous: [Forms and Elements](forms.md) | Next: [An AI Chat in Your App](ai-chat.md)

@@ -547,7 +547,7 @@ QVariantMap StudioTools::makeInstaller(const QString &projectPath, const QVarian
              { QStringLiteral("package"), pkg } };
 }
 
-bool StudioTools::run(const QString &projectPath)
+bool StudioTools::run(const QString &projectPath, const QString &debugAt)
 {
     if (running())
         return false;
@@ -561,6 +561,7 @@ bool StudioTools::run(const QString &projectPath)
     m_run = new QProcess(this);
     m_run->setProcessChannelMode(QProcess::MergedChannels);
     m_pending.clear();
+    m_turn.clear();
     m_stopping = false;
     connect(m_run, &QProcess::readyRead, this, [this] {
         m_pending += m_run->readAll();
@@ -568,6 +569,17 @@ bool StudioTools::run(const QString &projectPath)
         while ((end = m_pending.indexOf('\n')) >= 0) {
             const QByteArray line = m_pending.left(end);
             m_pending.remove(0, end + 1);
+            if (line.startsWith("QML Debugger: ")) // (Qt's, starting with breakpoints)
+                continue;
+            if (line == "@@w95idle") {
+                emit appIdle();
+                continue;
+            }
+            // its turn, for the Studio to come forward with when it's paused
+            if (line.startsWith("@@w95turn ")) {
+                m_turn = line.mid(10).trimmed();
+                continue;
+            }
             // a request the app made (W95APP_NETLOG): for the Network window
             if (line.startsWith("@@w95net ")) {
                 emit network(QJsonDocument::fromJson(line.mid(9)).object().toVariantMap());
@@ -600,6 +612,8 @@ bool StudioTools::run(const QString &projectPath)
     });
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("W95APP_NETLOG"), QStringLiteral("1"));
+    if (!debugAt.isEmpty())
+        env.insert(QStringLiteral("W95APP_DEBUG"), debugAt);
     m_run->setProcessEnvironment(env);
     m_run->start(program, { projectPath });
     emit runningChanged();
@@ -667,6 +681,14 @@ bool StudioTools::runTests(const QString &projectPath)
     m_tests->start(program, { QStringLiteral("--test-all"), projectPath });
     emit testingChanged();
     return true;
+}
+
+void StudioTools::takeTurn()
+{
+    if (m_turn.isEmpty())
+        return;
+    qputenv("XDG_ACTIVATION_TOKEN", m_turn); // (Qt gives it with the next requestActivate)
+    m_turn.clear();
 }
 
 void StudioTools::stop()

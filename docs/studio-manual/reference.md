@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [ProgressBar](#progressbar), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [TabPlayer](#tabplayer), [Tuner](#tuner), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.cd](#appcd), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [NumberBox](#numberbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [TreeView](#treeview), [Frame](#frame), [TabControl](#tabcontrol), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [StatusBar](#statusbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [ProgressBar](#progressbar), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [TabPlayer](#tabplayer), [Tuner](#tuner), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.cd](#appcd), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -59,6 +59,8 @@ In code, the form is `form`:
 | `form.setField(name, value)` | Change one field of the record: form.setField("Name", "Ada") |
 | `form.fieldInfo(name)` | A field's description: { name, type, label, required, ... } |
 | `form.msgBox(text, title, icon, buttons, callback)` | A message box: form.msgBox("Sure?", "Delete", "question", ["Yes", "No"], function (answer) { ... }) |
+| `form.printReport(options, function (r) { })` | The Print window for a table's records, with no DataGrid: { title, table, where, orderBy, columns: ["Payee:200", "Amount:90:money"], groupBy, summary: { Amount: "sum" } }, or rows: [...] of your own. |
+| `form.reportToPdf(path, options, function (r) { })` | The same into a PDF file: r { ok, error, pages }. |
 | `form.fillFromText(text, function (r) { })` | Claude fills the record's fields from text (an e-mail, a signature): { ok, filled, error }; not saved. |
 | `form.runAction(action, form)` | What a menu item's Action does: "openForm", "save", "quit"... |
 | `form.close()` | Close the form. |
@@ -75,6 +77,8 @@ Every element has a **Name** (what code calls it), **Left**, **Top**, **Width** 
 | ToolTipText | `toolTip` | text |  |
 | AnchorAcross | `anchorAcross` | Left / Right / Stretch / Center / Proportional | `Left` |
 | AnchorDown | `anchorDown` | Top / Bottom / Stretch / Center / Proportional | `Top` |
+| TabControl | `tabControl` | a TabControl's Name |  |
+| TabPage | `tabPage` | whole number | `0` |
 
 Elements that show text have the **appearance** properties, and elements that show a field
 of the form's record have **DataField** (each element below says which it has):
@@ -150,6 +154,38 @@ In code:
 | | |
 |---|---|
 | `textBox1.selectAll()` | Select everything in it. |
+
+## NumberBox
+
+New ones are named numberBox1, numberBox2 and so on. It has the appearance properties and DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Value | `value` | number | `0` |
+| Min | `min` | number | `0` |
+| Max | `max` | number | `100` |
+| Step | `step` | number | `1` |
+| Decimals | `decimals` | whole number | `0` |
+| Thousands | `thousands` | True or False | False |
+| Suffix | `suffix` | text |  |
+| Locked | `readOnly` | True or False | False |
+
+| Event | When |
+|---|---|
+| changed | The number was changed: numberBox1.value. |
+| accepted | Enter was pressed in it. |
+
+In code:
+
+| | |
+|---|---|
+| `numberBox1.value` | The number in it. |
+| `numberBox1.blank` | True when it's empty (one with a DataField can be). |
+| `numberBox1.min` | The least it can be. |
+| `numberBox1.max` | The most it can be. |
+| `numberBox1.step` | How far an arrow moves it. |
+| `numberBox1.text` | The number as it shows: "12,500" (to read). |
+| `numberBox1.selectAll()` | Select what's in it. |
 
 ## Button
 
@@ -249,6 +285,45 @@ In code:
 | `listBox1.value` | The value chosen. |
 | `listBox1.choose(index)` | Choose the item at index (from 0). |
 
+## TreeView
+
+New ones are named treeView1, treeView2 and so on. It has the appearance properties too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Nodes | `items` | list, one per line |  |
+| DataTable | `table` | a table |  |
+| GroupBy | `groupBy` | list, one per line |  |
+| LabelField | `labelField` | text |  |
+| OrderBy | `orderBy` | text |  |
+| LevelIcons | `levelIcons` | list, one per line |  |
+| OpenLevels | `openLevels` | whole number | `0` |
+
+| Event | When |
+|---|---|
+| changed | Another node was chosen: treeView1.selected (its text, and what code gave it), treeView1.path, treeView1.record. |
+| doubleClicked | A node was double-clicked, or Enter pressed on it. |
+| opening | A node with lazy: true is opening for the first time: give it its nodes with treeView1.setChildren(treeView1.openedNode, [...]). |
+
+In code:
+
+| | |
+|---|---|
+| `treeView1.nodes` | What's in it, from code: [{ text: "Queen", icon: "people", children: [{ text: "Jazz" }] }]. A node can hold anything else you give it. |
+| `treeView1.selected` | The chosen node, with all it was given (null: none). |
+| `treeView1.text` | The chosen node's text. |
+| `treeView1.path` | The texts down to the chosen node: ["Queen", "Jazz"]. |
+| `treeView1.record` | The chosen node's record, with a DataTable (null: a group). |
+| `treeView1.select(what)` | Choose a node, by its path (["Queen", "Jazz"]), its text or itself; null for none. False if there isn't one. |
+| `treeView1.expand(what)` | Open a node. |
+| `treeView1.collapse(what)` | Close a node. |
+| `treeView1.expandAll()` | Open them all. |
+| `treeView1.collapseAll()` | Close them all. |
+| `treeView1.setChildren(node, nodes)` | Give a node what's in it (a lazy one, in opening). |
+| `treeView1.openedNode` | The node that's opening (in opening). |
+| `treeView1.find(fn)` | The first node the function you give says yes to: { node, key }, or null. |
+| `treeView1.refresh()` | Show changes made inside nodes; read the DataTable again. |
+
 ## Frame
 
 New ones are named frame1, frame2 and so on. It has the appearance properties too.
@@ -256,6 +331,28 @@ New ones are named frame1, frame2 and so on. It has the appearance properties to
 | Property | In code | What it holds | Default |
 |---|---|---|---|
 | Caption | `text` | text | `Frame` |
+
+## TabControl
+
+New ones are named tabControl1, tabControl2 and so on. It has the appearance properties too. (The Toolbox calls it Tabs.)
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Pages | `pages` | list, one per line |  |
+| CurrentPage | `currentPage` | whole number | `0` |
+
+| Event | When |
+|---|---|
+| changed | Another page was chosen: tabControl1.currentPage (0 is the first), tabControl1.page (its title). |
+
+In code:
+
+| | |
+|---|---|
+| `tabControl1.currentPage` | The page showing (0 is the first): set it to show another. |
+| `tabControl1.page` | Its title (to read). |
+| `tabControl1.pages` | The pages' titles, a list. |
+| `tabControl1.pageNumber(title)` | A page's number by its title: -1 if there's none. |
 
 ## Image
 
@@ -331,6 +428,8 @@ In code:
 | `grid1.refresh()` | Read the records again. |
 | `grid1.select(index, activate)` | Choose a row. |
 | `grid1.indexOfId(id)` | The row of a record. |
+| `grid1.print(options, function (r) { })` | The Print window for its rows: { title, subtitle, groupBy: "Kind", columns, labels, paper, landscape }. |
+| `grid1.printToPdf(path, options, function (r) { })` | Its rows into a PDF: r { ok, error, pages }. |
 | `grid1.hasMore` | An API's table read a page at a time: there are more after the rows it shows. |
 | `grid1.loadMore()` | The next page of an API's table (what More... at its end does). |
 | `grid1.search` | Only records with this text in a text field. |
@@ -439,6 +538,30 @@ In code:
 | `toolBar1.setChecked(name, on)` | Push a button in, or let it out. |
 | `toolBar1.setText(name, text)` | Change a button's Caption. |
 | `toolBar1.itemNamed(name)` | A button: { text, name, ... } |
+
+## StatusBar
+
+New ones are named statusBar1, statusBar2 and so on. It sits across the top of the form. It has the appearance properties too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Panels | `panels` | list, one per line |  |
+| ShowGrip | `showGrip` | True or False | True |
+
+| Event | When |
+|---|---|
+| clicked | A panel was clicked: statusBar1.panel (0 is the first). |
+
+In code:
+
+| | |
+|---|---|
+| `statusBar1.text` | What the first panel says. |
+| `statusBar1.setText(panel, text)` | What a panel says (0 is the first): statusBar1.setText(1, "12 songs"). |
+| `statusBar1.textOf(panel)` | What a panel says now. |
+| `statusBar1.panel` | The panel clicked last (in clicked). |
+| `statusBar1.panels` | The panels the form opens with ("0 songs:120"). |
+| `statusBar1.count` | How many panels it has. |
 
 ## DateTimePicker
 
@@ -1061,6 +1184,7 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `save` | Save the record. |
 | `deleteRecord` | Delete the record (asks first). |
 | `first, previous, next, last` | Move between the records. |
+| `print` | The Print window for the form's first DataGrid (or TabPlayer) that's showing: grid1.print(). |
 | `fillFromClipboard` | Claude fills the record from the clipboard's text (form.fillFromText). |
 | `showHelp` | The app's help (F1). |
 | `quit` | Quit the program. |
@@ -1082,6 +1206,7 @@ Editor's **Action**), before its `itemClicked` event. Code can do the same with
 | `App.chooseFolder(options, function (path) { })` | Select Folder: App.chooseFolder({ folder: "~/Music" }, function (path) { }). |
 | `App.chooseSaveFile(options, function (path) { })` | Save As (asks before replacing): options name, suffix ("m3u"), folder, filters. |
 | `App.listFiles(folder, patterns, recursive)` | The files in a folder that match: App.listFiles("~/Music", "*.mp3 *.flac", true), in order. |
+| `App.listFolders(folder)` | The folders in a folder, in order (not hidden ones): [{ name, path }]. |
 | `App.fileInfo(path)` | { exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified } |
 | `App.readTags(path, function (tags) { })` | A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, trackTotal, discNumber, discTotal, year, label, comment, duration, coverArt, error } (an MP3's ID3v2 frames exactly as written) |
 | `App.writeTags(mp3, tags, options, function (r) { })` | An MP3's tags, without waiting (and a Promise): tags { title, artist, albumArtist, album, year, genre, track, trackTotal, disc, discTotal (left out with one disc), label, comment, cover (a JPEG or PNG file) }; options version "2.3" (or "2.4"), encoding "UTF-16", id3v1 (false), replace (true: only these frames). Written to a copy renamed over the file. r { ok, error, path } |
@@ -1310,12 +1435,12 @@ A test (see [Testing Your App](testing.md)) has `App`, `Db` and the forms, and `
 | `Test.form(name)` | An open form (it has to be open: the start form is, after it loads). |
 | `Test.open(name, args)` | Open a form, as App.openForm does, and give it back. |
 | `Test.element(form, name)` | One of a form's elements, by its Name. |
-| `Test.click(form, name, item)` | A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a TabPlayer's bar (from 1); a Waveform at a time (`item`, ms). An element that isn't Visible or Enabled is an error. |
-| `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, double-clicked; a TabPlayer's bar (from 1): it plays from there. |
+| `Test.click(form, name, item)` | A click, as a person would: a Button, CheckBox, OptionButton, Label, Image or Visualizer; a Menu's or ToolBar's item by its Name (`item`); a DataGrid's row (from 0); a TabPlayer's bar (from 1); a Waveform at a time (`item`, ms). A StatusBar's panel (from 0). An element that isn't Visible or Enabled is an error. |
+| `Test.doubleClick(form, name, row)` | A DataGrid's or ListBox's row, or a TreeView's node (as Test.pick), double-clicked; a TabPlayer's bar (from 1): it plays from there. |
 | `Test.tabsAdvance(form, name, ms)` | A TabPlayer that's playing, `ms` later: a test makes no sound, and its time stands still between these. |
 | `Test.tunerFeed(form, name, sound, ms)` | Sound for a Tuner that's listening: a steady tone's Hz (0: silence) for `ms` (500), or an array of samples (-1 to 1, 44,100 a second). |
 | `Test.type(form, name, text, enter)` | Type into a TextBox (or a DateTimePicker): what's there replaced; Enter after it if `enter`. |
-| `Test.pick(form, name, what)` | A ComboBox's or ListBox's item (its index from 0, or its text); a Slider's value. |
+| `Test.pick(form, name, what)` | A ComboBox's or ListBox's item, or a TabControl's page (its index from 0, or its text); a Slider's or NumberBox's value; a TreeView's node (its text, or its path: ["Queen", "Jazz"]). |
 | `Test.tick(form, name)` | A Timer's timer event, now. |
 | `Test.answer(a)` | The next message box's answer: a button's text or index (else its first button). |
 | `Test.choose(paths)` | The next file box's answer: a path, or a list of them (else it's cancelled). |

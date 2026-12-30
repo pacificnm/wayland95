@@ -43,6 +43,9 @@ project, the last 500 lines, so leave the Studio open on it.
 The app started from the Studio uses the project's database: the same
 records the Data view shows.
 
+To stop the app at a line of its code and look at its variables, see
+[Breakpoints](code.md#breakpoints-pausing-to-look).
+
 ### The Network window
 
 **View > Network** shows every request the running app makes to the web,

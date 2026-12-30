@@ -43,6 +43,7 @@ qt_add_qml_module(win95ui
         TabWidget95.qml
         Slider95.qml
         VSlider95.qml
+        SpinArrows95.qml
         SpinBox95.qml
         MiniCalendar95.qml
         ProgressBar95.qml

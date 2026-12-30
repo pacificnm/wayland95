@@ -6,7 +6,9 @@
     { "name": "enabled", "type": "bool", "default": true, "label": "Enabled" },
     { "name": "toolTip", "type": "string", "default": "", "label": "ToolTipText" },
     { "name": "anchorAcross", "type": "enum", "values": ["Left", "Right", "Stretch", "Center", "Proportional"], "default": "Left", "label": "AnchorAcross" },
-    { "name": "anchorDown", "type": "enum", "values": ["Top", "Bottom", "Stretch", "Center", "Proportional"], "default": "Top", "label": "AnchorDown" }
+    { "name": "anchorDown", "type": "enum", "values": ["Top", "Bottom", "Stretch", "Center", "Proportional"], "default": "Top", "label": "AnchorDown" },
+    { "name": "tabControl", "type": "element", "of": "TabControl", "default": "", "label": "TabControl" },
+    { "name": "tabPage", "type": "int", "default": 0, "label": "TabPage" }
   ],
   "appearance": [
     { "name": "foreColor", "type": "color", "default": "", "label": "ForeColor" },
@@ -72,6 +74,24 @@
       ]
     },
     {
+      "type": "NumberBox", "component": "AppNumberBox", "prefix": "numberBox", "glyph": "12",
+      "size": [80, 21], "sets": ["appearance", "data"],
+      "props": [
+        { "name": "value", "type": "real", "default": 0, "label": "Value" },
+        { "name": "min", "type": "real", "default": 0, "label": "Min" },
+        { "name": "max", "type": "real", "default": 100, "label": "Max" },
+        { "name": "step", "type": "real", "default": 1, "label": "Step" },
+        { "name": "decimals", "type": "int", "default": 0, "label": "Decimals" },
+        { "name": "thousands", "type": "bool", "default": false, "label": "Thousands" },
+        { "name": "suffix", "type": "string", "default": "", "label": "Suffix" },
+        { "name": "readOnly", "type": "bool", "default": false, "label": "Locked" }
+      ],
+      "events": [
+        { "name": "changed", "signal": "changed", "hint": "The number was changed: numberBox1.value." },
+        { "name": "accepted", "signal": "accepted", "hint": "Enter was pressed in it." }
+      ]
+    },
+    {
       "type": "Button", "component": "AppButton", "prefix": "button", "glyph": "OK",
       "size": [80, 24], "sets": ["appearance"],
       "props": [
@@ -123,12 +143,39 @@
       ]
     },
     {
+      "type": "TreeView", "component": "AppTreeView", "prefix": "treeView", "glyph": "⊞",
+      "size": [184, 160], "sets": ["appearance"],
+      "props": [
+        { "name": "items", "type": "list", "default": [], "label": "Nodes" },
+        { "name": "table", "type": "table", "default": "", "label": "DataTable" },
+        { "name": "groupBy", "type": "list", "default": [], "label": "GroupBy" },
+        { "name": "labelField", "type": "string", "default": "", "label": "LabelField" },
+        { "name": "orderBy", "type": "string", "default": "", "label": "OrderBy" },
+        { "name": "levelIcons", "type": "list", "default": [], "label": "LevelIcons" },
+        { "name": "openLevels", "type": "int", "default": 0, "label": "OpenLevels" }
+      ],
+      "events": [
+        { "name": "changed", "signal": "changed", "hint": "Another node was chosen: treeView1.selected (its text, and what code gave it), treeView1.path, treeView1.record." },
+        { "name": "doubleClicked", "signal": "doubleClicked", "hint": "A node was double-clicked, or Enter pressed on it." },
+        { "name": "opening", "signal": "opening", "hint": "A node with lazy: true is opening for the first time: give it its nodes with treeView1.setChildren(treeView1.openedNode, [...])." }
+      ]
+    },
+    {
       "type": "Frame", "component": "AppFrame", "prefix": "frame", "glyph": "▭",
       "size": [200, 120], "sets": ["appearance"], "behind": true,
       "props": [
         { "name": "text", "type": "string", "default": "Frame", "label": "Caption", "usesName": true }
       ],
       "events": []
+    },
+    {
+      "type": "TabControl", "label": "Tabs", "component": "AppTabControl", "prefix": "tabControl", "glyph": "▔",
+      "size": [320, 200], "sets": ["appearance"], "behind": true,
+      "props": [
+        { "name": "pages", "type": "list", "default": [], "initial": ["Page 1", "Page 2"], "label": "Pages" },
+        { "name": "currentPage", "type": "int", "default": 0, "label": "CurrentPage" }
+      ],
+      "events": [ { "name": "changed", "signal": "changed", "hint": "Another page was chosen: tabControl1.currentPage (0 is the first), tabControl1.page (its title)." } ]
     },
     {
       "type": "Image", "component": "AppImage", "prefix": "image", "glyph": "▨",
@@ -215,6 +262,15 @@
         { "name": "backColor", "type": "color", "default": "", "label": "BackColor" }
       ],
       "events": [ { "name": "itemClicked", "signal": "itemClicked", "hint": "A button was pressed (after its Action): toolBar1.item is its Name." } ]
+    },
+    {
+      "type": "StatusBar", "component": "AppStatusBar", "prefix": "statusBar", "glyph": "▁",
+      "size": [400, 22], "sets": ["appearance"], "dock": true, "edge": "bottom",
+      "props": [
+        { "name": "panels", "type": "list", "default": [], "initial": ["Ready"], "label": "Panels" },
+        { "name": "showGrip", "type": "bool", "default": true, "label": "ShowGrip" }
+      ],
+      "events": [ { "name": "clicked", "signal": "clicked", "hint": "A panel was clicked: statusBar1.panel (0 is the first)." } ]
     },
     {
       "type": "DateTimePicker", "label": "Date", "component": "AppDateTimePicker", "prefix": "datePicker", "glyph": "31",

@@ -75,8 +75,11 @@ public:
     // the package's name for a program name (jukebox_95 -> jukebox-95)
     Q_INVOKABLE QString packageName(const QString &programName) const;
     // start the project; its output arrives line by line
-    Q_INVOKABLE bool run(const QString &projectPath);
+    // (debugAt: AppDebugger.listen's address, to pause it at breakpoints)
+    Q_INVOKABLE bool run(const QString &projectPath, const QString &debugAt = QString());
     Q_INVOKABLE void stop();
+    // before requestActivate, paused at a breakpoint: with the turn the app handed on
+    Q_INVOKABLE void takeTurn();
     // Run > Run Tests: every test kept with the project (win95apprun --test-all),
     // what it says to output, then testsFinished; false if it can't start
     Q_INVOKABLE bool runTests(const QString &projectPath);
@@ -138,6 +141,8 @@ signals:
     // error, mocked, requestHeaders, requestBody, responseHeaders, responseBody } (secrets hidden)
     void network(const QVariantMap &entry);
     void finished(int exitCode);
+    // the app, paused since, has nothing more to do now (AppDebugger.returned)
+    void appIdle();
     void projectFileChanged();
 
 private:
@@ -150,7 +155,7 @@ private:
 
     QProcess *m_run = nullptr;
     QProcess *m_tests = nullptr;
-    QByteArray m_pending;
+    QByteArray m_pending, m_turn;
     bool m_stopping = false; // End, not a crash
     class QFileSystemWatcher *m_watcher = nullptr;
     class QTimer *m_settle = nullptr;

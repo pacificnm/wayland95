@@ -37,6 +37,7 @@ class QTimer;
 //   App.chooseSaveFile(options, function (path) {})   Save As (asks before replacing)
 //       options: { title, folder, name, filters: ["Music (*.mp3 *.flac)", "All Files (*.*)"], suffix }
 //   App.listFiles(folder, "*.mp3 *.flac", recursive)  the files' paths, in order
+//   App.listFolders(folder)                           the folders in it: [{ name, path }]
 //   App.fileInfo(path)                                 { exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified }
 //   App.readTags(path, function (tags) {})            a sound's or video's own title, artist,
 //                                                     album, cover art... (without playing it)
@@ -197,6 +198,7 @@ public:
     // the files in a folder whose names match (a pattern or several: "*.mp3 *.flac",
     // or a list), in its folders too with recursive; sorted the way people
     // count ("2" before "10"); at most 20000
+    Q_INVOKABLE QVariantList listFolders(const QString &folder) const;
     Q_INVOKABLE QStringList listFiles(const QString &folder, const QJSValue &patterns = QJSValue(),
                                       bool recursive = false) const;
     Q_INVOKABLE QVariantMap fileInfo(const QString &path) const;

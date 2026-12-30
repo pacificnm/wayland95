@@ -351,6 +351,100 @@ AppElement {
         return index === 0 ? summaryLabel : "";
     }
 
+    // --- on paper ------------------------------------------------------------
+
+    // Its rows (all that get through the filters, not only the page showing),
+    // with its columns, formats, styles and summary, onto paper or into a PDF:
+    //   grid1.print(options, done)   grid1.printToPdf(path, options, done)
+    // options: { title, subtitle, groupBy (a field: its rows together, under its
+    //   value, each group with its totals), columns (as Columns), labels: { field: heading },
+    //   paper, landscape, from, to }
+    function printed(options) {
+        var fields = shownFields.slice(), all = columnWidths;
+        var widths = {};
+        fields.forEach(function (f, i) { widths[f.name] = all[i]; });
+        if (options.columns && options.columns.length)
+            fields = options.columns.map(function (c) {
+                var spec = columnSpec(c), known = (info.fields || []).concat(shownFields).filter(function (f) { return f.name === spec.name; }).pop();
+                var f = Object.assign({ label: spec.name, type: spec.name === "id" ? "integer" : "computed" }, known || {},
+                                      { name: spec.name, format: spec.format || (known ? known.format : "") || "" });
+                f.look = lookOf(f);
+                widths[f.name] = spec.width || widths[f.name] || 120;
+                return f;
+            });
+        var by = options.groupBy ? String(options.groupBy) : "";
+        // (an icon or a picture has no words to print)
+        fields = fields.filter(function (f) { return f.name !== by && f.look.kind !== "icon" && f.look.kind !== "image"; });
+        var labels = options.labels || {}, rows = [], list = matching.slice();
+        var line = function (r) {
+            var styled = false;
+            var styles = fields.map(function (f) {
+                var st = styleOf(f, r[f.name], r);
+                // (the grid's own red, not a dark skin's)
+                if (st.foreColor !== "" && negativeColor === "" && String(st.foreColor) === String(Theme.onWindow("#c00000")))
+                    st.foreColor = "#c00000";
+                styled = styled || st.foreColor !== "" || st.backColor !== "" || st.fontBold || st.fontItalic;
+                return { foreColor: String(st.foreColor), backColor: String(st.backColor), fontBold: st.fontBold, fontItalic: st.fontItalic };
+            });
+            return { kind: "", cells: fields.map(function (f) { return cellText(r[f.name], f); }), styles: styled ? styles : [] };
+        };
+        var total = function (kind, rows, label) {
+            return { kind: kind, styles: [], cells: fields.map(function (f, i) {
+                if (totals[f.name] === undefined)
+                    return i === 0 ? label : "";
+                var v = summarize(totals[f.name], f.name, rows), look = f.look;
+                return v === null ? "" : String(totals[f.name]).toLowerCase() === "count" ? groupNumber(v, 0)
+                     : look.kind === "" || look.kind === "text" ? groupNumber(v, -1) : cellText(v, f);
+            }) };
+        };
+        if (by !== "") {
+            // (each group where its first row is)
+            var field = (info.fields || []).filter(function (f) { return f.name === by; })[0] || { name: by, type: "computed" };
+            var groups = [], at = {};
+            list.forEach(function (r) {
+                var name = cellText(r[by], field);
+                if (at[name] === undefined) {
+                    at[name] = groups.length;
+                    groups.push({ name: name, rows: [] });
+                }
+                groups[at[name]].rows.push(r);
+            });
+            groups.forEach(function (g) {
+                rows.push({ kind: "group", text: g.name === "" ? "(none)" : g.name });
+                rows = rows.concat(g.rows.map(line));
+                if (hasSummary)
+                    rows.push(total("subtotal", g.rows, ""));
+            });
+        } else {
+            rows = list.map(line);
+        }
+        if (hasSummary)
+            rows.push(total("total", list, summaryLabel));
+        return { title: options.title !== undefined ? String(options.title) : form ? form.title : "", subtitle: String(options.subtitle || ""), rows: rows,
+                 columns: fields.map(function (f) {
+                     return { label: String(labels[f.name] !== undefined ? labels[f.name] : f.label || f.name), width: widths[f.name], right: f.look.right };
+                 }) };
+    }
+    function printToPdf(path, options, done) {
+        if (typeof options === "function") { done = options; options = {}; }
+        var r;
+        try {
+            r = printing.report(path, printed(options || {}), options || {});
+        } catch (e) {
+            r = { ok: false, error: String(e), pages: 0, all: 0, path: "" };
+        }
+        if (typeof done === "function")
+            done(r);
+        return Promise.resolve(r);
+    }
+    function print(options, done) {
+        if (typeof options === "function") { done = options; options = {}; }
+        options = options || {};
+        var title = options.title !== undefined ? String(options.title) : form ? form.title : "";
+        return printing.run({ form: form, title: "Print", what: title, options: options, toPdf: printToPdf, fileName: printing.fileNameOf(title, "Report") }, done);
+    }
+    AppPrinting { id: printing }
+
     // --- calculated columns --------------------------------------------------
 
     // the rows read, with the calculated columns' values in them (copies: the

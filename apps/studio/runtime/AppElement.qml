@@ -18,6 +18,9 @@ FocusScope {
     // what it does when the form's size changes (anchors.js)
     property string anchorAcross: "Left"
     property string anchorDown: "Top"
+    // the page it's on (AppForm.seat): "" when it's on the form itself
+    property string tabControl: ""
+    property int tabPage: 0
     property bool docked: false     // across the top of the form (a Menu, a ToolBar)
 
     property string foreColor: ""

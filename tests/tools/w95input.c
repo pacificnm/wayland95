@@ -164,6 +164,17 @@ static int button_code(const char *name)
 	return -1;
 }
 
+// the key that gives this character with Shift: "A", "(", "+" (0: none)
+static xkb_keycode_t shifted_keycode_for(char c)
+{
+	for (xkb_keycode_t kc = xkb_keymap_min_keycode(keymap); kc <= xkb_keymap_max_keycode(keymap); ++kc) {
+		const xkb_keysym_t *syms;
+		if (xkb_keymap_key_get_syms_by_level(keymap, kc, 0, 1, &syms) == 1 && syms[0] == (xkb_keysym_t)(unsigned char)c)
+			return kc;
+	}
+	return 0;
+}
+
 int main(int argc, char *argv[])
 {
 	if (argc < 2) {
@@ -252,12 +263,18 @@ int main(int argc, char *argv[])
 				return 1;
 			for (const char *c = a + 5; *c; ++c) {
 				char one[2] = {*c, 0};
-				xkb_keycode_t kc = keycode_for(one);
+				xkb_keycode_t kc = keycode_for(one), shift = 0;
+				if (!kc && (kc = shifted_keycode_for(*c)))
+					shift = keycode_for("shift");
 				if (!kc) { fprintf(stderr, "w95input: can't type \"%c\"\n", *c); return 2; }
+				if (shift)
+					send_key(shift, true);
 				send_key(kc, true);
 				wl_display_flush(display);
 				pause_s(0.02);
 				send_key(kc, false);
+				if (shift)
+					send_key(shift, false);
 				wl_display_flush(display);
 				pause_s(0.02);
 			}

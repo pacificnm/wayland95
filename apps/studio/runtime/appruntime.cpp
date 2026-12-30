@@ -1006,6 +1006,22 @@ QStringList AppRuntime::listFiles(const QString &folder, const QJSValue &pattern
     return out;
 }
 
+QVariantList AppRuntime::listFolders(const QString &folder) const
+{
+    const QString dir = expandHome(folder);
+    QVariantList out;
+    if (dir.isEmpty() || !QFileInfo(dir).isDir())
+        return out;
+    QFileInfoList found = QDir(dir).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Readable | QDir::Executable);
+    QCollator collator;
+    collator.setNumericMode(true);
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(found.begin(), found.end(), [&](const QFileInfo &a, const QFileInfo &b) { return collator.compare(a.fileName(), b.fileName()) < 0; });
+    for (const QFileInfo &f : std::as_const(found))
+        out << QVariantMap{ { QStringLiteral("name"), f.fileName() }, { QStringLiteral("path"), f.absoluteFilePath() } };
+    return out;
+}
+
 QVariantMap AppRuntime::fileInfo(const QString &path) const
 {
     const QFileInfo info(expandHome(path));

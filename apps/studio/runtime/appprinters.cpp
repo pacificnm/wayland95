@@ -1,5 +1,6 @@
 #include "appprinters.h"
 
+#include "reportprint.h"
 #include "tabprint.h"
 
 #include <QDir>
@@ -80,3 +81,8 @@ void PrinterList::removeFile(const QString &path) const
 }
 
 QString PrinterList::usualPaper() const { return ::usualPaper(); }
+
+QVariantMap PrinterList::report(const QString &path, const QVariantMap &report, const QVariantMap &options) const
+{
+    return printReport(report, options, path);
+}

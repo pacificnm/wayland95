@@ -35,6 +35,7 @@ set(win95app_qml
     AppShape.qml
     AppDataGrid.qml
     AppMenuBar.qml
+    AppNumberBox.qml
     AppToolBar.qml
     AppDateTimePicker.qml
     AppMediaPlayer.qml
@@ -47,9 +48,13 @@ set(win95app_qml
     AppEqualizer.qml
     AppRecorder.qml
     AppWaveform.qml
+    AppStatusBar.qml
+    AppTabControl.qml
     AppTabPlayer.qml
+    AppTreeView.qml
     AppTuner.qml
     AppPrintWindow.qml
+    AppPrinting.qml
     AppFileWindow.qml
     AppSecretsPrompt.qml
 )
@@ -148,6 +153,8 @@ qt_add_qml_module(win95apprt
         runtime/tabaudio.cpp
         runtime/tabpaint.h
         runtime/tabpaint.cpp
+        runtime/reportprint.h
+        runtime/reportprint.cpp
         runtime/tabprint.h
         runtime/tabprint.cpp
         runtime/appprinters.h
@@ -167,6 +174,7 @@ target_include_directories(win95apprun PRIVATE runtime)
 target_link_libraries(win95apprun PRIVATE
     Qt6::Core
     Qt6::Gui
+    Qt6::GuiPrivate
     Qt6::Qml
     Qt6::Quick
     Qt6::Sql
@@ -182,6 +190,8 @@ qt_add_executable(win95studio
     src/main.cpp
     src/studiotools.h
     src/studiotools.cpp
+    src/appdebugger.h
+    src/appdebugger.cpp
     src/projectfiles.h
     src/projectfiles.cpp
     src/codehighlighter.h
@@ -207,6 +217,7 @@ qt_add_qml_module(win95studio
         CodeWindow.qml
         TableDesigner.qml
         PropertyGrid.qml
+        DebugPane.qml
         StudioDialogs.qml
         NetworkWindow.qml
         SourceControl.qml

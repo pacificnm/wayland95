@@ -889,6 +889,48 @@ Shared Code, line 6: ReferenceError: nothingHere is not defined'
 out=$("$RUN" --check "$WORK/shared/broken.w95proj" 2>&1)
 code=$?; echo "$out" | grep -q '^Shared Code, line 2: ' && [ $code -ne 0 ]; expect_true $? "a mistake in it is found by Check for Problems, once" "$out"
 
+echo "== The TabControl"
+mkdir "$WORK/tabcontrol"
+python3 "$HERE/tabcontrol.py" "$WORK/tabcontrol"
+out=$(cd "$WORK/tabcontrol" && timeout 60 "$RUN" --test tabcontrol.test.js tabcontrol.w95proj 2>&1); code=$?
+expect_true $code "pages, a page in a page, option buttons, anchors, what's wrong shown, form.reset()" "$(grep -v "^\[pass" <<<"$out")"
+got=$(sed -n 's/.*T \(changed\|deep\)/\1/p' <<<"$out" | tr '\n' ',')
+[ "$got" = "changed to 1 Colors,deep clicked," ]; expect_true $? "changed when a person chooses a page, not when code does" "$got"
+sed 's/"tabPage": 1/"tabPage": 5/' "$WORK/tabcontrol/tabcontrol.w95proj" | python3 -c 'import json, sys
+p = json.load(sys.stdin); p["forms"][0]["controls"][0]["props"]["tabControl"] = "nobody"; json.dump(p, sys.stdout)' >"$WORK/tabcontrol/bad.w95proj"
+out=$(timeout 60 "$RUN" --check "$WORK/tabcontrol/bad.w95proj" 2>&1)
+grep -q "TabPage is 5, but tabs1 has pages 0 to 1" <<<"$out" && grep -q "TabControl nobody isn't an element" <<<"$out"
+expect_true $? "--check finds a page and a TabControl that aren't there" "$out"
+
+echo "== The TreeView, the NumberBox and the StatusBar"
+mkdir "$WORK/morelements"
+python3 "$HERE/morelements.py" "$WORK/morelements"
+out=$(cd "$WORK/morelements" && timeout 60 "$RUN" --test morelements.test.js morelements.w95proj 2>&1); code=$?
+expect_true $code "trees of a table, of code's nodes and of typed ones; numbers stepped, typed and empty; a status bar's panels" "$(grep -v "^\[pass" <<<"$out")"
+got=$(sed -n 's/.*T \(chose\|opening\|rate\|panel\)/\1/p' <<<"$out" | tr '\n' ',')
+[ "$got" = "chose Queen > Jazz > Bicycle Race #2,chose Queen,opening Home,rate 288,rate 32,rate 320,panel 2," ]
+expect_true $? "their events" "$got"
+
+echo "== Printing: a DataGrid, and reports"
+mkdir "$WORK/reports"
+python3 "$HERE/reports.py" "$WORK/reports"
+out=$(cd "$WORK/reports" && timeout 60 "$RUN" --test reports.test.js reports.w95proj 2>&1); code=$?
+expect_true $code "a DataGrid's rows and a table's into PDFs, in groups, a page of one, Print from a menu, and what can't be" "$(grep -v "^\[pass" <<<"$out")"
+[ ! -e "$WORK/reports/none.pdf" ]; expect_true $? "no file for a page there isn't"
+if command -v pdftotext >/dev/null; then
+    page() { (cd "$WORK/reports" && pdftotext -layout "$@" - | tr -s ' ' | sed 's/^ //'); }
+    all=$(page register.pdf); last=$(page -f 3 -l 3 register.pdf)
+    [ "$(grep -c "^2026-" <<<"$all")" = 120 ] && [ "$(grep -c "^Day Payee Kind Amount Notes" <<<"$all")" = 3 ] && grep -q "^120 .*13,3" <<<"$last" \
+        && grep -q "Page 3 of 3" <<<"$last"
+    expect_true $? "every row, the headings on each page, the summary and the pages' numbers" "$(head -5 <<<"$all"; tail -8 <<<"$last")"
+    got=$(page groups.pdf | grep -E "^(Rent|Food|Car|40|120) ?" | tr '\n' ',')
+    [ "$(grep -o "[A-Z][a-z]*,40" <<<"$got" | wc -l)" = 0 ] && [ "$(page groups.pdf | grep -cE "^40 ")" = 3 ] && [ "$(page groups.pdf | grep -cE "^(Rent|Food|Car)$")" = 3 ]
+    expect_true $? "in groups: each one's name, and its totals" "$got"
+    page rows.pdf | grep -q "^Total 13.5"; expect_true $? "code's own rows, with their total" "$(page rows.pdf)"
+else
+    echo "SKIP  what's in the PDFs (no pdftotext)"
+fi
+
 echo "== Files, timers, sliders, song tags, the visualizer, column widths"
 # newelements.py: App's file boxes (answered by code), listFiles, fileInfo, readTags; a Timer;
 # Sliders; a MediaPlayer's tags and its loaded and positionChanged events; a Visualizer of

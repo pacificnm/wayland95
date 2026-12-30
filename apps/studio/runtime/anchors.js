@@ -63,3 +63,23 @@ function arrange(items, was, now) {
         return { x: h.at, y: v.at, width: h.size, height: v.size };
     });
 }
+
+// What moves with a TabControl (or the form: `on` null) that goes from `was`
+// to `now` ({ x, y, width, height }), in a project's list of elements: { name:
+// { x, y, width, height } }, in the form's coordinates. home(c) is the
+// TabControl an element is on; fixed(c) is one that no anchor moves.
+function places(controls, on, was, now, home, fixed) {
+    var out = {}, here = controls.filter(function (c) { return home(c) === on && !fixed(c); });
+    var at = arrange(here.map(function (c) {
+        var p = c.props || {};
+        return { x: c.x - was.x, y: c.y - was.y, width: c.width, height: c.height, across: p.anchorAcross, down: p.anchorDown };
+    }), was, now);
+    here.forEach(function (c, i) {
+        var a = { x: at[i].x + now.x, y: at[i].y + now.y, width: at[i].width, height: at[i].height };
+        if (a.x === c.x && a.y === c.y && a.width === c.width && a.height === c.height)
+            return;
+        out[c.name] = a;
+        Object.assign(out, places(controls, c, c, a, home, fixed));
+    });
+    return out;
+}

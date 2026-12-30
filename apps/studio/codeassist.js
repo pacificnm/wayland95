@@ -47,6 +47,8 @@ var FORM = [
     fn("fieldInfo", "(name)", "A field's description: { name, type, label, required, ... }"),
     fn("msgBox", "(text, title, icon, buttons, callback)",
        "A message box: form.msgBox(\"Sure?\", \"Delete\", \"question\", [\"Yes\", \"No\"], function (answer) { ... })"),
+    fn("printReport", "(options, function (r) { })", "The Print window for a table's records, with no DataGrid: { title, table, where, orderBy, columns: [\"Payee:200\", \"Amount:90:money\"], groupBy, summary: { Amount: \"sum\" } }, or rows: [...] of your own."),
+    fn("reportToPdf", "(path, options, function (r) { })", "The same into a PDF file: r { ok, error, pages }."),
     fn("fillFromText", "(text, function (r) { })", "Claude fills the record's fields from text (an e-mail, a signature): { ok, filled, error }; not saved."),
     fn("runAction", "(action, form)", "What a menu item's Action does: \"openForm\", \"save\", \"quit\"..."),
     fn("close", "()", "Close the form."),
@@ -65,6 +67,7 @@ var APP = [
     fn("chooseFolder", "(options, function (path) { })", "Select Folder: App.chooseFolder({ folder: \"~/Music\" }, function (path) { })."),
     fn("chooseSaveFile", "(options, function (path) { })", "Save As (asks before replacing): options name, suffix (\"m3u\"), folder, filters."),
     fn("listFiles", "(folder, patterns, recursive)", "The files in a folder that match: App.listFiles(\"~/Music\", \"*.mp3 *.flac\", true), in order."),
+    fn("listFolders", "(folder)", "The folders in a folder, in order (not hidden ones): [{ name, path }]."),
     fn("fileInfo", "(path)", "{ exists, isFile, isDir, path, name, baseName, suffix, folder, size, modified }"),
     fn("readTags", "(path, function (tags) { })", "A sound's own tags, without playing it: { ok, title, artist, album, albumArtist, genre, trackNumber, trackTotal, discNumber, discTotal, year, label, comment, duration, coverArt, error } (an MP3's ID3v2 frames exactly as written)"),
     fn("writeTags", "(mp3, tags, options, function (r) { })", "An MP3's tags, without waiting (and a Promise): tags { title, artist, albumArtist, album, year, genre, track, trackTotal, disc, discTotal (left out with one disc), label, comment, cover (a JPEG or PNG file) }; options version \"2.3\" (or \"2.4\"), encoding \"UTF-16\", id3v1 (false), replace (true: only these frames). Written to a copy renamed over the file. r { ok, error, path }"),
@@ -272,12 +275,28 @@ var TYPES = {
     OptionButton: [fn("choose", "()", "Choose it, as a click does.")],
     ComboBox: [prop("text", "The item chosen, as it shows."), prop("value", "The value chosen (a Lookup's: the record's id)."),
                fn("choose", "(index)", "Choose the item at index (from 0)."), fn("openList", "()", "Drop the list down.")],
+    NumberBox: [prop("value", "The number in it."), prop("blank", "True when it's empty (one with a DataField can be)."),
+                prop("min", "The least it can be."), prop("max", "The most it can be."), prop("step", "How far an arrow moves it."),
+                prop("text", "The number as it shows: \"12,500\" (to read)."), fn("selectAll", "()", "Select what's in it.")],
+    StatusBar: [prop("text", "What the first panel says."), fn("setText", "(panel, text)", "What a panel says (0 is the first): statusBar1.setText(1, \"12 songs\")."),
+                fn("textOf", "(panel)", "What a panel says now."), prop("panel", "The panel clicked last (in clicked)."),
+                prop("panels", "The panels the form opens with (\"0 songs:120\")."), prop("count", "How many panels it has.")],
+    TreeView: [prop("nodes", "What's in it, from code: [{ text: \"Queen\", icon: \"people\", children: [{ text: \"Jazz\" }] }]. A node can hold anything else you give it."),
+               prop("selected", "The chosen node, with all it was given (null: none)."), prop("text", "The chosen node's text."),
+               prop("path", "The texts down to the chosen node: [\"Queen\", \"Jazz\"]."), prop("record", "The chosen node's record, with a DataTable (null: a group)."),
+               fn("select", "(what)", "Choose a node, by its path ([\"Queen\", \"Jazz\"]), its text or itself; null for none. False if there isn't one."),
+               fn("expand", "(what)", "Open a node."), fn("collapse", "(what)", "Close a node."), fn("expandAll", "()", "Open them all."), fn("collapseAll", "()", "Close them all."),
+               fn("setChildren", "(node, nodes)", "Give a node what's in it (a lazy one, in opening)."), prop("openedNode", "The node that's opening (in opening)."),
+               fn("find", "(fn)", "The first node the function you give says yes to: { node, key }, or null."),
+               fn("refresh", "()", "Show changes made inside nodes; read the DataTable again.")],
     ListBox: [prop("text", "The item chosen, as it shows."), prop("value", "The value chosen."),
               fn("choose", "(index)", "Choose the item at index (from 0).")],
     DataGrid: [prop("rows", "The records it lists (with RowsPerPage: the page's)."), prop("currentIndex", "The row chosen (-1 none)."),
                prop("currentRow", "The record chosen (null if none)."), prop("currentId", "Its id."),
                fn("refresh", "()", "Read the records again."), fn("select", "(index, activate)", "Choose a row."),
                fn("indexOfId", "(id)", "The row of a record."),
+               fn("print", "(options, function (r) { })", "The Print window for its rows: { title, subtitle, groupBy: \"Kind\", columns, labels, paper, landscape }."),
+               fn("printToPdf", "(path, options, function (r) { })", "Its rows into a PDF: r { ok, error, pages }."),
                prop("hasMore", "An API's table read a page at a time: there are more after the rows it shows."),
                fn("loadMore", "()", "The next page of an API's table (what More... at its end does)."),
                prop("search", "Only records with this text in a text field."),
@@ -466,6 +485,8 @@ var TYPES = {
     ProgressBar: [prop("value", "How far along it is, from min to max."), prop("min", "Where it starts: 0."),
                   prop("max", "Where it's done: 100, or how many there are to do."), prop("percent", "How far along, 0 to 100 (to read)."),
                   prop("busy", "True while how far along isn't known: blocks sweep across."), prop("showPercent", "Whether the percentage is beside it.")],
+    TabControl: [prop("currentPage", "The page showing (0 is the first): set it to show another."), prop("page", "Its title (to read)."),
+                 prop("pages", "The pages' titles, a list."), fn("pageNumber", "(title)", "A page's number by its title: -1 if there's none.")],
     Timer: [prop("interval", "Milliseconds between its timer events."), prop("enabled", "Whether it's running (false stops it)."),
             fn("start", "()", "Start it (count from 0)."), fn("stop", "()", "Stop it."), fn("restart", "()", "Wait a whole Interval from now."),
             prop("running", "True while it's going."), prop("count", "How many times it's gone off since it started.")],
@@ -687,7 +708,7 @@ function stringChoices(callee, project) {
     if ((parts[0] === "form" || parts[0] === "this") && /^(setField|fieldInfo)$/.test(parts[1] || ""))
         return named((project.fields || {})[project.table]).map(function (f) { f.kind = "field"; f.hint = "A field of " + project.table + "."; return f; });
     if (parts[0] === "form" && parts[1] === "runAction")
-        return named(["openForm", "closeForm", "newRecord", "save", "deleteRecord", "first", "previous", "next", "last", "quit", "fillFromClipboard", "showHelp"]);
+        return named(["openForm", "closeForm", "newRecord", "save", "deleteRecord", "first", "previous", "next", "last", "quit", "print", "fillFromClipboard", "showHelp"]);
     var type = elementType(parts[0], project);
     if ((type === "Menu" || type === "ToolBar") && /^(setEnabled|setChecked|setText|itemNamed)$/.test(parts[1] || "")) {
         var items = (project.items || {})[parts[0]] || [];

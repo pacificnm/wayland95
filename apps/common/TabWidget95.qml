@@ -16,6 +16,17 @@ FocusScope {
     property int currentIndex: 0
     default property alias pages: pageArea.data
 
+    // called with a tab's number when it's chosen, instead of showing it
+    // (for one whose currentIndex is a binding: a Studio app's TabControl)
+    property var chosen: null
+    property color textColor: Theme.text
+    property string fontFamily: Theme.fontFamily
+    property int fontSize: Theme.fontSize
+    property bool fontBold: false
+    property bool fontItalic: false
+    property bool fontUnderline: false
+    property string pageColor: ""       // "": the desktop's
+
     readonly property int tabHeight: 20
 
     // every page fills the tab area; only the current one is visible
@@ -27,15 +38,30 @@ FocusScope {
             page.visible = (i === currentIndex);
         }
     }
+    function choose(index) {
+        if (chosen)
+            chosen(index);
+        else
+            currentIndex = index;
+    }
+    // the tab under a point (-1: none)
+    function tabAt(x, y) {
+        for (var i = 0; i < tabRow.children.length; ++i) {
+            var t = tabRow.children[i];
+            if (t.index !== undefined && x >= tabRow.x + t.x && x < tabRow.x + t.x + t.width && y >= t.y && y < tabHeight)
+                return t.index;
+        }
+        return -1;
+    }
     onCurrentIndexChanged: updatePages()
     Component.onCompleted: updatePages()
 
     Keys.onPressed: (event) => {
         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Tab) {
-            currentIndex = (currentIndex + 1) % titles.length;
+            choose((currentIndex + 1) % titles.length);
             event.accepted = true;
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Backtab) {
-            currentIndex = (currentIndex + titles.length - 1) % titles.length;
+            choose((currentIndex + titles.length - 1) % titles.length);
             event.accepted = true;
         }
     }
@@ -49,6 +75,14 @@ FocusScope {
         style: "raised"
         role: "panel"
     }
+    Rectangle {
+        visible: tabs.pageColor !== ""
+        x: frame.x + 2
+        y: frame.y + 2
+        width: frame.width - 4
+        height: frame.height - 4
+        color: visible ? tabs.pageColor : "transparent"
+    }
 
     Item {
         id: pageArea
@@ -59,6 +93,7 @@ FocusScope {
     }
 
     Row {
+        id: tabRow
         x: 2
         Repeater {
             model: tabs.titles
@@ -118,9 +153,12 @@ FocusScope {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: Theme.flat ? (tab.selected ? -2 : -1) : tab.selected ? -1 : 1
                     text: tab.modelData
-                    color: Theme.flat && tab.selected ? Theme.accentText : Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
+                    color: Theme.flat && tab.selected ? Theme.accentText : tabs.textColor
+                    font.family: tabs.fontFamily
+                    font.pixelSize: tabs.fontSize
+                    font.bold: tabs.fontBold
+                    font.italic: tabs.fontItalic
+                    font.underline: tabs.fontUnderline
                 }
                 Loader {
                     active: tab.selected && tabs.activeFocus && !Theme.flat
@@ -133,7 +171,7 @@ FocusScope {
                 MouseArea {
                     anchors.fill: parent
                     onPressed: {
-                        tabs.currentIndex = tab.index;
+                        tabs.choose(tab.index);
                         tabs.forceActiveFocus();
                     }
                 }

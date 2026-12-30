@@ -108,7 +108,7 @@ bar), **Locked** (it can be read and copied but not changed),
 
 A push button. **Caption**, **Icon** (one of Wayland 95's icons, left of
 the Caption, or alone with no Caption: **…** opens the Icon chooser,
-below), **Default** (the button Enter presses: drawn with a black frame).
+below), **Default** (the button Enter presses: drawn with a black frame, or in the accent color with a flat skin).
 Event: **clicked**.
 
 ### CheckBox

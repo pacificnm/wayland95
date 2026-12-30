@@ -1,14 +1,14 @@
 import QtQuick
 
 // The Win95 dotted focus rectangle (alternating pixels); a thin rounded
-// line with a flat skin.
+// line with a flat skin, dots again with a shaded one.
 Canvas {
     id: rect
     property color color: Theme.flat ? Theme.accentBorder : Theme.ink
     onPaint: {
         var ctx = getContext("2d");
         ctx.clearRect(0, 0, width, height);
-        if (Theme.flat) {
+        if (Theme.flat && !Theme.shaded) {
             var r = Math.min(4, width / 2, height / 2);
             ctx.strokeStyle = rect.color;
             ctx.lineWidth = 1;

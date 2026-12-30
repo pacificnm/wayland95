@@ -3,6 +3,7 @@ import QtQuick.Window
 import Win95Ui
 
 // Button: a push button. Default draws the black frame and takes Enter.
+// With a flat skin the button Enter presses is in the accent color instead.
 AppElement {
     id: button
 
@@ -19,6 +20,7 @@ AppElement {
                                       && Window.activeFocusItem.isAppButton === true
 
     readonly property bool framed: (isDefault && !outranked) || activeFocus
+    readonly property bool accented: Theme.flat && framed && enabled && backColor === ""
     readonly property bool down: (mouse.pressed && mouse.containsMouse) || spaceDown
     property bool spaceDown: false
 
@@ -27,13 +29,24 @@ AppElement {
         color: "transparent"
         border.color: Theme.dark
         border.width: 1
-        visible: button.framed
+        visible: !Theme.flat && button.framed
     }
     Bevel {
         anchors.fill: parent
-        anchors.margins: button.framed ? 1 : 0
+        anchors.margins: !Theme.flat && button.framed ? 1 : 0
         style: button.down ? "thinSunken" : "raised"
         face: button.fillColor
+        role: "button"
+        active: button.accented
+    }
+    // a flat skin's line round the keyboard's button, and round the one Enter
+    // presses if it has a color of its own
+    Rectangle {
+        visible: Theme.flat && button.enabled && (button.activeFocus && !Theme.shaded || button.framed && button.backColor !== "")
+        anchors.fill: parent
+        color: "transparent"
+        radius: Math.min(Theme.buttonRadius, Math.floor(Math.min(width, height) / 2))
+        border.color: Theme.accent
     }
 
     // its icon and text, side by side in the middle
@@ -57,7 +70,7 @@ AppElement {
             height: label.height
             // (disabled: the etched look, a light copy one pixel down and right)
             Text {
-                visible: !button.enabled
+                visible: !button.enabled && !Theme.flat
                 x: 1
                 y: 1
                 width: label.width
@@ -72,7 +85,7 @@ AppElement {
                 elide: Text.ElideRight
                 text: button.text
                 textFormat: Text.PlainText
-                color: button.textColor
+                color: button.accented && button.foreColor === "" ? Theme.accentText : button.textColor
                 font.family: button.family
                 font.pixelSize: button.pixelSize
                 font.bold: button.fontBold
@@ -83,7 +96,7 @@ AppElement {
     }
 
     Loader {
-        active: button.activeFocus
+        active: button.activeFocus && (!Theme.flat || Theme.shaded)
         anchors.fill: parent
         anchors.margins: 4
         sourceComponent: FocusRect95 {}

@@ -6249,6 +6249,47 @@ BackgroundColor=#400000"
     expect_true $? "(the shell says why)" "$(tail -3 "$WORK/$SUITE-shell.log")"
     unset WAYLAND95_SKINS_DIR
 }
+# A Studio app's buttons with each skin (AppButton.qml): the one Enter presses
+# has a black frame only where Windows 95's look does.
+suite_studiobuttons() {
+    say "studiobuttons: a Studio app's default, disabled and focused buttons, with each skin"
+    [ -x "$BUILD/win95apprun" ] || { bad "win95apprun" "not built"; return; }
+    fresh
+    start_shell || return
+    STHOME=$WORK/home-$SUITE
+    rm -rf "$STHOME"; mkdir -p "$STHOME"; cp "$REPO/tests/studio/buttons.w95proj" "$STHOME/"
+    export WAYLAND95_SKINS_DIR=$REPO/skins
+    local skin
+    for skin in none home-panel solaris-11; do
+        settings_write "[Appearance]
+Skin=$skin"
+        sleep 0.6
+        ( cd "$STHOME" && HOME=$STHOME XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+            exec "${APPRUN:-$BUILD/win95apprun}" buttons.w95proj >"$WORK/$SUITE-app.log" 2>&1 ) &
+        PIDS+=($!)
+        for _ in $(seq 40); do query list | grep -q "^Buttons|" && break; sleep 0.25; done
+        sleep 1
+        away; shot "$skin"
+        pointer key:Tab wait:0.4; away; shot "$skin-tab1"
+        pointer key:Tab wait:0.4; away; shot "$skin-tab2"
+        query close Buttons; sleep 0.8
+    done
+    unset WAYLAND95_SKINS_DIR
+    expect_color "Windows 95: a black frame round the default button" none 63 75 000000
+    expect_color "it goes to the one with the keyboard" none-tab2 183 75 000000
+    expect_color "which has the dotted line" none-tab2 187 85 000000
+    expect_color "Solaris 11: no frame round the default button's corner" solaris-11 63 75 e8e9ed
+    expect_color "it's shaded blue" solaris-11 72 90 a8bcce
+    expect_color "nor round a disabled one's" solaris-11 63 119 e8e9ed
+    expect_color "which isn't blue" solaris-11 72 134 e9eaee
+    expect_color "with the keyboard on another, that one is blue" solaris-11-tab2 192 90 a8bcce
+    expect_color "with a dotted line in it" solaris-11-tab2 187 79 4a5f73
+    expect_color "(dots, not a line)" solaris-11-tab2 188 79 e2e9ef
+    expect_color "and the default one is plain" solaris-11-tab2 72 90 e9eaee
+    expect_color "Home Panel: no frame round the default button's corner" home-panel 63 75 12151c
+    expect_color "it's in the accent color" home-panel 72 90 1e373f
+}
+
 # --- pictures of the desktop, to compare two builds or two skins ------------------
 # Not a test (it isn't in ALL): the same scenes saved to $LOOK_DIR, with what
 # changes by itself (the clock, the text cursor) turned off. Two builds that
@@ -6368,7 +6409,7 @@ $(echo "$colors" | tr ' ' '\n')"
     done < <(python3 -I "$HERE/schemes.py" "$REPO/apps/common/wayland95settings.cpp")
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

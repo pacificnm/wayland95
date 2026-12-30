@@ -29,7 +29,7 @@ FocusScope {
         anchors.margins: !Theme.flat && (button.isDefault || button.activeFocus) ? 1 : 0
         style: button.down ? "thinSunken" : "raised"
         role: "button"
-        active: button.isDefault
+        active: button.isDefault && button.enabled
     }
 
     EtchedText {
@@ -43,9 +43,16 @@ FocusScope {
         bold: Theme.flat && button.isDefault && !Theme.shaded
     }
 
-    // with a flat skin, the keyboard's button has a brighter line round it
+    // with a flat skin, the keyboard's button has a brighter line round it;
+    // a shaded one's has a dotted line in it
+    Loader {
+        active: Theme.shaded && button.activeFocus
+        anchors.fill: parent
+        anchors.margins: 3
+        sourceComponent: FocusRect95 {}
+    }
     Rectangle {
-        visible: Theme.flat && button.activeFocus
+        visible: Theme.flat && !Theme.shaded && button.activeFocus
         anchors.fill: parent
         color: "transparent"
         radius: Math.min(Theme.buttonRadius, Math.floor(Math.min(width, height) / 2))

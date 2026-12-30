@@ -68,7 +68,7 @@ FocusScope {
             width: parent.width - 2 * x
             height: Theme.dialogTitleHeight
             Text {
-                x: titleBar.textX
+                x: titleBar.textAt(implicitWidth)
                 anchors.verticalCenter: parent.verticalCenter
                 text: box.title
                 color: Theme.titleActiveText

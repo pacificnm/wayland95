@@ -166,7 +166,7 @@ PropertySheet {
                     x: 3; y: 3
                     width: parent.width - 6; height: 14
                     gradient: Gradient {
-                        orientation: Gradient.Horizontal
+                        orientation: Theme.shaded ? Gradient.Vertical : Gradient.Horizontal
                         GradientStop { position: 0; color: Theme.titleActiveStart }
                         GradientStop { position: 1; color: Theme.titleActiveEnd }
                     }
@@ -180,9 +180,10 @@ PropertySheet {
                 width: parent.width - 4
                 height: 26
                 style: "raised"
+                role: Theme.shaded ? "taskbar" : ""
 
                 Bevel {
-                    x: 3; y: 3; width: 54; height: 20
+                    x: 3; y: 3; width: Theme.skin.startLabel ? 92 : 54; height: 20
                     style: "raised"
                     Row {
                         anchors.centerIn: parent
@@ -203,7 +204,7 @@ PropertySheet {
                             Rectangle { width: 5; height: 5; color: "#0000ff" }
                             Rectangle { width: 5; height: 5; color: "#ffcc00" }
                         }
-                        Text { color: Theme.ink; text: "Start"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; font.bold: true }
+                        Text { color: Theme.ink; text: Theme.skin.startLabel || "Start"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; font.bold: !Theme.shaded }
                     }
                 }
                 Bevel {

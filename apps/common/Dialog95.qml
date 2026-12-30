@@ -96,7 +96,7 @@ FocusScope {
             height: dialog.embedded ? 0 : Theme.dialogTitleHeight
 
             Text {
-                x: titleBar.textX
+                x: titleBar.textAt(implicitWidth)
                 anchors.verticalCenter: parent.verticalCenter
                 text: dialog.title
                 color: Theme.titleActiveText
@@ -127,7 +127,18 @@ FocusScope {
                 width: 16
                 height: 14
                 readonly property bool down: closeMouse.pressed && closeMouse.containsMouse
-                Bevel { anchors.fill: parent; style: closeButton.down ? "pressed" : "raised" }
+                Bevel { anchors.fill: parent; style: closeButton.down ? "pressed" : "raised"; visible: !Theme.coloredButtons }
+                Rectangle { // as the window frames' (compositor/decoration.c)
+                    visible: Theme.coloredButtons
+                    anchors.fill: parent
+                    radius: 3
+                    border.color: Qt.darker(Theme.captionClose, 2.2)
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.tint(Theme.captionClose, closeButton.down ? "#00ffffff" : "#6bffffff") }
+                        GradientStop { position: 0.5; color: Theme.captionClose }
+                        GradientStop { position: 1; color: Qt.tint(Theme.captionClose, "#1fffffff") }
+                    }
+                }
                 Mark95 {
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: closeButton.down ? 1 : 0
@@ -135,7 +146,7 @@ FocusScope {
                     text: "✕"
                     font.pixelSize: 9
                     font.bold: !Theme.flat
-                    color: Theme.text
+                    color: Theme.coloredButtons ? "#ffffff" : Theme.text
                 }
                 MouseArea {
                     id: closeMouse

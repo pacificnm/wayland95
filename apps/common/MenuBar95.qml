@@ -62,7 +62,12 @@ Item {
                                                          : (titleMouse.containsMouse ? "thinRaised" : "raised")
                     filled: false
                     role: "button"
-                    visible: bar.openIndex === title.index || titleMouse.containsMouse
+                    visible: (bar.openIndex === title.index || titleMouse.containsMouse) && !Theme.shaded
+                }
+                Rectangle { // a shaded skin's: the open menu's title chosen, like an entry
+                    visible: Theme.shaded && (bar.openIndex === title.index || titleMouse.containsMouse)
+                    anchors.fill: parent
+                    color: bar.openIndex === title.index ? Theme.menuSelection : Theme.buttonDown
                 }
                 Text {
                     id: label
@@ -70,7 +75,7 @@ Item {
                     anchors.horizontalCenterOffset: bar.openIndex === title.index ? 1 : 0
                     anchors.verticalCenterOffset: bar.openIndex === title.index ? 1 : 0
                     text: title.modelData.title
-                    color: Theme.flat && bar.openIndex === title.index ? Theme.accentText : Theme.menuText
+                    color: Theme.flat && bar.openIndex === title.index ? (Theme.shaded ? Theme.selectionText : Theme.accentText) : Theme.menuText
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }

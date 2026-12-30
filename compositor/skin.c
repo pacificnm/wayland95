@@ -147,6 +147,7 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 	char line[1024], group[64] = "";
 	bool format = false, name = false, style = false, have[NSCHEME] = {0};
 	bool frame_active = false, frame_inactive = false, accent = false;
+	bool edge = false, inner = false, closing = false, maximize = false, minimize = false;
 	while (fgets(line, sizeof line, f)) {
 		char *l = trim(line);
 		if (!*l || *l == ';')
@@ -189,8 +190,16 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 			else if (strcmp(key, "frameActive") == 0) to = s->frame_active, frame_active = true;
 			else if (strcmp(key, "frameInactive") == 0) to = s->frame_inactive, frame_inactive = true;
 			else if (strcmp(key, "accent") == 0) to = s->accent, accent = true;
+			else if (strcmp(key, "frameEdge") == 0) to = s->frame_edge, edge = true;
+			else if (strcmp(key, "frameInner") == 0) to = s->frame_inner, inner = true;
+			else if (strcmp(key, "captionClose") == 0) to = s->caption_close, closing = true;
+			else if (strcmp(key, "captionMaximize") == 0) to = s->caption_maximize, maximize = true;
+			else if (strcmp(key, "captionMinimize") == 0) to = s->caption_minimize, minimize = true;
+			else if (strcmp(key, "captionMenu") == 0) to = s->caption_menu, s->menu_button = true;
 			if (to)
 				memcpy(to, c, sizeof c);
+		} else if (strcmp(group, "Frame") == 0) {
+			if (strcmp(key, "Title") == 0) s->title_centered = strcmp(value, "center") == 0;
 		} else if (strcmp(group, "Metrics") == 0) {
 			int n;
 			if (!number(value, &n)) {
@@ -223,6 +232,10 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 			snprintf(why, why_size, "Colors/%s is missing", scheme_keys[i]);
 			return false;
 		}
+	// (all of a set, or it isn't used)
+	s->solid = s->flat && edge && inner;
+	s->colored_buttons = s->flat && closing && maximize && minimize;
+	s->menu_button = s->flat && s->menu_button;
 	if (!accent)
 		memcpy(s->accent, s->active_title_text, sizeof s->accent);
 	if (!frame_active)
@@ -260,7 +273,7 @@ bool skin_load(const char *id, struct skin *skin)
 	snprintf(skin->id, sizeof skin->id, "%s", id);
 	// a frame that still works, whatever the numbers: the buttons fit in the
 	// title bar, the corners in it too, and there's an edge to take hold of
-	skin->border = at_least(skin->border, skin->flat ? 1 : 3);
+	skin->border = at_least(skin->border, skin->solid ? 4 : skin->flat ? 1 : 3);
 	skin->button_w = at_least(skin->button_w, 12);
 	skin->button_h = at_least(skin->button_h, 12);
 	skin->title = at_least(skin->title, skin->button_h + 2);

@@ -13,15 +13,18 @@ Rectangle {
     width: parent.width - 6
     height: 16
     property bool flat: false
-    radius: flat ? 5 : 0
+    // a skin whose title bars shade downwards, with buttons in colors of their own
+    readonly property bool shaded: flat && !!colors.captionClose
+    readonly property var buttonColors: [colors.captionMinimize, colors.captionMaximize, colors.captionClose]
+    radius: flat && !shaded ? 5 : 0
     gradient: Gradient {
-        orientation: Gradient.Horizontal
+        orientation: title.shaded ? Gradient.Vertical : Gradient.Horizontal
         GradientStop { position: 0; color: title.active ? title.colors.activeTitle : title.colors.inactiveTitle }
         GradientStop { position: 1; color: title.active ? title.colors.activeTitle2 : title.colors.inactiveTitle2 }
     }
 
     Text {
-        x: 3
+        x: title.shaded ? Math.max(3, Math.min(Math.round((title.width - width) / 2), title.width - 54 - width)) : 3
         anchors.verticalCenter: parent.verticalCenter
         text: title.text
         color: title.active ? title.colors.activeTitleText : title.colors.inactiveTitleText
@@ -38,9 +41,12 @@ Rectangle {
             model: ["‒", "□", "✕"]
             PreviewBevel {
                 required property string modelData
+                required property int index
+                readonly property bool colored: title.shaded && title.active
+                corner: title.shaded ? 3 : 8
                 width: 14
                 height: 12
-                face: title.colors.face
+                face: colored ? title.buttonColors[index] : title.colors.face
                 flat: title.flat
                 Mark95 {
                     name: title.flat ? Theme.markName(text) : ""
@@ -48,7 +54,7 @@ Rectangle {
                     anchors.centerIn: parent
                     text: parent.modelData
                     font.pixelSize: 8
-                    color: title.colors.windowText
+                    color: parent.colored ? "#ffffff" : title.colors.windowText
                 }
             }
         }

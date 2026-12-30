@@ -9,6 +9,7 @@ frames, the taskbar, the Start menu and every Wayland 95 program.
 |---|---|
 | `windows95` | Windows 95, the default: the 3D edges, and any of the color schemes |
 | `home-panel` | Home Panel: dark, thin lines, rounded corners, cyan for what's active |
+| `solaris-11` | Solaris 11's desktop, GNOME 2 with the Nimbus theme: pale blue-gray, shaded buttons, colored window buttons |
 
 A skin is data only: a folder named after its id (`a`-`z`, `0`-`9` and `-`)
 with a `skin.ini` and the files it names. Nothing in it is ever run.
@@ -31,13 +32,29 @@ folder instead, for tests.) Installing skins from files isn't there yet.
   title bar, top corners and the strip to resize by), `caption...` (the title
   bar's buttons), `taskbar...`, and the radii of buttons, fields, menus, panels
   and selected items.
+- **[Frame]** `Title=center`: window titles in the middle, not at the left.
 - **[Fonts]** `Family`, `Heading` (above the Start menu), `Clock`, and `File1` to
   `File8`: font files in the folder.
 - **[Desktop]** `Wallpaper` (a file in the folder) and `WallpaperMode` (`center`,
   `tile`, `stretch`).
-- **[StartMenu]** `Sidebar=false` for none, and `Heading`.
+- **[StartMenu]** `Sidebar=false` for none, `Heading`, and `Label`, what the Start
+  button says ("Start" without it).
 - **[Icons]** `Programs=tint`: other companies' programs' icons in the skin's
   color. Leave it out to show them as they are.
+
+A flat skin can be **shaded**, as `solaris-11` is, with more colors. Each part is
+used only if all of its colors are there:
+
+- Controls: `buttonTop`, `buttonFace`, `buttonBottom` from top to bottom, the same
+  with `accentTop`, `accentFill`, `accentBottom` (the default button, what's
+  chosen), `taskbarTop`, `taskbar`, `taskbarBottom` and `taskTop`, `taskFace`,
+  `taskBottom` (the active window's task button). `buttonTop` turns it on.
+- Window frames: `frameEdge` and `frameInner` make the frame solid, `frameBorder`
+  wide (at least 4), with the title bar shaded downwards from `activeTitle` to
+  `activeTitle2`.
+- Window buttons: `captionClose`, `captionMaximize` and `captionMinimize`, each its
+  own color in the active window; `captionMenu` adds a window menu button at the left.
+- `menuSelection` (a menu's chosen entry), `progress`, `tip`, `counterFace` (Mines).
 
 A skin that is missing, or has anything wrong in the first three groups, isn't
 used at all: the desktop is Windows 95's and the log says why. The compositor
@@ -64,6 +81,10 @@ documents, warnings and Shut Down, `#ff8a5c` for errors and deleting, `#8ff0b8`
 for "OK" and "go". They're all drawn for this project. Use only `path`, `g`,
 `rect` and `mask`: no text, links or scripts. A disabled icon is the same one,
 dimmed.
+
+Solaris 11's are the same shapes filled and shaded, with a dark outline
+(`#34495f`), and for the ones seen most, drawings of their own; none is GNOME's
+or Oracle's. `linearGradient` is allowed too.
 
 In QML, draw one with `SkinIcon { source: Theme.icon(["name"], size) }`; it's
 `""` where the skin has none, and the component draws Windows 95's then.
@@ -121,4 +142,5 @@ colors stand out from its backgrounds and that no `Text` is left without one.
 ## Fonts
 
 Inter, JetBrains Mono and Space Grotesk are under the SIL Open Font License
-(`home-panel/fonts/OFL-*.txt`).
+(`home-panel/fonts/OFL-*.txt`), DejaVu Sans under Bitstream Vera's
+(`solaris-11/fonts/LICENSE-DejaVu.txt`).

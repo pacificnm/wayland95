@@ -21,11 +21,11 @@ Item {
     // right-click: the window menu, at x, y in the button
     signal menuRequested(real x, real y)
 
-    Bevel { anchors.fill: parent; raised: !taskButton.active || Theme.flat; role: "button"; active: taskButton.active }
+    Bevel { anchors.fill: parent; raised: !taskButton.active || Theme.flat; role: Ui.Theme.shaded ? "task" : "button"; active: taskButton.active && !Ui.Theme.shaded; visible: !Ui.Theme.shaded || taskButton.active }
     // a flat skin's: the dot the active window's frame has too
     Rectangle {
         id: dot
-        visible: Theme.flat && taskButton.active
+        visible: Theme.flat && taskButton.active && !Ui.Theme.shaded
         anchors.right: parent.right
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter

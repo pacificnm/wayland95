@@ -297,7 +297,7 @@ Item {
         Rectangle {
             visible: row.hot
             anchors.fill: parent
-            color: Theme.selection
+            color: Theme.menuSelection
             radius: Theme.selectionRadius
             border.width: Theme.flat ? 1 : 0
             border.color: Theme.selectionBorder

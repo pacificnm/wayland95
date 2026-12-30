@@ -3,7 +3,9 @@ import Win95Ui as Ui
 
 Item {
     id: startButton
-    width: 70
+    // (a skin can call it something else: skins/README.md)
+    readonly property string label: Ui.Theme.skin.startLabel || "Start"
+    width: Ui.Theme.skin.startLabel ? Math.max(70, content.implicitWidth + 16) : 70
 
     signal clicked()
     property bool down: false
@@ -11,9 +13,12 @@ Item {
     property bool active: false
     readonly property bool pushed: down || active
 
-    Bevel { anchors.fill: parent; raised: !startButton.pushed; role: "button"; active: Theme.flat }
+    Bevel { anchors.fill: parent; raised: !startButton.pushed; role: "button"; active: Theme.flat; visible: !Ui.Theme.shaded }
+    // a shaded skin's: on the bar itself, chosen like a menu's title while open
+    Rectangle { anchors.fill: parent; visible: Ui.Theme.shaded && startButton.pushed; color: Ui.Theme.menuSelection }
 
     Row {
+        id: content
         anchors.centerIn: parent
         anchors.horizontalCenterOffset: startButton.pushed && !Theme.flat ? 1 : 0
         anchors.verticalCenterOffset: startButton.pushed && !Theme.flat ? 1 : 0
@@ -38,11 +43,11 @@ Item {
         }
 
         Text {
-            color: Theme.flat ? Ui.Theme.accentText : Theme.ink
-            text: "Start"
+            color: Ui.Theme.shaded && startButton.pushed ? Theme.selectionText : Theme.flat ? Ui.Theme.accentText : Theme.ink
+            text: startButton.label
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
-            font.bold: true
+            font.bold: !Ui.Theme.shaded
         }
     }
 

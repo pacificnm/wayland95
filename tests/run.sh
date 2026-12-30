@@ -5973,7 +5973,7 @@ suite_x11sharp() {
 suite_skins() {
     say "skins: window frames, live switching, missing and broken skins"
     local dir=$WORK/skins good=$REPO/skins/home-panel b reason
-    mkdir -p "$dir"; ln -sfn "$good" "$dir/home-panel"
+    mkdir -p "$dir"; ln -sfn "$good" "$dir/home-panel"; ln -sfn "$REPO/skins/solaris-11" "$dir/solaris-11"
     local -A why=(
         [no-format]="its Format isn't 1" [format-2]="its Format isn't 1" [no-name]="it has no Name"
         [odd-style]="its Style isn't flat or bevel" [bad-color]="Colors/accent isn't a color: cyan"
@@ -5995,7 +5995,7 @@ suite_skins() {
     local unread; unread=$(python3 -I "$HERE/readable.py")
     expect_true $? "every skin's text can be read on its colors, and no program's text is left black" "$unread"
     unread=$(python3 -I "$HERE/skinicons.py")
-    expect_true $? "Home Panel has a drawing for every icon the desktop uses" "$unread"
+    expect_true $? "Home Panel and Solaris 11 have a drawing for every icon the desktop uses" "$unread"
     export WAYLAND95_SKINS_DIR=$dir
     fresh
     unset WAYLAND95_SKINS_DIR
@@ -6064,6 +6064,20 @@ Skin=home-panel
 highContrast=true"
     [ "$(size_of A)" = "634x772" ]; expect_true $? "High Contrast on: Windows 95's frame" "size $(size_of A), expected 634x772"
 
+    # Solaris 11: a frame 5 wide with a title bar of 20 in it, square corners,
+    # window buttons in colors of their own (19x17, 5 apart) and a menu button
+    settings_write "[Appearance]
+Skin=solaris-11"
+    [ "$(size_of A)" = "630x770" ]; expect_true $? "Solaris 11: its frame fits the half too" "size $(size_of A), expected 630x770"
+    away; shot solaris
+    expect_color "a dark line round it" solaris 200 0 2b2e33
+    expect_color "the title bar shades down, to the frame's gray" solaris 200 22 aaafb9
+    expect_color "minimize is orange" solaris 575 19 c36d16
+    expect_color "maximize green" solaris 599 19 6b7e13
+    expect_color "close red" solaris 623 19 9b1610
+    pointer click:$((5 + 10)),15 wait:0.5; away
+    [ "$(size_of A)" = "630x770" ]; expect_true $? "a click on the menu button at the left moves and resizes nothing" "size $(size_of A)"
+
     # a skin with 3D edges and the scheme's colors
     settings_write "[Appearance]
 Skin=tall
@@ -6091,7 +6105,7 @@ suite_skinswitch() {
     [ -x "$SHELL_BIN" ] || { bad "win95shell" "not built"; return; }
     # beside Home Panel, the same with one icon only: Start's
     local dir=$WORK/switchskins; mkdir -p "$dir/partial/icons"
-    ln -sfn "$REPO/skins/home-panel" "$dir/home-panel"
+    ln -sfn "$REPO/skins/home-panel" "$dir/home-panel"; ln -sfn "$REPO/skins/solaris-11" "$dir/solaris-11"
     sed 's/^Name=.*/Name=Partial/' "$REPO/skins/home-panel/skin.ini" >"$dir/partial/skin.ini"
     cp "$REPO/skins/home-panel/icons/start.svg" "$dir/partial/icons/"
     export WAYLAND95_SKINS_DIR=$dir
@@ -6191,6 +6205,18 @@ Skin=partial"
     sleep 0.5; away; shot partial
     expect_pixel "a skin with only Start's icon: that one is the skin's" partial 20 776 !ff0000
     expect_pixel "and the others Windows 95's" partial 38 20 008080
+
+    # Solaris 11: the menu button at the left of a window's title bar
+    settings_write "$mine
+Skin=solaris-11"
+    start_probe M qt cc0000 || return
+    locate_probe M 300 250 || return
+    away; shot solaris
+    expect_color "Solaris 11: the taskbar shades from dark to light" solaris 640 797 f3f3f3
+    pointer click:$((PX + 9)),$((PY - 10)) wait:0.8; away; shot solaris-menu
+    expect_color "the menu button opens the window menu, below the title bar" solaris-menu $((PX + 8)) $((PY + 8)) eff0f2
+    pointer key:Escape wait:0.4
+    query close M; sleep 0.6
 
     # a missing skin: the shell and the programs fall back as the frames do
     settings_write "$mine

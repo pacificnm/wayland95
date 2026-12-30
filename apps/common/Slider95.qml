@@ -68,6 +68,19 @@ FocusScope {
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
+            if (Theme.shaded) {
+                var shade = ctx.createLinearGradient(0, (10) - 5, 0, (10) + 5);
+                shade.addColorStop(0, Theme.accentTop);
+                shade.addColorStop(0.65, Theme.accentFill);
+                shade.addColorStop(1, Theme.accentBottom);
+                ctx.fillStyle = shade;
+                ctx.strokeStyle = Theme.accentBorder;
+                ctx.beginPath();
+                ctx.arc(width / 2, 10, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                return;
+            }
             if (Theme.flat) {
                 ctx.fillStyle = Theme.accent;
                 ctx.beginPath();

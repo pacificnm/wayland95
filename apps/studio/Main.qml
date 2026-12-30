@@ -2255,7 +2255,7 @@ Window {
                         font.bold: true
                     }
                     Label95 {
-                        x: 32 + (toolItem.chosen ? 1 : 0)
+                        x: (Theme.shaded ? 28 : 32) + (toolItem.chosen ? 1 : 0) // (a wider font)
                         height: parent.height
                         text: toolItem.modelData.label || toolItem.type
                     }

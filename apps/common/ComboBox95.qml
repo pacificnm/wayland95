@@ -41,9 +41,9 @@ FocusScope {
 
     Bevel {
         anchors.fill: parent
-        style: "sunken"
-        face: Theme.window
-        role: "field"
+        style: Theme.shaded ? "raised" : "sunken"
+        face: Theme.shaded ? Theme.face : Theme.window
+        role: Theme.shaded ? "button" : "field"
         active: combo.activeFocus
     }
 
@@ -74,11 +74,18 @@ FocusScope {
         height: parent.height - 4
         readonly property bool down: mouse.pressed
         Bevel { anchors.fill: parent; style: button.down ? "thinSunken" : "raised"; visible: !Theme.flat }
+        Bevel { // a shaded skin's: the button's end, in the accent color
+            visible: Theme.shaded
+            anchors.fill: parent
+            anchors.margins: -2
+            role: "button"
+            active: true
+        }
         Mark95 {
             anchors.centerIn: parent
             text: "▼"
             font.pixelSize: 7
-            color: Theme.flat ? Theme.shadow : Theme.text
+            color: Theme.flat && !Theme.shaded ? Theme.shadow : Theme.text
         }
     }
 

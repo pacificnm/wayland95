@@ -49,10 +49,20 @@ struct skin {
 	float active_title[4], active_title2[4], active_title_text[4];
 	float inactive_title[4], inactive_title2[4], inactive_title_text[4];
 	float frame_active[4], frame_inactive[4]; // the line around the window
+	// a solid frame inside that line: its lighter edge, and the line around
+	// the program (frameEdge and frameInner; the title bar shades downwards)
+	bool solid;
+	float frame_edge[4], frame_inner[4];
+	bool title_centered;
+	// the active window's buttons, each in a colour of its own (captionClose,
+	// captionMaximize, captionMinimize), and a window menu button at the left
+	// (captionMenu) in place of the dot
+	bool colored_buttons, menu_button;
+	float caption_close[4], caption_maximize[4], caption_minimize[4], caption_menu[4];
 };
 
 enum frame_part {
-	PART_NONE, PART_TITLE, PART_MINIMIZE, PART_MAXIMIZE, PART_CLOSE, PART_EDGE,
+	PART_NONE, PART_TITLE, PART_MINIMIZE, PART_MAXIMIZE, PART_CLOSE, PART_MENU, PART_EDGE,
 };
 
 // ~/.config/wayland95/settings.ini, as the Control Panel writes it

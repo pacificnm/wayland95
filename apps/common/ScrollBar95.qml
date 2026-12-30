@@ -42,6 +42,19 @@ Item {
         return vertical ? p.y : p.x;
     }
 
+    // a shaded skin's trough: darker at the left (or top) edge
+    Rectangle {
+        visible: Theme.shaded
+        anchors.fill: parent
+        border.color: Theme.border
+        gradient: Gradient {
+            orientation: bar.vertical ? Gradient.Horizontal : Gradient.Vertical
+            GradientStop { position: 0; color: Qt.darker(Theme.buttonDown, 1.45) }
+            GradientStop { position: 0.4; color: Qt.darker(Theme.buttonDown, 1.08) }
+            GradientStop { position: 1; color: Theme.buttonDown }
+        }
+    }
+
     // trough: the classic white/gray checkerboard
     Canvas {
         id: trough
@@ -103,8 +116,20 @@ Item {
         height: bar.vertical ? length : bar.height
 
         Bevel { anchors.fill: parent; style: "raised"; visible: !Theme.flat }
+        Rectangle { // a shaded one's: as wide as the bar
+            visible: Theme.shaded
+            anchors.fill: parent
+            radius: 5
+            border.color: Theme.accentBorder
+            gradient: Gradient {
+                orientation: bar.vertical ? Gradient.Horizontal : Gradient.Vertical
+                GradientStop { position: 0; color: thumbMouse.pressed ? Theme.accentFill : Theme.accentTop }
+                GradientStop { position: 0.65; color: Theme.accentFill }
+                GradientStop { position: 1; color: Theme.accentBottom }
+            }
+        }
         Rectangle { // a flat skin's: a narrow pill
-            visible: Theme.flat
+            visible: Theme.flat && !Theme.shaded
             anchors.centerIn: parent
             width: bar.vertical ? 8 : parent.width - 4
             height: bar.vertical ? parent.height - 4 : 8
@@ -141,14 +166,14 @@ Item {
         width: bar.buttonSize
         height: bar.buttonSize
         readonly property bool down: arrowMouse.pressed && arrowMouse.containsMouse
-        Bevel { anchors.fill: parent; style: arrowButton.down ? "thinSunken" : "raised"; visible: !Theme.flat || arrowButton.down }
+        Bevel { anchors.fill: parent; style: arrowButton.down ? "thinSunken" : "raised"; role: "button"; visible: !Theme.flat || arrowButton.down || Theme.shaded }
         Mark95 {
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: arrowButton.down ? 1 : 0
             anchors.verticalCenterOffset: arrowButton.down ? 1 : 0
             text: arrowButton.glyph
             font.pixelSize: 7
-            color: Theme.flat ? Theme.shadow : Theme.text
+            color: Theme.flat && !Theme.shaded ? Theme.shadow : Theme.text
         }
         MouseArea {
             id: arrowMouse

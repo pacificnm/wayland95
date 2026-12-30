@@ -49,12 +49,12 @@ Item {
         start: popup.n.urgency === 2 ? "#800000" : Theme.titleActiveStart
         end: popup.n.urgency === 2 ? "#c04040" : Theme.titleActiveEnd
         Text {
-            x: titleBar.textX
+            x: titleBar.textAt(implicitWidth)
             width: parent.width - x - 24
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
             text: popup.n.appName
-            color: Theme.titleTextActive
+            color: Ui.Theme.shaded && popup.n.urgency === 2 ? "#ffffff" : Theme.titleTextActive
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             font.bold: true

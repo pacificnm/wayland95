@@ -108,9 +108,43 @@ QtObject {
     readonly property color warningText: c.warningText || c.windowText
     readonly property color alert: c.alert || "#ff0000"
     readonly property color taskbar: c.taskbar || c.face
+
+    // ---- a flat skin whose controls are shaded from top to bottom: it has a
+    // buttonTop (then all of these). Rectangle.gradient takes a null one.
+    readonly property bool shaded: flat && !!c.buttonTop
+    component Shade: Gradient {
+        property color top
+        property color middle
+        property color bottom
+        GradientStop { position: 0; color: top }
+        GradientStop { position: 0.65; color: middle }
+        GradientStop { position: 1; color: bottom }
+    }
+    readonly property Gradient buttonShade: shaded ? _button : null
+    readonly property Gradient accentShade: shaded ? _accent : null   // the default button, what's chosen
+    readonly property Gradient downShade: shaded ? _down : null       // held down
+    readonly property Gradient markShade: shaded ? _mark : null       // an empty check box
+    readonly property Gradient taskbarShade: shaded ? _taskbar : null
+    readonly property Gradient taskShade: shaded ? _task : null       // the active window's task button
+    readonly property color accentTop: c.accentTop || accentFill
+    readonly property color accentBottom: c.accentBottom || accentFill
+    readonly property Shade _button: Shade { top: c.buttonTop || face; middle: buttonFace; bottom: c.buttonBottom || buttonFace }
+    readonly property Shade _accent: Shade { top: accentTop; middle: accentFill; bottom: accentBottom }
+    readonly property Shade _down: Shade { top: Qt.darker(accentFill, 1.35); middle: Qt.darker(accentFill, 1.12); bottom: accentFill }
+    readonly property Shade _mark: Shade { top: c.buttonTop || face; middle: buttonDown; bottom: buttonFace }
+    readonly property Shade _taskbar: Shade { top: c.taskbarTop || taskbar; middle: taskbar; bottom: c.taskbarBottom || taskbar }
+    readonly property Shade _task: Shade { top: c.taskTop || accentTop; middle: c.taskFace || accentFill; bottom: c.taskBottom || accentBottom }
+    // the title bar's buttons in dialogs, as the window frames'
+    readonly property bool coloredButtons: shaded && !!c.captionClose
+    readonly property color captionClose: c.captionClose || c.face
+    readonly property bool titleCentered: skin.titleCentered
+    // a progress bar's, and a chosen menu entry's
+    readonly property color progress: c.progress || (flat ? accent : selection)
+    readonly property color menuSelection: c.menuSelection || c.selection
+
     // tooltips and captions
-    readonly property color tip: flat ? c.menu : "#ffffe1"
-    readonly property color tipBorder: flat ? border : "#000000"
+    readonly property color tip: c.tip || (flat ? c.menu : "#ffffe1")
+    readonly property color tipBorder: flat && !c.tip ? border : "#000000"
     readonly property color panel: c.panel || c.menu                // the Start menu, tray pop-ups
 
     readonly property int buttonRadius: skin.buttonRadius

@@ -10,7 +10,7 @@ Rectangle {
 
     width: 41
     height: 25
-    color: Theme.c.counterOn ? Theme.window : "#000000"
+    color: Theme.c.counterFace || (Theme.c.counterOn ? Theme.window : "#000000")
     radius: Theme.wellRadius
     // lit and unlit segments
     readonly property string lit: String(Theme.c.counterOn || "#ff0000")

@@ -94,7 +94,9 @@ static int corner_radius(struct view *view)
 static struct wlr_box button_box(const struct skin *k, int fw, enum frame_part part)
 {
 	int x = fw - k->border - k->button_right - k->button_w; // close
-	if (part == PART_MAXIMIZE)
+	if (part == PART_MENU)
+		x = k->border + k->button_right;
+	else if (part == PART_MAXIMIZE)
 		x -= k->button_w + k->button_gap;
 	else if (part == PART_MINIMIZE)
 		x -= 2 * (k->button_w + k->button_gap);
@@ -197,8 +199,9 @@ static void draw_button(cairo_t *cr, const struct settings *s, int fw, enum fram
 }
 
 // the title, cut short with "..." before the buttons
+// (CENTER > 0: in the middle of a frame that wide, where there's room for it)
 static void draw_title(cairo_t *cr, const struct settings *s, bool active, const char *title,
-		int x, int w, PangoWeight weight)
+		int x, int w, int center, PangoWeight weight)
 {
 	if (!title || !*title || w <= 8)
 		return;
@@ -215,6 +218,10 @@ static void draw_title(cairo_t *cr, const struct settings *s, bool active, const
 	pango_layout_set_single_paragraph_mode(layout, TRUE);
 	int lw, lh;
 	pango_layout_get_pixel_size(layout, &lw, &lh);
+	if (center > 0) {
+		int right = x + w - lw, middle = (center - lw) / 2;
+		x = middle > right ? (right > x ? right : x) : middle > x ? middle : x;
+	}
 	const float *tc = active ? s->active_title_text : s->inactive_title_text;
 	cairo_set_source_rgb(cr, tc[0], tc[1], tc[2]);
 	cairo_move_to(cr, x, s->skin.border + (s->skin.title - lh) / 2);
@@ -247,13 +254,101 @@ static void round_path(cairo_t *cr, double x, double y, double w, double h, doub
 	cairo_close_path(cr);
 }
 
+// a colour, lighter (AMOUNT above 0) or darker
+static void shade(const float c[4], float amount, float out[4])
+{
+	for (int i = 0; i < 3; ++i)
+		out[i] = amount > 0 ? c[i] + (1 - c[i]) * amount : c[i] * (1 + amount);
+	out[3] = c[3];
+}
+
+// a button shaded from top to bottom, in the active window in its own colour
+// with a white symbol; in the others in the title bar's, see-through
+static void draw_shaded_button(cairo_t *cr, const struct settings *s, struct wlr_box b, double r,
+		enum frame_part part, bool pressed, bool maximized, bool active, const float ink[4])
+{
+	const struct skin *k = &s->skin;
+	const float *own = part == PART_CLOSE ? k->caption_close : part == PART_MAXIMIZE ? k->caption_maximize
+			: part == PART_MENU ? k->caption_menu : k->caption_minimize;
+	static const float white_ink[4] = {1, 1, 1, 1};
+	const bool colored = active && (part == PART_MENU ? k->menu_button : k->colored_buttons);
+	cairo_pattern_t *grad = cairo_pattern_create_linear(0, b.y, 0, b.y + b.height);
+	round_path(cr, b.x, b.y, b.width, b.height, r, r);
+	if (colored) {
+		float c[4];
+		const float stops[4][2] = {{0, 0.42f}, {0.48f, 0.08f}, {0.55f, 0}, {1, 0.12f}};
+		for (int i = 0; i < 4; ++i) {
+			shade(own, pressed ? stops[i][1] / 2 - 0.25f : stops[i][1], c);
+			cairo_pattern_add_color_stop_rgb(grad, stops[i][0], c[0], c[1], c[2]);
+		}
+		ink = white_ink;
+	} else {
+		cairo_pattern_add_color_stop_rgba(grad, 0, 1, 1, 1, pressed ? 0.05 : 0.38);
+		cairo_pattern_add_color_stop_rgba(grad, 1, 1, 1, 1, pressed ? 0.2 : 0.04);
+	}
+	cairo_set_source(cr, grad);
+	cairo_pattern_destroy(grad);
+	cairo_fill(cr);
+	double in = r > 0.5 ? r - 0.5 : 0;
+	round_path(cr, b.x + 0.5, b.y + 0.5, b.width - 1, b.height - 1, in, in);
+	if (colored) {
+		float c[4];
+		shade(own, -0.55f, c);
+		color(cr, c);
+	} else {
+		cairo_set_source_rgba(cr, ink[0], ink[1], ink[2], 0.6);
+	}
+	cairo_set_line_width(cr, 1);
+	cairo_stroke(cr);
+
+	int x = b.x + b.width / 2, y = b.y + b.height / 2;
+	color(cr, ink);
+	switch (part) {
+	case PART_CLOSE:
+		cairo_set_line_width(cr, 1.8);
+		cairo_move_to(cr, x - 3, y - 3);
+		cairo_line_to(cr, x + 4, y + 4);
+		cairo_move_to(cr, x + 4, y - 3);
+		cairo_line_to(cr, x - 3, y + 4);
+		cairo_stroke(cr);
+		break;
+	case PART_MAXIMIZE:
+		if (maximized) { // two windows, one behind the other
+			fill(cr, ink, x - 1, y - 4, 6, 2);
+			fill(cr, ink, x + 4, y - 2, 1, 4);
+			cairo_rectangle(cr, x - 3.5, y - 0.5, 5, 4);
+		} else {
+			fill(cr, ink, x - 4, y - 3, 9, 2);
+			cairo_rectangle(cr, x - 3.5, y - 2.5, 8, 6);
+		}
+		cairo_set_line_width(cr, 1);
+		color(cr, ink);
+		cairo_stroke(cr);
+		break;
+	case PART_MENU:
+		cairo_move_to(cr, x - 3.5, y - 1.5);
+		cairo_line_to(cr, x + 4.5, y - 1.5);
+		cairo_line_to(cr, x + 0.5, y + 3);
+		cairo_close_path(cr);
+		cairo_fill(cr);
+		break;
+	default:
+		fill(cr, ink, x - 3, y + 2, 7, 2);
+		break;
+	}
+}
+
 static void draw_flat_button(cairo_t *cr, const struct settings *s, int fw, enum frame_part part,
-		bool pressed, bool maximized, const float ink[4])
+		bool pressed, bool maximized, bool active, const float ink[4])
 {
 	struct wlr_box b = button_box(&s->skin, fw, part);
 	double r = s->skin.button_radius;
 	if (r > b.height / 2.0)
 		r = b.height / 2.0;
+	if (s->skin.colored_buttons || s->skin.solid) {
+		draw_shaded_button(cr, s, b, r, part, pressed, maximized, active, ink);
+		return;
+	}
 	round_path(cr, b.x, b.y, b.width, b.height, r, r);
 	white(cr, pressed ? 0.22 : 0.08);
 	cairo_fill(cr);
@@ -296,6 +391,24 @@ static void draw_flat_button(cairo_t *cr, const struct settings *s, int fw, enum
 	cairo_set_line_join(cr, CAIRO_LINE_JOIN_MITER);
 }
 
+// a frame as wide as its border: a line outside, a lighter edge within it,
+// and a line around the program
+static void draw_solid_frame(cairo_t *cr, const struct skin *k, int fw, int fh, double r, bool active)
+{
+	const int b = k->border, top = frame_top(k);
+	double in = r > 1.5 ? r - 1.5 : 0;
+	round_path(cr, 1.5, 1.5, fw - 3, fh - 3, in, 0);
+	cairo_set_source_rgba(cr, k->frame_edge[0], k->frame_edge[1], k->frame_edge[2], active ? 0.75 : 0.25);
+	cairo_set_line_width(cr, 1);
+	cairo_stroke(cr);
+	cairo_rectangle(cr, b - 0.5, top - 0.5, fw - 2 * b + 1, fh - top - b + 1);
+	cairo_set_source_rgba(cr, k->frame_inner[0], k->frame_inner[1], k->frame_inner[2], active ? 1 : 0.6);
+	cairo_stroke(cr);
+	round_path(cr, 0.5, 0.5, fw - 1, fh - 1, r > 0.5 ? r - 0.5 : 0, 0);
+	color(cr, active ? k->frame_active : k->frame_inactive);
+	cairo_stroke(cr);
+}
+
 static void draw_flat(struct view *view, cairo_t *cr, int fw, int fh, const char *title, bool with_title)
 {
 	const struct settings *s = &view->server->settings;
@@ -308,30 +421,44 @@ static void draw_flat(struct view *view, cairo_t *cr, int fw, int fh, const char
 	if (with_title) {
 		const float *c1 = active ? s->active_title : s->inactive_title;
 		const float *c2 = active ? s->active_title2 : s->inactive_title2;
-		cairo_pattern_t *grad = cairo_pattern_create_linear(k->border, 0, fw - k->border, 0);
+		cairo_pattern_t *grad = k->solid ? cairo_pattern_create_linear(0, 2, 0, frame_top(k) - 3)
+				: cairo_pattern_create_linear(k->border, 0, fw - k->border, 0);
 		cairo_pattern_add_color_stop_rgb(grad, 0, c1[0], c1[1], c1[2]);
 		cairo_pattern_add_color_stop_rgb(grad, 1, c2[0], c2[1], c2[2]);
 		cairo_set_source(cr, grad);
 		cairo_pattern_destroy(grad);
 	} else {
-		cairo_set_source_rgb(cr, s->face[0], s->face[1], s->face[2]);
+		const float *c = !k->solid ? s->face : active ? s->active_title2 : s->inactive_title2;
+		cairo_set_source_rgb(cr, c[0], c[1], c[2]);
 	}
 	cairo_fill(cr);
-	// the line around it
-	double half = k->border / 2.0;
-	round_path(cr, half, half, fw - k->border, fh - k->border, r > half ? r - half : 0, 0);
-	color(cr, active ? k->frame_active : k->frame_inactive);
-	cairo_set_line_width(cr, k->border);
-	cairo_stroke(cr);
+	if (k->solid) {
+		draw_solid_frame(cr, k, fw, fh, r, active);
+	} else {
+		// the line around it
+		double half = k->border / 2.0;
+		round_path(cr, half, half, fw - k->border, fh - k->border, r > half ? r - half : 0, 0);
+		color(cr, active ? k->frame_active : k->frame_inactive);
+		cairo_set_line_width(cr, k->border);
+		cairo_stroke(cr);
+	}
 	if (!with_title)
 		return;
 
 	const float *ink = active ? s->active_title_text : s->inactive_title_text;
 	enum frame_part pressed = view->frame_pressed;
-	draw_flat_button(cr, s, fw, PART_MINIMIZE, pressed == PART_MINIMIZE, false, ink);
-	draw_flat_button(cr, s, fw, PART_MAXIMIZE, pressed == PART_MAXIMIZE, view->maximized, ink);
-	draw_flat_button(cr, s, fw, PART_CLOSE, pressed == PART_CLOSE, false, ink);
+	draw_flat_button(cr, s, fw, PART_MINIMIZE, pressed == PART_MINIMIZE, false, active, ink);
+	draw_flat_button(cr, s, fw, PART_MAXIMIZE, pressed == PART_MAXIMIZE, view->maximized, active, ink);
+	draw_flat_button(cr, s, fw, PART_CLOSE, pressed == PART_CLOSE, false, active, ink);
 
+	int text_x = k->border + 22, room = button_box(k, fw, PART_MINIMIZE).x - 6;
+	if (k->menu_button) {
+		struct wlr_box m = button_box(k, fw, PART_MENU);
+		draw_flat_button(cr, s, fw, PART_MENU, pressed == PART_MENU, false, active, ink);
+		text_x = m.x + m.width + 6;
+		draw_title(cr, s, active, title, text_x, room - text_x, k->title_centered ? fw : 0, PANGO_WEIGHT_BOLD);
+		return;
+	}
 	// a dot: filled in the active window, hollow in the others
 	double dx = k->border + 13, dy = k->border + k->title / 2.0;
 	cairo_new_sub_path(cr);
@@ -345,8 +472,7 @@ static void draw_flat(struct view *view, cairo_t *cr, int fw, int fh, const char
 		cairo_set_line_width(cr, 1);
 		cairo_stroke(cr);
 	}
-	int text_x = k->border + 22;
-	draw_title(cr, s, active, title, text_x, button_box(k, fw, PART_MINIMIZE).x - 6 - text_x, PANGO_WEIGHT_SEMIBOLD);
+	draw_title(cr, s, active, title, text_x, room - text_x, k->title_centered ? fw : 0, PANGO_WEIGHT_SEMIBOLD);
 }
 
 // (in frame coordinates; each strip is drawn through its own window on them)
@@ -399,7 +525,7 @@ static void draw(struct view *view, cairo_t *cr, int fw, int fh, const char *tit
 	draw_button(cr, s, fw, PART_CLOSE, pressed == PART_CLOSE, false);
 
 	int text_x = tx + 4;
-	draw_title(cr, s, active, title, text_x, button_box(k, fw, PART_MINIMIZE).x - 4 - text_x, PANGO_WEIGHT_BOLD);
+	draw_title(cr, s, active, title, text_x, button_box(k, fw, PART_MINIMIZE).x - 4 - text_x, 0, PANGO_WEIGHT_BOLD);
 }
 
 // ------------------------------------------------------------ create, update
@@ -584,8 +710,8 @@ enum frame_part frame_part_at(struct view *view, double lx, double ly, uint32_t 
 
 	// the title bar and its buttons
 	if (!past_corner && fx >= border && fx < fw - border && fy >= border && fy < frame_top(k)) {
-		static const enum frame_part buttons[] = {PART_CLOSE, PART_MAXIMIZE, PART_MINIMIZE};
-		for (int i = 0; i < 3; ++i) {
+		static const enum frame_part buttons[] = {PART_CLOSE, PART_MAXIMIZE, PART_MINIMIZE, PART_MENU};
+		for (int i = 0; i < (k->menu_button ? 4 : 3); ++i) {
 			struct wlr_box b = button_box(k, fw, buttons[i]);
 			if (fx >= b.x && fx < b.x + b.width && fy >= b.y && fy < b.y + b.height)
 				return buttons[i];

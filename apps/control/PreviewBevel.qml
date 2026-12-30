@@ -13,11 +13,12 @@ Item {
 
     // a flat skin's: a thin line and rounded corners
     property bool flat: false
+    property int corner: 8
 
     Rectangle {
         visible: pb.flat
         anchors.fill: parent
-        radius: Math.min(8, Math.floor(Math.min(width, height) / 4))
+        radius: Math.min(pb.corner, Math.floor(Math.min(width, height) / 4))
         color: pb.face
         border.color: Qt.rgba(pb.e.shadow.r, pb.e.shadow.g, pb.e.shadow.b, 0.5)
     }

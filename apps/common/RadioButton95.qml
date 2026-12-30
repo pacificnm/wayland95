@@ -25,10 +25,17 @@ FocusScope {
             ctx.lineWidth = 1;
             if (Theme.flat) {
                 ctx.fillStyle = radio.checked ? Theme.accentFill : Theme.window;
+                if (Theme.shaded) {
+                    var shade = ctx.createLinearGradient(0, 0, 0, 12);
+                    shade.addColorStop(0, radio.checked ? Theme.accentTop : Theme.c.buttonTop);
+                    shade.addColorStop(0.7, radio.checked ? Theme.accentFill : Theme.buttonDown);
+                    shade.addColorStop(1, radio.checked ? Theme.accentBottom : Theme.buttonFace);
+                    ctx.fillStyle = shade;
+                }
                 ctx.strokeStyle = radio.checked ? Theme.accentBorder : Theme.buttonBorder;
                 ctx.beginPath(); ctx.arc(6, 6, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
                 if (radio.checked) {
-                    ctx.fillStyle = Theme.accent;
+                    ctx.fillStyle = Theme.shaded ? Theme.accentText : Theme.accent;
                     ctx.beginPath(); ctx.arc(6, 6, 2.5, 0, Math.PI * 2); ctx.fill();
                 }
                 return;

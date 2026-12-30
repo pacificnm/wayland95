@@ -37,6 +37,8 @@ public:
     // other companies' programs' icons in its own color (its accentText),
     // not as they are ([Icons] Programs=tint)
     bool tintPrograms = false;
+    QString startLabel;              // the Start button's ("" for "Start")
+    bool titleCentered = false;      // window titles in the middle, not at the left
     QString heading;                 // above the Start menu's entries ("" for none)
 
     bool ownColors() const { return !colors.isEmpty(); }

@@ -27,7 +27,7 @@ FocusScope {
     // a skin can have a line of text above the entries instead of the
     // sidebar, and rounded corners the entries keep clear of
     readonly property var skin: Ui.Theme.skin
-    readonly property int pad: Theme.flat ? 8 : 3
+    readonly property int pad: Theme.flat && Ui.Theme.panelRadius > 3 ? 8 : 3
     readonly property int headingHeight: skin.heading ? sz(30) : 0
     readonly property int listTop: pad + headingHeight
     width: sidebar.width + 2 * pad + sz(168)
@@ -588,7 +588,7 @@ FocusScope {
                 Rectangle {
                     anchors.fill: parent
                     visible: row.highlighted
-                    color: Theme.selectionBlue
+                    color: Ui.Theme.menuSelection
                     radius: Ui.Theme.selectionRadius
                     border.width: Theme.flat ? 1 : 0
                     border.color: Ui.Theme.selectionBorder
@@ -608,7 +608,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.StyledText
                     text: row.modelData.separator ? "" : menu.underlined(row.modelData.label, row.modelData.key)
-                    color: Theme.flat && row.modelData.action === "shutdown" ? Ui.Theme.warningText
+                    color: Theme.flat && !Ui.Theme.shaded && row.modelData.action === "shutdown" ? Ui.Theme.warningText
                            : row.highlighted ? Theme.selectionText : Theme.menuText
                     font.family: Theme.fontFamily
                     font.pixelSize: menu.fontSize
@@ -685,7 +685,7 @@ FocusScope {
                     Rectangle {
                         anchors.fill: parent
                         visible: subRow.highlighted
-                        color: Theme.selectionBlue
+                        color: Ui.Theme.menuSelection
                         radius: Ui.Theme.selectionRadius
                         border.width: Theme.flat ? 1 : 0
                         border.color: Ui.Theme.selectionBorder

@@ -526,14 +526,14 @@ PropertySheet {
             clip: true
 
             PreviewBevel {
-                face: sheet.shownColors.face; flat: sheet.shownSkin.flat
+                face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8
                 x: 10; y: 8
                 width: 230; height: 70
                 PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; active: false; text: "Inactive Window" }
             }
 
             PreviewBevel {
-                face: sheet.shownColors.face; flat: sheet.shownSkin.flat
+                face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8
                 x: 26; y: 32
                 width: 250; height: 116
                 PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; active: true; text: "Active Window" }
@@ -558,7 +558,7 @@ PropertySheet {
                 }
                 // window area with a scrollbar
                 PreviewBevel {
-                    face: sheet.shownColors.face; flat: sheet.shownSkin.flat
+                    face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8
                     x: 5; y: 40
                     width: parent.width - 10; height: parent.height - 45
                     raised: false
@@ -572,20 +572,20 @@ PropertySheet {
                         x: parent.width - 16; y: 2
                         width: 14; height: parent.height - 4
                         color: Wayland95Settings.edgeColors(sheet.shownColors.face).light
-                        PreviewBevel { face: sheet.shownColors.face; flat: sheet.shownSkin.flat; width: 14; height: 14 }
-                        PreviewBevel { face: sheet.shownColors.face; flat: sheet.shownSkin.flat; y: 18; width: 14; height: 18 }
+                        PreviewBevel { face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8; width: 14; height: 14 }
+                        PreviewBevel { face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8; y: 18; width: 14; height: 18 }
                     }
                 }
             }
 
             PreviewBevel {
-                face: sheet.shownColors.face; flat: sheet.shownSkin.flat
+                face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8
                 x: 150; y: 88
                 width: 150; height: 64
                 PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; active: true; text: "Message Box" }
                 Text { x: 10; y: 24; text: "Message Text"; color: sheet.shownColors.windowText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 PreviewBevel {
-                    face: sheet.shownColors.face; flat: sheet.shownSkin.flat
+                    face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8
                     x: 50; y: 40
                     width: 50; height: 18
                     Text { anchors.centerIn: parent; text: "OK"; color: sheet.shownColors.windowText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }

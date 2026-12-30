@@ -18,7 +18,7 @@ Item {
     // for flat skins, where a button, a menu and a dialog don't look the
     // same: "button", "field", "well", "pane", "bar", "panel", "menu",
     // "window",
-    // "popup" (the Start menu), "taskbar" or "tray". Unset, it's worked out from the style and size.
+    // "popup" (the Start menu), "taskbar", "task" (a task button), "check" (a check box) or "tray". Unset, it's worked out from the style and size.
     property string role: ""
     // for flat skins: in the accent color (the default button, a pushed-in
     // task button, the field with the keyboard)
@@ -85,11 +85,13 @@ Item {
         radius: {
             var r = 0;
             switch (bevel.kind) {
+            case "task":
             case "button":
                 // (a small one, like a minefield's cell, would be a circle)
                 r = Math.min(width, height) < 20 ? Math.min(Theme.buttonRadius, Math.min(width, height) / 4) : Theme.buttonRadius;
                 break;
             case "field":   r = Theme.fieldRadius; break;
+            case "check":
             case "well":
             case "pane":
             case "panel":   r = Theme.wellRadius; break;
@@ -101,10 +103,25 @@ Item {
             }
             return Math.min(r, Math.floor(Math.min(width, height) / 2));
         }
+        gradient: {
+            if (!Theme.shaded || !bevel.filled && !(bevel.kind === "button" && bevel.active))
+                return null;
+            switch (bevel.kind) {
+            case "taskbar": return Theme.taskbarShade;
+            case "task":    return Theme.taskShade;
+            case "check":   return bevel.active ? Theme.accentShade : Theme.markShade;
+            case "button":
+                if (bevel.style !== "raised")
+                    return Theme.downShade;
+                return bevel.active ? Theme.accentShade : bevel.ownFace ? null : Theme.buttonShade;
+            }
+            return null;
+        }
         color: {
             if (bevel.kind === "tray" || !bevel.filled && !(bevel.kind === "button" && bevel.active))
                 return "transparent";
             switch (bevel.kind) {
+            case "task":
             case "button":
                 if (bevel.style !== "raised" || bevel.active)
                     return bevel.style !== "raised" && bevel.active ? Theme.buttonDown : Theme.accentFill;
@@ -120,7 +137,7 @@ Item {
         border.color: {
             if (bevel.active)
                 return Theme.accentBorder;
-            if (bevel.kind === "button")
+            if (bevel.kind === "button" || bevel.kind === "task" || bevel.kind === "check" && Theme.shaded)
                 return bevel.style === "raised" ? Theme.buttonBorder : Theme.accentBorder;
             return Theme.border;
         }

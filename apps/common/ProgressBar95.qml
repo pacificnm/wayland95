@@ -18,8 +18,24 @@ Item {
         style: "thinSunken"
     }
 
+    // a shaded skin's: one bar, not blocks
+    Rectangle {
+        readonly property real run: parent.width - 2
+        visible: Theme.shaded && width > 0
+        x: 1 + (bar.value < 0 ? run * Math.max(0, inside.sweep - 5) / (inside.slots + 5) : 0)
+        y: 1
+        width: bar.value < 0 ? run * 5 / (inside.slots + 5) : run * Math.min(bar.value, 100) / 100
+        height: parent.height - 2
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.lighter(Theme.progress, 1.7) }
+            GradientStop { position: 0.55; color: Theme.progress }
+            GradientStop { position: 1; color: Qt.lighter(Theme.progress, 1.25) }
+        }
+    }
+
     Item {
         id: inside
+        visible: !Theme.shaded
         x: 2
         y: 2
         width: parent.width - 4
@@ -36,7 +52,7 @@ Item {
                 x: index * (bar.blockWidth + bar.gap)
                 width: bar.blockWidth
                 height: inside.height
-                color: Theme.flat ? Theme.accent : Theme.selection
+                color: Theme.progress
                 visible: bar.value >= 0
                          ? index < Math.round(inside.slots * Math.min(bar.value, 100) / 100)
                          : index > inside.sweep - 5 && index <= inside.sweep

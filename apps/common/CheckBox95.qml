@@ -25,7 +25,7 @@ FocusScope {
         anchors.verticalCenter: parent.verticalCenter
         style: "sunken"
         face: Theme.flat && box.checked ? Theme.accentFill : Theme.window
-        role: "panel"
+        role: "check"
         active: box.checked
 
         Mark95 {

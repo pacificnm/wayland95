@@ -9,7 +9,9 @@ Item {
     property color start: Theme.titleActiveStart
     property color end: Theme.titleActiveEnd
     // where the title text goes
-    readonly property int textX: Theme.flat ? 24 : 4
+    readonly property int textX: !Theme.flat ? 4 : Theme.titleCentered ? 10 : 24
+    // (for a text that wide: a skin can have it in the middle)
+    function textAt(textWidth) { return Theme.titleCentered ? Math.max(textX, Math.round((width - textWidth) / 2)) : textX; }
 
     Rectangle {
         anchors.fill: parent
@@ -36,6 +38,7 @@ Item {
         }
         Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Theme.border }
         Rectangle {
+            visible: !Theme.titleCentered
             x: 11
             anchors.verticalCenter: parent.verticalCenter
             width: 6

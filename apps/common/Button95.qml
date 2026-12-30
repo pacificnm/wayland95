@@ -40,7 +40,7 @@ FocusScope {
         text: button.text
         enabled: button.enabled
         color: Theme.flat && button.isDefault ? Theme.accentText : Theme.text
-        bold: Theme.flat && button.isDefault
+        bold: Theme.flat && button.isDefault && !Theme.shaded
     }
 
     // with a flat skin, the keyboard's button has a brighter line round it

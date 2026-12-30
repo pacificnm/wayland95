@@ -89,8 +89,22 @@ FocusScope {
                     Rectangle { x: parent.width - 1; y: 2; width: 1; height: parent.height - 2; color: Theme.dark }
                     Rectangle { x: parent.width - 2; y: 1; width: 1; height: 1; color: Theme.dark }
                 }
+                Item { // a shaded skin's: a tab with round top corners
+                    visible: Theme.shaded
+                    y: tab.selected ? 0 : 2
+                    width: parent.width + 1
+                    height: tabs.tabHeight + 1 - y
+                    clip: true
+                    Rectangle {
+                        width: parent.width
+                        height: parent.height + 6
+                        radius: 4
+                        gradient: tab.selected ? Theme.accentShade : Theme.buttonShade
+                        border.color: tab.selected ? Theme.accentBorder : Theme.buttonBorder
+                    }
+                }
                 Rectangle { // a flat skin's: a pill above the page
-                    visible: Theme.flat
+                    visible: Theme.flat && !Theme.shaded
                     x: 1
                     width: parent.width - 2
                     height: tabs.tabHeight - 2

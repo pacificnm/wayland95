@@ -110,7 +110,7 @@ for skin in sorted(glob.glob("skins/*/icons")):
             continue
         for node in root.iter():
             tag = node.tag.split("}")[-1]
-            if tag not in ("svg", "g", "path", "mask", "rect"):
+            if tag not in ("svg", "g", "path", "mask", "rect", "defs", "linearGradient", "stop"):
                 bad("%s: <%s>" % (path, tag))
             if any("href" in a or a.startswith("on") for a in node.attrib):
                 bad("%s: a link or script" % path)

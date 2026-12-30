@@ -171,6 +171,8 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
     if (mode == QLatin1String("tile") || mode == QLatin1String("stretch"))
         s.wallpaperMode = mode;
     s.sidebar = values.value(QStringLiteral("StartMenu/Sidebar")) != QLatin1String("false");
+    s.startLabel = values.value(QStringLiteral("StartMenu/Label"));
+    s.titleCentered = s.flat && values.value(QStringLiteral("Frame/Title")) == QLatin1String("center");
     s.heading = values.value(QStringLiteral("StartMenu/Heading"));
     // (names are looked up, so nothing outside the folder is ever named)
     const auto icons = [&folder](const char *sub) {
@@ -227,6 +229,8 @@ QVariantMap Skin::style() const
         {QStringLiteral("clockFamily"), clockFamily},
         {QStringLiteral("sidebar"), sidebar},
         {QStringLiteral("heading"), heading},
+        {QStringLiteral("startLabel"), startLabel},
+        {QStringLiteral("titleCentered"), titleCentered},
     };
     for (auto it = defaultMetrics().cbegin(); it != defaultMetrics().cend(); ++it)
         map.insert(it.key(), metrics.value(it.key(), it.value()));

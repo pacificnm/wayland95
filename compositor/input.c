@@ -800,6 +800,9 @@ static void frame_pressed(struct server *server, struct view *view, uint32_t but
 	case PART_EDGE:
 		view_begin_interactive(view, CURSOR_RESIZE, edges);
 		break;
+	case PART_MENU: // (some skins' button at the left: the menu opens below it)
+		shell_window_menu(view, view->x, view->y);
+		break;
 	case PART_MINIMIZE:
 	case PART_MAXIMIZE:
 	case PART_CLOSE:

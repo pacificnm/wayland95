@@ -5,12 +5,16 @@
 - every name the programs and the shell can ask Theme.icon() for has a
   drawing in each skin's icons/ (skins that have none are skipped)
 - the drawings are plain ones: no scripts, no other files, no text
-- a small/ drawing has a big one
+- a small/, 16/, ... drawing has a big one, and those for one size are up to date
 
 Prints what's wrong; exits with how many. With --count, how many names there
 are in each place instead; with --list, the names."""
 import glob, os, re, sys
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+import fiticons
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 wrong = 0
@@ -114,6 +118,20 @@ for skin in sorted(glob.glob("skins/*/icons")):
                 bad("%s: <%s>" % (path, tag))
             if any("href" in a or a.startswith("on") for a in node.attrib):
                 bad("%s: a link or script" % path)
-        if "/small/" in path and os.path.basename(path)[:-4] not in have:
+        if re.search(r"/(small|\d+)/", path) and os.path.basename(path)[:-4] not in have:
             bad("%s has no big one" % path)
+    # those for one size (tests/fiticons.py): all of them, as made from the others
+    for size in [n for n in fiticons.SIZES if os.path.isdir("%s/%d" % (skin, n))]:
+        for path in sorted(glob.glob(skin + "/*.svg")):
+            name = os.path.basename(path)
+            fit = None if name.startswith(fiticons.OTHER_SIZES) else fiticons.fitted(read(fiticons.source(path, size)), size)
+            if fit is None:
+                continue
+            made = "%s/%d/%s" % (skin, size, name)
+            if not os.path.exists(made):
+                bad("%s is missing: run tests/fiticons.py" % made)
+            elif "by hand" not in read(made) and read(made) != fit:
+                bad("%s isn't what %s gives: run tests/fiticons.py" % (made, name))
+            elif ET.parse(made).getroot().get("viewBox") != "0 0 %d %d" % (size, size):
+                bad("%s isn't on a grid of %d" % (made, size))
 sys.exit(min(wrong, 99))

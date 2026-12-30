@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="#34495f" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="gffc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b8" /><stop offset="1" stop-color="#f0982a" /></linearGradient></defs>
+<path d="M9.62 17.5L5.12 17.5C4.23 17.5 3.5 16.78 3.5 15.88L3.5 4.17C3.5 3.25 4.23 2.5 5.12 2.5L11.5 2.5L15.5 6.5L15.5 9.41" fill="url(#gffc)" stroke="#8a4a00" stroke-width="1.08" />
+<path d="M11.5 2.5L11.5 5.25C11.5 5.94 12.05 6.5 12.73 6.5L15.5 6.5" stroke="#8a4a00" stroke-width="1.08" />
+<g stroke-width="2.76"><path d="M13.74 10.67C13.91 10.41 14.19 10.26 14.5 10.26C14.83 10.26 15.14 10.41 15.31 10.67L19.38 16.95C19.46 17.08 19.5 17.23 19.5 17.38C19.5 17.96 19.07 18.48 18.52 18.5L10.67 18.5C10.02 18.48 9.5 17.96 9.5 17.38C9.5 17.23 9.55 17.08 9.65 16.95Z" fill="url(#gffc)" stroke="#8a4a00" stroke-width="1.33" />
+<path d="M14.5 12.82L14.5 15.17" stroke="#8a4a00" stroke-width="1.33" />
+<path d="M13.98 16.67C13.98 16.96 14.21 17.19 14.5 17.19C14.81 17.19 15.06 16.96 15.06 16.67C15.06 16.39 14.81 16.16 14.5 16.16C14.21 16.16 13.98 16.39 13.98 16.67Z" fill="#8a4a00" stroke="none" />
+</g>
+</svg>

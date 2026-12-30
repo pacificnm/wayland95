@@ -33,8 +33,10 @@ public:
     QString wallpaperMode = QStringLiteral("center");
     bool sidebar = true;             // the Start menu's
     // its own icons, by name: SVG files (icons/), and simpler ones for 20
-    // pixels and less (icons/small/). What it has none for is Windows 95's.
+    // pixels and less (icons/small/) or for one size, with lines on whole
+    // pixels (icons/16/, 20/ and 24/). What it has none for is Windows 95's.
     QHash<QString, QString> icons, smallIcons;
+    QHash<int, QHash<QString, QString>> sizedIcons;
     // other companies' programs' icons in its own color (its accentText),
     // not as they are ([Icons] Programs=tint)
     bool tintPrograms = false;

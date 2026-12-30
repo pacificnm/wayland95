@@ -6249,6 +6249,9 @@ Skin=solaris-11"
     expect_color "(not at the top)" solaris-start 56 770 97989a
     expect_color "and its left side the same way" solaris-start 9 783 707583
     expect_color "with no words" solaris-start 80 783 c1c1c2
+    # small icons: those in the notification area have lines a whole pixel wide
+    local solid; solid=$(magick "$WORK/$SUITE-solaris-start.png" -crop 100x30+1180+769 +repage txt: | grep -ci '#34495F')
+    [ "$solid" -ge 10 ]; expect_true $? "its small icons' lines are on whole pixels" "$solid pixels in the lines' own color"
     expect_color "a click in the very corner of the screen opens the menu" solaris-start-open 120 730 eff0f2
     expect_color "with the button blue meanwhile" solaris-start-open 20 783 a6bacd
     expect_color "and not afterwards" solaris-start-closed 20 783 e9eaee

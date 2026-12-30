@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="#34495f" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="ga8f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfdff" /><stop offset="1" stop-color="#9db4ca" /></linearGradient></defs>
+<mask id="m2" maskUnits="userSpaceOnUse" x="0" y="0" width="20" height="20"><path fill="#fff" stroke="none" d="M0 -.17L20.17 -.17L20.17 20L0 20Z" />
+<path d="M10 5C10 7.68 12.12 10 15 10C17.68 10 20 7.68 20 5C20 2.01 17.68 0 15 0C12.12 0 10 2.01 10 5Z" fill="#000" stroke="none" />
+</mask><g mask="url(#m2)"><mask id="m1" maskUnits="userSpaceOnUse" x="0" y="0" width="20" height="20"><path fill="#fff" stroke="none" d="M0 -.17L20.17 -.17L20.17 20L0 20Z" />
+<path d="M6.25 12.5L12.63 12.5C13.11 12.5 13.5 12.78 13.5 13.12L13.5 16.71C13.5 17.15 13.11 17.5 12.63 17.5L6.25 17.5C5.84 17.5 5.5 17.15 5.5 16.71L5.5 13.12C5.5 12.78 5.84 12.5 6.25 12.5Z" fill="#000" stroke="none" />
+</mask><g mask="url(#m1)"><path d="M5.5 7.5L5.5 2.5L13.5 2.5L13.5 7.5" stroke-width="1.08" />
+<path d="M3.93 7.5L15.71 7.5C16.7 7.5 17.5 8.36 17.5 9.42L17.5 13.25C17.5 13.94 16.7 14.5 15.71 14.5L3.93 14.5C3.14 14.5 2.5 13.94 2.5 13.25L2.5 9.42C2.5 8.36 3.14 7.5 3.93 7.5Z" fill="url(#ga8f)" stroke-width="1.08" />
+</g><path d="M6.25 12.5L12.63 12.5C13.11 12.5 13.5 12.78 13.5 13.12L13.5 16.71C13.5 17.15 13.11 17.5 12.63 17.5L6.25 17.5C5.84 17.5 5.5 17.15 5.5 16.71L5.5 13.12C5.5 12.78 5.84 12.5 6.25 12.5Z" stroke-width="1.08" />
+<path d="M13.41 10.18C13.41 10.62 13.82 10.98 14.36 10.98C14.89 10.98 15.27 10.62 15.27 10.18C15.27 9.71 14.89 9.33 14.36 9.33C13.82 9.33 13.41 9.71 13.41 10.18Z" fill="#34495f" stroke="none" />
+</g><path d="M15 1.83L15 7.88M11.93 5L17.88 5" stroke="#40560a" stroke-width="2" />
+</svg>

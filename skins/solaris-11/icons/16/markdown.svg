@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#34495f" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="gffc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b8" /><stop offset="1" stop-color="#f0982a" /></linearGradient></defs>
+<path d="M2.93 3.5L13.39 3.5C14 3.5 14.5 4.08 14.5 4.79L14.5 11.21C14.5 11.92 14 12.5 13.39 12.5L2.93 12.5C2.14 12.5 1.5 11.92 1.5 11.21L1.5 4.79C1.5 4.08 2.14 3.5 2.93 3.5Z" fill="url(#gffc)" stroke="#8a4a00" stroke-width="1" />
+<path d="M3.5 10.06L3.5 5.94L5.5 8.13L7.5 5.94L7.5 10.06M11.5 5.94L11.5 9.93M9.71 8.39L11.5 10.06L12.94 8.39" stroke="#8a4a00" stroke-width="1" />
+</svg>

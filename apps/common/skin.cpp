@@ -194,6 +194,7 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
     s.tintPrograms = values.value(QStringLiteral("Icons/Programs")) == QLatin1String("tint");
     s.icons = icons("/icons");
     s.smallIcons = icons("/icons/small");
+    s.sizedIcons = {{16, icons("/icons/16")}, {20, icons("/icons/20")}, {24, icons("/icons/24")}};
     *skin = s;
     return true;
 }
@@ -202,8 +203,10 @@ QString Skin::icon(const QStringList &names, int size) const
 {
     for (const QString &name : names) {
         const auto it = icons.constFind(name);
-        if (it != icons.cend())
-            return size <= 20 ? smallIcons.value(name, *it) : *it;
+        if (it == icons.cend())
+            continue;
+        const QString sized = sizedIcons.value(size).value(name);
+        return !sized.isEmpty() ? sized : size <= 20 ? smallIcons.value(name, *it) : *it;
     }
     return {};
 }

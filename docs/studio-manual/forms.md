@@ -45,6 +45,7 @@ Click the form's empty space (or its title) to select it.
 | Picture | A picture, tiled behind its elements. |
 | DataTable | The table whose records it shows, one at a time, in its elements with a DataField. |
 | Resizable | Whether its window's size can be changed. |
+| MinWidth, MinHeight | The smallest it can be made (0: 120 by 60). |
 | ShowErrors | When Save is refused, a message box lists what's wrong (the elements are marked in red either way). |
 | Width, Height | Its size inside the frame. |
 
@@ -80,10 +81,33 @@ Data Designer](data-designer.md).
 | Enabled | Whether it can be used (it's drawn grey when it can't). |
 | ToolTipText | What it says when the pointer rests on it. |
 | Left, Top, Width, Height | Where it is on the form, and its size. |
+| AnchorAcross, AnchorDown | What it does when the form gets wider or taller ([Forms that resize](#forms-that-resize)). |
 
 Most also have **ForeColor**, **BackColor**, **FontName**, **FontSize**,
 **FontBold**, **FontItalic** and **FontUnderline** (blank or 0: the
 desktop's), and the ones that can show a field have **DataField**.
+
+### Forms that resize
+
+When the window's size changes, each element does what its anchors say:
+
+| AnchorAcross | AnchorDown | |
+|---|---|---|
+| Left | Top | It stays where it is (as they all do unless you say otherwise). |
+| Right | Bottom | It keeps its distance from that edge: OK and Cancel. |
+| Stretch | Stretch | It gets wider or taller with the form: a DataGrid. |
+| Center | Center | It moves half as far, so it stays in the middle. |
+| Proportional | Proportional | It shares the room with what's beside it: two lists side by side each get half of it. |
+
+A usual form: the DataGrid with **Stretch** both ways, the boxes under it
+with AnchorDown **Bottom**, and the buttons at the right with AnchorAcross
+**Right**. Select several elements to set theirs together. A Menu and a
+ToolBar are always as wide as the form.
+
+The Studio does the same when you size the form there, so its elements
+keep their places. The form's **MinWidth** and **MinHeight** stop the
+window from being made too small for what's on it; code that puts an element
+somewhere else is respected, and the anchors go on from there.
 
 ## The elements
 
@@ -1064,6 +1088,26 @@ is **changed**: it was moved (`slider1.value`).
 
 A volume control: Min 0, Max 100, and in its changed code
 `player1.volume = volumeSlider.value;`.
+
+### ProgressBar
+
+How far along something is, from **Min** to **Max**; **Value** is where
+it is now. It's drawn the desktop's way, and in the skin's color unless
+**BarColor** says another. **ShowPercent** writes `42%` at its right.
+**Busy** is for when how far along isn't known: blocks sweep across until
+code turns it off. With a **DataField** it shows a number field. It has
+no events; code moves it:
+
+```
+progress1.max = songs.length;
+progress1.value = 0;
+// after each one:
+progress1.value += 1;
+```
+
+`progress1.percent` is how far along it is, 0 to 100. A function that
+reports a fraction (0 to 1), such as `App.audio.encodeMp3`, fits a Max
+of 1: `progress1.value = fraction;`.
 
 ### Timer
 

@@ -10,7 +10,7 @@ completion use, so it's always complete.)
 In code, a property is written by its name *in code*: a Label's **WordWrap** is
 `label1.wordWrap`. Set it to change it as the program runs: `label1.wordWrap = true`.
 
-**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [TabPlayer](#tabplayer), [Tuner](#tuner), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.cd](#appcd), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
+**On this page:** [The form](#the-form), [Properties every element has](#properties-every-element-has), [Label](#label), [TextBox](#textbox), [Button](#button), [CheckBox](#checkbox), [OptionButton](#optionbutton), [ComboBox](#combobox), [ListBox](#listbox), [Frame](#frame), [Image](#image), [Shape](#shape), [DataGrid](#datagrid), [Menu](#menu), [ToolBar](#toolbar), [DateTimePicker](#datetimepicker), [MediaPlayer](#mediaplayer), [Visualizer](#visualizer), [Equalizer](#equalizer), [ProgressBar](#progressbar), [Slider](#slider), [Timer](#timer), [Graph](#graph), [AIChat](#aichat), [Recorder](#recorder), [Waveform](#waveform), [TabPlayer](#tabplayer), [Tuner](#tuner), [Menu and tool bar Actions](#menu-and-tool-bar-actions), [App](#app), [App.http](#apphttp), [App.ws](#appws), [App.calendar](#appcalendar), [App.tray](#apptray), [App.system](#appsystem), [App.audio](#appaudio), [App.image](#appimage), [App.drives](#appdrives), [App.cd](#appcd), [App.tabs](#apptabs), [App.ai](#appai), [Db](#db), [AppDates](#appdates), [Also in code](#also-in-code), [Test (in a test)](#test-in-a-test).
 
 ## The form
 
@@ -21,6 +21,8 @@ In code, a property is written by its name *in code*: a Label's **WordWrap** is
 | Picture | `picture` | picture |  |
 | DataTable | `table` | a table |  |
 | Resizable | `resizable` | True or False | True |
+| MinWidth | `minWidth` | whole number | `0` |
+| MinHeight | `minHeight` | whole number | `0` |
 | ShowErrors | `showErrors` | True or False | True |
 
 | Event | When |
@@ -71,6 +73,8 @@ Every element has a **Name** (what code calls it), **Left**, **Top**, **Width** 
 | Visible | `visible` | True or False | True |
 | Enabled | `enabled` | True or False | True |
 | ToolTipText | `toolTip` | text |  |
+| AnchorAcross | `anchorAcross` | Left / Right / Stretch / Center / Proportional | `Left` |
+| AnchorDown | `anchorDown` | Top / Bottom / Stretch / Center / Proportional | `Top` |
 
 Elements that show text have the **appearance** properties, and elements that show a field
 of the form's record have **DataField** (each element below says which it has):
@@ -602,6 +606,30 @@ In code:
 |---|---|
 | `equalizer1.player` | The MediaPlayer's Name. |
 | `equalizer1.target` | The MediaPlayer itself (its eqGains, eqPreamp, equalizer). |
+
+## ProgressBar
+
+New ones are named progress1, progress2 and so on. It has DataField too.
+
+| Property | In code | What it holds | Default |
+|---|---|---|---|
+| Min | `min` | number | `0` |
+| Max | `max` | number | `100` |
+| Value | `value` | number | `0` |
+| Busy | `busy` | True or False | False |
+| ShowPercent | `showPercent` | True or False | False |
+| BarColor | `foreColor` | colour |  |
+
+In code:
+
+| | |
+|---|---|
+| `progress1.value` | How far along it is, from min to max. |
+| `progress1.min` | Where it starts: 0. |
+| `progress1.max` | Where it's done: 100, or how many there are to do. |
+| `progress1.percent` | How far along, 0 to 100 (to read). |
+| `progress1.busy` | True while how far along isn't known: blocks sweep across. |
+| `progress1.showPercent` | Whether the percentage is beside it. |
 
 ## Slider
 

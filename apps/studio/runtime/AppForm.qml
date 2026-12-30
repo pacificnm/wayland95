@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import Win95Ui
+import "anchors.js" as Anchors
 
 // A form: one window of an app made in Wayland Studio. The compiler writes
 // one of these for each form, with the form's elements inside and its
@@ -38,6 +39,9 @@ Window {
     property string table: ""
     property bool resizable: true
     property bool showErrors: true
+    // the smallest it can be made (0: 120 x 60, or as it was designed if it isn't resizable)
+    property int minWidth: 0
+    property int minHeight: 0
 
     // (the runner's: the database and the app)
     property var db: Db
@@ -62,9 +66,9 @@ Window {
 
     visible: false
     color: backColor !== "" ? backColor : Theme.face
-    minimumWidth: resizable ? 120 : width
+    minimumWidth: resizable ? (minWidth > 0 ? minWidth : 120) : width
     maximumWidth: resizable ? 16384 : width
-    minimumHeight: resizable ? 60 : height
+    minimumHeight: resizable ? (minHeight > 0 ? minHeight : 60) : height
     maximumHeight: resizable ? 16384 : height
 
     // --- the record ------------------------------------------------------
@@ -305,6 +309,38 @@ Window {
         return null;
     }
 
+    // --- anchors: the elements that move and stretch with the window --------
+
+    // its size as designed, and where each element was designed
+    // ({ item, x, y, width, height, now }: `now` is where arrange() last put it)
+    property var designedSize: null
+    property var anchored: []
+
+    function startAnchors() {
+        anchored = elements().filter(function (e) { return !e.docked; }).map(function (e) {
+            return { item: e, x: e.x, y: e.y, width: e.width, height: e.height, now: { x: e.x, y: e.y, width: e.width, height: e.height } };
+        });
+        designedSize = { width: width, height: height };
+    }
+    function arrange() {
+        if (!designedSize || !anchored.length || width <= 0 || height <= 0)
+            return;
+        var keys = ["x", "y", "width", "height"];
+        // (the others are left alone: their place may be a binding of the form's code)
+        var moving = anchored.filter(function (a) { return Anchors.moves(a.item.anchorAcross, a.item.anchorDown); });
+        var places = Anchors.arrange(moving.map(function (a) {
+            // (code moved or sized it since: that much further, whatever the form's size)
+            keys.forEach(function (k) { a[k] += a.item[k] - a.now[k]; });
+            return { x: a.x, y: a.y, width: a.width, height: a.height, across: a.item.anchorAcross, down: a.item.anchorDown };
+        }), designedSize, form);
+        moving.forEach(function (a, i) {
+            keys.forEach(function (k) { a.item[k] = places[i][k]; });
+            a.now = places[i];
+        });
+    }
+    onWidthChanged: arrange()
+    onHeightChanged: arrange()
+
     // --- windows -----------------------------------------------------------
 
     function msgBox(text, boxTitle, icon, buttons, callback) {
@@ -326,6 +362,7 @@ Window {
     }
 
     Component.onCompleted: {
+        startAnchors();
         if (table !== "")
             newRecord();
         load();

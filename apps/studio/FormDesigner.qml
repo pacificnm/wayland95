@@ -36,6 +36,8 @@ FocusScope {
     property var resizeRect: ({ x: 0, y: 0, w: 0, h: 0 })
     property var bandRect: ({ x: 0, y: 0, w: 0, h: 0 })
     property var formRect: ({ w: 0, h: 0 })
+    // where the anchored elements are while the form is being sized
+    readonly property var formPlaces: mode === "form" && form ? studio.anchoredPlaces(form, formRect.w, formRect.h) : ({})
 
     function snap(v, free) { return free ? Math.round(v) : Math.round(v / grid) * grid; }
 
@@ -62,6 +64,10 @@ FocusScope {
         // (a Menu or ToolBar stays across the top)
         if (selected && mode === "move" && !studio.isDocked(c))
             return { x: c.x + dragDx, y: c.y + dragDy, w: c.width, h: c.height };
+        if (mode === "form" && formPlaces[c.name]) {
+            var p = formPlaces[c.name];
+            return { x: p.x, y: p.y, w: p.width, h: p.height };
+        }
         if (mode === "resize" && resizeName === c.name)
             return resizeRect;
         return { x: c.x, y: c.y, w: c.width, h: c.height };

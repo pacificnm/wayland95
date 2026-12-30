@@ -853,6 +853,29 @@ else
     echo "SKIP  sound and video (no ffmpeg to make them)"
 fi
 
+echo "== The ProgressBar"
+mkdir "$WORK/progress"
+python3 "$HERE/progress.py" "$WORK/progress"
+out=$(cd "$WORK/progress" && timeout 60 "$RUN" progress.w95proj 2>&1 | sed -n 's/^qml: T //p')
+want='starts 40 0 0
+3 of 12 25
+past the end 100
+before the start 0
+fraction 25.5
+bound 70
+reset 0 10 true'
+[ "$out" = "$want" ]; expect_true $? "its percent from Min, Max and Value, a DataField, form.reset()" "$(diff <(echo "$want") <(echo "$out"))"
+
+echo "== Anchors"
+mkdir "$WORK/anchors"
+python3 "$HERE/anchors.py" "$WORK/anchors"
+out=$(cd "$WORK/anchors" && timeout 60 "$RUN" anchors.w95proj 2>&1 | sed -n 's/^qml: T //p')
+want='bigger: menu1 0,0,600,20 | still 8,28,80,17 | middle 260,28,80,17 | leftList 8,52,286,300 | rightList 306,52,286,300 | okButton 512,368,80,24
+back: menu1 0,0,400,20 | still 8,28,80,17 | middle 160,28,80,17 | leftList 8,52,188,200 | rightList 204,52,188,200 | okButton 312,268,80,24
+moved by code: menu1 0,0,500,20 | still 8,28,80,17 | middle 210,28,80,17 | leftList 8,52,237,200 | rightList 255,52,237,200 | okButton 402,268,80,24
+smaller: menu1 0,0,300,20 | still 8,28,80,17 | middle 110,28,80,17 | leftList 8,52,139,200 | rightList 153,52,139,200 | okButton 302,268,80,24'
+[ "$out" = "$want" ]; expect_true $? "each anchor as the form is resized, back to where it was, and after code moved one" "$(diff <(echo "$want") <(echo "$out"))"
+
 echo "== Files, timers, sliders, song tags, the visualizer, column widths"
 # newelements.py: App's file boxes (answered by code), listFiles, fileInfo, readTags; a Timer;
 # Sliders; a MediaPlayer's tags and its loaded and positionChanged events; a Visualizer of

@@ -3,6 +3,7 @@ import QtQuick.Window
 import Win95Ui
 import Win95App
 import Win95Studio
+import "qrc:/qt/qml/Win95App/anchors.js" as Anchors
 
 // Wayland Studio: make Wayland 95 apps.
 //
@@ -872,13 +873,31 @@ Window {
             c.height = Math.max(1, Math.round(h));
         });
     }
+    // where the anchored elements go when the form is made w x h: { name: { x, y, width, height } }
+    function anchoredPlaces(form, w, h) {
+        var moving = form.controls.filter(function (c) {
+            return !isDocked(c) && c.props && Anchors.moves(c.props.anchorAcross, c.props.anchorDown);
+        });
+        var places = Anchors.arrange(moving.map(function (c) {
+            return { x: c.x, y: c.y, width: c.width, height: c.height, across: c.props.anchorAcross, down: c.props.anchorDown };
+        }), form, { width: w, height: h }), out = {};
+        moving.forEach(function (c, i) { out[c.name] = places[i]; });
+        return out;
+    }
     function setFormSize(w, h) {
         var form = currentForm();
         if (!form)
             return;
+        w = Math.max(48, Math.round(w));
+        h = Math.max(24, Math.round(h));
         change(function () {
-            form.width = Math.max(48, Math.round(w));
-            form.height = Math.max(24, Math.round(h));
+            var places = anchoredPlaces(form, w, h);
+            form.controls.forEach(function (c) {
+                if (places[c.name])
+                    Object.assign(c, places[c.name]);
+            });
+            form.width = w;
+            form.height = h;
         });
     }
     function deleteSelected() {
@@ -1035,6 +1054,10 @@ Window {
             var r = row(p, c.props && c.props[p.name] !== undefined ? c.props[p.name] : p["default"], false);
             if (p.name === "value" && c.type === "Slider")
                 r.hint = "Where it starts, from Min to Max (with a DataField: the field's number instead).";
+            if (c.type === "ProgressBar")
+                r.hint = ({ min: "The value it's empty at.", max: "The value it's full at: 100, or how many there are to do.",
+                            value: "How far along it starts, from Min to Max (with a DataField: the field's number instead).",
+                            foreColor: "The bar's color. Blank: the desktop's, which follows the skin." })[p.name] || r.hint;
             if (p.name === "enabled" && c.type === "Timer")
                 r.hint = "Whether it's running. Code starts and stops it: timer1.enabled = true, or timer1.start().";
             if (p.name === "field" && c.type === "Label")
@@ -1065,6 +1088,10 @@ Window {
             picture: "A picture file" + (isForm ? ", tiled behind the form's elements." : ".") + " It is put inside the program when it's made.",
             table: isForm ? "The table whose records this form shows, one at a time (form.record), in the elements with a DataField."
                           : "The table whose records it lists. Blank: the form's DataTable.",
+            anchorAcross: "When the form gets wider: stay (Left), move with the right edge (Right), get wider (Stretch), stay in the middle (Center), or share the room with what's beside it (Proportional).",
+            anchorDown: "When the form gets taller: stay (Top), move with the bottom edge (Bottom), get taller (Stretch), stay in the middle (Center), or share the room with what's above and below (Proportional).",
+            minWidth: "The narrowest the window can be made. 0: 120.",
+            minHeight: "The shortest the window can be made. 0: 60.",
             resizable: "Whether the window's size can be changed.",
             showErrors: "Show a message box listing what validation refused when Save fails (the elements are marked either way).",
             text: "The text it shows.",
@@ -1104,6 +1131,8 @@ Window {
             max: "The value at the right (or the top).",
             smallChange: "How far an arrow key moves it, and the steps it stops at.",
             largeChange: "How far Page Up and Page Down move it.",
+            busy: "How far along isn't known: blocks sweep across until code sets progress1.busy = false.",
+            showPercent: "Write the percentage at its right.",
             tickCount: "How many tick marks under it (or beside it), from end to end. 0: none.",
             orientation: "Across (Horizontal) or up and down (Vertical).",
             interval: "How often its timer event runs, in milliseconds: 1000 is once a second. The program doesn't show a Timer; Enabled False stops it.",

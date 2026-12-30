@@ -42,6 +42,7 @@ set(win95app_qml
     AppGraph.qml
     AppTimer.qml
     AppSlider.qml
+    AppProgressBar.qml
     AppVisualizer.qml
     AppEqualizer.qml
     AppRecorder.qml
@@ -58,13 +59,14 @@ foreach(f ${win95app_qml})
     list(APPEND win95app_qml_paths runtime/${f})
 endforeach()
 set_source_files_properties(runtime/elements.json PROPERTIES QT_RESOURCE_ALIAS elements.json)
+set_source_files_properties(runtime/anchors.js PROPERTIES QT_RESOURCE_ALIAS anchors.js)
 
 qt_add_qml_module(win95apprt
     URI Win95App
     VERSION 1.0
     RESOURCE_PREFIX /qt/qml
     QML_FILES ${win95app_qml_paths}
-    RESOURCES runtime/elements.json
+    RESOURCES runtime/elements.json runtime/anchors.js
     SOURCES
         runtime/appdatabase.h
         runtime/appdatabase.cpp

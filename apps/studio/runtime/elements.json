@@ -4,7 +4,9 @@
   "common": [
     { "name": "visible", "type": "bool", "default": true, "label": "Visible" },
     { "name": "enabled", "type": "bool", "default": true, "label": "Enabled" },
-    { "name": "toolTip", "type": "string", "default": "", "label": "ToolTipText" }
+    { "name": "toolTip", "type": "string", "default": "", "label": "ToolTipText" },
+    { "name": "anchorAcross", "type": "enum", "values": ["Left", "Right", "Stretch", "Center", "Proportional"], "default": "Left", "label": "AnchorAcross" },
+    { "name": "anchorDown", "type": "enum", "values": ["Top", "Bottom", "Stretch", "Center", "Proportional"], "default": "Top", "label": "AnchorDown" }
   ],
   "appearance": [
     { "name": "foreColor", "type": "color", "default": "", "label": "ForeColor" },
@@ -26,6 +28,8 @@
       { "name": "picture", "type": "image", "default": "", "label": "Picture" },
       { "name": "table", "type": "table", "default": "", "label": "DataTable" },
       { "name": "resizable", "type": "bool", "default": true, "label": "Resizable" },
+      { "name": "minWidth", "type": "int", "default": 0, "label": "MinWidth" },
+      { "name": "minHeight", "type": "int", "default": 0, "label": "MinHeight" },
       { "name": "showErrors", "type": "bool", "default": true, "label": "ShowErrors" }
     ],
     "events": [
@@ -289,6 +293,19 @@
         { "name": "showPreamp", "type": "bool", "default": true, "label": "ShowPreamp" }
       ],
       "events": [ { "name": "changed", "signal": "changed", "hint": "It was changed (on or off, a band, the preamp, a preset): eq1.player's equalizer, eqGains, eqPreamp." } ]
+    },
+    {
+      "type": "ProgressBar", "component": "AppProgressBar", "prefix": "progress", "glyph": "▰",
+      "size": [160, 18], "sets": ["data"],
+      "props": [
+        { "name": "min", "type": "real", "default": 0, "label": "Min" },
+        { "name": "max", "type": "real", "default": 100, "label": "Max" },
+        { "name": "value", "type": "real", "default": 0, "label": "Value" },
+        { "name": "busy", "type": "bool", "default": false, "label": "Busy" },
+        { "name": "showPercent", "type": "bool", "default": false, "label": "ShowPercent" },
+        { "name": "foreColor", "type": "color", "default": "", "label": "BarColor" }
+      ],
+      "events": []
     },
     {
       "type": "Slider", "component": "AppSlider", "prefix": "slider", "glyph": "↔",

@@ -17,6 +17,7 @@ import Win95Ui
 //   menu1.setText("fileOpen", "&Open Recent")
 AppElement {
     id: bar
+    docked: true
 
     property var menus: []
     // the item chosen last (its name), for itemClicked

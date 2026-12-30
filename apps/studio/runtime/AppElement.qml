@@ -15,6 +15,10 @@ FocusScope {
     property var form: null
     property bool designMode: false
     property string toolTip: ""
+    // what it does when the form's size changes (anchors.js)
+    property string anchorAcross: "Left"
+    property string anchorDown: "Top"
+    property bool docked: false     // across the top of the form (a Menu, a ToolBar)
 
     property string foreColor: ""
     property string backColor: ""

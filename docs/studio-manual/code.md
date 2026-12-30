@@ -809,6 +809,7 @@ set, and some have more:
 | Equalizer | `player`, `target` (the MediaPlayer) |
 | Visualizer | `player`, `style`, `bars`, `analyzer` |
 | Slider | `value`, `min`, `max` |
+| ProgressBar | `value`, `min`, `max`, `percent`, `busy`, `showPercent` |
 | Timer | `interval`, `enabled`, `start()`, `stop()`, `restart()`, `running`, `count` |
 
 ### Message boxes

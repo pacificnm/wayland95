@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui as Ui
 
 // A window's title bar: gradient fill, title text, and the three
 // minimize/maximize/close buttons. Dragging the bar emits `dragged(dx, dy)`
@@ -85,7 +86,7 @@ Item {
 
         Bevel { anchors.fill: parent; raised: !mouseArea.pressed }
 
-        Text {
+        Ui.Mark95 {
             anchors.centerIn: parent
             text: btn.glyph
             font.pixelSize: 9

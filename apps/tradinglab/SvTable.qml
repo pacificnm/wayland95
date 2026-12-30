@@ -73,16 +73,24 @@ Bevel {
                         Bevel { anchors.fill: parent; style: headMouse.pressed ? "pressed" : "raised" }
                         Text {
                             x: 4
-                            width: parent.width - 8
+                            width: parent.width - 8 - (sortArt.visible ? 12 : 0)
                             height: parent.height
                             verticalAlignment: Text.AlignVCenter
                             horizontalAlignment: head.modelData.right ? Text.AlignRight : Text.AlignLeft
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
-                            text: head.modelData.title + (head.modelData.sort && head.modelData.sort === table.sortKey ? (table.sortDir === 1 ? " ▲" : " ▼") : "")
+                            text: head.modelData.title + (head.modelData.sort && head.modelData.sort === table.sortKey && !sortArt.visible ? (table.sortDir === 1 ? " ▲" : " ▼") : "")
                             color: Theme.text
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize
+                        }
+                        SkinIcon {
+                            id: sortArt
+                            anchors.right: parent.right
+                            anchors.rightMargin: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 10; height: 10
+                            source: head.modelData.sort && head.modelData.sort === table.sortKey ? Theme.mark(table.sortDir === 1 ? "mark-up" : "mark-down", Theme.accentText) : ""
                         }
                         MouseArea {
                             id: headMouse

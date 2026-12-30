@@ -28,7 +28,7 @@ FocusScope {
         role: "panel"
         active: box.checked
 
-        Text {
+        Mark95 {
             visible: box.checked
             anchors.centerIn: parent
             text: "✔"

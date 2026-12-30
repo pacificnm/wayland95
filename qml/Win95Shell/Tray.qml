@@ -69,7 +69,7 @@ Ui.Bevel {
                         Item {
                             Image {
                                 anchors.fill: parent
-                                source: appIcon.iconSource
+                                source: appIcon.status === "NeedsAttention" ? appIcon.iconSource : Ui.Theme.programIcon(appIcon.iconSource)
                                 sourceSize: Qt.size(32, 32)
                                 smooth: true
                                 visible: status === Image.Ready

@@ -128,7 +128,7 @@ FocusScope {
                 height: 14
                 readonly property bool down: closeMouse.pressed && closeMouse.containsMouse
                 Bevel { anchors.fill: parent; style: closeButton.down ? "pressed" : "raised" }
-                Text {
+                Mark95 {
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: closeButton.down ? 1 : 0
                     anchors.verticalCenterOffset: closeButton.down ? 1 : 0

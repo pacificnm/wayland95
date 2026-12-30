@@ -64,6 +64,11 @@ wanted["message boxes"] = [["info"], ["warning"], ["error"], ["question"]]
 wanted["the capture tool"] = [["capture-screen"], ["capture-window"], ["capture-region"]]
 wanted["the chart's drawing tools"] = [["tool-" + k] for k in ("cursor", "trend", "ray", "hline", "fib", "rect")]
 
+theme = read("apps/common/Theme.qml")
+wanted["the controls' marks"] = [["mark-" + n] for n in sorted(set(re.findall(r'"[^"]+": "([a-z]+)"', theme.split("markNames")[1].split("})")[0])))] + [["mark-play"]]
+wanted["Solitaire"] = [["suit-" + s] for s in ("clubs", "diamonds", "hearts", "spades")] + [["card-" + c] for c in ("jack", "queen", "king")]
+wanted["Mines"] = [["mine-" + k] for k in re.findall(r'case "([a-z]+)":', read("apps/games/mines/Glyph.qml"))]
+
 # everywhere else a name is written out: Theme.icon([...]), and the
 # toolbar buttons' `icon:` beside their `glyph:`
 dynamic = re.compile(r'"[a-z-]*-" \+')

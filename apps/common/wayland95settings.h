@@ -134,6 +134,12 @@ public:
     // the look in use's icon of the first of these names it has one for, as
     // a URL ("": Windows 95's own drawing). QML asks Theme.icon(), which
     // follows a change of skin.
+    // the skin's drawing of a mark (a check, an arrow, a close cross, a card's
+    // suit...) in that color, as an address for an Image; "" if it has none
+    Q_INVOKABLE QString skinMark(const QString &name, const QColor &color) const;
+    // what to show for another program's icon (its address from
+    // appIconUrl() or the notification area): as it is, or in the skin's color
+    Q_INVOKABLE QString programIcon(const QString &url) const;
     Q_INVOKABLE QString skinIcon(const QStringList &names, int size) const { return m_skin.icon(names, size); }
     Q_INVOKABLE QVariantList skins() const; // [{ id, name, ownColors, flat }], Windows 95 first
     // a skin's own colors ({} if it uses the color scheme's)

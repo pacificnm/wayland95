@@ -1,4 +1,5 @@
 import QtQuick
+import Win95Ui
 
 // Three red seven-segment digits on black, in a thin sunken border: the
 // mine count and the clock. Negative numbers show a minus in front.
@@ -9,8 +10,13 @@ Rectangle {
 
     width: 41
     height: 25
-    color: "#000000"
-    border.width: 0
+    color: Theme.c.counterOn ? Theme.window : "#000000"
+    radius: Theme.wellRadius
+    // lit and unlit segments
+    readonly property string lit: String(Theme.c.counterOn || "#ff0000")
+    readonly property string unlit: String(Theme.c.counterOff || "#400000")
+    border.width: Theme.c.counterOn ? 1 : 0
+    border.color: Theme.border
 
     readonly property string digits: {
         var v = Math.max(-99, Math.min(999, value));
@@ -20,10 +26,10 @@ Rectangle {
     }
 
     // a hairline sunken edge
-    Rectangle { x: 0; y: 0; width: parent.width; height: 1; color: "#808080" }
-    Rectangle { x: 0; y: 0; width: 1; height: parent.height; color: "#808080" }
-    Rectangle { x: 0; y: parent.height - 1; width: parent.width; height: 1; color: "#ffffff" }
-    Rectangle { x: parent.width - 1; y: 0; width: 1; height: parent.height; color: "#ffffff" }
+    Rectangle { x: 0; y: 0; width: parent.width; height: 1; color: Theme.c.counterOn ? "transparent" : "#808080" }
+    Rectangle { x: 0; y: 0; width: 1; height: parent.height; color: Theme.c.counterOn ? "transparent" : "#808080" }
+    Rectangle { x: 0; y: parent.height - 1; width: parent.width; height: 1; color: Theme.c.counterOn ? "transparent" : "#ffffff" }
+    Rectangle { x: parent.width - 1; y: 0; width: 1; height: parent.height; color: Theme.c.counterOn ? "transparent" : "#ffffff" }
 
     Row {
         x: 2
@@ -38,6 +44,8 @@ Rectangle {
                 width: 12
                 height: 21
                 onChChanged: requestPaint()
+                readonly property string lit: counter.lit
+                onLitChanged: requestPaint()
                 onPaint: {
                     var ctx = getContext("2d");
                     ctx.reset();
@@ -57,7 +65,7 @@ Rectangle {
                         c: [[11, 11], [9, 12], [9, 17], [11, 19]],
                     };
                     for (var s in segs) {
-                        ctx.fillStyle = on.indexOf(s) >= 0 ? "#ff0000" : "#400000";
+                        ctx.fillStyle = on.indexOf(s) >= 0 ? counter.lit : counter.unlit;
                         var p = segs[s];
                         ctx.beginPath();
                         ctx.moveTo(p[0][0], p[0][1]);

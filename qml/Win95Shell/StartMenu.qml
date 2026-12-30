@@ -614,7 +614,7 @@ FocusScope {
                     font.pixelSize: menu.fontSize
                 }
 
-                Text {
+                Ui.Mark95 {
                     visible: !!row.modelData.submenu
                     anchors.right: parent.right
                     anchors.rightMargin: 6
@@ -698,7 +698,7 @@ FocusScope {
                         width: menu.sz(16)
                         height: menu.sz(16)
                         sourceSize: Qt.size(menu.sz(16), menu.sz(16))
-                        source: subRow.modelData.iconSource || ""
+                        source: Ui.Theme.programIcon(subRow.modelData.iconSource || "")
                         asynchronous: true
                         fillMode: Image.PreserveAspectFit
                     }
@@ -731,7 +731,7 @@ FocusScope {
                         font.family: Theme.fontFamily
                         font.pixelSize: menu.fontSize
                     }
-                    Text {
+                    Ui.Mark95 {
                         visible: !!subRow.modelData.submenu
                         anchors.right: parent.right
                         anchors.rightMargin: 6

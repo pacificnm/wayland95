@@ -378,7 +378,7 @@ Item {
         property var row: ({})
         property bool open: false
         height: Math.max(20, fieldsText.visible ? fieldsText.y + fieldsText.implicitHeight + 4 : 20)
-        Text {
+        Mark95 {
             x: 6
             y: 3
             text: tr.row.ok ? "✓" : "✗"

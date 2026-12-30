@@ -36,7 +36,7 @@ AppElement {
         anchors.verticalCenter: parent.verticalCenter
         style: "sunken"
         face: box.enabled ? Theme.window : Theme.face
-        Text {
+        Mark95 {
             visible: box.checked
             anchors.centerIn: parent
             text: "✔"

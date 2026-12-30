@@ -1,5 +1,7 @@
 #include "statusnotifier.h"
 
+#include "skinimages.h"
+
 #include <QCoreApplication>
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -550,7 +552,11 @@ void TrayItemsModel::menuItemClicked(const QString &key, int id)
 
 QImage TrayIconProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
 {
-    QImage image = TrayItemsModel::instance()->icon(id);
+    // (".../tint-AARRGGBB": in the skin's color, Theme.programIcon())
+    const qsizetype tint = id.indexOf(QLatin1String("/tint-"));
+    QImage image = TrayItemsModel::instance()->icon(tint < 0 ? id : id.left(tint));
+    if (tint >= 0)
+        image = tintProgramIcon(image, QColor(QLatin1Char('#') + id.mid(tint + 6)), true);
     if (!image.isNull() && requestedSize.isValid())
         image = image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     if (size)

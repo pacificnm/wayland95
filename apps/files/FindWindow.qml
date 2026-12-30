@@ -390,7 +390,7 @@ Window {
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
                             }
-                            Text {
+                            Mark95 {
                                 visible: search.sortColumn === head.modelData[1]
                                 anchors.right: parent.right
                                 anchors.rightMargin: 6

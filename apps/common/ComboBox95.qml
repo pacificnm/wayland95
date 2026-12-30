@@ -74,7 +74,7 @@ FocusScope {
         height: parent.height - 4
         readonly property bool down: mouse.pressed
         Bevel { anchors.fill: parent; style: button.down ? "thinSunken" : "raised"; visible: !Theme.flat }
-        Text {
+        Mark95 {
             anchors.centerIn: parent
             text: "▼"
             font.pixelSize: 7

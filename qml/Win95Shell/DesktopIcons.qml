@@ -300,7 +300,7 @@ Item {
                     visible: cell.kind === "shortcut" && !!cell.modelData.iconSource && status === Image.Ready
                     anchors.fill: parent
                     sourceSize: Qt.size(32, 32)
-                    source: cell.kind === "shortcut" ? (cell.modelData.iconSource || "") : ""
+                    source: cell.kind === "shortcut" ? Ui.Theme.programIcon(cell.modelData.iconSource || "") : ""
                     asynchronous: true
                     fillMode: Image.PreserveAspectFit
                 }

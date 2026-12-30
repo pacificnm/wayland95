@@ -36,6 +36,8 @@ folder instead, for tests.) Installing skins from files isn't there yet.
 - **[Desktop]** `Wallpaper` (a file in the folder) and `WallpaperMode` (`center`,
   `tile`, `stretch`).
 - **[StartMenu]** `Sidebar=false` for none, and `Heading`.
+- **[Icons]** `Programs=tint`: other companies' programs' icons in the skin's
+  color. Leave it out to show them as they are.
 
 A skin that is missing, or has anything wrong in the first three groups, isn't
 used at all: the desktop is Windows 95's and the log says why. The compositor
@@ -66,9 +68,31 @@ dimmed.
 In QML, draw one with `SkinIcon { source: Theme.icon(["name"], size) }`; it's
 `""` where the skin has none, and the component draws Windows 95's then.
 
-Not a skin's: other companies' programs' icons, playing cards and mines, what a
-chart or document shows, and the marks on controls (a check mark, a scroll
-bar's arrow, a close button's cross), which are text in the skin's colors.
+**Marks.** `mark-check`, `mark-close`, `mark-up` and so on are the check marks,
+arrows and crosses on controls; `suit-...` and `card-...` are Solitaire's suits
+and the upper half of its court cards (40x34; the card turns it for the lower).
+They're drawn in `currentColor`, which becomes the control's own color. In QML a
+mark is a `Mark95` where a `Text` would be (`Theme.markNames` says which
+character is which mark), or `Theme.mark("mark-check", color)`. The window
+frames' own symbols are the compositor's (`draw_flat_button()`).
+
+**Games.** `mine-...` are the Mines pieces. Colors: `table`, `tableLine`,
+`cardFace`, `cardEdge`, `cardBlack`, `cardRed` (with these last and `cardFace`
+the cards are the skin's), `cardChosen`, `mineTile`, `mine1` to `mine8`,
+`mineHit`, `counterOn`, `counterOff`. Without them a game is as in Windows 95.
+
+**Other companies' programs** keep icons of their own, which aren't redrawn or
+shipped. With `Programs=tint` in **[Icons]** the desktop shows them in shades of
+`accentText`, worked out as they're shown
+([skinimages.cpp](../apps/common/skinimages.cpp)), on a rounded tile from 24
+pixels up. In the notification area small red, orange, yellow or green parts keep
+their color, and an icon that asks for attention is shown as it is. Pictures in
+notifications are never changed.
+
+Not a skin's: what a chart or document shows.
+
+**The login screen** can't read a person's skin: it has a Home Panel look of its
+own ([sddm/wayland95](../sddm/wayland95)), chosen apart from the desktop's.
 
 ## What is kept
 
@@ -88,7 +112,7 @@ a gain) is written `Theme.onWindow("#c00000")`, a pale background for text
 `Theme.tint("#ffffe1")`: with Windows 95 they are that color, with a skin that
 has ink of its own the same hue, light or dark enough to read.
 
-What a document, a web page, an HTML message, a chart or a card game shows has
+What a document, a web page, an HTML message or a chart shows has
 colors of its own and keeps them (documents and messages on white).
 
 `tests/readable.py` (part of `tests/run.sh skins`) checks that a skin's text

@@ -12,6 +12,9 @@ Canvas {
 
     width: size
     height: size
+    readonly property string art: kind === "" ? "" : Theme.icon(["mine-" + kind], size)
+    onArtChanged: requestPaint()
+    SkinIcon { anchors.fill: parent; source: glyph.art }
     // (the mine and the flag's pole)
     property string ink: String(Theme.ink)
     onKindChanged: requestPaint()
@@ -20,6 +23,10 @@ Canvas {
     onPaint: {
         var ctx = getContext("2d");
         ctx.reset();
+        if (art !== "") {
+            ctx.clearRect(0, 0, width, height);
+            return;
+        }
         ctx.scale(size / 16, size / 16);
         function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
         function mine() {

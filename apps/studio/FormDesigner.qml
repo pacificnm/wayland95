@@ -185,7 +185,7 @@ FocusScope {
                             width: index === 2 ? 18 : 16
                             height: 14
                             Bevel { x: parent.index === 2 ? 2 : 0; width: 16; height: 14; style: "raised" }
-                            Text {
+                            Mark95 {
                                 x: parent.index === 2 ? 2 : 0
                                 width: 16
                                 height: 14

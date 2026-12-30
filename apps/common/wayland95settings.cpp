@@ -1,4 +1,10 @@
 #include "wayland95settings.h"
+
+#include "skinimages.h"
+
+#include <QUrl>
+
+#include <QQmlEngine>
 #include <QSysInfo>
 
 #include <QDebug>
@@ -136,6 +142,43 @@ Wayland95Settings *Wayland95Settings::create(QQmlEngine *, QJSEngine *)
     Wayland95Settings *s = instance();
     QJSEngine::setObjectOwnership(s, QJSEngine::CppOwnership);
     return s;
+}
+
+// image://skin/ (SkinImageProvider), for the engine this is asked from. Here
+// and not in create(): Qt makes a default-constructible singleton itself
+static void provideSkinImages(const QObject *settings)
+{
+    QQmlEngine *engine = qmlEngine(settings);
+    if (engine && !engine->imageProvider(QStringLiteral("skin")))
+        engine->addImageProvider(QStringLiteral("skin"), new SkinImageProvider);
+}
+
+QString Wayland95Settings::skinMark(const QString &name, const QColor &color) const
+{
+    const QUrl file(m_skin.icon({name}, 16));
+    if (file.isEmpty())
+        return {};
+    provideSkinImages(this);
+    return QStringLiteral("image://skin/mark/%1/%2")
+        .arg(color.name(QColor::HexArgb).mid(1), SkinImageProvider::encode(file.toLocalFile()));
+}
+
+QString Wayland95Settings::programIcon(const QString &url) const
+{
+    if (!m_skin.tintPrograms || url.isEmpty())
+        return url;
+    const QColor line = m_skin.colors.value(QStringLiteral("accentText"), m_skin.colors.value(QStringLiteral("windowText")));
+    const QString tint = line.name(QColor::HexArgb).mid(1);
+    if (url.startsWith(QLatin1String("image://trayicon/")))
+        return url + QStringLiteral("/tint-") + tint;
+    static const QString theme = QStringLiteral("image://appicon/");
+    const QString icon = url.startsWith(theme) ? url.mid(theme.size())
+        : url.startsWith(QLatin1String("file:")) ? QUrl(url).toLocalFile() : QString();
+    if (icon.isEmpty())
+        return url;
+    provideSkinImages(this);
+    return QStringLiteral("image://skin/app/%1/%2/%3")
+        .arg(tint, m_skin.colors.value(QStringLiteral("face")).name(QColor::HexArgb).mid(1), SkinImageProvider::encode(icon));
 }
 
 Wayland95Settings::Wayland95Settings(QObject *parent)

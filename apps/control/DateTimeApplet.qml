@@ -91,9 +91,9 @@ PropertySheet {
                         anchors.rightMargin: 2
                         anchors.verticalCenter: parent.verticalCenter
                         ToolButton95 { width: 15; height: 8; text: ""; glyph: ""; onClicked: sheet.viewYear++
-                            Text { color: Theme.ink; anchors.centerIn: parent; text: "▴"; font.pixelSize: 7 } }
+                            Mark95 { color: Theme.ink; anchors.centerIn: parent; text: "▴"; font.pixelSize: 7 } }
                         ToolButton95 { width: 15; height: 8; text: ""; glyph: ""; onClicked: sheet.viewYear--
-                            Text { color: Theme.ink; anchors.centerIn: parent; text: "▾"; font.pixelSize: 7 } }
+                            Mark95 { color: Theme.ink; anchors.centerIn: parent; text: "▾"; font.pixelSize: 7 } }
                     }
                 }
             }

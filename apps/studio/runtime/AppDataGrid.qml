@@ -1018,7 +1018,7 @@ AppElement {
                             font.pixelSize: grid.pixelSize
                         }
                         // which way it's sorted
-                        Text {
+                        Mark95 {
                             visible: heading.sortedBy && heading.width > 24
                             anchors.right: parent.right
                             anchors.rightMargin: 6 - (heading.down ? 1 : 0)
@@ -1306,7 +1306,7 @@ AppElement {
             spacing: 0
             layoutDirection: pageButton.barRight ? Qt.RightToLeft : Qt.LeftToRight
             Rectangle { visible: pageButton.bar; width: 1; height: 7; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: pageButton.glyph; font.pixelSize: 7; color: Theme.text }
+            Mark95 { size: 9; text: pageButton.glyph; font.pixelSize: 7; color: Theme.text }
         }
         MouseArea {
             id: pageMouse

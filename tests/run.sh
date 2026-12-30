@@ -9,7 +9,7 @@
 #                                  windows popups x11 clipboard qt frames snap places alttab
 #                                  settings shell startitems dialogs notifications clipboardtray session screensaver power
 #                                  capture accessibility windowkeys shellstart timezone network
-#                                  games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio monitors screen
+#                                  games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio monitors screen
 #                                  classic vscode
 #   LOOK_DIR=folder tests/run.sh look  (and lookprograms, lookcontrol, lookschemes) pictures to compare with another build's (tests/look-compare.sh)
 #   COMPOSITOR=path tests/run.sh   test another build (tests/selftest.sh)
@@ -4289,6 +4289,8 @@ suite_dbservices() {
 # Breeze chosen by KDE's kde_settings.conf, as on a computer with Plasma.
 start_logon_applet() {
     LR=$(bash "$HERE/services/run.sh" --setup | sed -n 's/^export W95_FAKE_ROOT=//p')
+    # (never on: with no scratch folder these paths would be this computer's own)
+    [ -n "$LR" ] && [ -x "$LR/helper" ] || { bad "the scratch /etc" "tests/services/run.sh --setup made none"; return 1; }
     mkdir -p "$LR/usr/share/sddm/themes/breeze" "$LR/etc/sddm.conf.d" "$LR/etc/systemd/system"
     cp -r "$REPO/sddm/wayland95" "$LR/usr/share/sddm/themes/"
     printf '[SddmGreeterTheme]\nName=Breeze\nScreenshot=preview.png\n' >"$LR/usr/share/sddm/themes/breeze/metadata.desktop"
@@ -4312,7 +4314,7 @@ suite_logon() {
     fresh
     start_shell || return
     mkdir -p "$WORK/home-$SUITE"
-    start_logon_applet
+    start_logon_applet || return
     conf=$LR/etc/sddm.conf.d/wayland95.conf
     query list | grep -q "^Passwords Properties|win95control|"; expect_true $? "Passwords Properties opens" "$(query list | tr '\n' ' ')"
     away; shot other
@@ -4331,12 +4333,79 @@ suite_logon() {
     [ ! -e "$conf" ]; expect_true $? "the computer's own, OK: our file is removed" "$(ls "$LR/etc/sddm.conf.d")"
     [ "$(windows_of win95control)" -eq 0 ]; expect_true $? "(and the window closes once that's done)" "$(query list | tr '\n' ' ')"
 
+    # its look: Display > Appearance > Log-on Screen..., for the skin chosen there
+    local user=$LR/usr/share/sddm/themes/wayland95/theme.conf.user
+    mkdir -p "$LR/usr/share/sddm/themes/wayland95/home-panel"
+    grep '^[^#]' "$REPO/sddm/assets.txt" | while read -r f; do cp "$REPO/skins/$f" "$LR/usr/share/sddm/themes/wayland95/home-panel/"; done
+    PATH=$HERE/services/fakes:$PATH W95_FAKE_ROOT=$LR HOME=$WORK/home-$SUITE \
+        XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        "$BUILD/win95control" --applet display --tab 2 >>"$WORK/$SUITE-control.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ "$(windows_of win95control)" -ge 1 ] && break; sleep 0.25; done
+    sleep 1.5
+    # the Skin list's second: Home Panel; Apply
+    pointer click:250,273 wait:0.5 click:200,314 wait:0.5 click:403,466 wait:1.5
+    grep -qx "Skin=home-panel" "$CONFIG/wayland95/settings.ini" && [ ! -e "$user" ]
+    expect_true $? "Home Panel applied to the desktop: the log-on screen is left alone" "$(cat "$user" 2>&1)"
+    pointer click:380,278 wait:0.8; away; shot look-asks
+    pointer key:Tab key:Return wait:1
+    [ ! -e "$user" ]; expect_true $? "Log-on Screen..., No: nothing changes" "$(cat "$user" 2>&1)"
+    pointer click:380,278 wait:0.8 key:Return wait:2; away; shot look-done
+    grep -qx "skin=home-panel" "$user" 2>/dev/null
+    expect_true $? "Log-on Screen..., Yes: the helper gives it that look" "$(cat "$user" 2>&1; tail -3 "$WORK/$SUITE-control.log")"
+    pointer key:Return wait:0.5; query close "Display Properties"; sleep 0.8
+
     # /etc/sddm.conf comes last and wins: the tab says so
     printf '[Theme]\nCurrent=wayland95\n' >"$conf"
     printf '[Theme]\nCurrent=breeze\n' >"$LR/etc/sddm.conf"
     start_logon_applet_again
     away; shot overridden
     rm -rf "$LR"
+}
+
+# The login screen itself (sddm/wayland95): SDDM's own greeter in its test
+# mode (it logs nobody in), in a window here, with a copy of the theme.
+login_theme() { # NAME [theme.conf.user LINES]: a copy as it's installed
+    LTHEME=$WORK/logintheme-$1
+    rm -rf "$LTHEME"; cp -r "$REPO/sddm/wayland95" "$LTHEME"; mkdir -p "$LTHEME/home-panel"
+    grep '^[^#]' "$REPO/sddm/assets.txt" | while read -r f; do cp "$REPO/skins/$f" "$LTHEME/home-panel/"; done
+    [ -z "${2:-}" ] || printf '%s\n' "$2" >"$LTHEME/theme.conf.user"
+}
+login_shot() { # NAME: the greeter with $LTHEME, its picture taken
+    fresh
+    mkdir -p "$WORK/home-login"
+    HOME=$WORK/home-login XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland \
+        sddm-greeter-qt6 --test-mode --theme "$LTHEME" >"$WORK/$SUITE-$1.log" 2>&1 &
+    PIDS+=($!)
+    for _ in $(seq 40); do [ -n "$(query list)" ] && break; sleep 0.25; done
+    sleep 1.5
+    # (a user name of the test's own; the password field has the keyboard: a
+    # button has it for the picture, as a text cursor blinks)
+    pointer key:alt+u wait:0.2 key:ctrl+a type:visitor wait:0.2 key:alt+p type:abcd wait:0.2 key:Tab key:Tab wait:0.4
+    away; shot "$1"
+}
+same_picture() { [ "$(magick "$WORK/$SUITE-$1.png" "$WORK/$SUITE-$2.png" -alpha off -compose difference -composite -format '%[fx:round(maxima*255)]' info:)" -le 3 ]; } # (3: a gradient's rounding)
+suite_loginscreen() {
+    say "loginscreen: SDDM's greeter with Wayland 95's theme, both looks, and with files missing"
+    command -v sddm-greeter-qt6 >/dev/null || { say "(skipped: no sddm-greeter-qt6)"; return; }
+    local f
+    login_theme plain; login_shot plain
+    expect_pixel "as it comes: the Windows 95 look" plain 640 60 008080
+    ! grep -E '\.qml:[0-9]+' "$WORK/$SUITE-plain.log"; expect_true $? "(nothing wrong in its QML)" "$(tail -3 "$WORK/$SUITE-plain.log")"
+    login_theme panel $'[General]\nskin=home-panel'; login_shot panel
+    expect_pixel "skin=home-panel: the dark one" panel 640 60 !008080
+    ! grep -E '\.qml:[0-9]+' "$WORK/$SUITE-panel.log"; expect_true $? "(nothing wrong in its QML)" "$(tail -3 "$WORK/$SUITE-panel.log")"
+    pointer key:alt+d wait:0.8; away; shot panel-shutdown
+    login_theme odd $'[General]\nskin=../../etc'; login_shot odd
+    same_picture plain odd; expect_true $? "a skin it doesn't know: Windows 95, the same picture" "$SUITE-odd.png"
+    for f in Inter.ttf background.png key.svg start.svg; do
+        login_theme "no-$f" $'[General]\nskin=home-panel'; rm "$LTHEME/home-panel/$f"; login_shot "no-$f"
+        same_picture plain "no-$f"; expect_true $? "home-panel with $f missing: Windows 95, the same picture" "$SUITE-no-$f.png"
+    done
+    login_theme broken $'[General]\nskin=home-panel'; echo nonsense >"$LTHEME/home-panel/Inter.ttf"; login_shot broken
+    same_picture plain broken; expect_true $? "home-panel with a broken font: Windows 95, the same picture" "$SUITE-broken.png"
+    login_theme bare $'[General]\nskin=home-panel'; rm -r "$LTHEME/home-panel"; login_shot bare
+    same_picture plain bare; expect_true $? "home-panel with none of its files: Windows 95, the same picture" "$SUITE-bare.png"
 }
 
 suite_nginx() {
@@ -4386,6 +4455,8 @@ suite_samba() {
     fresh
     start_shell || return
     SR=$(bash "$HERE/services/run.sh" --setup | sed -n 's/^export W95_FAKE_ROOT=//p')
+    # (never on: with no scratch folder these paths would be this computer's own)
+    [ -n "$SR" ] && [ -x "$SR/helper" ] || { bad "the scratch /etc" "tests/services/run.sh --setup made none"; return 1; }
     FS=$WORK/services-$SUITE; rm -rf "$FS"; mkdir -p "$FS"; echo samba >"$FS/installed"
     # (a folder of yours whose path w95input can type: no capitals)
     mkdir -p "$SR/etc/samba" "$SR/units" "$SR/active" "$SR/enabled" "$music"
@@ -4393,7 +4464,7 @@ suite_samba() {
         "[printers]" "   path = /var/tmp" "   printable = yes" >"$SR/etc/samba/smb.conf"
     for u in smbd nmbd; do : >"$SR/units/$u.service"; : >"$SR/active/$u.service"; : >"$SR/enabled/$u.service"; done
     ours=$SR/etc/samba/wayland95.conf
-    start_samba_applet
+    start_samba_applet || return
     svwait "samba Running"; expect_true $? "Services lists Samba File Sharing (running)" "$(grep services: "$WORK/$SUITE-control.log" | tail -9)"
     away; shot list
     pointer click:$SV_ROW_SAMBA wait:0.4 key:Return wait:2
@@ -6040,8 +6111,31 @@ BackgroundColor=#400000
 ShowClock=false
 [Keyboard]
 CursorFlashTime=0"
+    # another company's program: an icon of its own, half red, half green
+    local data=$WORK/home-$SUITE/.local/share; mkdir -p "$data/applications"
+    magick -size 24x48 xc:'#e01010' xc:'#10a010' +append "$data/two.png"
+    printf '[Desktop Entry]\nType=Application\nName=Probe\nExec=true\nIcon=%s\n' "$data/two.png" >"$data/applications/w95probe-qt.desktop"
     start_shell || return
-    away; shot before
+    start_probe P qt 101319 || return
+    away; shot own-icon
+    expect_color "another program's icon in the taskbar: its own colors" own-icon 86 783 e01010
+    expect_color "(both of them)" own-icon 94 783 10a010
+    settings_write "$(cat "$ini")
+[Appearance]
+Skin=home-panel"
+    sleep 0.8; away; shot tinted-icon
+    local left right; left=$(pixel tinted-icon 96 776); right=$(pixel tinted-icon 104 776)
+    [ $((16#${left:0:2})) -lt $((16#${left:4:2})) ] && [ $((16#${right:0:2})) -lt $((16#${right:4:2})) ] && [ "$left" != "$right" ]
+    expect_true $? "with Home Panel both are shades of its cyan, still told apart" "$left and $right"
+    query close P; sleep 0.8
+    settings_write "$mine
+[Display]
+BackgroundColor=#400000
+[Taskbar]
+ShowClock=false
+[Keyboard]
+CursorFlashTime=0"
+    sleep 0.5; away; shot before
     expect_pixel "before: the color scheme's taskbar" before 640 783 c2bfa5
     expect_pixel "and desktop" before 640 400 400000
     expect_pixel "Windows 95's own icons: Start's" before 20 776 ff0000
@@ -6228,7 +6322,7 @@ $(echo "$colors" | tr ' ' '\n')"
     done < <(python3 -I "$HERE/schemes.py" "$REPO/apps/common/wayland95settings.cpp")
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon studio studioplayer studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 if [ $# -eq 0 ]; then SUITES=("${ALL[@]}"); else SUITES=("$@"); fi
 for s in "${SUITES[@]}"; do
     SUITE=$s

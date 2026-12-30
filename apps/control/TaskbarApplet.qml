@@ -156,7 +156,7 @@ PropertySheet {
             width: parent.width
             height: 130
             style: "sunken"
-            face: "#008080"
+            face: Theme.adapts ? Wayland95Settings.backgroundColor : "#008080"
 
             Bevel {
                 x: 30; y: 14
@@ -187,7 +187,15 @@ PropertySheet {
                     Row {
                         anchors.centerIn: parent
                         spacing: 3
+                        SkinIcon {
+                            id: startArt
+                            width: 12
+                            height: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: Theme.icon(["start"], 16)
+                        }
                         Grid {
+                            visible: !startArt.visible
                             columns: 2
                             anchors.verticalCenter: parent.verticalCenter
                             Rectangle { width: 5; height: 5; color: "#ff0000" }
@@ -368,7 +376,7 @@ PropertySheet {
                     Image {
                         x: 38; y: 2; width: 16; height: 16
                         visible: !menuRow.isFolder && source != ""
-                        source: !menuRow.isFolder ? menuRow.modelData.iconSource : ""
+                        source: !menuRow.isFolder ? Theme.programIcon(menuRow.modelData.iconSource) : ""
                         sourceSize: Qt.size(16, 16)
                     }
                     FileIcon95 {

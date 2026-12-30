@@ -664,14 +664,14 @@ Item {
             visible: cp.part.type !== "text"
             width: parent.width
             height: visible ? 18 : 0
-            Text {
+            Mark95 {
                 id: arrow
                 anchors.verticalCenter: parent.verticalCenter
                 text: cp.open ? "▾" : "▸"
                 font.pixelSize: 10
                 color: Theme.shadow
             }
-            Text {
+            Mark95 {
                 id: statusMark
                 x: arrow.width + 4
                 visible: cp.part.type === "tool"

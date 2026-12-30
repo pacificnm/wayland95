@@ -148,7 +148,7 @@ DialogWindow95 {
                         width: 16
                         height: 16
                         sourceSize: Qt.size(16, 16)
-                        source: entry.modelData.iconSource
+                        source: Theme.programIcon(entry.modelData.iconSource)
                         visible: source != ""
                     }
                     FileIcon95 {

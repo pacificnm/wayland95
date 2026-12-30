@@ -79,7 +79,7 @@ FocusScope {
         width: 18
         height: parent.height
         Bevel { anchors.fill: parent; style: dropMouse.pressed ? "pressed" : "raised" }
-        Text {
+        Mark95 {
             anchors.centerIn: parent
             text: "▼"
             font.pixelSize: 7

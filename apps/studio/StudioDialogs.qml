@@ -2348,7 +2348,7 @@ Item {
                     color: secretRow.index === secretsDialog.current ? Theme.selectionText : Theme.text
                 }
                 // (✓ set on this computer)
-                Label95 {
+                Mark95 {
                     x: 128
                     height: parent.height
                     text: secretsDialog.present[secretRow.modelData.name] ? "✓" : ""

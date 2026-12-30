@@ -157,7 +157,7 @@ TrayIcon {
                     onClicked: clipboardTray.put(entry.modelData.id)
                 }
                 // take it off the list
-                Text {
+                Ui.Mark95 {
                     anchors.right: parent.right
                     anchors.rightMargin: 4
                     y: 3

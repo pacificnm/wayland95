@@ -111,7 +111,7 @@ Item {
             width: 21
             height: 21
             onClicked: search.text = ""
-            Text { anchors.centerIn: parent; text: "✕"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; color: Theme.text }
+            Mark95 { anchors.centerIn: parent; text: "✕"; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize; color: Theme.text }
             ToolTipArea { text: "Clear" }
         }
         DocRows {
@@ -128,13 +128,20 @@ Item {
                 width: ListView.view.width
                 height: isGroup ? 22 : 19
                 Rectangle { anchors.fill: parent; color: row.isGroup ? Theme.face : row.active ? Theme.selection : "transparent" }
+                SkinIcon {
+                    id: openArt
+                    x: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 10; height: 10
+                    source: row.isGroup ? Theme.mark(row.modelData.open ? "mark-down" : "mark-right", Theme.text) : ""
+                }
                 Text {
-                    x: row.isGroup ? 4 : 18
+                    x: row.isGroup ? (openArt.visible ? 18 : 4) : 18
                     width: parent.width - x - (count.visible ? count.width + 8 : 4)
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
-                    text: row.isGroup ? (row.modelData.open ? "▾ " : "▸ ") + row.modelData.group.title
+                    text: row.isGroup ? (openArt.visible ? "" : row.modelData.open ? "▾ " : "▸ ") + row.modelData.group.title
                                       : row.modelData.topic.title + (view.pages[row.modelData.topic.id] ? "" : "  …")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize

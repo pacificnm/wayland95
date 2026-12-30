@@ -27,7 +27,7 @@ Column {
             color: cb.color
             border.color: Theme.dark
         }
-        Text {
+        Mark95 {
             color: Theme.ink
             x: 31
             anchors.verticalCenter: parent.verticalCenter

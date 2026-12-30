@@ -404,7 +404,7 @@ Window {
         y: menuBar.height
         width: parent.width
         height: parent.height - menuBar.height - statusBar.height
-        color: "#008000"
+        color: Theme.c.table || "#008000"
         clip: true
         focus: true
 
@@ -422,10 +422,10 @@ Window {
                 height: window.cardH
                 Rectangle {
                     anchors.fill: parent
-                    radius: 4
+                    radius: Theme.c.table ? 7 : 4
                     color: "transparent"
-                    border.color: "#004000"
-                    border.width: 2
+                    border.color: Theme.c.tableLine || "#004000"
+                    border.width: Theme.c.table ? 1 : 2
                 }
                 // the stock, when it's empty: a ring to turn the waste back, or an X
                 Rectangle {
@@ -435,8 +435,8 @@ Window {
                     height: 34
                     radius: 17
                     color: "transparent"
-                    border.color: window.g.waste.length || window.version < 0 ? "#40ff40" : "transparent"
-                    border.width: 5
+                    border.color: window.g.waste.length || window.version < 0 ? (Theme.c.table ? Theme.accent : "#40ff40") : "transparent"
+                    border.width: Theme.c.table ? 2 : 5
                 }
             }
         }
@@ -632,7 +632,7 @@ Window {
                         anchors.fill: parent
                         anchors.margins: -4
                         color: "transparent"
-                        border.color: "#000080"
+                        border.color: Theme.adapts ? Theme.accent : "#000080"
                         border.width: 2
                         visible: deckDialog.choice === index
                     }

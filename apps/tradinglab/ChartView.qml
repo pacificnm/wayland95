@@ -256,7 +256,7 @@ Item {
                     Label95 { width: 70; elide: Text.ElideRight; text: view.activeList ? view.activeList.name : "Watchlist"; anchors.verticalCenter: parent.verticalCenter }
                     Label95 { text: String(view.wlSymbols.length); dim: true; anchors.verticalCenter: parent.verticalCenter }
                 }
-                Text { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; text: "▾"; font.pixelSize: 10; color: Theme.text }
+                Mark95 { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; text: "▾"; font.pixelSize: 10; color: Theme.text }
                 ToolTipArea { text: "Watchlist" }
             }
 

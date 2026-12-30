@@ -496,7 +496,7 @@ Window {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize
                 }
-                Text {
+                Mark95 {
                     color: Theme.ink
                     anchors.right: parent.right
                     anchors.rightMargin: 4

@@ -142,7 +142,7 @@ Item {
         height: bar.buttonSize
         readonly property bool down: arrowMouse.pressed && arrowMouse.containsMouse
         Bevel { anchors.fill: parent; style: arrowButton.down ? "thinSunken" : "raised"; visible: !Theme.flat || arrowButton.down }
-        Text {
+        Mark95 {
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: arrowButton.down ? 1 : 0
             anchors.verticalCenterOffset: arrowButton.down ? 1 : 0

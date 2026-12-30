@@ -183,6 +183,7 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
                 found.insert(f.chopped(4), QUrl::fromLocalFile(dir.filePath(f)).toString());
         return found;
     };
+    s.tintPrograms = values.value(QStringLiteral("Icons/Programs")) == QLatin1String("tint");
     s.icons = icons("/icons");
     s.smallIcons = icons("/icons/small");
     *skin = s;

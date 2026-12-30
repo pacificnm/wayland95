@@ -46,7 +46,7 @@ Item {
         width: 16
         height: 16
         sourceSize: Qt.size(16, 16)
-        source: taskButton.iconUrl
+        source: Ui.Theme.programIcon(taskButton.iconUrl)
         visible: status === Image.Ready
         fillMode: Image.PreserveAspectFit
         smooth: true

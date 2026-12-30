@@ -262,7 +262,9 @@ static void draw_flat_button(cairo_t *cr, const struct settings *s, int fw, enum
 	white(cr, 0.16);
 	cairo_set_line_width(cr, 1);
 	cairo_stroke(cr);
-	// the symbol: one-pixel lines around the button's middle
+	// the symbol: thin round-ended lines around the button's middle
+	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
 	double x = b.x + b.width / 2, y = b.y + b.height / 2;
 	color(cr, ink);
 	switch (part) {
@@ -275,12 +277,13 @@ static void draw_flat_button(cairo_t *cr, const struct settings *s, int fw, enum
 		break;
 	case PART_MAXIMIZE:
 		if (maximized) { // two windows, one behind the other
-			cairo_rectangle(cr, x - 3.5, y - 1.5, 5, 5);
+			round_path(cr, x - 3.5, y - 1.5, 5, 5, 1.2, 1.2);
+			cairo_new_sub_path(cr);
 			cairo_move_to(cr, x - 1.5, y - 3.5);
-			cairo_line_to(cr, x + 3.5, y - 3.5);
+			cairo_arc(cr, x + 2, y - 2, 1.5, -1.5707963267948966, 0);
 			cairo_line_to(cr, x + 3.5, y + 1.5);
 		} else {
-			cairo_rectangle(cr, x - 3.5, y - 3.5, 7, 7);
+			round_path(cr, x - 3.5, y - 3.5, 7, 7, 1.6, 1.6);
 		}
 		break;
 	default:
@@ -289,6 +292,8 @@ static void draw_flat_button(cairo_t *cr, const struct settings *s, int fw, enum
 		break;
 	}
 	cairo_stroke(cr);
+	cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+	cairo_set_line_join(cr, CAIRO_LINE_JOIN_MITER);
 }
 
 static void draw_flat(struct view *view, cairo_t *cr, int fw, int fh, const char *title, bool with_title)

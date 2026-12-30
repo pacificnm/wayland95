@@ -123,7 +123,7 @@ AppElement {
         width: 16
         height: parent.height - 4
         Bevel { anchors.fill: parent; style: mouse.pressed ? "thinSunken" : "raised" }
-        Text {
+        Mark95 {
             anchors.centerIn: parent
             text: "▼"
             font.pixelSize: 7

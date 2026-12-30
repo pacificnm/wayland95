@@ -39,7 +39,7 @@ Column {
                 font.pixelSize: Theme.fontSize
                 color: Theme.ink
             }
-            Text {
+            Mark95 {
                 color: Theme.ink
                 x: parent.width - 16; y: 3
                 text: "×"

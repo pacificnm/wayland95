@@ -42,7 +42,9 @@ Rectangle {
                 height: 12
                 face: title.colors.face
                 flat: title.flat
-                Text {
+                Mark95 {
+                    name: title.flat ? Theme.markName(text) : ""
+                    size: 8
                     anchors.centerIn: parent
                     text: parent.modelData
                     font.pixelSize: 8

@@ -303,7 +303,7 @@ Item {
             border.color: Theme.selectionBorder
         }
 
-        Text {
+        Mark95 {
             visible: !row.isSeparator && !!row.modelData.checked
             x: 6
             anchors.verticalCenter: parent.verticalCenter
@@ -330,8 +330,18 @@ Item {
             color: row.hot ? Theme.selectionText : Theme.menuText
         }
         // a submenu's arrow: a small solid triangle pointing right
+        SkinIcon {
+            id: submenuArt
+            anchors.right: parent.right
+            anchors.rightMargin: 5
+            anchors.verticalCenter: parent.verticalCenter
+            width: 10
+            height: 10
+            source: row.isSeparator || !row.modelData.submenu ? "" : Theme.mark("mark-right", submenuArrow.ink)
+        }
         Canvas {
-            visible: !row.isSeparator && !!row.modelData.submenu
+            id: submenuArrow
+            visible: !row.isSeparator && !!row.modelData.submenu && !submenuArt.visible
             anchors.right: parent.right
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter

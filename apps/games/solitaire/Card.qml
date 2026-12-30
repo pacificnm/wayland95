@@ -1,8 +1,11 @@
 import QtQuick
+import QtQuick.Window
+import Win95Ui
 
 // One playing card, 72x96. cardId: 0-51, suit = cardId / 13 (clubs, diamonds,
 // hearts, spades), rank = cardId % 13 + 1. The faces are plain: corner
-// indices, the usual pip layouts, and a framed letter on the court cards.
+// indices, the usual pip layouts, and a framed letter on the court cards. A
+// skin may bring colors (cardFace...) and drawings (suit-*, card-jack...) of its own.
 Item {
     id: card
 
@@ -16,7 +19,10 @@ Item {
     readonly property bool red: suit === 1 || suit === 2
     readonly property string suitText: ["♣", "♦", "♥", "♠"][suit]
     readonly property string rankText: ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"][rank - 1]
-    readonly property color ink: red ? "#d00000" : "#000000"
+    readonly property bool skinned: !!Theme.c.cardFace && !!Theme.c.cardBlack && !!Theme.c.cardRed
+    readonly property color ink: skinned ? (red ? Theme.c.cardRed : Theme.c.cardBlack) : red ? "#d00000" : "#000000"
+    readonly property string suitArt: !skinned ? "" : Theme.mark("suit-" + ["clubs", "diamonds", "hearts", "spades"][suit], ink)
+    readonly property string courtArt: !skinned || rank < 11 ? "" : Theme.mark("card-" + ["jack", "queen", "king"][rank - 11], ink)
 
     width: 72
     height: 96
@@ -38,11 +44,27 @@ Item {
         }
     }
 
+    // the suit: a character, or the skin's drawing `art` pixels big
+    component Suit: Text {
+        property int art: 12
+        horizontalAlignment: Text.AlignHCenter
+        text: card.suitText
+        color: card.suitArt === "" ? card.ink : "transparent"
+        font.family: "DejaVu Sans"
+        SkinIcon {
+            anchors.centerIn: parent
+            width: parent.art
+            height: parent.art
+            source: card.suitArt
+        }
+    }
+
     Rectangle {
         anchors.fill: parent
-        radius: 4
-        color: card.faceUp ? (card.selected ? "#c0c0ff" : "#ffffff") : "#ffffff"
-        border.color: "#000000"
+        radius: card.skinned ? 7 : 4
+        color: card.skinned ? (card.selected ? (Theme.c.cardChosen || Theme.c.cardFace) : Theme.c.cardFace)
+                            : card.faceUp ? (card.selected ? "#c0c0ff" : "#ffffff") : "#ffffff"
+        border.color: card.skinned ? (Theme.c.cardEdge || card.ink) : "#000000"
         border.width: 1
     }
 
@@ -77,12 +99,9 @@ Item {
                     font.bold: true
                     font.letterSpacing: card.rank === 10 ? -1.5 : 0
                 }
-                Text {
+                Suit {
                     width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    text: card.suitText
-                    color: card.ink
-                    font.family: "DejaVu Sans"
+                    art: 9
                     font.pixelSize: 11
                 }
             }
@@ -91,29 +110,24 @@ Item {
         // the pips
         Repeater {
             model: card.pips
-            delegate: Text {
+            delegate: Suit {
                 required property var modelData
+                art: 12
                 width: 16
                 height: 16
                 x: 12 + modelData[0] * 16
                 y: 14 + modelData[1] * 52
                 rotation: modelData[1] > 0.5 ? 180 : 0
-                horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                text: card.suitText
-                color: card.ink
-                font.family: "DejaVu Sans"
                 font.pixelSize: 15
             }
         }
 
         // an ace: one large pip
-        Text {
+        Suit {
             anchors.centerIn: parent
             visible: card.rank === 1
-            text: card.suitText
-            color: card.ink
-            font.family: "DejaVu Sans"
+            art: 32
             font.pixelSize: 34
         }
 
@@ -124,18 +138,33 @@ Item {
             y: 14
             width: card.width - 32
             height: card.height - 28
-            color: "#fff4c0"
-            border.color: card.ink
+            color: card.skinned ? "transparent" : "#fff4c0"
+            border.color: card.skinned ? Qt.alpha(card.ink, 0.4) : card.ink
+            radius: card.skinned ? 5 : 0
             border.width: 1
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 3
                 color: "transparent"
                 border.color: card.red ? "#e08080" : "#808080"
-                border.width: 1
+                border.width: card.skinned ? 0 : 1
+            }
+            // the skin's own: the upper half, and again upside down
+            Repeater {
+                model: card.courtArt === "" ? 0 : 2
+                delegate: Image {
+                    required property int index
+                    y: index * 34
+                    width: 40
+                    height: 34
+                    rotation: index * 180
+                    source: card.courtArt
+                    sourceSize: Qt.size(40 * Screen.devicePixelRatio, 34 * Screen.devicePixelRatio)
+                }
             }
             Column {
                 anchors.centerIn: parent
+                visible: card.courtArt === ""
                 spacing: 0
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -145,11 +174,9 @@ Item {
                     font.pixelSize: 28
                     font.bold: true
                 }
-                Text {
+                Suit {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: card.suitText
-                    color: card.ink
-                    font.family: "DejaVu Sans"
+                    art: 14
                     font.pixelSize: 18
                 }
             }

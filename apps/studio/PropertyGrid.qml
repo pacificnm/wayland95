@@ -338,7 +338,7 @@ FocusScope {
                     width: 16
                     height: parent.height
                     Bevel { anchors.fill: parent; style: buttonMouse.pressed ? "thinSunken" : "raised" }
-                    Text {
+                    Mark95 {
                         anchors.centerIn: parent
                         text: grid.hasList(rowItem.row.type) ? "▼" : "…"
                         font.pixelSize: grid.hasList(rowItem.row.type) ? 7 : 10

@@ -245,7 +245,7 @@ AppElement {
             width: visible ? 16 : 0
             height: parent.height
             Bevel { anchors.fill: parent; style: dropMouse.pressed ? "thinSunken" : "raised" }
-            Text { anchors.centerIn: parent; text: "▼"; font.pixelSize: 7; color: picker.enabled ? Theme.text : Theme.disabledText }
+            Mark95 { anchors.centerIn: parent; text: "▼"; font.pixelSize: 7; color: picker.enabled ? Theme.text : Theme.disabledText }
             MouseArea {
                 id: dropMouse
                 anchors.fill: parent
@@ -265,7 +265,7 @@ AppElement {
                     width: 16
                     height: buttons.height / 2
                     Bevel { anchors.fill: parent; style: spinMouse.pressed ? "thinSunken" : "raised" }
-                    Text {
+                    Mark95 {
                         anchors.centerIn: parent
                         text: parent.modelData > 0 ? "▲" : "▼"
                         font.pixelSize: 6
@@ -437,7 +437,7 @@ AppElement {
                             width: 18
                             height: 16
                             Bevel { anchors.fill: parent; style: monthMouse.pressed ? "thinSunken" : "raised" }
-                            Text { anchors.centerIn: parent; text: parent.modelData < 0 ? "◄" : "►"; font.pixelSize: 8; color: Theme.text }
+                            Mark95 { anchors.centerIn: parent; text: parent.modelData < 0 ? "◄" : "►"; font.pixelSize: 8; color: Theme.text }
                             MouseArea { id: monthMouse; anchors.fill: parent; onClicked: calendar.moveMonth(parent.modelData) }
                         }
                     }
@@ -548,7 +548,7 @@ AppElement {
                                 width: 16
                                 height: 10
                                 Bevel { anchors.fill: parent; style: timeMouse.pressed ? "thinSunken" : "raised" }
-                                Text { anchors.centerIn: parent; text: parent.modelData > 0 ? "▲" : "▼"; font.pixelSize: 6; color: Theme.text }
+                                Mark95 { anchors.centerIn: parent; text: parent.modelData > 0 ? "▲" : "▼"; font.pixelSize: 6; color: Theme.text }
                                 MouseArea { id: timeMouse; anchors.fill: parent; onPressed: calendar.stepTime(parent.modelData) }
                             }
                         }

@@ -34,6 +34,9 @@ public:
     // its own icons, by name: SVG files (icons/), and simpler ones for 20
     // pixels and less (icons/small/). What it has none for is Windows 95's.
     QHash<QString, QString> icons, smallIcons;
+    // other companies' programs' icons in its own color (its accentText),
+    // not as they are ([Icons] Programs=tint)
+    bool tintPrograms = false;
     QString heading;                 // above the Start menu's entries ("" for none)
 
     bool ownColors() const { return !colors.isEmpty(); }

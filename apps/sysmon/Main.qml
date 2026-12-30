@@ -285,15 +285,23 @@ Window {
                             Text {
                                 color: Theme.ink
                                 x: 4
-                                width: parent.width - 8
+                                width: parent.width - 8 - (sortArt.visible ? 12 : 0)
                                 anchors.verticalCenter: parent.verticalCenter
                                 elide: Text.ElideRight
                                 horizontalAlignment: modelData.key === "name" || modelData.key === "user"
                                                      ? Text.AlignLeft : Text.AlignRight
-                                text: modelData.title + (processes.sortKey === modelData.key
+                                text: modelData.title + (processes.sortKey === modelData.key && !sortArt.visible
                                                          ? (processes.sortDescending ? " ▼" : " ▲") : "")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
+                            }
+                            SkinIcon {
+                                id: sortArt
+                                anchors.right: parent.right
+                                anchors.rightMargin: 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 10; height: 10
+                                source: processes.sortKey === modelData.key ? Theme.mark(!processes.sortDescending ? "mark-up" : "mark-down", Theme.accentText) : ""
                             }
                             MouseArea {
                                 id: headerMouse

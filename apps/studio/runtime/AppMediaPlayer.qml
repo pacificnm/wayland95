@@ -348,7 +348,8 @@ AppElement {
                     width: 22
                     height: 20
                     Bevel { anchors.fill: parent; style: controlMouse.pressed || control.on ? "pressed" : "raised" }
-                    Text {
+                    Mark95 {
+                        name: "mark-" + control.modelData.what
                         anchors.centerIn: parent
                         text: control.modelData.glyph
                         font.pixelSize: control.modelData.what === "pause" ? 8 : 10

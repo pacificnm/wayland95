@@ -58,7 +58,14 @@ FocusScope {
                     anchors.fill: parent
                     style: arrowMouse.pressed ? "pressed" : "raised"
                 }
+                SkinIcon {
+                    id: arrowArt
+                    anchors.centerIn: parent
+                    width: 9; height: 9
+                    source: Theme.mark(parent.modelData > 0 ? "mark-up" : "mark-down", Theme.ink)
+                }
                 Canvas {
+                    visible: !arrowArt.visible
                     anchors.centerIn: parent
                     width: 7
                     height: 4

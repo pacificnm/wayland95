@@ -252,7 +252,7 @@ Item {
                 text: "New"
                 MouseArea { anchors.fill: parent; anchors.margins: -3; enabled: !pane.engine.busy; onClicked: pane.newChat() }
             }
-            Label95 {
+            Mark95 {
                 height: parent.height
                 color: Theme.titleActiveText
                 text: "✕"
@@ -762,7 +762,7 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: chip.opened()
         }
-        Label95 {
+        Mark95 {
             visible: chip.removable
             anchors.right: parent.right
             anchors.rightMargin: 3

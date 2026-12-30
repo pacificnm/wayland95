@@ -66,6 +66,26 @@ QtObject {
         return skin.id === "windows95" ? "" : Wayland95Settings.skinIcon(names, size);
     }
 
+    // the skin's own drawing of a mark, in that color; "" for none. A mark's
+    // name, for the character Windows 95's look writes (Mark95, Button95)
+    function mark(name, color) {
+        return name === "" || skin.id === "windows95" ? "" : Wayland95Settings.skinMark(name, color);
+    }
+    readonly property var markNames: ({
+        "✔": "check", "✓": "check", "✕": "close", "×": "close", "✗": "close", "✖": "close",
+        "▲": "up", "▴": "up", "↑": "up", "▼": "down", "▾": "down", "↓": "down",
+        "◀": "left", "◄": "left", "◂": "left", "←": "left", "▶": "right", "►": "right", "▸": "right", "→": "right",
+        "□": "maximize", "❖": "restore", "–": "minimize", "‒": "minimize", "_": "minimize", "✘": "close", "❚❚": "pause", "■": "stop",
+    })
+    function markName(text) {
+        const name = markNames[text];
+        return name ? "mark-" + name : "";
+    }
+    // what to show for another program's icon: as it is, or in the skin's color
+    function programIcon(url) {
+        return skin.id === "windows95" || !url ? url : Wayland95Settings.programIcon(url);
+    }
+
     readonly property color titleActiveStart: c.activeTitle
     readonly property color titleActiveEnd: c.activeTitle2
     readonly property color titleActiveText: c.activeTitleText

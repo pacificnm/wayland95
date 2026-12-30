@@ -38,6 +38,7 @@ qt_add_qml_module(win95ui
         Graph95.qml
         Icon95.qml
         SkinIcon.qml
+        Mark95.qml
         FileIcon95.qml
         TabWidget95.qml
         Slider95.qml
@@ -77,6 +78,8 @@ qt_add_qml_module(win95ui
         timezones.cpp
         desktopentry.h
         desktopentry.cpp
+        skinimages.h
+        skinimages.cpp
         startmenuconfig.h
         startmenuconfig.cpp
         filetypes.h

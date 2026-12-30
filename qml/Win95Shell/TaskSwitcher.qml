@@ -108,7 +108,7 @@ Item {
                         width: 32
                         height: 32
                         sourceSize: Qt.size(32, 32)
-                        source: parent.iconUrl
+                        source: Ui.Theme.programIcon(parent.iconUrl)
                         visible: status === Image.Ready
                         fillMode: Image.PreserveAspectFit
                     }

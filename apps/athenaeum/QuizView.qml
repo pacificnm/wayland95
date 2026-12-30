@@ -148,7 +148,7 @@ Item {
                         Row {
                             spacing: 6
                             width: parent.width
-                            Text {
+                            Mark95 {
                                 text: card.graded ? (card.modelData.correct ? "✔" : "✘") : (card.index + 1) + "."
                                 color: card.graded ? (card.modelData.correct ? Theme.onWindow("#008000") : Theme.onWindow("#c00000")) : Theme.text
                                 font.family: Theme.fontFamily

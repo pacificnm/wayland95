@@ -398,14 +398,15 @@ Window {
                             Rectangle {
                                 anchors.fill: parent
                                 visible: cell.flat
-                                color: cell.hit ? "#ff0000" : Theme.face
-                                Rectangle { width: parent.width; height: 1; color: Theme.shadow }
-                                Rectangle { width: 1; height: parent.height; color: Theme.shadow }
+                                color: cell.hit ? (Theme.c.mineHit || "#ff0000") : Theme.face
+                                Rectangle { width: parent.width; height: 1; color: Theme.flat ? Theme.border : Theme.shadow }
+                                Rectangle { width: 1; height: parent.height; color: Theme.flat ? Theme.border : Theme.shadow }
                             }
                             Bevel {
                                 anchors.fill: parent
                                 visible: !cell.flat
                                 style: "raised"
+                                face: Theme.c.mineTile || Theme.face
                             }
                             Text {
                                 anchors.fill: parent
@@ -418,7 +419,7 @@ Window {
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
                                 font.bold: true
-                                color: Theme.onWindow(["#000000", "#0000ff", "#008000", "#ff0000", "#000080",
+                                color: Theme.c["mine" + cell.adj] || Theme.onWindow(["#000000", "#0000ff", "#008000", "#ff0000", "#000080",
                                         "#800000", "#008080", "#000000", "#808080"][cell.adj])
                             }
                             Glyph {

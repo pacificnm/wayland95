@@ -650,7 +650,7 @@ Window {
                                 width: 14
                                 height: 13
                                 Bevel { anchors.fill: parent; style: closeMouse.pressed ? "pressed" : "raised" }
-                                Text { color: Theme.ink; anchors.centerIn: parent; text: "✕"; font.pixelSize: 9; font.bold: true }
+                                Mark95 { color: Theme.ink; anchors.centerIn: parent; text: "✕"; font.pixelSize: 9; font.bold: true }
                                 MouseArea { id: closeMouse; anchors.fill: parent; onClicked: window.closeTab(tabItem.t) }
                             }
                         }
@@ -849,7 +849,7 @@ Window {
             width: 16
             height: 14
             Bevel { anchors.fill: parent; style: "raised" }
-            Text { color: Theme.ink; anchors.centerIn: parent; text: "✕"; font.pixelSize: 9; font.bold: true }
+            Mark95 { color: Theme.ink; anchors.centerIn: parent; text: "✕"; font.pixelSize: 9; font.bold: true }
             MouseArea { anchors.fill: parent; onClicked: window.closeFind() }
         }
     }

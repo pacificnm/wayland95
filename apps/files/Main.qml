@@ -1152,7 +1152,7 @@ Window {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
         }
-        Text {
+        Mark95 {
             visible: header.sorted
             anchors.right: parent.right
             anchors.rightMargin: 6

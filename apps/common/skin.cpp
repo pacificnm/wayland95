@@ -177,6 +177,7 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
         s.wallpaperMode = mode;
     s.sidebar = values.value(QStringLiteral("StartMenu/Sidebar")) != QLatin1String("false");
     s.startLabel = values.value(QStringLiteral("StartMenu/Label"));
+    s.startCurved = s.flat && values.value(QStringLiteral("StartMenu/Button")) == QLatin1String("curved");
     s.titleCentered = s.flat && values.value(QStringLiteral("Frame/Title")) == QLatin1String("center");
     s.heading = values.value(QStringLiteral("StartMenu/Heading"));
     // (names are looked up, so nothing outside the folder is ever named)
@@ -235,6 +236,7 @@ QVariantMap Skin::style() const
         {QStringLiteral("sidebar"), sidebar},
         {QStringLiteral("heading"), heading},
         {QStringLiteral("startLabel"), startLabel},
+        {QStringLiteral("startCurved"), startCurved},
         {QStringLiteral("titleCentered"), titleCentered},
     };
     for (auto it = defaultMetrics().cbegin(); it != defaultMetrics().cend(); ++it)

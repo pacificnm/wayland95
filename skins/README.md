@@ -40,7 +40,9 @@ folder instead, for tests.) Installing skins from files isn't there yet.
 - **[Desktop]** `Wallpaper` (a file in the folder) and `WallpaperMode` (`center`,
   `tile`, `stretch`).
 - **[StartMenu]** `Sidebar=false` for none, `Heading`, and `Label`, what the Start
-  button says ("Start" without it).
+  button says ("Start" without it). `Button=curved` (flat skins): instead of
+  words, a shaded button as high as the taskbar with curved sides and the
+  `start` icon, which the skin then has to have.
 - **[Icons]** `Programs=tint`: other companies' programs' icons in the skin's
   color. Leave it out to show them as they are.
 

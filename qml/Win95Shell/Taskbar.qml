@@ -54,6 +54,7 @@ Item {
 
         StartButton {
             height: taskbar.height - 2 * taskbar.inset
+            barMargin: taskbar.inset - taskbar.margin
             active: startMenu.visible
             onClicked: taskbar.toggleStartMenu()
         }

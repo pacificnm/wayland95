@@ -38,6 +38,7 @@ qt_add_qml_module(win95ui
         Graph95.qml
         Icon95.qml
         SkinIcon.qml
+        CurvedStart95.qml
         Mark95.qml
         FileIcon95.qml
         TabWidget95.qml

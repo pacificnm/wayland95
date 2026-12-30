@@ -6238,6 +6238,20 @@ Skin=solaris-11"
     pointer key:Escape wait:0.4
     query close M; sleep 0.6
 
+    # its Start button: a curved, shaded one with the icon only
+    away; shot solaris-start
+    pointer click:1,798 wait:0.8; away; shot solaris-start-open
+    pointer key:Escape wait:0.5; away; shot solaris-start-closed
+    expect_color "its Start button: shaded" solaris-start 20 783 e9eaee
+    expect_color "from the bar's top edge" solaris-start 20 769 fafafb
+    expect_color "to its bottom one" solaris-start 20 798 f4f7fc
+    expect_color "its right side bends out in the middle" solaris-start 56 783 6f7482
+    expect_color "(not at the top)" solaris-start 56 770 97989a
+    expect_color "and its left side the same way" solaris-start 9 783 707583
+    expect_color "with no words" solaris-start 80 783 c1c1c2
+    expect_color "a click in the very corner of the screen opens the menu" solaris-start-open 120 730 eff0f2
+    expect_color "with the button blue meanwhile" solaris-start-open 20 783 a6bacd
+    expect_color "and not afterwards" solaris-start-closed 20 783 e9eaee
     # its tabs: all as high as the chosen one, with room above their text
     HOME=$WORK/home-$SUITE XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
         "$BUILD/win95control" --applet taskbar >"$WORK/$SUITE-tabs.log" 2>&1 &

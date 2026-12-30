@@ -5,7 +5,10 @@ Item {
     id: startButton
     // (a skin can call it something else: skins/README.md)
     readonly property string label: Ui.Theme.skin.startLabel || "Start"
-    width: Ui.Theme.skin.startLabel ? Math.max(70, content.implicitWidth + 16) : 70
+    // (a skin's curved one: as high as the bar, over the margin around the buttons)
+    readonly property bool curved: Ui.Theme.skin.startCurved === true
+    property int barMargin: 0
+    width: curved ? curvedButton.implicitWidth : Ui.Theme.skin.startLabel ? Math.max(70, content.implicitWidth + 16) : 70
 
     signal clicked()
     property bool down: false
@@ -13,12 +16,22 @@ Item {
     property bool active: false
     readonly property bool pushed: down || active
 
-    Bevel { anchors.fill: parent; raised: !startButton.pushed; role: "button"; active: Theme.flat; visible: !Ui.Theme.shaded }
+    Bevel { anchors.fill: parent; raised: !startButton.pushed; role: "button"; active: Theme.flat; visible: !Ui.Theme.shaded && !startButton.curved }
     // a shaded skin's: on the bar itself, chosen like a menu's title while open
-    Rectangle { anchors.fill: parent; visible: Ui.Theme.shaded && startButton.pushed; color: Ui.Theme.menuSelection }
+    Rectangle { anchors.fill: parent; visible: Ui.Theme.shaded && !startButton.curved && startButton.pushed; color: Ui.Theme.menuSelection }
+
+    Ui.CurvedStart95 {
+        id: curvedButton
+        visible: startButton.curved
+        width: parent.width
+        y: 1 - startButton.barMargin // (between the bar's edges)
+        height: parent.height + 2 * startButton.barMargin - 2
+        pushed: startButton.pushed
+    }
 
     Row {
         id: content
+        visible: !startButton.curved
         anchors.centerIn: parent
         anchors.horizontalCenterOffset: startButton.pushed && !Theme.flat ? 1 : 0
         anchors.verticalCenterOffset: startButton.pushed && !Theme.flat ? 1 : 0
@@ -69,6 +82,8 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        anchors.margins: startButton.curved ? -startButton.barMargin : 0 // to the screen's corner
+        anchors.rightMargin: 0
         // react on press, like Win95, so the menu opens immediately
         onPressed: { startButton.down = true; startButton.clicked(); }
         onReleased: startButton.down = false

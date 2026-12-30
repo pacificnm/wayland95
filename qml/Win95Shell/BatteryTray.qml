@@ -3,7 +3,7 @@ import Win95Ui as Ui
 import Win95Shell
 
 // Battery: how full it is (red when low), with a plug when on mains power.
-// Click for details.
+// Click for details, and a button to Control Panel > Power.
 TrayIcon {
     id: battery
 
@@ -24,8 +24,8 @@ TrayIcon {
     }
 
     toolTip: statusText
-    popupWidth: 230
-    popupHeight: 74
+    popupWidth: Math.max(230, settingsButton.implicitWidth + 20)
+    popupHeight: details.y + details.height + 10 + settingsButton.height + 10
 
     icon: Component {
         Canvas {
@@ -74,6 +74,7 @@ TrayIcon {
         font.bold: true
     }
     Text {
+        id: details
         color: Theme.ink
         x: 10
         y: 30
@@ -82,5 +83,17 @@ TrayIcon {
         text: (Ui.Battery.pluggedIn ? "Power source: AC power\n" : "Power source: Battery\n") + battery.statusText
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
+    }
+    Ui.Button95 {
+        id: settingsButton
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 10
+        text: "<u>P</u>ower Settings..."
+        onClicked: {
+            battery.closePopup();
+            Launcher.launch("win95control", ["--applet", "power"]);
+        }
     }
 }

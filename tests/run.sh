@@ -1179,7 +1179,15 @@ suite_layout() {
         found=$(cat "$WORK/layout/$skin"-*/found | grep -v '|done|' | sort -u)
         [ -z "$found" ]; expect_true $? "$skin: their buttons fit, on every tab and in every dialog" "$found"
     done
-    # the taskbar's pop-ups
+}
+suite_traylayout() {
+    say "traylayout: nor out of the taskbar's pop-ups; the battery's opens Control Panel > Power"
+    [ -e "$BUILD/tests/libw95layout.so" ] || { bad "the layout checker" "not built"; return; }
+    export WAYLAND95_SKINS_DIR=$REPO/skins
+    local skin n found
+    local POWER_SUPPLY=$WORK/layout/power # (with a battery)
+    mkdir -p "$POWER_SUPPLY/AC" "$POWER_SUPPLY/BAT0"
+    echo Mains >"$POWER_SUPPLY/AC/type"; echo Battery >"$POWER_SUPPLY/BAT0/type"; battery 0 Discharging 91
     for skin in windows95 home-panel solaris-11; do
         fresh; settings_write "[Appearance]
 Skin=$skin
@@ -1189,11 +1197,17 @@ ShowClock=true"
         LD_PRELOAD=$BUILD/tests/libw95layout.so W95_LAYOUT_ALL=1 W95_LAYOUT_LOG=$found start_shell || return
         for _ in $(seq 160); do grep -q '|done|' "$found" && break; sleep 0.25; done
         n=$(sed -n 's/^win95shell|done|\([0-9]*\) .*/\1/p' "$found")
-        [ "${n:-0}" -ge 3 ]; expect_true $? "$skin: the taskbar's pop-ups were opened" "${n:-none}"
+        [ "${n:-0}" -ge 4 ]; expect_true $? "$skin: the taskbar's pop-ups were opened" "${n:-none}"
         found=$(grep -v '|done|' "$found" | sort -u)
         [ -z "$found" ]; expect_true $? "$skin: their buttons fit" "$found"
         pointer click:1240,$TASKBAR_Y wait:0.8; shot $skin-calendar
         pointer key:Escape wait:0.3
+        pointer click:1177,$TASKBAR_Y wait:0.8; shot $skin-battery
+        n=745; [ $skin = home-panel ] && n=728
+        query list | grep -q "^Power Properties|"; expect_true $((! $?)) "(Power isn't open yet)" "$(query list)"
+        pointer click:1216,$n
+        for _ in $(seq 40); do query list | grep -q "^Power Properties|" && break; sleep 0.25; done
+        query list | grep -q "^Power Properties|"; expect_true $? "$skin: the battery's Power Settings button opens Power in Control Panel" "$(query list)"
     done
 }
 
@@ -6557,7 +6571,7 @@ $(echo "$colors" | tr ' ' '\n')"
     done < <(python3 -I "$HERE/schemes.py" "$REPO/apps/common/wayland95settings.cpp")
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings taskbar layout shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings taskbar layout traylayout shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 # none may be left off that list (but the look* ones, which only make pictures)
 for s in $(declare -F | sed -n 's/^declare -f suite_//p' | grep -v '^look'); do
     case " ${ALL[*]} " in *" $s "*) ;; *) echo "suite_$s isn't in ALL: a full run would leave it out" >&2; exit 2 ;; esac

@@ -1187,7 +1187,7 @@ up next to the shell first, then on `$PATH`.
     battery levels; double-click for Control Panel > Bluetooth.
   - **Battery** (laptops): how full it is (red when low), with a lightning
     bolt on mains power. The tooltip and pop-up give the percentage and the
-    time left, read from `/sys/class/power_supply`
+    time left, and **Power Settings...** opens Control Panel > Power; read from `/sys/class/power_supply`
     ([apps/common/batteryinfo.cpp](apps/common/batteryinfo.cpp)).
   - **Volume:**
     - **Click** for a slider and Mute. Letting go of the slider plays the

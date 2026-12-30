@@ -347,7 +347,8 @@ QString formQml(const QJsonObject &form, const QJsonObject &project, const QStri
         if (const QString home = homeOf.value(name); typeOf.value(home) == QLatin1String("TabControl")) {
             const int page = props.value(QLatin1String("tabPage")).toInt();
             if (info.value(QLatin1String("dock")).toBool())
-                problem(name, QStringLiteral("a %1 is across the top of the form, not on a page of %2").arg(type, home));
+                problem(name, QStringLiteral("a %1 is along the form's %2, not on a page of %3")
+                                  .arg(type, info.value(QLatin1String("edge")).toString(QStringLiteral("top")), home));
             else if (page < 0 || page >= pagesOf.value(home))
                 problem(name, QStringLiteral("its TabPage is %1, but %2 has pages 0 to %3").arg(page).arg(home).arg(pagesOf.value(home) - 1));
             QString up = home;

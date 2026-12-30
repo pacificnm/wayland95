@@ -678,7 +678,8 @@ controls = []
 for i, e in enumerate(reg["elements"]):
     props = e["props"] + sum((reg[s] for s in e["sets"]), []) + reg["common"]
     controls.append({"type": e["type"], "name": e["prefix"] + "1", "x": 8, "y": 8 + i * 30, "width": e["size"][0], "height": e["size"][1],
-                     "props": {p["name"]: 1 if p["name"] == "tabPage" else value(p) for p in props},
+                     "props": {p["name"]: 1 if p["name"] == "tabPage" else value(p) for p in props
+                               if not (p["name"] in ("tabControl", "tabPage") and (e.get("dock") or e["type"] == "TabControl"))},
                      "events": {ev["name"]: "console.log(\"%s\");" % ev["name"] for ev in e["events"]}})
 form = {"name": "Everything", "width": 400, "height": 400,
         "props": {p["name"]: value(p) for p in reg["form"]["props"]},
@@ -920,7 +921,7 @@ out=$(cd "$WORK/reports" && timeout 60 "$RUN" --test reports.test.js reports.w95
 expect_true $code "a DataGrid's rows and a table's into PDFs, in groups, a page of one, Print from a menu, and what can't be" "$(grep -v "^\[pass" <<<"$out")"
 [ ! -e "$WORK/reports/none.pdf" ]; expect_true $? "no file for a page there isn't"
 if command -v pdftotext >/dev/null; then
-    page() { (cd "$WORK/reports" && pdftotext -layout "$@" - | tr -s ' ' | sed 's/^ //'); }
+    page() { (cd "$WORK/reports" && pdftotext -layout "$@" - | tr -d '\f' | tr -s ' ' | sed 's/^ //'); }
     all=$(page register.pdf); last=$(page -f 3 -l 3 register.pdf)
     [ "$(grep -c "^2026-" <<<"$all")" = 120 ] && [ "$(grep -c "^Day Payee Kind Amount Notes" <<<"$all")" = 3 ] && grep -q '^Total 120 \$10,811.00' <<<"$last" \
         && grep -q "Page 3 of 3" <<<"$last"

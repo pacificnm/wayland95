@@ -93,6 +93,13 @@ FocusScope {
                 "  ddddddddd",
             ]
         }
+        Bevel { // a shaded skin's: the button's end, in the accent color
+            visible: Theme.shaded
+            anchors.fill: parent
+            anchors.margins: -2
+            role: "button"
+            active: true
+        }
         Mark95 {
             visible: !Theme.square
             anchors.centerIn: parent

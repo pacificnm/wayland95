@@ -1,3 +1,9 @@
+wayland95 (0.46.0) trixie; urgency=medium
+
+  * Virtual Machines (Start > Programs > System Tools): runs other computers and their systems with QEMU, old Unix first. A New Machine wizard with settings for Solaris, SunOS, NeXTSTEP, A/UX, HP-UX, AIX, SCO, Xenix, BSD, DOS, Windows and Linux; start, pause and stop, CDs and floppies changed while a machine runs, and snapshots. It needs QEMU (qemu-system-x86, qemu-system-gui, qemu-utils) and your own install discs.
+
+ -- Wayland 95 <wayland95@localhost>  Thu, 31 Dec 2026 05:05:22 -0800
+
 wayland95 (0.45.0) trixie; urgency=medium
 
   * Control Panel: D-Bus, a viewer for the services on the session and system buses, with their objects, properties and values, methods and signals (it only looks: it changes and starts nothing). The menus in System Log, Fonts, Printers and the print queue open again.

@@ -9,7 +9,7 @@ Item {
     property color start: Theme.titleActiveStart
     property color end: Theme.titleActiveEnd
     // where the title text goes
-    readonly property int textX: !Theme.flat ? 4 : Theme.titleCentered ? 10 : 24
+    readonly property int textX: !Theme.flat ? (Theme.square ? 8 : 4) : Theme.titleCentered ? 10 : 24
     // (for a text that wide: a skin can have it in the middle)
     function textAt(textWidth) { return Theme.titleCentered ? Math.max(textX, Math.round((width - textWidth) / 2)) : textX; }
 
@@ -21,6 +21,16 @@ Item {
             GradientStop { position: 0; color: fill.start }
             GradientStop { position: 1; color: fill.end }
         }
+    }
+    // a square skin's: raised, with a black line under it
+    Item {
+        anchors.fill: parent
+        visible: Theme.square
+        Rectangle { width: parent.width - 1; height: 1; color: Theme.light }
+        Rectangle { width: 1; height: parent.height - 1; color: Theme.light }
+        Rectangle { y: parent.height - 2; width: parent.width; height: 1; color: Theme.edgeShadow }
+        Rectangle { x: parent.width - 1; width: 1; height: parent.height - 1; color: Theme.edgeShadow }
+        Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Theme.dark }
     }
     // (only the top is seen: its bottom corners are cut off)
     Item {

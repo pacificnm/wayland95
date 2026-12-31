@@ -15,6 +15,9 @@ Item {
     // a drop-down in a dialog opens over the dialog
     z: 2100
 
+    // the edge round the rows (a square skin's: a black line)
+    readonly property int pad: Theme.square ? 1 : 3
+
     property var items: []
     property int current: -1
     // the open submenu: its items, which row of ours it hangs from, and
@@ -74,7 +77,7 @@ Item {
 
     // a row's top, in the panel
     function rowY(list, i) {
-        var y = 3;
+        var y = pad;
         for (var n = 0; n < i; ++n)
             y += list[n].separator ? 8 : 18;
         return y;
@@ -91,9 +94,9 @@ Item {
             subFor = i;
             subMetrics = measureList(subItems);
             // to the right of the menu, or to its left when there's no room
-            var right = panel.x + panel.width - 3;
-            subPanel.x = right + subPanel.width <= menu.width ? right : Math.max(0, panel.x - subPanel.width + 3);
-            var top = panel.y + rowY(items, i) - 3;
+            var right = panel.x + panel.width - pad;
+            subPanel.x = right + subPanel.width <= menu.width ? right : Math.max(0, panel.x - subPanel.width + pad);
+            var top = panel.y + rowY(items, i) - pad;
             subPanel.y = Math.max(0, Math.min(top, menu.height - subPanel.height));
             subCurrent = -1;
         }
@@ -294,8 +297,14 @@ Item {
             filled: false
         }
 
+        Bevel { // a square skin's rows are raised, one under the other
+            visible: Theme.square && !row.isSeparator
+            anchors.fill: parent
+            style: "raised"
+            face: row.hot ? Theme.menuSelection : Theme.menu
+        }
         Rectangle {
-            visible: row.hot
+            visible: row.hot && !Theme.square
             anchors.fill: parent
             color: Theme.menuSelection
             radius: Theme.selectionRadius
@@ -384,7 +393,7 @@ Item {
     Item {
         id: panel
         width: menu.panelWidth({ text: menu.textColumn, shortcut: menu.shortcutColumn, sub: menu.hasSubmenus })
-        height: menu.rowsHeight + 6
+        height: menu.rowsHeight + 2 * menu.pad
 
         Bevel { anchors.fill: parent; style: "raised"; face: Theme.menu; role: "menu" }
 
@@ -392,9 +401,9 @@ Item {
 
         Column {
             id: column
-            x: 3
-            y: 3
-            width: panel.width - 6
+            x: menu.pad
+            y: menu.pad
+            width: panel.width - 2 * menu.pad
 
             Repeater {
                 model: menu.items
@@ -407,7 +416,7 @@ Item {
         id: subPanel
         visible: menu.subOpen
         width: menu.panelWidth(menu.subMetrics)
-        height: menu.subMetrics.height + 6
+        height: menu.subMetrics.height + 2 * menu.pad
 
         Bevel { anchors.fill: parent; style: "raised"; face: Theme.menu; role: "menu" }
 
@@ -415,9 +424,9 @@ Item {
 
         Column {
             id: subColumn
-            x: 3
-            y: 3
-            width: subPanel.width - 6
+            x: menu.pad
+            y: menu.pad
+            width: subPanel.width - 2 * menu.pad
 
             Repeater {
                 model: menu.subItems

@@ -739,7 +739,8 @@ QVariantList Wayland95Settings::skins() const
     QVariantList list;
     for (const Skin &s : Skin::all())
         list << QVariantMap{{QStringLiteral("id"), s.id}, {QStringLiteral("name"), s.name},
-                            {QStringLiteral("ownColors"), s.ownColors()}, {QStringLiteral("flat"), s.flat}};
+                            {QStringLiteral("ownColors"), s.ownColors()}, {QStringLiteral("flat"), s.flat},
+                            {QStringLiteral("square"), s.square}};
     return list;
 }
 

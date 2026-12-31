@@ -27,15 +27,22 @@ Item {
     readonly property bool thin: style === "thinSunken" || style === "thinRaised"
     // [outer top-left, inner top-left, inner bottom-right, outer bottom-right]
     readonly property var edge: {
+        if (on)
+            return [Theme.highlight, Theme.light, Theme.edgeShadow, Theme.dark];
+        if (Theme.square && style === "sunken" && kind === "field")
+            return [Theme.edgeShadow, Theme.edgeShadow, Theme.light, Theme.highlight];
         switch (style) {
-        case "sunken":     return [Theme.shadow, Theme.dark, Theme.light, Theme.highlight];
-        case "pressed":    return [Theme.dark, Theme.shadow, Theme.face, Theme.highlight];
-        case "thinSunken": return [Theme.shadow, Theme.shadow, Theme.highlight, Theme.highlight];
-        case "thinRaised": return [Theme.highlight, Theme.highlight, Theme.shadow, Theme.shadow];
-        default:           return [Theme.highlight, Theme.light, Theme.shadow, Theme.dark];
+        case "sunken":     return [Theme.edgeShadow, Theme.dark, Theme.light, Theme.highlight];
+        case "pressed":    return [Theme.dark, Theme.edgeShadow, Theme.face, Theme.highlight];
+        case "thinSunken": return [Theme.edgeShadow, Theme.edgeShadow, Theme.highlight, Theme.highlight];
+        case "thinRaised": return [Theme.highlight, Theme.highlight, Theme.edgeShadow, Theme.edgeShadow];
+        default:           return [Theme.highlight, Theme.light, Theme.edgeShadow, Theme.dark];
         }
     }
     readonly property int edgeWidth: thin ? 1 : 2
+    // a square skin's button that is on (the active window's, Start while its
+    // menu is open) is white, not sunken; one held down is white too
+    readonly property bool on: Theme.square && style === "sunken" && role === "button"
 
     Item {
         anchors.fill: parent
@@ -46,7 +53,17 @@ Item {
             x: bevel.edgeWidth; y: bevel.edgeWidth
             width: parent.width - 2 * bevel.edgeWidth
             height: parent.height - 2 * bevel.edgeWidth
-            color: bevel.face
+            color: bevel.on || Theme.square && bevel.style === "pressed" && !bevel.ownFace ? Theme.highlight : bevel.face
+        }
+
+        // a square skin's dialog, pop-up and Start menu: a black line all round,
+        // as its windows have
+        Rectangle {
+            visible: Theme.square && (bevel.role === "window" || bevel.role === "menu" || bevel.role === "popup")
+            z: 1
+            anchors.fill: parent
+            color: "transparent"
+            border.color: Theme.dark
         }
 
         // outer top + left

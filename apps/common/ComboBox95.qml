@@ -41,8 +41,8 @@ FocusScope {
 
     Bevel {
         anchors.fill: parent
-        style: Theme.shaded ? "raised" : "sunken"
-        face: Theme.shaded ? Theme.face : Theme.window
+        style: Theme.shaded || Theme.square ? "raised" : "sunken"
+        face: Theme.shaded || Theme.square ? Theme.face : Theme.window
         role: Theme.shaded ? "button" : "field"
         active: combo.activeFocus
     }
@@ -52,14 +52,19 @@ FocusScope {
         y: 3
         width: parent.width - button.width - 7
         height: parent.height - 6
-        color: combo.activeFocus && !Theme.flat ? Theme.selection : "transparent"
+        color: combo.activeFocus && !Theme.flat && !Theme.square ? Theme.selection : "transparent"
+        Loader {
+            active: Theme.square && combo.activeFocus
+            anchors.fill: parent
+            sourceComponent: FocusRect95 {}
+        }
         Text {
-            x: Theme.flat ? 5 : 2
+            x: Theme.flat || Theme.square ? 5 : 2
             width: parent.width - x - 2
             anchors.verticalCenter: parent.verticalCenter
             text: combo.currentText
             elide: Text.ElideRight
-            color: combo.activeFocus && !Theme.flat ? Theme.selectionText : Theme.text
+            color: combo.activeFocus && !Theme.flat && !Theme.square ? Theme.selectionText : Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
         }
@@ -73,15 +78,23 @@ FocusScope {
         width: 16
         height: parent.height - 4
         readonly property bool down: mouse.pressed
-        Bevel { anchors.fill: parent; style: button.down ? "thinSunken" : "raised"; visible: !Theme.flat }
-        Bevel { // a shaded skin's: the button's end, in the accent color
-            visible: Theme.shaded
-            anchors.fill: parent
-            anchors.margins: -2
-            role: "button"
-            active: true
+        Bevel { anchors.fill: parent; style: button.down ? "thinSunken" : "raised"; visible: !Theme.flat && !Theme.square }
+        Pixels95 { // a square skin's: a small raised slab, NeXTSTEP's sign of a list
+            visible: Theme.square
+            anchors.centerIn: parent
+            rows: [
+                "WWWWWWWW#  ",
+                "W......d#  ",
+                "W......d#dd",
+                "W......d#dd",
+                "Wddddddd#dd",
+                "#########dd",
+                "  ddddddddd",
+                "  ddddddddd",
+            ]
         }
         Mark95 {
+            visible: !Theme.square
             anchors.centerIn: parent
             text: "▼"
             font.pixelSize: 7

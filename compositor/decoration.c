@@ -28,6 +28,7 @@
 
 #include "server.h"
 
+#define RESIZE_END 28  // a square skin's bottom bar: this much of it at each end is the corner
 #define CORNER 16      // resizing along an edge this close to a corner takes both
 
 // ------------------------------------------------- a cairo image as a buffer
@@ -77,11 +78,17 @@ static int frame_top(const struct skin *k)
 	return k->border + k->title;
 }
 
+// (a square skin's is a bar to resize by)
+static int frame_bottom(const struct skin *k)
+{
+	return k->bottom ? k->bottom : k->border;
+}
+
 static void frame_size(struct view *view, int *fw, int *fh)
 {
 	const struct skin *k = skin_of(view);
 	*fw = view->frame_w + 2 * k->border;
-	*fh = view->frame_h + frame_top(k) + k->border;
+	*fh = view->frame_h + frame_top(k) + frame_bottom(k);
 }
 
 // the top corners' radius now: square at the screen's edge
@@ -95,6 +102,8 @@ static int corner_radius(struct view *view)
 // in a maximized window, whose border is off the screen.
 static int title_middle(const struct skin *k, bool maximized, int height)
 {
+	if (k->square) // (its last line is the black one under the bar)
+		return k->border + (k->title - 1 - height) / 2;
 	return k->solid && !maximized ? (frame_top(k) - height) / 2 : k->border + (k->title - height) / 2;
 }
 
@@ -102,7 +111,9 @@ static int title_middle(const struct skin *k, bool maximized, int height)
 static struct wlr_box button_box(const struct skin *k, int fw, bool maximized, enum frame_part part)
 {
 	int x = fw - k->border - k->button_right - k->button_w; // close
-	if (part == PART_MENU)
+	if (k->square && part != PART_CLOSE) // the other two at the left
+		x = k->border + k->button_right + (part == PART_MAXIMIZE ? k->button_w + k->button_gap : 0);
+	else if (part == PART_MENU)
 		x = k->border + k->button_right;
 	else if (part == PART_MAXIMIZE)
 		x -= k->button_w + k->button_gap;
@@ -115,7 +126,8 @@ void view_frame_insets(struct view *view, int *left, int *top, int *right, int *
 {
 	bool on = view->ssd && !view->fullscreen;
 	const struct skin *k = skin_of(view);
-	*left = *right = *bottom = on ? k->border : 0;
+	*left = *right = on ? k->border : 0;
+	*bottom = on ? frame_bottom(k) : 0;
 	*top = on ? frame_top(k) : 0;
 }
 
@@ -506,6 +518,88 @@ static void draw_flat(struct view *view, cairo_t *cr, int fw, int fh, const char
 	draw_title(cr, s, active, view->maximized, title, text_x, room - text_x, k->title_centered ? fw : 0, PANGO_WEIGHT_SEMIBOLD);
 }
 
+// ---- a square skin's frame (NeXTSTEP's)
+
+// a box with a light edge at its top and left and a dark one opposite
+static void raised(cairo_t *cr, const float face[4], const float tl[4], const float br[4], int x, int y, int w, int h)
+{
+	fill(cr, br, x, y, w, h);
+	fill(cr, tl, x, y, w - 1, h - 1);
+	fill(cr, face, x + 1, y + 1, w - 2, h - 2);
+}
+
+// a button is 15x15 with its black edge; its symbol 12x12, inside the bevel
+static void draw_square_button(cairo_t *cr, const struct settings *s, int fw, enum frame_part part,
+		bool pressed, bool maximized)
+{
+	// # black, d dark gray
+	static const char *const closing[12] = {
+		"............", ".#d......d#.", ".d#d....d#d.", "..d#d..d#d..", "...d#dd#d...", "....d##d....",
+		"....d##d....", "...d#dd#d...", "..d#d..d#d..", ".d#d....d#d.", ".#d......d#.", "............",
+	};
+	static const char *const minimize[12] = { // a small window
+		"............", ".##########.", ".##########.", ".##########.", ".#........#.", ".#........#.",
+		".#........#.", ".#........#.", ".#........#.", ".#........#.", ".##########.", "............",
+	};
+	// (NeXTSTEP has none: a big window behind a small one, and the other way round)
+	static const char *const maximize[12] = {
+		"............", ".##########.", ".#dddddddd#.", ".#dddddddd#.", ".#dddddddd#.", ".#dddd#####.",
+		".#dddd#...#.", ".#dddd#...#.", ".#dddd#...#.", ".#dddd#...#.", ".##########.", "............",
+	};
+	static const char *const restore[12] = {
+		"............", ".##########.", ".#........#.", ".#........#.", ".#........#.", ".#....#####.",
+		".#....#ddd#.", ".#....#ddd#.", ".#....#ddd#.", ".#....#ddd#.", ".##########.", "............",
+	};
+	const struct wlr_box b = button_box(&s->skin, fw, maximized, part);
+	fill(cr, s->dark, b.x, b.y, b.width, b.height);
+	raised(cr, pressed ? s->highlight : s->face, pressed ? s->shadow : s->highlight, pressed ? s->highlight : s->shadow,
+			b.x, b.y, b.width - 1, b.height - 1);
+	const char *const *rows = part == PART_CLOSE ? closing : part == PART_MINIMIZE ? minimize : maximized ? restore : maximize;
+	const int gx = b.x + (b.width - 1 - 12) / 2, gy = b.y + (b.height - 1 - 12) / 2;
+	for (int y = 0; y < 12; ++y)
+		for (int x = 0; x < 12; ++x)
+			if (rows[y][x] != '.')
+				fill(cr, rows[y][x] == '#' ? s->dark : s->shadow, gx + x, gy + y, 1, 1);
+}
+
+static void draw_square(struct view *view, cairo_t *cr, int fw, int fh, const char *title, bool with_title)
+{
+	const struct settings *s = &view->server->settings;
+	const struct skin *k = &s->skin;
+	const bool active = view->frame_active;
+	const int b = k->border, low = frame_bottom(k);
+
+	cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
+	fill(cr, s->dark, 0, 0, fw, fh);
+
+	// the bar along the bottom, with a groove where each corner begins
+	const int by = fh - low, bh = low - b, bw = fw - 2 * b;
+	const int end = bw > 3 * RESIZE_END ? RESIZE_END : bw / 3;
+	fill(cr, s->face, b, by, bw, bh);
+	fill(cr, s->shadow, b, by, bw, 1);
+	fill(cr, s->highlight, b, by + 1, bw, 1);
+	for (int i = 0; i < 2; ++i) {
+		const int x = i ? fw - b - end - 2 : b + end;
+		fill(cr, s->shadow, x, by + 2, 1, bh - 2);
+		fill(cr, s->highlight, x + 1, by + 2, 1, bh - 2);
+	}
+	if (!with_title)
+		return;
+
+	// the title bar, with a black line under it
+	const float *face = active ? s->active_title : s->inactive_title;
+	raised(cr, face, active ? s->light : s->highlight, s->shadow, b, b, bw, k->title - 1);
+
+	const enum frame_part pressed = view->frame_pressed;
+	draw_square_button(cr, s, fw, PART_MINIMIZE, pressed == PART_MINIMIZE, view->maximized);
+	draw_square_button(cr, s, fw, PART_MAXIMIZE, pressed == PART_MAXIMIZE, view->maximized);
+	draw_square_button(cr, s, fw, PART_CLOSE, pressed == PART_CLOSE, view->maximized);
+
+	const struct wlr_box left = button_box(k, fw, view->maximized, PART_MAXIMIZE);
+	const int text_x = left.x + left.width + 6, room = button_box(k, fw, view->maximized, PART_CLOSE).x - 6;
+	draw_title(cr, s, active, view->maximized, title, text_x, room - text_x, k->title_centered ? fw : 0, PANGO_WEIGHT_BOLD);
+}
+
 // (in frame coordinates; each strip is drawn through its own window on them)
 static void draw(struct view *view, cairo_t *cr, int fw, int fh, const char *title, bool with_title)
 {
@@ -514,6 +608,10 @@ static void draw(struct view *view, cairo_t *cr, int fw, int fh, const char *tit
 	bool active = view->frame_active;
 	if (k->flat) {
 		draw_flat(view, cr, fw, fh, title, with_title);
+		return;
+	}
+	if (k->square) {
+		draw_square(view, cr, fw, fh, title, with_title);
 		return;
 	}
 
@@ -613,7 +711,7 @@ void frame_update(struct view *view)
 	// (the edges only change with the size)
 	// (or, a flat skin's line, with whether the window is the active one)
 	bool edges = geo.width != view->frame_w || geo.height != view->frame_h || scale != view->frame_scale
-			|| (skin_of(view)->flat && (view->frame_drawn_active != view->frame_active));
+			|| ((skin_of(view)->flat || skin_of(view)->square) && (view->frame_drawn_active != view->frame_active));
 	view->frame_scale = scale;
 	view->frame_w = geo.width;
 	view->frame_h = geo.height;
@@ -626,7 +724,7 @@ void frame_update(struct view *view)
 	int fw, fh;
 	frame_size(view, &fw, &fh);
 	const struct skin *k = skin_of(view);
-	const int border = k->border, top = frame_top(k), margin = k->resize_margin;
+	const int border = k->border, top = frame_top(k), low = frame_bottom(k), margin = k->resize_margin;
 	wlr_scene_node_set_position(&view->frame_tree->node, -border, -top);
 	wlr_scene_node_set_position(&view->resize_zone->node, -margin, -margin);
 	// no resizing from the edges of a maximized window
@@ -636,9 +734,9 @@ void frame_update(struct view *view)
 	// the strips: top (with the title bar), bottom, left, right
 	const struct wlr_box strips[4] = {
 		{0, 0, fw, top},
-		{0, fh - border, fw, border},
-		{0, top, border, fh - top - border},
-		{fw - border, top, border, fh - top - border},
+		{0, fh - low, fw, low},
+		{0, top, border, fh - top - low},
+		{fw - border, top, border, fh - top - low},
 	};
 	for (int i = 0; i < (edges ? 4 : 1); ++i) {
 		const struct wlr_box *b = &strips[i];
@@ -753,13 +851,14 @@ enum frame_part frame_part_at(struct view *view, double lx, double ly, uint32_t 
 		return PART_TITLE; // the border of a maximized window: nothing to resize
 
 	bool left = fx < border, right = fx >= fw - border;
-	bool top = fy < border || past_corner, bottom = fy >= fh - border;
+	bool top = fy < border || past_corner, bottom = fy >= fh - frame_bottom(k);
 	if (!left && !right && !top && !bottom)
 		return PART_NONE; // inside (the program's hole)
 	// near a corner, an edge resizes both ways
 	if (top || bottom) {
-		left = left || fx < CORNER;
-		right = right || fx >= fw - CORNER;
+		const int corner = bottom && k->square ? border + RESIZE_END : CORNER;
+		left = left || fx < corner;
+		right = right || fx >= fw - corner;
 	}
 	if (left || right) {
 		top = top || fy < CORNER;

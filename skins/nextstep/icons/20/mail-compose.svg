@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="#1a1a1a" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="ga8f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f6f6" /><stop offset="1" stop-color="#9c9c9c" /></linearGradient><linearGradient id="gffc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf1d4" /><stop offset="1" stop-color="#c8a45c" /></linearGradient></defs>
+<mask id="m1" maskUnits="userSpaceOnUse" x="0" y="0" width="20" height="20"><path fill="#fff" stroke="none" d="M0 0L20 0L20 20L0 20Z" />
+<path d="M11 10L20 10L20 20L11 20Z" fill="#000" stroke="none" />
+</mask><g mask="url(#m1)"><path d="M4.17 4.5L15.91 4.5C16.79 4.5 17.5 5.17 17.5 5.99L17.5 13.83C17.5 14.75 16.79 15.5 15.91 15.5L4.17 15.5C3.25 15.5 2.5 14.75 2.5 13.83L2.5 5.99C2.5 5.17 3.25 4.5 4.17 4.5Z" fill="url(#ga8f)" stroke-width="1.08" />
+<path d="M3 5.54L10.17 10.67L17.02 5.54" stroke-width="1.08" />
+</g><g stroke-width="2.91"><path d="M11.16 17.84L11.59 15.56L16.48 10.43C16.66 10.22 16.91 10.11 17.18 10.11C17.44 10.11 17.72 10.22 17.92 10.43L18.12 10.61C18.33 10.8 18.45 11.06 18.45 11.34C18.45 11.62 18.33 11.88 18.12 12.08L13.16 17.35Z" fill="url(#gffc)" stroke="#3b2c10" stroke-width="1.33" />
+</g>
+</svg>

@@ -14,8 +14,48 @@ FocusScope {
     implicitHeight: 18
     activeFocusOnTab: true
 
+    Pixels95 {
+        visible: Theme.square
+        anchors.verticalCenter: parent.verticalCenter
+        readonly property var on: [
+            "     ddddd     ",
+            "   dd#####dd   ",
+            "  d##.....d.d  ",
+            " d#d..WWWW...W ",
+            " d#.WWWWWWWW.W ",
+            "d#..WWWWWWWW..W",
+            "d#.WWWWWWWWWW.W",
+            "d#.WWWWWWWWWW.W",
+            "d#.WWWWWWWWWW.W",
+            "d#.WWWWWWWWWW.W",
+            " dd.WWWWWWWW.W ",
+            " d..WWWWWWWW.W ",
+            "  d...WWWW..W  ",
+            "    W.....WW   ",
+            "     WWWWW     ",
+        ]
+        readonly property var off: [
+            "     ddddd     ",
+            "   dd#####dd   ",
+            "  d##.....d.d  ",
+            " d#d.........W ",
+            " d#..........W ",
+            "d#............W",
+            "d#..........W.W",
+            "d#..........W.W",
+            "d#..........W.W",
+            "d#..........W.W",
+            " dd..........W ",
+            " d...........W ",
+            "  d.........W  ",
+            "    W.....WW   ",
+            "     WWWWW     ",
+        ]
+        rows: radio.checked ? on : off
+    }
     Canvas {
         id: circle
+        visible: !Theme.square
         width: 12
         height: 12
         anchors.verticalCenter: parent.verticalCenter

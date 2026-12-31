@@ -529,14 +529,14 @@ PropertySheet {
                 face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8
                 x: 10; y: 8
                 width: 230; height: 70
-                PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; active: false; text: "Inactive Window" }
+                PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; square: sheet.shownSkin.square === true; active: false; text: "Inactive Window" }
             }
 
             PreviewBevel {
                 face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8
                 x: 26; y: 32
                 width: 250; height: 116
-                PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; active: true; text: "Active Window" }
+                PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; square: sheet.shownSkin.square === true; active: true; text: "Active Window" }
 
                 // menu bar: Normal / Disabled / Selected
                 Rectangle {
@@ -551,7 +551,7 @@ PropertySheet {
                         Text { text: "Disabled"; color: Wayland95Settings.edgeColors(sheet.shownColors.menu).shadow; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                         Rectangle {
                             width: selText.implicitWidth + 8; height: 15
-                            color: sheet.shownColors.selection
+                            color: sheet.shownSkin.square ? sheet.shownColors.menuSelection : sheet.shownColors.selection
                             Text { id: selText; anchors.centerIn: parent; text: "Selected"; color: sheet.shownColors.selectionText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                         }
                     }
@@ -582,7 +582,7 @@ PropertySheet {
                 face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8
                 x: 150; y: 88
                 width: 150; height: 64
-                PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; active: true; text: "Message Box" }
+                PreviewTitle { colors: sheet.shownColors; flat: sheet.shownSkin.flat; square: sheet.shownSkin.square === true; active: true; text: "Message Box" }
                 Text { x: 10; y: 24; text: "Message Text"; color: sheet.shownColors.windowText; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSize }
                 PreviewBevel {
                     face: sheet.shownColors.face; flat: sheet.shownSkin.flat; corner: sheet.shownColors.captionClose ? 3 : 8

@@ -18,7 +18,7 @@ Item {
     implicitHeight: label.implicitHeight
 
     Text {
-        visible: !root.enabled && !Theme.flat && root.art === ""
+        visible: !root.enabled && !Theme.flat && !Theme.square && root.art === ""
         x: 1; y: 1
         text: root.text
         color: Theme.highlight

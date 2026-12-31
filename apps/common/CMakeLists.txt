@@ -41,13 +41,16 @@ qt_add_qml_module(win95ui
         CurvedStart95.qml
         Mark95.qml
         FileIcon95.qml
+        SquareTitleButton95.qml
         TabWidget95.qml
         Slider95.qml
         VSlider95.qml
         SpinArrows95.qml
         SpinBox95.qml
         MiniCalendar95.qml
+        Pixels95.qml
         ProgressBar95.qml
+        ReturnMark95.qml
         SizeGrip95.qml
         ScreenSaverView.qml
         SaverStarfield.qml

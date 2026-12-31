@@ -25,6 +25,13 @@ License: OFL-1.1
 Comment: Inter, JetBrains Mono and Space Grotesk; each one's licence is beside
  it (OFL-*.txt)
 
+Files: skins/nextstep/fonts/*
+Copyright: 2010 Google Corporation
+ 2012 Red Hat, Inc.
+License: OFL-1.1
+Comment: Liberation Sans under another name (tests/renamefont.py); its licence is
+ beside it (OFL-Liberation.txt)
+
 Files: skins/solaris-11/fonts/*
 Copyright: 2003 Bitstream, Inc. (Bitstream Vera)
 License: Bitstream-Vera

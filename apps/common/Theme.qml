@@ -109,6 +109,13 @@ QtObject {
     readonly property color alert: c.alert || "#ff0000"
     readonly property color taskbar: c.taskbar || c.face
 
+    // ---- a square skin (Style=square): Windows 95's 3D edges, with NeXTSTEP's
+    // shapes: menus of raised rows, a scroll bar's arrows side by side, a mark
+    // on the default button. (Its `shadow` has to be read as text; the edges'
+    // own is edgeShadow.)
+    readonly property bool square: skin.square === true
+    readonly property color edgeShadow: c.edgeShadow || c.shadow
+
     // ---- a flat skin whose controls are shaded from top to bottom: it has a
     // buttonTop (then all of these). Rectangle.gradient takes a null one.
     readonly property bool shaded: flat && !!c.buttonTop
@@ -139,6 +146,7 @@ QtObject {
     readonly property color captionClose: c.captionClose || c.face
     readonly property bool titleCentered: skin.titleCentered
     // a progress bar's, and a chosen menu entry's
+    readonly property bool solidProgress: shaded || square // one bar, not blocks
     readonly property color progress: c.progress || (flat ? accent : selection)
     readonly property color menuSelection: c.menuSelection || c.selection
 
@@ -157,7 +165,7 @@ QtObject {
     readonly property int taskbarRadius: skin.taskbarRadius
     // the title bar of a dialog drawn inside a window, and how much taller
     // than Windows 95's (18) that makes it
-    readonly property int dialogTitleHeight: flat ? 24 : 18
+    readonly property int dialogTitleHeight: flat ? 24 : square ? 22 : 18
     readonly property int dialogExtraHeight: dialogTitleHeight - 18
 
     // generic stand-ins for MS Sans Serif / Fixedsys

@@ -147,6 +147,7 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 	char line[1024], group[64] = "";
 	bool format = false, name = false, style = false, have[NSCHEME] = {0};
 	bool frame_active = false, frame_inactive = false, accent = false;
+	int edges = 0; // of a square skin's four bevel colours
 	bool edge = false, inner = false, closing = false, maximize = false, minimize = false;
 	while (fgets(line, sizeof line, f)) {
 		char *l = trim(line);
@@ -166,7 +167,8 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 			else if (strcmp(key, "Name") == 0) name = *value;
 			else if (strcmp(key, "Style") == 0) {
 				s->flat = strcmp(value, "flat") == 0;
-				style = s->flat || strcmp(value, "bevel") == 0;
+				s->square = strcmp(value, "square") == 0;
+				style = s->flat || s->square || strcmp(value, "bevel") == 0;
 			}
 		} else if (strcmp(group, "Colors") == 0) {
 			float c[4];
@@ -189,6 +191,10 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 			else if (strcmp(key, "inactiveTitleText") == 0) to = s->inactive_title_text;
 			else if (strcmp(key, "frameActive") == 0) to = s->frame_active, frame_active = true;
 			else if (strcmp(key, "frameInactive") == 0) to = s->frame_inactive, frame_inactive = true;
+			else if (strcmp(key, "light") == 0) to = s->light, edges |= 1;
+			else if (strcmp(key, "highlight") == 0) to = s->highlight, edges |= 2;
+			else if (strcmp(key, "edgeShadow") == 0) to = s->shadow, edges |= 4;
+			else if (strcmp(key, "dark") == 0) to = s->dark, edges |= 8;
 			else if (strcmp(key, "accent") == 0) to = s->accent, accent = true;
 			else if (strcmp(key, "frameEdge") == 0) to = s->frame_edge, edge = true;
 			else if (strcmp(key, "frameInner") == 0) to = s->frame_inner, inner = true;
@@ -207,6 +213,7 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 				return false;
 			}
 			if (strcmp(key, "frameBorder") == 0) s->border = n;
+			else if (strcmp(key, "frameBottom") == 0) s->bottom = n;
 			else if (strcmp(key, "frameTitle") == 0) s->title = n;
 			else if (strcmp(key, "frameRadius") == 0) s->radius = n;
 			else if (strcmp(key, "frameResizeMargin") == 0) s->resize_margin = n;
@@ -226,10 +233,10 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 	}
 	if (!format || !name || !style) {
 		snprintf(why, why_size, "%s", !format ? "its Format isn't 1" : !name ? "it has no Name"
-				: "its Style isn't flat or bevel");
+				: "its Style isn't flat, bevel or square");
 		return false;
 	}
-	for (int i = 0; i < NSCHEME && (s->flat || s->own_colors); ++i)
+	for (int i = 0; i < NSCHEME && (s->flat || s->square || s->own_colors); ++i)
 		if (!have[i]) {
 			snprintf(why, why_size, "Colors/%s is missing", scheme_keys[i]);
 			return false;
@@ -238,6 +245,11 @@ static bool parse(FILE *f, struct skin *s, char fonts[MAX_FONTS][256], char *why
 	s->solid = s->flat && edge && inner;
 	s->colored_buttons = s->flat && closing && maximize && minimize;
 	s->menu_button = s->flat && s->menu_button;
+	if (s->square && edges != 15) {
+		snprintf(why, why_size, "Colors/%s is missing", !(edges & 1) ? "light" : !(edges & 2) ? "highlight"
+				: !(edges & 4) ? "edgeShadow" : "dark");
+		return false;
+	}
 	if (!accent)
 		memcpy(s->accent, s->active_title_text, sizeof s->accent);
 	if (!frame_active)
@@ -275,7 +287,9 @@ bool skin_load(const char *id, struct skin *skin)
 	snprintf(skin->id, sizeof skin->id, "%s", id);
 	// a frame that still works, whatever the numbers: the buttons fit in the
 	// title bar, the corners in it too, and there's an edge to take hold of
-	skin->border = at_least(skin->border, skin->solid ? 4 : skin->flat ? 1 : 3);
+	skin->border = at_least(skin->border, skin->solid ? 4 : skin->flat || skin->square ? 1 : 3);
+	// (its bar has two edges and something between them)
+	skin->bottom = skin->square ? at_least(skin->bottom, 6) : 0;
 	skin->button_w = at_least(skin->button_w, 12);
 	skin->button_h = at_least(skin->button_h, 12);
 	skin->title = at_least(skin->title, skin->button_h + 2);

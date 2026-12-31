@@ -105,12 +105,18 @@ FocusScope {
 
                 width: label.implicitWidth + 16
                 height: tabs.tabHeight + (selected ? 2 : 0)
-                y: selected && !Theme.flat ? -2 : 0
+                y: selected && !Theme.flat && !Theme.square ? -2 : 0
                 z: selected ? 1 : 0
 
+                Bevel { // a square skin's: a row of joined buttons, the chosen one white
+                    visible: Theme.square
+                    width: parent.width
+                    height: tabs.tabHeight
+                    face: tab.selected ? Theme.highlight : Theme.face
+                }
                 Item {
                     anchors.fill: parent
-                    visible: !Theme.flat
+                    visible: !Theme.flat && !Theme.square
                     Rectangle { // face, covering the page's top edge when selected
                         x: 1; y: 1
                         width: parent.width - 2
@@ -152,7 +158,7 @@ FocusScope {
                     id: label
                     anchors.centerIn: parent
                     // (in the middle of the tab, without the 2 pixels the selected one is over the page)
-                    anchors.verticalCenterOffset: Theme.shaded ? (tab.selected ? -1 : 0) : Theme.flat ? (tab.selected ? -2 : -1) : tab.selected ? -1 : 1
+                    anchors.verticalCenterOffset: Theme.shaded || Theme.square ? (tab.selected ? -1 : 0) : Theme.flat ? (tab.selected ? -2 : -1) : tab.selected ? -1 : 1
                     text: tab.modelData
                     color: Theme.flat && tab.selected ? Theme.accentText : tabs.textColor
                     font.family: tabs.fontFamily

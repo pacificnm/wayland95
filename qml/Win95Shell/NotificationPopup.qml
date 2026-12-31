@@ -42,7 +42,7 @@ Item {
     // the little title bar
     Ui.TitleFill95 {
         id: titleBar
-        x: Theme.flat ? 1 : 3
+        x: Theme.flat || Ui.Theme.square ? 1 : 3
         y: x
         width: parent.width - 2 * x
         height: Ui.Theme.dialogTitleHeight
@@ -59,7 +59,20 @@ Item {
             font.pixelSize: Theme.fontSize
             font.bold: true
         }
+        Ui.SquareTitleButton95 {
+            visible: Ui.Theme.square
+            anchors.right: parent.right
+            anchors.rightMargin: 3
+            y: 3
+            down: squareClose.pressed
+            MouseArea {
+                id: squareClose
+                anchors.fill: parent
+                onClicked: Notifications.dismiss(popup.n.id)
+            }
+        }
         Ui.Button95 {
+            visible: !Ui.Theme.square
             anchors.right: parent.right
             anchors.rightMargin: Theme.flat ? 7 : 2
             anchors.verticalCenter: parent.verticalCenter

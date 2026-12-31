@@ -13,6 +13,8 @@ Rectangle {
     width: parent.width - 6
     height: 16
     property bool flat: false
+    // a square skin's: the title in the middle, a button at each end
+    property bool square: false
     // a skin whose title bars shade downwards, with buttons in colors of their own
     readonly property bool shaded: flat && !!colors.captionClose
     readonly property var buttonColors: [colors.captionMinimize, colors.captionMaximize, colors.captionClose]
@@ -24,7 +26,7 @@ Rectangle {
     }
 
     Text {
-        x: title.shaded ? Math.max(3, Math.min(Math.round((title.width - width) / 2), title.width - 54 - width)) : 3
+        x: title.square ? Math.round((title.width - width) / 2) : title.shaded ? Math.max(3, Math.min(Math.round((title.width - width) / 2), title.width - 54 - width)) : 3
         anchors.verticalCenter: parent.verticalCenter
         text: title.text
         color: title.active ? title.colors.activeTitleText : title.colors.inactiveTitleText
@@ -32,7 +34,33 @@ Rectangle {
         font.pixelSize: Theme.fontSize
         font.bold: true
     }
+    Repeater {
+        model: title.square ? 3 : 0
+        PreviewBevel {
+            required property int index
+            x: index === 2 ? title.width - 14 : 2 + 14 * index
+            y: 2
+            width: 12
+            height: 12
+            face: title.colors.face
+            Text {
+                visible: parent.index === 2
+                anchors.centerIn: parent
+                text: "✕"
+                color: title.colors.windowText
+                font.pixelSize: 8
+            }
+            Rectangle {
+                visible: parent.index < 2
+                x: 3; y: 3
+                width: 6; height: 6
+                color: parent.index ? title.colors.windowText : "transparent"
+                border.color: title.colors.windowText
+            }
+        }
+    }
     Row {
+        visible: !title.square
         anchors.right: parent.right
         anchors.rightMargin: 2
         anchors.verticalCenter: parent.verticalCenter

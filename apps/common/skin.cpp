@@ -130,9 +130,10 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
     if (s.name.isEmpty())
         return fail(QStringLiteral("it has no Name"));
     const QString style = values.value(QStringLiteral("Skin/Style"));
-    if (style != QLatin1String("flat") && style != QLatin1String("bevel"))
-        return fail(QStringLiteral("its Style isn't flat or bevel"));
+    if (style != QLatin1String("flat") && style != QLatin1String("bevel") && style != QLatin1String("square"))
+        return fail(QStringLiteral("its Style isn't flat, bevel or square"));
     s.flat = style == QLatin1String("flat");
+    s.square = style == QLatin1String("square");
 
     for (auto it = values.cbegin(); it != values.cend(); ++it) {
         if (it.key().startsWith(QLatin1String("Colors/"))) {
@@ -148,8 +149,12 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
             s.metrics.insert(it.key().mid(8), n);
         }
     }
-    if (s.flat || s.ownColors())
+    if (s.flat || s.square || s.ownColors())
         for (const char *key : kSchemeKeys)
+            if (!s.colors.contains(QLatin1String(key)))
+                return fail(QStringLiteral("Colors/%1 is missing").arg(QLatin1String(key)));
+    if (s.square)
+        for (const char *key : {"light", "highlight", "edgeShadow", "dark"})
             if (!s.colors.contains(QLatin1String(key)))
                 return fail(QStringLiteral("Colors/%1 is missing").arg(QLatin1String(key)));
 
@@ -178,7 +183,7 @@ bool Skin::load(const QString &id, Skin *skin, QString *error)
     s.sidebar = values.value(QStringLiteral("StartMenu/Sidebar")) != QLatin1String("false");
     s.startLabel = values.value(QStringLiteral("StartMenu/Label"));
     s.startCurved = s.flat && values.value(QStringLiteral("StartMenu/Button")) == QLatin1String("curved");
-    s.titleCentered = s.flat && values.value(QStringLiteral("Frame/Title")) == QLatin1String("center");
+    s.titleCentered = (s.flat || s.square) && values.value(QStringLiteral("Frame/Title")) == QLatin1String("center");
     s.heading = values.value(QStringLiteral("StartMenu/Heading"));
     // (names are looked up, so nothing outside the folder is ever named)
     const auto icons = [&folder](const char *sub) {
@@ -233,6 +238,7 @@ QVariantMap Skin::style() const
     QVariantMap map{
         {QStringLiteral("id"), id},
         {QStringLiteral("flat"), flat},
+        {QStringLiteral("square"), square},
         {QStringLiteral("fontFamily"), fontFamily},
         {QStringLiteral("headingFamily"), headingFamily},
         {QStringLiteral("clockFamily"), clockFamily},

@@ -27,8 +27,10 @@ FocusScope {
     // a skin can have a line of text above the entries instead of the
     // sidebar, and rounded corners the entries keep clear of
     readonly property var skin: Ui.Theme.skin
-    readonly property int pad: Theme.flat && Ui.Theme.panelRadius > 3 ? 8 : 3
-    readonly property int headingHeight: skin.heading ? sz(30) : 0
+    readonly property int pad: Theme.flat && Ui.Theme.panelRadius > 3 ? 8 : edge
+    // the edge round the rows (a square skin's: a black line)
+    readonly property int edge: Ui.Theme.square ? 1 : 3
+    readonly property int headingHeight: !skin.heading ? 0 : Ui.Theme.square ? sz(22) : sz(30)
     readonly property int listTop: pad + headingHeight
     width: sidebar.width + 2 * pad + sz(168)
     height: listTop + mainHeight + pad
@@ -194,23 +196,23 @@ FocusScope {
                 w = Math.max(w, metrics.advanceWidth(list[j].label || ""));
             }
             var colWidth = Math.max(sz(140), Math.ceil(sz(34) + w + 24));
-            var fit = Math.max(1, Math.floor((screenH - 6) / subRowHeight));
+            var fit = Math.max(1, Math.floor((screenH - 2 * edge) / subRowHeight));
             var rows = Math.min(list.length, fit);
             var cols = Math.ceil(list.length / rows);
-            var width = cols * colWidth + 6, height = rows * subRowHeight + 6;
+            var width = cols * colWidth + 2 * edge, height = rows * subRowHeight + 2 * edge;
 
             var x, y;
             if (k === 1) {
-                x = menu.width - 3;
-                y = rowY(path[0]) - 3; // (its first entry beside this one)
+                x = menu.width - edge;
+                y = rowY(path[0]) - edge; // (its first entry beside this one)
             } else {
                 var prev = out[k - 2];
                 var at = path[k - 1];
-                x = prev.x + 3 + (Math.floor(at / prev.rows) + 1) * prev.colWidth;
+                x = prev.x + edge + (Math.floor(at / prev.rows) + 1) * prev.colWidth;
                 y = prev.y + (at % prev.rows) * subRowHeight;
                 // no room on the right: open to the left instead
                 if (origin.x + x + width > screenW)
-                    x = prev.x + 3 + Math.floor(at / prev.rows) * prev.colWidth - width + 3;
+                    x = prev.x + edge + Math.floor(at / prev.rows) * prev.colWidth - width + edge;
             }
             x = Math.max(-origin.x, Math.min(x, screenW - origin.x - width));
             y = Math.max(-origin.y, Math.min(y, screenH - origin.y - height));
@@ -424,8 +426,28 @@ FocusScope {
 
     Bevel { anchors.fill: parent; raised: true; face: Theme.menu; role: "popup" }
 
+    // a square skin's: a title bar, as its menus have
+    Rectangle {
+        visible: Ui.Theme.square && menu.headingHeight > 0
+        x: menu.pad
+        y: menu.pad
+        width: parent.width - 2 * menu.pad
+        height: menu.headingHeight
+        color: Theme.titleActiveStart
+        Rectangle { width: parent.width; height: 1; color: Theme.shadow }
+        Rectangle { width: 1; height: parent.height; color: Theme.shadow }
+        Text {
+            x: 7
+            anchors.verticalCenter: parent.verticalCenter
+            text: menu.skin.heading
+            color: Theme.titleTextActive
+            font.family: Ui.Theme.headingFamily
+            font.pixelSize: menu.fontSize
+            font.bold: true
+        }
+    }
     Text {
-        visible: menu.headingHeight > 0
+        visible: menu.headingHeight > 0 && !Ui.Theme.square
         x: menu.pad + 8
         y: menu.pad
         height: menu.headingHeight
@@ -470,8 +492,8 @@ FocusScope {
         var l = levels[level - 1];
         if (!l)
             return;
-        showItemMenu(level, i, l.x + 3 + Math.floor(i / l.rows) * l.colWidth + sz(24),
-                     l.y + 3 + (i % l.rows + 1) * subRowHeight);
+        showItemMenu(level, i, l.x + edge + Math.floor(i / l.rows) * l.colWidth + sz(24),
+                     l.y + edge + (i % l.rows + 1) * subRowHeight);
     }
     function openAsRoot(e) {
         close();
@@ -585,9 +607,15 @@ FocusScope {
                     Rectangle { visible: !Theme.flat; width: row.width - 4; height: 1; color: Theme.highlight }
                 }
 
+                Ui.Bevel { // a square skin's rows are raised
+                    anchors.fill: parent
+                    visible: Ui.Theme.square && !row.modelData.separator
+                    style: "raised"
+                    face: row.highlighted ? Ui.Theme.menuSelection : Theme.menu
+                }
                 Rectangle {
                     anchors.fill: parent
-                    visible: row.highlighted
+                    visible: row.highlighted && !Ui.Theme.square
                     color: Ui.Theme.menuSelection
                     radius: Ui.Theme.selectionRadius
                     border.width: Theme.flat ? 1 : 0
@@ -677,14 +705,20 @@ FocusScope {
                     readonly property bool highlighted: menu.hots[flyout.level] === index
                     readonly property bool hasIcon: !!modelData.iconSource
 
-                    x: 3 + Math.floor(index / flyout.rows) * flyout.colWidth
-                    y: 3 + (index % flyout.rows) * menu.subRowHeight
+                    x: menu.edge + Math.floor(index / flyout.rows) * flyout.colWidth
+                    y: menu.edge + (index % flyout.rows) * menu.subRowHeight
                     width: flyout.colWidth
                     height: menu.subRowHeight
 
+                    Ui.Bevel {
+                        anchors.fill: parent
+                        visible: Ui.Theme.square
+                        style: "raised"
+                        face: subRow.highlighted ? Ui.Theme.menuSelection : Theme.menu
+                    }
                     Rectangle {
                         anchors.fill: parent
-                        visible: subRow.highlighted
+                        visible: subRow.highlighted && !Ui.Theme.square
                         color: Ui.Theme.menuSelection
                         radius: Ui.Theme.selectionRadius
                         border.width: Theme.flat ? 1 : 0
@@ -714,7 +748,7 @@ FocusScope {
                     }
                     // disabled entries get the etched look
                     Text {
-                        visible: !subRow.enabledEntry && !subRow.highlighted
+                        visible: !subRow.enabledEntry && !subRow.highlighted && !Ui.Theme.square
                         x: subLabel.x + 1; y: subLabel.y + 1
                         text: subRow.modelData.label
                         color: Theme.highlight

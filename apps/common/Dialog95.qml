@@ -90,7 +90,7 @@ FocusScope {
         TitleFill95 {
             id: titleBar
             visible: !dialog.embedded
-            x: Theme.flat ? 1 : 3
+            x: Theme.flat || Theme.square ? 1 : 3
             y: dialog.embedded ? 0 : x
             width: parent.width - 2 * x
             height: dialog.embedded ? 0 : Theme.dialogTitleHeight
@@ -122,12 +122,13 @@ FocusScope {
             Item {
                 id: closeButton
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.flat ? 7 : 2
+                anchors.rightMargin: Theme.flat ? 7 : Theme.square ? 3 : 2
                 anchors.verticalCenter: parent.verticalCenter
-                width: 16
-                height: 14
+                anchors.verticalCenterOffset: Theme.square ? -0.5 : 0 // (the title's last line is the one under it)
+                width: Theme.square ? 15 : 16
+                height: Theme.square ? 15 : 14
                 readonly property bool down: closeMouse.pressed && closeMouse.containsMouse
-                Bevel { anchors.fill: parent; style: closeButton.down ? "pressed" : "raised"; visible: !Theme.coloredButtons }
+                Bevel { anchors.fill: parent; style: closeButton.down ? "pressed" : "raised"; visible: !Theme.coloredButtons && !Theme.square }
                 Rectangle { // as the window frames' (compositor/decoration.c)
                     visible: Theme.coloredButtons
                     anchors.fill: parent
@@ -139,7 +140,9 @@ FocusScope {
                         GradientStop { position: 1; color: Qt.tint(Theme.captionClose, "#1fffffff") }
                     }
                 }
+                SquareTitleButton95 { visible: Theme.square; down: closeButton.down }
                 Mark95 {
+                    visible: !Theme.square
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: closeButton.down ? 1 : 0
                     anchors.verticalCenterOffset: closeButton.down ? 1 : 0

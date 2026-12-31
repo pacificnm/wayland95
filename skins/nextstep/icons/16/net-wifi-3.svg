@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#1a1a1a" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="ga8f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f6f6" /><stop offset="1" stop-color="#9c9c9c" /></linearGradient></defs>
+<path d="M2.56 10.27L3.44 10.27C3.75 10.27 4 10.57 4 10.93L4 12.93C4 13.3 3.75 13.6 3.44 13.6L2.56 13.6C2.25 13.6 2 13.3 2 12.93L2 10.93C2 10.57 2.25 10.27 2.56 10.27Z" fill="#1a1a1a" stroke="none" />
+<path d="M5.56 7.47L6.44 7.47C6.75 7.47 7 7.77 7 8.13L7 12.93C7 13.3 6.75 13.6 6.44 13.6L5.56 13.6C5.25 13.6 5 13.3 5 12.93L5 8.13C5 7.77 5.25 7.47 5.56 7.47Z" fill="#1a1a1a" stroke="none" />
+<path d="M8.83 4.67L10.17 4.67C10.63 4.67 11 4.97 11 5.33L11 12.93C11 13.3 10.63 13.6 10.17 13.6L8.83 13.6C8.37 13.6 8 13.3 8 12.93L8 5.33C8 4.97 8.37 4.67 8.83 4.67Z" fill="#1a1a1a" stroke="none" />
+<path d="M12.56 1.87L13.44 1.87C13.75 1.87 14 2.17 14 2.53L14 12.93C14 13.3 13.75 13.6 13.44 13.6L12.56 13.6C12.25 13.6 12 13.3 12 12.93L12 2.53C12 2.17 12.25 1.87 12.56 1.87Z" fill="url(#ga8f)" stroke="none" />
+</svg>

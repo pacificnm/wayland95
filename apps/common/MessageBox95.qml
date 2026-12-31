@@ -63,7 +63,7 @@ FocusScope {
 
         TitleFill95 {
             id: titleBar
-            x: Theme.flat ? 1 : 3
+            x: Theme.flat || Theme.square ? 1 : 3
             y: x
             width: parent.width - 2 * x
             height: Theme.dialogTitleHeight

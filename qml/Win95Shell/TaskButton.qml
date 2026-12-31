@@ -43,7 +43,7 @@ Item {
     }
 
     // (pressed in, the icon and text move with the button face)
-    readonly property int shift: taskButton.active && !Theme.flat ? 1 : 0
+    readonly property int shift: taskButton.active && !Theme.flat && !Ui.Theme.square ? 1 : 0
     readonly property int inset: Theme.flat ? 4 : 0 // clear of a rounded corner
     Image {
         id: appIcon

@@ -29,12 +29,12 @@ AppElement {
         color: "transparent"
         border.color: Theme.dark
         border.width: 1
-        visible: !Theme.flat && button.framed
+        visible: !Theme.flat && !Theme.square && button.framed
     }
     Bevel {
         anchors.fill: parent
-        anchors.margins: !Theme.flat && button.framed ? 1 : 0
-        style: button.down ? "thinSunken" : "raised"
+        anchors.margins: !Theme.flat && !Theme.square && button.framed ? 1 : 0
+        style: !button.down ? "raised" : Theme.square ? "pressed" : "thinSunken"
         face: button.fillColor
         role: "button"
         active: button.accented
@@ -47,6 +47,11 @@ AppElement {
         color: "transparent"
         radius: Math.min(Theme.buttonRadius, Math.floor(Math.min(width, height) / 2))
         border.color: Theme.accent
+    }
+
+    ReturnMark95 {
+        shown: button.isDefault && !button.outranked && button.enabled
+        room: (button.width - content.width) / 2
     }
 
     // its icon and text, side by side in the middle
@@ -70,7 +75,7 @@ AppElement {
             height: label.height
             // (disabled: the etched look, a light copy one pixel down and right)
             Text {
-                visible: !button.enabled && !Theme.flat
+                visible: !button.enabled && !Theme.flat && !Theme.square
                 x: 1
                 y: 1
                 width: label.width

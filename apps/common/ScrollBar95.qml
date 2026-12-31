@@ -13,6 +13,9 @@ Item {
 
     readonly property bool vertical: orientation === Qt.Vertical
     readonly property int buttonSize: 16
+    // where the trough starts: a square skin's arrows are side by side, at
+    // the bottom of an upright bar and the left of a flat one
+    readonly property int troughStart: !Theme.square ? buttonSize : vertical ? 0 : 2 * buttonSize
 
     implicitWidth: vertical ? 16 : 100
     implicitHeight: vertical ? 100 : 16
@@ -58,8 +61,8 @@ Item {
     // trough: the classic white/gray checkerboard
     Canvas {
         id: trough
-        x: bar.vertical ? 0 : bar.buttonSize
-        y: bar.vertical ? bar.buttonSize : 0
+        x: bar.vertical ? 0 : bar.troughStart
+        y: bar.vertical ? bar.troughStart : 0
         width: bar.vertical ? bar.width : bar.width - 2 * bar.buttonSize
         height: bar.vertical ? bar.height - 2 * bar.buttonSize : bar.height
         readonly property real length: bar.vertical ? height : width
@@ -71,7 +74,7 @@ Item {
             }
             ctx.fillStyle = Theme.face;
             ctx.fillRect(0, 0, width, height);
-            ctx.fillStyle = Theme.highlight;
+            ctx.fillStyle = Theme.square ? Theme.edgeShadow : Theme.highlight;
             for (var yy = 0; yy < height; ++yy)
                 for (var xx = yy % 2; xx < width; xx += 2)
                     ctx.fillRect(xx, yy, 1, 1);
@@ -83,6 +86,8 @@ Item {
         onFaceColorChanged: requestPaint()
         property bool flat: Theme.flat
         onFlatChanged: requestPaint()
+        property bool square: Theme.square
+        onSquareChanged: requestPaint()
 
         MouseArea {
             id: troughMouse
@@ -116,6 +121,18 @@ Item {
         height: bar.vertical ? length : bar.height
 
         Bevel { anchors.fill: parent; style: "raised"; visible: !Theme.flat }
+        Pixels95 { // a square skin's: a hollow in its middle
+            visible: Theme.square && thumb.length >= 14
+            anchors.centerIn: parent
+            rows: [
+                " d### ",
+                "d#dddd",
+                "#dd...",
+                "#d..WW",
+                "#d.WWW",
+                " d.WW ",
+            ]
+        }
         Rectangle { // a shaded one's: as wide as the bar
             visible: Theme.shaded
             anchors.fill: parent
@@ -166,8 +183,25 @@ Item {
         width: bar.buttonSize
         height: bar.buttonSize
         readonly property bool down: arrowMouse.pressed && arrowMouse.containsMouse
-        Bevel { anchors.fill: parent; style: arrowButton.down ? "thinSunken" : "raised"; role: "button"; visible: !Theme.flat || arrowButton.down || Theme.shaded }
+        Bevel { anchors.fill: parent; style: !arrowButton.down ? "raised" : Theme.square ? "pressed" : "thinSunken"; role: "button"; visible: !Theme.flat || arrowButton.down || Theme.shaded }
+        Pixels95 {
+            visible: Theme.square
+            anchors.centerIn: parent
+            rotation: ({ "▲": 0, "▶": 90, "▼": 180, "◀": 270 })[arrowButton.glyph]
+            rows: [
+                "    d    ",
+                "    #    ",
+                "   d#d   ",
+                "   ###   ",
+                "  d###d  ",
+                "  #####  ",
+                " d#####d ",
+                " ####### ",
+                "d#######d",
+            ]
+        }
         Mark95 {
+            visible: !Theme.square
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: arrowButton.down ? 1 : 0
             anchors.verticalCenterOffset: arrowButton.down ? 1 : 0
@@ -188,12 +222,12 @@ Item {
 
     ArrowButton {
         x: 0
-        y: 0
+        y: bar.vertical && Theme.square ? bar.height - 2 * bar.buttonSize : 0
         glyph: bar.vertical ? "▲" : "◀"
         onStepped: bar.scrollBy(-bar.stepSize)
     }
     ArrowButton {
-        x: bar.vertical ? 0 : bar.width - bar.buttonSize
+        x: bar.vertical ? 0 : Theme.square ? bar.buttonSize : bar.width - bar.buttonSize
         y: bar.vertical ? bar.height - bar.buttonSize : 0
         glyph: bar.vertical ? "▼" : "▶"
         onStepped: bar.scrollBy(bar.stepSize)

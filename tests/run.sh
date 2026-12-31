@@ -1129,16 +1129,16 @@ ShowClock=true"
     # With 45, then with one: the notification area and the clock are the same.
     # (All in one minute, or the clock itself is another.)
     k=$(date +%-S); [ "$k" -lt 20 ] || sleep $((61 - k))
-    for skin in windows95 home-panel solaris-11; do many $skin $skin-45; done
+    for skin in windows95 home-panel nextstep solaris-11; do many $skin $skin-45; done
     k=$(date +%H:%M)
     pointer move:1100,$TASKBAR_Y wait:1.2; shot tip
     expect_color "and pointing at it shows its title above it" tip 1093 755 ffffbf
     pointer click:1107,$TASKBAR_Y wait:0.5
     query list | grep -q "^W45|.*minimized"; expect_true $? "with 45, a click on the last one's narrow button minimizes it" "$(query list | grep W45)"
     query activate W1; for n in $(seq 2 45); do query close W$n; done; sleep 0.8
-    for skin in windows95 home-panel solaris-11; do many $skin $skin-1; done
+    for skin in windows95 home-panel nextstep solaris-11; do many $skin $skin-1; done
     [ "$k" = "$(date +%H:%M)" ] || say "(the clock turned meanwhile)"
-    for skin in windows95 home-panel solaris-11; do
+    for skin in windows95 home-panel nextstep solaris-11; do
         off=$(magick compare -fuzz 1% -metric AE "$WORK/$SUITE-$skin-45.png[153x30+1127+769]" "$WORK/$SUITE-$skin-1.png[153x30+1127+769]" null: 2>&1 | cut -d' ' -f1)
         [ "$off" = 0 ]; expect_true $? "$skin: with 45 windows open none of their buttons is over the notification area or the clock" "$off pixels differ: $SUITE-$skin-45.png, $SUITE-$skin-1.png"
     done
@@ -1170,10 +1170,10 @@ suite_layout() {
     export -f layout_one
     local skin n found
     n=$(echo $LAYOUT_PROGRAMS $LAYOUT_APPLETS | wc -w)
-    for skin in windows95 home-panel solaris-11; do
+    for skin in windows95 home-panel nextstep solaris-11; do
         { printf "$skin %s\n" $LAYOUT_PROGRAMS; printf "$skin control %s\n" $LAYOUT_APPLETS; }
     done | xargs -P 4 -L1 bash -c 'layout_one "$@"' _
-    for skin in windows95 home-panel solaris-11; do
+    for skin in windows95 home-panel nextstep solaris-11; do
         found=$(cat "$WORK/layout/$skin"-*/found | grep -c '|done|')
         [ "$found" = "$n" ]; expect_true $? "$skin: all $n programs and Control Panel pages were looked at" "$found: missing $(grep -Ls '|done|' "$WORK/layout/$skin"-*/found | tr '\n' ' ')"
         found=$(cat "$WORK/layout/$skin"-*/found | grep -v '|done|' | sort -u)
@@ -1188,7 +1188,7 @@ suite_traylayout() {
     local POWER_SUPPLY=$WORK/layout/power # (with a battery)
     mkdir -p "$POWER_SUPPLY/AC" "$POWER_SUPPLY/BAT0"
     echo Mains >"$POWER_SUPPLY/AC/type"; echo Battery >"$POWER_SUPPLY/BAT0/type"; battery 0 Discharging 91
-    for skin in windows95 home-panel solaris-11; do
+    for skin in windows95 home-panel nextstep solaris-11; do
         fresh; settings_write "[Appearance]
 Skin=$skin
 [Taskbar]
@@ -6409,12 +6409,12 @@ suite_x11sharp() {
 suite_skins() {
     say "skins: window frames, live switching, missing and broken skins"
     local dir=$WORK/skins good=$REPO/skins/home-panel b reason
-    mkdir -p "$dir"; ln -sfn "$good" "$dir/home-panel"; ln -sfn "$REPO/skins/solaris-11" "$dir/solaris-11"
+    mkdir -p "$dir"; ln -sfn "$good" "$dir/home-panel"; ln -sfn "$REPO/skins/solaris-11" "$dir/solaris-11"; ln -sfn "$REPO/skins/nextstep" "$dir/nextstep"
     local -A why=(
         [no-format]="its Format isn't 1" [format-2]="its Format isn't 1" [no-name]="it has no Name"
-        [odd-style]="its Style isn't flat or bevel" [bad-color]="Colors/accent isn't a color: cyan"
+        [odd-style]="its Style isn't flat, bevel or square" [bad-color]="Colors/accent isn't a color: cyan"
         [no-face]="Colors/face is missing" [bad-metric]="Metrics/frameTitle isn't a number from 0 to 200: -4"
-        [huge-metric]="Metrics/frameTitle isn't a number from 0 to 200: 900" [empty]="its Format isn't 1")
+        [huge-metric]="Metrics/frameTitle isn't a number from 0 to 200: 900" [no-edge]="Colors/edgeShadow is missing" [empty]="its Format isn't 1")
     for b in "${!why[@]}"; do mkdir -p "$dir/$b"; done
     sed '/^Format=/d' "$good/skin.ini" >"$dir/no-format/skin.ini"
     sed 's/^Format=.*/Format=2/' "$good/skin.ini" >"$dir/format-2/skin.ini"
@@ -6425,13 +6425,14 @@ suite_skins() {
     sed 's/^frameTitle=.*/frameTitle=-4/' "$good/skin.ini" >"$dir/bad-metric/skin.ini"
     sed 's/^frameTitle=.*/frameTitle=900/' "$good/skin.ini" >"$dir/huge-metric/skin.ini"
     : >"$dir/empty/skin.ini"
+    sed '/^edgeShadow=/d' "$REPO/skins/nextstep/skin.ini" >"$dir/no-edge/skin.ini"
     # one with 3D edges, the scheme's colors and a taller title bar
     mkdir -p "$dir/tall"; printf '[Skin]\nFormat=1\nName=Tall\nStyle=bevel\n[Metrics]\nframeTitle=40\n' >"$dir/tall/skin.ini"
 
     local unread; unread=$(python3 -I "$HERE/readable.py")
     expect_true $? "every skin's text can be read on its colors, and no program's text is left black" "$unread"
     unread=$(python3 -I "$HERE/skinicons.py")
-    expect_true $? "Home Panel and Solaris 11 have a drawing for every icon the desktop uses" "$unread"
+    expect_true $? "Home Panel, Solaris 11 and NeXTSTEP have a drawing for every icon the desktop uses" "$unread"
     export WAYLAND95_SKINS_DIR=$dir
     fresh
     unset WAYLAND95_SKINS_DIR
@@ -6522,6 +6523,31 @@ Skin=solaris-11"
     pointer click:$((5 + 10)),15 wait:0.5; away
     [ "$(size_of A)" = "630x770" ]; expect_true $? "a click on the menu button at the left moves and resizes nothing" "size $(size_of A)"
 
+    # NeXTSTEP: a black line round the window, a title bar of 22 with buttons of
+    # 15 at both ends, a bar of 9 along the bottom to resize by
+    settings_write "[Appearance]
+Skin=nextstep"
+    [ "$(size_of A)" = "638x768" ]; expect_true $? "NeXTSTEP: its frame fits the half too" "size $(size_of A), expected 638x768"
+    away; shot next
+    expect_color "a black line round it" next 200 0 000000
+    expect_color "the title bar's light edge" next 200 1 aaaaaa
+    expect_color "black in the active window" next 200 10 000000
+    expect_color "its dark edge" next 200 21 555555
+    expect_color "the minimize button at the left, 3 from the top" next 8 4 ffffff
+    expect_color "maximize beside it" next 25 4 ffffff
+    expect_color "close at the right" next 625 4 ffffff
+    expect_color "as far from the bottom" next 625 18 000000
+    expect_color "the bar along the bottom: a dark line" next 300 791 555555
+    expect_color "a light one" next 300 792 ffffff
+    expect_color "then gray" next 300 795 aaaaaa
+    expect_color "a groove where the left corner begins" next 29 796 555555
+    expect_color "and the right one" next 610 796 ffffff
+    expect_color "with the black line under it" next 300 799 000000
+    pointer click:28,11 wait:0.6
+    [ "$(size_of A)" = "1280x778" ]; expect_true $? "its maximize button, at the left, maximizes" "size $(size_of A), expected 1280x778"
+    pointer click:26,10 wait:0.6
+    [ "$(size_of A)" = "638x768" ]; expect_true $? "and restores" "size $(size_of A), expected 638x768"
+
     # a skin with 3D edges and the scheme's colors
     settings_write "[Appearance]
 Skin=tall
@@ -6549,7 +6575,7 @@ suite_skinswitch() {
     [ -x "$SHELL_BIN" ] || { bad "win95shell" "not built"; return; }
     # beside Home Panel, the same with one icon only: Start's
     local dir=$WORK/switchskins; mkdir -p "$dir/partial/icons"
-    ln -sfn "$REPO/skins/home-panel" "$dir/home-panel"; ln -sfn "$REPO/skins/solaris-11" "$dir/solaris-11"
+    ln -sfn "$REPO/skins/home-panel" "$dir/home-panel"; ln -sfn "$REPO/skins/solaris-11" "$dir/solaris-11"; ln -sfn "$REPO/skins/nextstep" "$dir/nextstep"
     sed 's/^Name=.*/Name=Partial/' "$REPO/skins/home-panel/skin.ini" >"$dir/partial/skin.ini"
     cp "$REPO/skins/home-panel/icons/start.svg" "$dir/partial/icons/"
     export WAYLAND95_SKINS_DIR=$dir
@@ -6720,7 +6746,7 @@ suite_studiobuttons() {
     rm -rf "$STHOME"; mkdir -p "$STHOME"; cp "$REPO/tests/studio/buttons.w95proj" "$STHOME/"
     export WAYLAND95_SKINS_DIR=$REPO/skins
     local skin
-    for skin in none home-panel solaris-11; do
+    for skin in none home-panel solaris-11 nextstep; do
         settings_write "[Appearance]
 Skin=$skin"
         sleep 0.6

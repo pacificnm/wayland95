@@ -1226,9 +1226,10 @@ up next to the shell first, then on `$PATH`.
   - **Display:** wallpaper (from ~/Pictures and the system wallpaper
     folders, or Browse...), Center, Tile or Stretch, and background color,
     with a preview monitor. **Appearance:** the **Skin**, the whole look:
-    Windows 95, Home Panel (dark, rounded, with a floating taskbar) or
+    Windows 95, Home Panel (dark, rounded, with a floating taskbar),
     Solaris 11 (GNOME 2 with the Nimbus theme: pale and shaded, with colored
-    window buttons). A skin has its own colors and wallpaper, and yours are
+    window buttons) or NeXTSTEP (black and grays, square edges, a button at
+    each end of the title bar). A skin has its own colors and wallpaper, and yours are
     back when you leave it: see
     [skins/README.md](skins/README.md). 17 color schemes, plus your own
     colors for the desktop, title bars (two-color gradients), 3D objects,

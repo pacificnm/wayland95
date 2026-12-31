@@ -20,16 +20,33 @@ FocusScope {
 
     Bevel {
         id: square
-        width: 13
-        height: 13
+        width: Theme.square ? 15 : 13
+        height: width
         anchors.verticalCenter: parent.verticalCenter
-        style: "sunken"
-        face: Theme.flat && box.checked ? Theme.accentFill : Theme.window
+        style: Theme.square ? "raised" : "sunken"
+        face: Theme.square ? Theme.face : Theme.flat && box.checked ? Theme.accentFill : Theme.window
         role: "check"
         active: box.checked
 
+        Pixels95 {
+            visible: Theme.square && box.checked
+            x: 3
+            y: 2
+            rows: [
+                "        W",
+                "       W#",
+                "      W#d",
+                "W#   W#d ",
+                "W#  W#d  ",
+                "W#dW#d   ",
+                "WdW#d    ",
+                "WW#d     ",
+                "W#d      ",
+                " #d      ",
+            ]
+        }
         Mark95 {
-            visible: box.checked
+            visible: box.checked && !Theme.square
             anchors.centerIn: parent
             text: "✔"
             font.pixelSize: 10

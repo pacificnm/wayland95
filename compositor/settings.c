@@ -218,6 +218,12 @@ static void load(struct server *server)
 		memcpy(s->inactive_title_text, k->inactive_title_text, sizeof s->face);
 	}
 	derive_edges(s);
+	if (s->skin.square) {
+		memcpy(s->light, s->skin.light, sizeof s->face);
+		memcpy(s->highlight, s->skin.highlight, sizeof s->face);
+		memcpy(s->shadow, s->skin.shadow, sizeof s->face);
+		memcpy(s->dark, s->skin.dark, sizeof s->face);
+	}
 }
 
 // --------------------------------------------------------------- keyboards

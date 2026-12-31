@@ -21,13 +21,13 @@ FocusScope {
         color: "transparent"
         border.color: Theme.dark
         border.width: 1
-        visible: !Theme.flat && (button.isDefault || button.activeFocus)
+        visible: !Theme.flat && !Theme.square && (button.isDefault || button.activeFocus)
     }
 
     Bevel {
         anchors.fill: parent
-        anchors.margins: !Theme.flat && (button.isDefault || button.activeFocus) ? 1 : 0
-        style: button.down ? "thinSunken" : "raised"
+        anchors.margins: !Theme.flat && !Theme.square && (button.isDefault || button.activeFocus) ? 1 : 0
+        style: !button.down ? "raised" : Theme.square ? "pressed" : "thinSunken"
         role: "button"
         active: button.isDefault && button.enabled
     }
@@ -41,6 +41,11 @@ FocusScope {
         enabled: button.enabled
         color: Theme.flat && button.isDefault ? Theme.accentText : Theme.text
         bold: Theme.flat && button.isDefault && !Theme.shaded
+    }
+
+    ReturnMark95 {
+        shown: button.isDefault && button.enabled
+        room: (button.width - label.implicitWidth) / 2
     }
 
     // with a flat skin, the keyboard's button has a brighter line round it;

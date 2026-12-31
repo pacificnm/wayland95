@@ -181,8 +181,9 @@ FocusScope {
                     GradientStop { position: 1; color: Theme.titleActiveEnd }
                 }
                 Text {
-                    x: 4
-                    width: parent.width - 60
+                    x: Theme.square ? 36 : 4
+                    width: parent.width - (Theme.square ? 72 : 60)
+                    horizontalAlignment: Theme.square ? Text.AlignHCenter : Text.AlignLeft
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight
                     text: designer.form ? (designer.form.props.title || designer.form.name) : ""
@@ -191,7 +192,11 @@ FocusScope {
                     font.pixelSize: Theme.fontSize
                     font.bold: true
                 }
+                SquareTitleButton95 { visible: Theme.square; x: 1; y: 1; kind: "minimize" }
+                SquareTitleButton95 { visible: Theme.square; x: 18; y: 1; kind: "maximize" }
+                SquareTitleButton95 { visible: Theme.square; x: parent.width - 16; y: 1 }
                 Row {
+                    visible: !Theme.square
                     anchors.right: parent.right
                     anchors.rightMargin: 2
                     anchors.verticalCenter: parent.verticalCenter

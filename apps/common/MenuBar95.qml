@@ -65,6 +65,12 @@ Item {
                     filled: false
                     role: "button"
                     visible: (bar.openIndex === title.index || titleMouse.containsMouse) && !Theme.shaded
+                             && !(Theme.square && bar.openIndex === title.index)
+                }
+                Bevel { // a square skin's: the open menu's title is on
+                    visible: Theme.square && bar.openIndex === title.index
+                    anchors.fill: parent
+                    face: Theme.menuSelection
                 }
                 Rectangle { // a shaded skin's: the open menu's title chosen, like an entry
                     visible: Theme.shaded && (bar.openIndex === title.index || titleMouse.containsMouse)
@@ -74,8 +80,8 @@ Item {
                 Text {
                     id: label
                     anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: bar.openIndex === title.index ? 1 : 0
-                    anchors.verticalCenterOffset: bar.openIndex === title.index ? 1 : 0
+                    anchors.horizontalCenterOffset: bar.openIndex === title.index && !Theme.square ? 1 : 0
+                    anchors.verticalCenterOffset: bar.openIndex === title.index && !Theme.square ? 1 : 0
                     text: title.modelData.title
                     color: Theme.flat && bar.openIndex === title.index ? (Theme.shaded ? Theme.selectionText : Theme.accentText) : Theme.menuText
                     font.family: Theme.fontFamily

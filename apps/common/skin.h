@@ -22,6 +22,7 @@ public:
     QString name = QStringLiteral("Windows 95");
     QString folder;                  // "" for the built-in values
     bool flat = false;               // thin lines and rounded corners, not Win95's 3D edges
+    bool square = false;             // 3D edges too, but NeXTSTEP's shapes (Style=square)
     QHash<QString, QColor> colors;   // empty: the color scheme's
     QHash<QString, int> metrics;
     QString fontFamily = QStringLiteral("Liberation Sans");

@@ -93,6 +93,16 @@ FocusScope {
                 ctx.fill();
                 return;
             }
+            if (Theme.square) { // a raised block, with a notch
+                var w = width, h = height;
+                ctx.fillStyle = Theme.dark; ctx.fillRect(0, 0, w, h);
+                ctx.fillStyle = Theme.highlight; ctx.fillRect(0, 0, w - 1, h - 1);
+                ctx.fillStyle = Theme.edgeShadow; ctx.fillRect(1, 1, w - 2, h - 2);
+                ctx.fillStyle = Theme.face; ctx.fillRect(1, 1, w - 3, h - 3);
+                ctx.fillStyle = Theme.edgeShadow; ctx.fillRect(3, 5, w - 7, 1);
+                ctx.fillStyle = Theme.highlight; ctx.fillRect(3, 6, w - 7, 1);
+                return;
+            }
             var w = width, h = height, tip = 5;
             ctx.fillStyle = Theme.face;
             ctx.beginPath();

@@ -34,8 +34,8 @@ Item {
         id: content
         visible: !startButton.curved
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: startButton.pushed && !Theme.flat ? 1 : 0
-        anchors.verticalCenterOffset: startButton.pushed && !Theme.flat ? 1 : 0
+        anchors.horizontalCenterOffset: startButton.pushed && !Theme.flat && !Ui.Theme.square ? 1 : 0
+        anchors.verticalCenterOffset: startButton.pushed && !Theme.flat && !Ui.Theme.square ? 1 : 0
         spacing: 4
 
         // generic four-color square, standing in for the real Windows logo
@@ -67,7 +67,7 @@ Item {
 
     // the dotted focus rectangle Win95 draws while the menu is open
     Loader {
-        active: startButton.active && !Theme.flat
+        active: startButton.active && !Theme.flat && !Ui.Theme.square
         anchors.fill: parent
         anchors.margins: 4
         sourceComponent: Canvas {

@@ -10,6 +10,7 @@ frames, the taskbar, the Start menu and every Wayland 95 program.
 | `windows95` | Windows 95, the default: the 3D edges, and any of the color schemes |
 | `home-panel` | Home Panel: dark, thin lines, rounded corners, cyan for what's active |
 | `solaris-11` | Solaris 11's desktop, GNOME 2 with the Nimbus theme: pale blue-gray, shaded buttons, colored window buttons |
+| `nextstep` | NeXTSTEP 3's desktop: black and two grays, square 3D edges, black title bars with a button at each end, a bar along the bottom to resize by |
 
 A skin is data only: a folder named after its id (`a`-`z`, `0`-`9` and `-`)
 with a `skin.ini` and the files it names. Nothing in it is ever run.
@@ -22,7 +23,8 @@ folder instead, for tests.) Installing skins from files isn't there yet.
 `key=value` lines in groups; a line that starts with `;` is a comment.
 
 - **[Skin]** `Format=1`, `Name` (shown in the list) and `Style`: `bevel` (Win95's
-  3D edges) or `flat` (thin lines, rounded corners).
+  3D edges), `flat` (thin lines, rounded corners) or `square` (3D edges with
+  NeXTSTEP's shapes, below).
 - **[Colors]** `#rrggbb` or `#aarrggbb`. Leave the group out to use the color
   scheme's. With it, these are needed: `face`, `window`, `windowText`, `menu`,
   `menuText`, `selection`, `selectionText`, `activeTitle`, `activeTitle2`,
@@ -60,6 +62,18 @@ used only if all of its colors are there:
   own color in the active window; `captionMenu` adds a window menu button at the left.
 - `menuSelection` (a menu's chosen entry), `progress`, `tip`, `counterFace` (Mines).
 
+A **square** skin, as `nextstep` is, needs `highlight`, `light`, `edgeShadow` and
+`dark` too: its 3D edges, from the lightest to the darkest (`shadow` is for lines
+and less important text, so it has to be dark enough to read). It has:
+
+- Window frames: a line `frameBorder` wide in `dark`, minimize and maximize at the
+  title bar's left end and close at its right, and a bar `frameBottom` high (at
+  least 6) along the bottom, with a groove where each corner to resize by begins.
+- Controls: a scroll bar's two arrows side by side, menus of raised rows, tabs as
+  a row of buttons, what's chosen or held down in white, a return arrow on the
+  default button. Their small drawings are pixel by pixel (`Pixels95`).
+- The Start menu's `Heading` as a title bar.
+
 A skin that is missing, or has anything wrong in the first three groups, isn't
 used at all: the desktop is Windows 95's and the log says why. The compositor
 ([skin.c](../compositor/skin.c)) and the programs
@@ -94,6 +108,9 @@ dimmed.
 Solaris 11's are the same shapes filled and shaded, with a dark outline
 (`#34495f`), and for the ones seen most, drawings of their own; none is GNOME's
 or Oracle's. `linearGradient` is allowed too.
+
+NeXTSTEP's are Solaris 11's shapes in black and grays with a few quiet colors, and
+drawings of its own for the desktop's; none is NeXT's, nor is its logo there.
 
 In QML, draw one with `SkinIcon { source: Theme.icon(["name"], size) }`; it's
 `""` where the skin has none, and the component draws Windows 95's then.
@@ -151,5 +168,7 @@ colors stand out from its backgrounds and that no `Text` is left without one.
 ## Fonts
 
 Inter, JetBrains Mono and Space Grotesk are under the SIL Open Font License
-(`home-panel/fonts/OFL-*.txt`), DejaVu Sans under Bitstream Vera's
+(`home-panel/fonts/OFL-*.txt`), as is Wayland 95 Sans, which is Liberation Sans
+under a name of its own (`nextstep/fonts/OFL-Liberation.txt`; `Sharp=true` is for
+a family, so a skin with it can't have Windows 95's own font). DejaVu Sans is under Bitstream Vera's
 (`solaris-11/fonts/LICENSE-DejaVu.txt`).

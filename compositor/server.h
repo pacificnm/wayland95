@@ -40,13 +40,18 @@ struct skin {
 	char font[64];
 	bool sharp_text;   // strokes on whole pixels
 	bool flat;       // a thin line, rounded top corners and line symbols, not Win95's bevels
+	// NeXTSTEP's (with bevels too): a black line round it, the title bar raised
+	// with a button at each end, and a bar along the bottom to resize by
+	bool square;
 	bool own_colors; // instead of the colour scheme's
 	int border, title;
+	int bottom;        // the border along the bottom (0: as the others)
 	int radius;        // of the top corners
 	int resize_margin; // invisible grab zone outside the border
 	int button_w, button_h, button_radius, button_gap;
 	int button_right;  // from the title bar's right end
 	float face[4], text[4], accent[4];
+	float light[4], highlight[4], shadow[4], dark[4]; // the bevels' (square skins)
 	float active_title[4], active_title2[4], active_title_text[4];
 	float inactive_title[4], inactive_title2[4], inactive_title_text[4];
 	float frame_active[4], frame_inactive[4]; // the line around the window

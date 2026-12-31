@@ -1,3 +1,9 @@
+wayland95 (0.47.0) trixie; urgency=medium
+
+  * A NeXTSTEP skin (Control Panel > Display > Appearance): black title bars with centered titles, square gray controls, the resize bar along the bottom of windows, a plain slate-blue desktop, and its own icons and font. The taskbar and the Start menu stay as they are; Windows 95 is still the default.
+
+ -- Wayland 95 <wayland95@localhost>  Thu, 31 Dec 2026 05:15:28 -0800
+
 wayland95 (0.46.0) trixie; urgency=medium
 
   * Virtual Machines (Start > Programs > System Tools): runs other computers and their systems with QEMU, old Unix first. A New Machine wizard with settings for Solaris, SunOS, NeXTSTEP, A/UX, HP-UX, AIX, SCO, Xenix, BSD, DOS, Windows and Linux; start, pause and stop, CDs and floppies changed while a machine runs, and snapshots. It needs QEMU (qemu-system-x86, qemu-system-gui, qemu-utils) and your own install discs.

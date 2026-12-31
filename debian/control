@@ -106,7 +106,13 @@ Recommends: fluid-soundfont-gm | timgm6mb-soundfont,
             7zip,
             git,
             gh
-Suggests: unar
+Suggests: unar,
+          qemu-system-x86,
+          qemu-system-gui,
+          qemu-utils,
+          qemu-system-sparc,
+          qemu-system-ppc,
+          qemu-system-misc
 Description: Windows 95-style Wayland desktop
  A complete desktop session in the style of Windows 95: a Wayland
  compositor (wlroots) with Win95 window frames, a taskbar, Start menu and

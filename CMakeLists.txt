@@ -217,6 +217,7 @@ add_subdirectory(apps/portal)   # win95portal (file dialogs for other programs)
 add_subdirectory(apps/keyring)  # win95keyring (the Secret Service), pam_wayland95_keyring
 add_subdirectory(apps/imagewriter) # win95imagewriter (disk images to USB drives)
 add_subdirectory(apps/disks)    # win95disks (Disk Manager: partitions, S.M.A.R.T.)
+add_subdirectory(apps/machines) # win95machines (Virtual Machines: other systems in QEMU)
 add_subdirectory(apps/games)    # win95solitaire, win95mines
 add_subdirectory(apps/repos)    # win95repos
 add_subdirectory(apps/markdown) # win95markdown

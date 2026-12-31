@@ -272,6 +272,20 @@ Canvas {
             rect(22, 14, 9, 17, "#000000"); rect(23, 15, 7, 15, "#000080");
             rect(24, 9, 5, 5, "#000000"); rect(25, 10, 3, 4, "#c0c0c0");
             break;
+        case "machines":
+            // Virtual Machines: a computer with another one on its screen
+            frame(2, 1, 28, 21, "#c0c0c0");
+            rect(3, 2, 26, 1, "#ffffff"); rect(3, 2, 1, 19, "#ffffff");
+            rect(3, 20, 26, 1, "#808080"); rect(28, 2, 1, 19, "#808080");
+            frame(5, 4, 22, 15, "#008080");
+            frame(10, 6, 12, 8, "#c0c0c0");
+            rect(12, 8, 8, 4, "#000080");
+            frame(9, 14, 14, 3, "#c0c0c0");
+            frame(1, 22, 30, 8, "#c0c0c0");
+            rect(2, 23, 28, 1, "#ffffff"); rect(2, 28, 28, 1, "#808080");
+            rect(4, 25, 3, 2, "#00c000");
+            frame(17, 24, 11, 3, "#808080");
+            break;
         case "volume":
             // a speaker with sound waves
             frame(5, 12, 6, 9, "#c0c0c0");

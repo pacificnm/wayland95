@@ -48,6 +48,7 @@ const Own ownList[] = {
     { "System Tools", "Disk Manager", "disks", "win95disks" },
     { "System Tools", "Image Writer", "imagewriter", "win95imagewriter" },
     { "System Tools", "System Monitor", "sysmon", "win95sysmon" },
+    { "System Tools", "Virtual Machines", "machines", "win95machines" },
 };
 
 } // namespace

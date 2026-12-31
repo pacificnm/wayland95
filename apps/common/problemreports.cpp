@@ -56,6 +56,7 @@ QString ProblemReports::displayName(const QString &program)
         { QStringLiteral("win95portal"), QStringLiteral("File dialogs (portal)") },
         { QStringLiteral("win95imagewriter"), QStringLiteral("Disk Image Writer") },
         { QStringLiteral("win95disks"), QStringLiteral("Disk Manager") },
+        { QStringLiteral("win95machines"), QStringLiteral("Virtual Machines") },
         { QStringLiteral("win95solitaire"), QStringLiteral("Solitaire") },
         { QStringLiteral("win95mines"), QStringLiteral("Mines") },
         { QStringLiteral("win95repos"), QStringLiteral("Repositories") },

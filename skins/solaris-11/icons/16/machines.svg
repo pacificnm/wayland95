@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#34495f" stroke-linecap="round" stroke-linejoin="round">
+<defs><linearGradient id="ga8f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfdff" /><stop offset="1" stop-color="#9db4ca" /></linearGradient><linearGradient id="gffc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b8" /><stop offset="1" stop-color="#f0982a" /></linearGradient></defs>
+<path d="M2.78 1.5L13.54 1.5C14.07 1.5 14.5 1.98 14.5 2.57L14.5 9.27C14.5 9.95 14.07 10.5 13.54 10.5L2.78 10.5C2.07 10.5 1.5 9.95 1.5 9.27L1.5 2.57C1.5 1.98 2.07 1.5 2.78 1.5Z" fill="url(#ga8f)" stroke-width="1" />
+<path d="M6.05 3.5L10.95 3.5C11.26 3.5 11.5 3.77 11.5 4.09L11.5 6.91C11.5 7.23 11.26 7.5 10.95 7.5L6.05 7.5C5.74 7.5 5.5 7.23 5.5 6.91L5.5 4.09C5.5 3.77 5.74 3.5 6.05 3.5Z" fill="url(#gffc)" stroke="#8a4a00" stroke-width="1" />
+<path d="M6.73 8.5L10.27 8.5" stroke="#8a4a00" stroke-width="1" />
+<path d="M8.5 10.5L8.5 13.36M5.5 13.5L11.5 13.5" stroke-width="1" />
+</svg>

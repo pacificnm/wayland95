@@ -986,6 +986,34 @@ up next to the shell first, then on `$PATH`.
   which asks for the administrator password, so the program itself never
   runs as root. (`WIN95_IMAGEWRITER_LOOP=1` also lists loop devices from
   `udisksctl loop-setup`, for testing without a USB stick.)
+- **Virtual Machines** (`win95machines`, [apps/machines/](apps/machines/)):
+  Start > Programs > System Tools > Virtual Machines. Runs other computers
+  and their systems with QEMU, like VirtualBox: a list of machines, a New
+  Machine wizard with settings for old Unix systems (Solaris, SunOS,
+  NeXTSTEP, A/UX, HP-UX, AIX, SCO, Xenix, BSD), DOS, old Windows and Linux,
+  start, pause, stop, CDs and floppies changed while it runs, and
+  snapshots. You bring the systems: no install discs or ROMs are included.
+  - Each machine runs in QEMU's own window and goes on when the list is
+    closed. The window's close button does nothing (it would be pulling the
+    plug): stop the machine from the list. Ctrl+Alt+G gives the mouse back.
+  - It needs QEMU: `sudo apt install qemu-system-x86 qemu-system-gui
+    qemu-utils` for PCs, `qemu-system-sparc`, `qemu-system-ppc` (AIX) and
+    `qemu-system-misc` (HP-UX, A/UX) for the others. The wizard says which
+    is missing. SunOS, A/UX and AIX need a ROM file as well.
+  - The presets ([presets.json](apps/machines/presets.json)) come from the
+    QEMU manual and people's notes. QEMU accepts every one of them, but the
+    old systems themselves haven't been installed with this program.
+  - A machine is a folder in `~/.local/share/wayland95/machines`:
+    `machine.json`, its disk (`disk.qcow2`) and what QEMU last said
+    (`qemu.log`). Deleting one moves the folder to the Recycle Bin.
+  - How it works: `Machine` ([machine.cpp](apps/machines/src/machine.cpp))
+    makes QEMU's command line (Machine > Show Command) and starts it
+    detached; `MachineManager` talks to each over its QMP socket (`Qmp`) in
+    `$XDG_RUNTIME_DIR/wayland95-machines`. Usage: `win95machines
+    [MACHINE]`, `--list`, `--start MACHINE` (desktop shortcuts), `--command
+    MACHINE`. For tests: `W95_MACHINES_DEBUG=1` logs what it does,
+    `W95_MACHINES_QEMU=folder` has QEMU's programs, and
+    `W95_MACHINES_DISPLAY` is its `-display`.
 - **Disk Manager** (`win95disks`, [apps/disks/](apps/disks/)): Start >
   Programs > System Tools > Disk Manager, or `win95disks [DEVICE]`
   (`--smart DEVICE` opens that disk's health report). Like Windows' Disk

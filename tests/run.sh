@@ -9,7 +9,7 @@
 #                                  windows popups x11 clipboard qt frames snap places alttab
 #                                  settings shell taskbar startitems dialogs notifications clipboardtray session screensaver power
 #                                  capture accessibility windowkeys shellstart timezone network
-#                                  games files filemove find repos markdown markdownscroll startup dbusview drives backup calc email web dbservices nginx samba logon loginscreen studio monitors screen
+#                                  games files filemove find repos markdown markdownscroll startup dbusview drives backup machines calc email web dbservices nginx samba logon loginscreen studio monitors screen
 #                                  classic vscode
 #   LOOK_DIR=folder tests/run.sh look  (and lookprograms, lookcontrol, lookschemes) pictures to compare with another build's (tests/look-compare.sh)
 #   COMPOSITOR=path tests/run.sh   test another build (tests/selftest.sh)
@@ -1150,7 +1150,7 @@ ShowClock=true"
 # narrower than their words: every program and Control Panel page in each skin,
 # all their tabs and dialogs, and the taskbar's pop-ups (tests/tools/w95layout.cpp).
 # (win95keyring has no window: its questions are win95shell's)
-LAYOUT_PROGRAMS="archive athenaeum calc calendar disks email files imagewriter markdown mines netmanager notepad photos repos solitaire studio sysmon terminal tradinglab volume"
+LAYOUT_PROGRAMS="archive athenaeum calc calendar disks email files imagewriter machines markdown mines netmanager notepad photos repos solitaire studio sysmon terminal tradinglab volume"
 LAYOUT_APPLETS="accessibility programs backup bluetooth datetime dbus display firewall fonts hardware keyboard mouse network passwords power printers problems regional services sounds taskbar system"
 layout_one() { # SKIN PROGRAM [APPLET]: until the checker has been everywhere
     local d=$WORK/layout/$1-$2${3:-} p; mkdir -p "$d/config/wayland95" "$d/home"
@@ -4004,6 +4004,92 @@ suite_backup() {
 # --- Calculator (win95calc): the buttons, the keyboard, Copy/Paste, Scientific -----------
 # Standard's keys: 40 apart from x 28 (MC) and y 115 (the 7 row), inside a
 # window whose inside starts at 43,55.
+# --- machines: Virtual Machines, with a stand-in for QEMU (tests/fakes/qemu.py)
+start_machines() { # [ARGS...]
+    XDG_CONFIG_HOME=$CONFIG WAYLAND_DISPLAY=$SOCKET QT_QPA_PLATFORM=wayland DBUS_SESSION_BUS_ADDRESS=$SHELL_BUS \
+        HOME=$VMHOME XDG_DATA_HOME=$VMHOME/data XDG_RUNTIME_DIR=$VMHOME/run W95_MACHINES_QEMU=$VMHOME/qemu W95_FAKE_QEMU_LOG=$VMHOME/log \
+        W95_MACHINES_DEBUG=1 "$BUILD/win95machines" "$@" >>"$WORK/$SUITE-machines.log" 2>&1
+}
+vsaid() { grep -qF -- "machines: $1" "$WORK/$SUITE-machines.log"; }
+vwait() { local i; for i in $(seq 40); do vsaid "$1" && return 0; sleep 0.25; done; return 1; }
+vlast() { grep "^machines: " "$WORK/$SUITE-machines.log" | tail -3 | tr '\n' '~'; }
+qlog() { grep -qE -- "$1" "$VMHOME/log"; }
+vcheck() { vwait "$1"; expect_true $? "$2" "$(vlast)"; } # TEXT NAME
+suite_machines() {
+    say "machines: Virtual Machines (win95machines): the wizard, start, pause, discs, snapshots, stop, a machine that fails, delete"
+    [ -x "$BUILD/win95machines" ] || { bad "win95machines" "not built"; return; }
+    fresh
+    start_shell || return
+    VMHOME=$WORK/vm; mkdir -p "$VMHOME/qemu" "$VMHOME/run" "$VMHOME/data"; chmod 700 "$VMHOME/run"; : >"$VMHOME/log"
+    # (the program's own runtime folder is the test's, so its window needs the socket there)
+    ln -sf "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$SOCKET" "$VMHOME/run/$SOCKET"
+    local t; for t in qemu-img qemu-system-i386 qemu-system-sparc; do ln -sf "$HERE/fakes/qemu.py" "$VMHOME/qemu/$t"; done
+    local M=$VMHOME/data/wayland95/machines/dos-freedos
+    start_machines & PIDS+=($!)
+    vwait ready; expect_true $? "Virtual Machines opens" "$(tail -3 "$WORK/$SUITE-machines.log")"
+    sleep 1; away; shot empty
+
+    # New: DOS is the 12th system; its name, size and files as they're offered
+    pointer key:ctrl+n wait:0.5 key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down key:Down wait:0.3
+    shot wizard
+    pointer key:Return wait:0.4 key:Return wait:0.4 key:Return wait:0.5
+    vcheck "dos-freedos is ready" "the New Machine wizard makes a DOS machine"
+    qlog "^qemu-img create -q -f qcow2 $M/disk.qcow2 500M$"; expect_true $? "with a 500 MB disk" "$(tail -2 "$VMHOME/log")"
+
+    # Start: the PC asked for
+    pointer click:193,95
+    vcheck "dos-freedos is running" "Start runs it"
+    qlog "^qemu-system-i386 .*-accel tcg -cpu 486 -m 32 .*-boot order=cad "; expect_true $? "as a 486 with 32 MB, from the disk, floppy or CD" "$(grep system "$VMHOME/log")"
+    away; shot running
+    pointer click:249,95
+    vcheck "dos-freedos is paused" "Pause"
+    pointer click:249,95 wait:0.6
+    qlog "^qmp cont$"; expect_true $? "Continue" "$(tail -2 "$VMHOME/log")"
+
+    # a floppy while it runs: Machine > Floppy > Insert Image
+    truncate -s 1440K "$VMHOME/disk 2.img"
+    pointer click:70,64 wait:0.4 key:Down key:Down key:Down key:Down key:Down key:Down key:Right wait:0.3 key:Return wait:0.5
+    pointer key:ctrl+a "type:$VMHOME/disk 2.img" key:Return wait:0.5
+    vcheck "dos-freedos has $VMHOME/disk 2.img in its floppy" "Machine > Floppy puts an image in while it runs"
+    qlog "^qmp blockdev-change-medium $VMHOME/disk 2.img True raw floppy read-only$"; expect_true $? "(QEMU was told, read-only)" "$(tail -2 "$VMHOME/log")"
+
+    # a snapshot of it running, then back to it
+    pointer click:375,95 wait:0.5 key:ctrl+a type:Before key:Return
+    vcheck "dos-freedos has the snapshot Before (running)" "a snapshot while it runs"
+    pointer wait:0.3 click:204,390 wait:0.4 key:Return
+    vcheck "dos-freedos went back to Before" "and going back to it"
+    [ "$(grep -oE '(savevm|loadvm) snap-[0-9]+' "$VMHOME/log" | cut -d' ' -f2 | sort -u | wc -l)" = 1 ]
+    expect_true $? "(the same one, by QEMU's log)" "$(grep vm "$VMHOME/log" | tail -2)"
+
+    # another window finds it running; a second one isn't opened
+    start_machines --list >/dev/null
+    grep -q "^dos-freedos.running.DOS, FreeDOS$" "$WORK/$SUITE-machines.log"; expect_true $? "win95machines --list says it's running" "$(tail -2 "$WORK/$SUITE-machines.log")"
+    start_machines; sleep 0.5
+    [ "$(windows_of win95machines)" = 1 ]; expect_true $? "starting the program again shows the window there is" "$(windows_of win95machines) windows"
+
+    # Stop: it asks first
+    pointer click:306,95 wait:0.5; shot stop
+    ! qlog "^qmp quit"; expect_true $? "Stop asks first" "it was turned off"
+    pointer key:Return
+    vcheck "dos-freedos is off" "then turns it off"
+    ! vsaid "dos-freedos failed"; expect_true $? "(which isn't a failure)" "$(vlast)"
+
+    # Settings, with Escape after a tab was clicked, then a change
+    pointer click:130,95 wait:0.5 click:355,140 wait:0.3; shot settings
+    pointer key:Escape wait:0.4 click:130,95 wait:0.5 click:355,140 wait:0.3 type:-fake-crash key:Return wait:0.5
+    grep -q '"extra": "-fake-crash"' "$M/machine.json"; expect_true $? "Settings > Advanced: more QEMU options are kept" "$(grep extra "$M/machine.json")"
+    pointer click:193,95
+    vcheck "dos-freedos failed: The machine stopped unexpectedly.  the made-up error" "a QEMU that ends by itself: its error is shown"
+    away; shot failed
+    pointer key:Return wait:0.3
+
+    # Delete: to the Recycle Bin, never without asking
+    pointer click:150,140 wait:0.2 key:Delete wait:0.5
+    [ -d "$M" ]; expect_true $? "Delete asks first" "it's gone"
+    pointer key:Return
+    vcheck "dos-freedos was deleted" "then deletes it"
+    [ ! -e "$M" ] && [ -e "$VMHOME/data/Trash/files/dos-freedos/disk.qcow2" ]; expect_true $? "to the Recycle Bin" "$(ls -R "$VMHOME/data" | tr '\n' ' ' | cut -c1-300)"
+}
 cbtn() { echo "$((43 + 28 + 40 * $1)),$((55 + 115 + 33 * $2))"; } # COLUMN ROW
 cshows() { grep "calc: " "$WORK/$SUITE-calc.log" | tail -1 | sed 's/.*calc: //'; }
 suite_calc() {
@@ -6869,6 +6955,7 @@ suite_lookapps2() {
     look_app win95keyring; look keyring; look_close
     look_app win95netmanager; look netmanager; look_close
     look_app win95disks; look disks; look_close
+    look_app win95machines; look machines; look_close
     look_app win95email; look email; look_close
     look_app win95repos; look repos; look_close
     look_app win95web about:blank; sleep 1; look web; look_close
@@ -6894,7 +6981,7 @@ $(echo "$colors" | tr ' ' '\n')"
     done < <(python3 -I "$HERE/schemes.py" "$REPO/apps/common/wayland95settings.cpp")
 }
 
-ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings taskbar layout traylayout shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup dbusview drives backup calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioforms studiodebug studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
+ALL=(input firefox windows popups x11 x11sharp clipboard qt frames skins skinswitch snap places programlook alttab settings taskbar layout traylayout shell startitems dialogs notifications clipboardtray session screensaver power capture accessibility windowkeys shellstart timezone network games files filemove find repos markdown markdownscroll startup dbusview drives backup machines calc email web dbservices nginx samba logon loginscreen studio studioplayer studiobuttons studiomcp studiopanes studioforms studiodebug studioicons studioimport studioapi studioai studiograph studiostock studiogit studiochats studioassist studiohelp monitors screen classic vscode)
 # none may be left off that list (but the look* ones, which only make pictures)
 for s in $(declare -F | sed -n 's/^declare -f suite_//p' | grep -v '^look'); do
     case " ${ALL[*]} " in *" $s "*) ;; *) echo "suite_$s isn't in ALL: a full run would leave it out" >&2; exit 2 ;; esac

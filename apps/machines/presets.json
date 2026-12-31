@@ -1,0 +1,121 @@
+{
+    "comment": "The New Machine wizard's systems, in its order. memory and disk are in MB; maxMemory and maxDisk are what the system or the emulated computer can take. 'fast' uses the processor itself (KVM) where there is one. 'rom': \"needed\" or \"optional\" (romHint says which). 'about' is for the wizard, 'install' is shown beside the machine. Settings come from the QEMU manual and from people's notes on installing each system; see README.md for which have been tried.",
+    "presets": [
+        {
+            "id": "solaris-sparc", "group": "Unix", "name": "Solaris 2.6 (SPARC)", "icon": "sun",
+            "about": "A Sun SPARCstation 5. Solaris 2.6 is the version known to install; others from the 1990s may too.",
+            "arch": "sparc", "machine": "SS-5", "bus": "scsi", "cdUnit": 6,
+            "memory": 128, "maxMemory": 256, "disk": 4096, "video": "tcx", "network": "lance",
+            "rom": "optional", "romHint": "A SPARCstation 5 ROM (ss5.bin). Without it QEMU's own starts instead, which some older versions don't like.",
+            "install": "With the Sun ROM, type \"boot cdrom:d\" at the ok prompt to install, and \"boot disk0:\" afterwards. If the installed system doesn't start, add \"set scsi_options=0x58\" to its /etc/system."
+        },
+        {
+            "id": "sunos", "group": "Unix", "name": "SunOS 4.1.4 (SPARC)", "icon": "sun",
+            "about": "The BSD-based system before Solaris, on a SPARCstation 5. It needs Sun's own ROM.",
+            "arch": "sparc", "machine": "SS-5", "bus": "scsi", "cdUnit": 1, "cdAsDisk": true,
+            "memory": 64, "maxMemory": 256, "disk": 2048, "maxDisk": 2048, "video": "cg3", "network": "lance",
+            "rom": "needed", "romHint": "A SPARCstation 5 ROM (ss5.bin).",
+            "install": "Type \"boot disk1:d\" at the ok prompt to install (the CD is connected as a second disk), then \"boot disk0\". Choose the SUN2.1G disk type when it asks."
+        },
+        {
+            "id": "solaris10", "group": "Unix", "name": "Solaris 10 (PC)", "icon": "sun",
+            "about": "Sun's Solaris for PCs, with the Java Desktop or CDE. Installs like a normal system.",
+            "arch": "x86_64", "machine": "pc", "bus": "ide", "fast": true, "acpi": true,
+            "memory": 2048, "disk": 20480, "video": "std", "network": "e1000", "sound": "AC97",
+            "install": "Start it with the install DVD in the drive and follow the installer."
+        },
+        {
+            "id": "solaris11", "group": "Unix", "name": "Solaris 11 (PC)", "icon": "sun",
+            "about": "Oracle's Solaris, with the GNOME desktop. It wants at least 4 GB of memory.",
+            "arch": "x86_64", "machine": "pc", "bus": "ide", "fast": true, "acpi": true, "cpus": 2,
+            "memory": 4096, "disk": 40960, "video": "std", "network": "e1000", "sound": "AC97",
+            "install": "Start it with the Live Media or Text Installer in the drive."
+        },
+        {
+            "id": "nextstep", "group": "Unix", "name": "NeXTSTEP 3.3, OPENSTEP 4.2 (PC)", "icon": "next",
+            "about": "NeXT's system in its version for PCs. One of the harder ones to install: it's particular about its drivers.",
+            "arch": "i386", "machine": "pc", "bus": "ide", "cpu": "pentium",
+            "memory": 64, "maxMemory": 256, "disk": 2048, "maxDisk": 2048, "video": "cirrus", "network": "ne2k_pci", "sound": "sb16",
+            "install": "It starts from the boot floppy, with the CD in the drive too, and asks for the driver floppy later: change it with Machine > Floppy. Choose the IDE/ATAPI driver for the disk and CD."
+        },
+        {
+            "id": "aux", "group": "Unix", "name": "A/UX 3 (Macintosh)", "icon": "mac",
+            "about": "Apple's Unix with the Macintosh Finder on top, on a Quadra 800. It needs the Macintosh's ROM.",
+            "arch": "m68k", "machine": "q800", "bus": "scsi", "cdUnit": 3, "pram": true,
+            "memory": 64, "maxMemory": 256, "disk": 1024, "maxDisk": 2048, "video": "", "network": "dp83932", "sound": "builtin",
+            "rom": "needed", "romHint": "A Quadra 800 ROM (1 MB).",
+            "install": "Restarting from inside A/UX doesn't work: when it wants to restart, stop the machine and start it again."
+        },
+        {
+            "id": "hpux", "group": "Unix", "name": "HP-UX 11i v1 (PA-RISC)", "icon": "hp",
+            "about": "Hewlett-Packard's Unix (11.11), on a B160L workstation. The ROM comes with QEMU.",
+            "arch": "hppa", "machine": "B160L", "bus": "scsi", "scsiCard": "lsi53c895a", "diskUnit": 6, "cdUnit": 2,
+            "memory": 512, "maxMemory": 2048, "disk": 20480, "video": "", "network": "tulip",
+            "install": "At its menu, type \"boot alt\" to start from the CD, and \"boot pri\" for the disk. Choose the advanced installation to set the sizes of its file systems. Shut it down with \"shutdown -h\" or \"reboot -h\"."
+        },
+        {
+            "id": "aix", "group": "Unix", "name": "AIX 4.3.3, 5.1 (experimental)", "icon": "ibm",
+            "about": "IBM's Unix, on an RS/6000 40p. People have used a changed QEMU for it, so it may not work with yours. Text only.",
+            "arch": "ppc", "machine": "40p", "bus": "scsi", "cdUnit": 2,
+            "memory": 128, "maxMemory": 192, "disk": 8192, "video": "none", "text": true, "network": "pcnet",
+            "rom": "needed", "romHint": "The q40pofw-serial.rom Open Firmware for the 40p.",
+            "install": "Type \"boot cdrom:2\" at the ok prompt to install, and \"boot disk\" afterwards. Installing takes about an hour and can seem to stop at 93%."
+        },
+        {
+            "id": "sco", "group": "Unix", "name": "SCO OpenServer 5, UnixWare 7", "icon": "terminal",
+            "about": "System V Unix for PCs. An old Pentium keeps these installers happy.",
+            "arch": "i386", "machine": "pc", "bus": "ide", "cpu": "pentium", "fast": true,
+            "memory": 256, "maxMemory": 1024, "disk": 4096, "maxDisk": 8192, "video": "cirrus", "network": "pcnet",
+            "install": "Put off setting up the network until the system and its updates are installed."
+        },
+        {
+            "id": "xenix", "group": "Unix", "name": "Xenix 386, early System V", "icon": "terminal",
+            "about": "Microsoft and SCO's Unix from the 1980s, on a 486 with no PCI. Installs from floppies.",
+            "arch": "i386", "machine": "isapc", "bus": "ide", "cpu": "486",
+            "memory": 16, "maxMemory": 64, "disk": 496, "maxDisk": 496, "video": "std", "network": "",
+            "install": "It starts from the first floppy; change floppies with Machine > Floppy. Xenix 2 can't use a disk over 496 MB."
+        },
+        {
+            "id": "bsd", "group": "Unix", "name": "FreeBSD, NetBSD, OpenBSD", "icon": "bsd",
+            "about": "The BSD systems for PCs, current or old. For ones before about 2000, choose a Pentium in Settings.",
+            "arch": "x86_64", "machine": "pc", "bus": "ide", "fast": true, "acpi": true,
+            "memory": 1024, "disk": 16384, "video": "std", "network": "e1000", "sound": "AC97",
+            "install": "Start it with the install CD in the drive."
+        },
+        {
+            "id": "dos", "group": "DOS and Windows", "name": "DOS, FreeDOS", "icon": "dos",
+            "about": "MS-DOS, PC DOS or FreeDOS, and Windows 3.1 on top of them.",
+            "arch": "i386", "machine": "pc", "bus": "ide", "cpu": "486", "localtime": true,
+            "memory": 32, "maxMemory": 64, "disk": 500, "maxDisk": 2047, "video": "cirrus", "network": "ne2k_isa", "sound": "sb16",
+            "install": "It starts from the floppy or CD while the disk is empty. Change floppies with Machine > Floppy."
+        },
+        {
+            "id": "win9x", "group": "DOS and Windows", "name": "Windows 95, 98", "icon": "win",
+            "about": "An emulated Pentium: slower than the real processor, but Windows 95 can crash on fast ones.",
+            "arch": "i386", "machine": "pc", "bus": "ide", "cpu": "pentium", "localtime": true, "acpi": true,
+            "memory": 128, "maxMemory": 480, "disk": 2047, "maxDisk": 32768, "video": "cirrus", "network": "pcnet", "sound": "sb16",
+            "install": "Windows 95 needs a boot floppy as well as its CD; most Windows 98 CDs start by themselves."
+        },
+        {
+            "id": "winnt", "group": "DOS and Windows", "name": "Windows NT 4, 2000", "icon": "win",
+            "about": "Microsoft's business Windows from the 1990s.",
+            "arch": "i386", "machine": "pc", "bus": "ide", "cpu": "pentium", "localtime": true, "fast": true,
+            "memory": 256, "maxMemory": 2048, "disk": 4096, "maxDisk": 7800, "video": "cirrus", "network": "pcnet", "sound": "ES1370",
+            "install": "Start it with the install CD in the drive. Shut it down from the Start menu, then stop the machine."
+        },
+        {
+            "id": "linux", "group": "Other", "name": "Linux", "icon": "linux",
+            "about": "A current Linux for PCs.",
+            "arch": "x86_64", "machine": "pc", "bus": "ide", "fast": true, "acpi": true, "cpus": 2,
+            "memory": 2048, "disk": 20480, "video": "std", "network": "e1000", "sound": "AC97",
+            "install": "Start it with the install image in the CD drive."
+        },
+        {
+            "id": "pc", "group": "Other", "name": "Another PC system", "icon": "pc",
+            "about": "A plain PC: change anything about it afterwards in Settings.",
+            "arch": "i386", "machine": "pc", "bus": "ide",
+            "memory": 256, "disk": 4096, "video": "std", "network": "ne2k_pci", "sound": "sb16",
+            "install": "Start it with the system's CD or floppy in the drive."
+        }
+    ]
+}

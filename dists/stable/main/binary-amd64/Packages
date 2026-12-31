@@ -1,28 +1,5 @@
 Package: wayland95
 Architecture: amd64
-Version: 0.44.0
-Priority: optional
-Section: x11
-Maintainer: Wayland 95 <wayland95@localhost>
-Installed-Size: 146156
-Depends: libarchive13t64 (>= 3.3.3), libc6 (>= 2.38), libcairo2 (>= 1.2.4), libegl1, libfluidsynth3 (>= 2.0.5), libfontconfig1 (>= 2.12.6), libgcc-s1 (>= 4.0), libgles2, libglib2.0-0t64 (>= 2.40.0), libinput10 (>= 0.21.0), libpam0g (>= 0.99.7.1), libpango-1.0-0 (>= 1.44.3), libpangocairo-1.0-0 (>= 1.22.0), libpixman-1-0 (>= 0.11.2), libqt6concurrent6 (>= 6.1.2), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.4.0), libqt6multimedia6 (>= 6.8.2), libqt6network6 (>= 6.7.2), libqt6qml6 (>= 6.7.2), libqt6quick6 (>= 6.6.0), libqt6sql6 (>= 6.8.2), libqt6waylandclient6 (>= 6.6.0), libqt6webenginecore6 (>= 6.6.0), libqt6webenginecore6-bin (>= 6.6.0), libqt6webenginequick6 (>= 6.6.0), libqt6websockets6 (>= 6.6.0), libsqlite3-0 (>= 3.5.9), libssl3t64 (>= 3.0.0), libstdc++6 (>= 14), libvterm0 (>= 0.3), libwayland-client0 (>= 1.20.0), libwayland-server0 (>= 1.14.91), libwlroots-0.18 (>= 0.18.0), libxcb1, libxkbcommon0 (>= 0.5.0), libxml2 (>= 2.7.4), libzim9 (>= 9.2.3), qt6-base-private-abi (= 6.8.2), qt6-declarative-private-abi (= 6.8.2), qt6-waylandclient-private-abi (= 6.8.2), qt6-webengine-private-abi (= 6.8.2), zlib1g (>= 1:1.1.4), libqt6opengl6, qt6-qpa-plugins, qt6-svg-plugins, qt6-wayland, qt6-qmltooling-plugins, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-layouts, qml6-module-qtqml, qml6-module-qtcore, qml6-module-qtqml-workerscript, qml6-module-qt-labs-folderlistmodel, qml6-module-qtwebengine, libqt6sql6-sqlite, libqt6sql6-mysql, libqt6sql6-psql, qml6-module-qtmultimedia, libmp3lame0, libmpg123-0t64 | libmpg123-0, libflac14 | libflac12, libcdio-paranoia2t64 | libcdio-paranoia2, xwayland, dbus-user-session, polkitd, pkexec, libpam-modules-bin, libpam-runtime, passwd, fontconfig, fonts-liberation, fonts-noto-core, xdg-utils, xdg-desktop-portal, sshfs, openssh-client
-Recommends: fluid-soundfont-gm | timgm6mb-soundfont, network-manager, pipewire-bin, pipewire-pulse, wireplumber, sound-theme-freedesktop, bluez, upower, cups, cups-client, flatpak, packagekit, xdg-desktop-portal-gtk | xdg-desktop-portal-kde, xdg-user-dirs, udisks2, smartmontools, aria2, rsync, cron | cron-daemon, gsettings-desktop-schemas, dconf-gsettings-backend, 7zip, git, gh
-Suggests: unar
-Filename: pool/main/w/wayland95/wayland95_0.44.0_amd64.deb
-Size: 30223428
-MD5sum: 54830afc4ab54f29fba9a1b5db812d65
-SHA1: 439bd117b23f34fcd2eb8430dba943ad7f71b543
-SHA256: 3ca61bf82760db14b59b362bcbe8f666ed8074b49f11ff44d9f0e68d967dce03
-SHA512: 8ea601b27ac236b53940c8f44c91cd4a742c8eea6933c9cd997b69fc3d202cb2d5c3ba13d83466354ddbe809bbaec095132c93dcea9c5663172c16e5632dd3eb
-Description: Windows 95-style Wayland desktop
- A complete desktop session in the style of Windows 95: a Wayland
- compositor (wlroots) with Win95 window frames, a taskbar, Start menu and
- desktop, plus its own File Manager, Notepad, Terminal, Control Panel,
- System Monitor and file dialogs for other programs. Log in to it as
- "Wayland 95".
-
-Package: wayland95
-Architecture: amd64
 Version: 0.45.0
 Priority: optional
 Section: x11
@@ -60,6 +37,29 @@ MD5sum: 06f3e612810c0e3994c9bb30dace7a48
 SHA1: 72e775fc69cfd20f9ebbbd04b9f7b1fc62d04007
 SHA256: ffded4afc3c7d7c88df3278ba599427e18e0717af8fa3874415ff77ff0a2ebbb
 SHA512: 65c2078323af542d4dd56f568532cabdedaacfb76b964aa831c87692a1df82cfa9955bae7df40c9aff8d3104c1afe0c3b1d9f02ffbf91ed27d54ea62f3cadff1
+Description: Windows 95-style Wayland desktop
+ A complete desktop session in the style of Windows 95: a Wayland
+ compositor (wlroots) with Win95 window frames, a taskbar, Start menu and
+ desktop, plus its own File Manager, Notepad, Terminal, Control Panel,
+ System Monitor and file dialogs for other programs. Log in to it as
+ "Wayland 95".
+
+Package: wayland95
+Architecture: amd64
+Version: 0.47.0
+Priority: optional
+Section: x11
+Maintainer: Wayland 95 <wayland95@localhost>
+Installed-Size: 155911
+Depends: libarchive13t64 (>= 3.3.3), libc6 (>= 2.38), libcairo2 (>= 1.2.4), libegl1, libfluidsynth3 (>= 2.0.5), libfontconfig1 (>= 2.12.6), libgcc-s1 (>= 4.0), libgles2, libglib2.0-0t64 (>= 2.40.0), libinput10 (>= 0.21.0), libpam0g (>= 0.99.7.1), libpango-1.0-0 (>= 1.44.3), libpangocairo-1.0-0 (>= 1.22.0), libpixman-1-0 (>= 0.11.2), libqt6concurrent6 (>= 6.1.2), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.4.0), libqt6multimedia6 (>= 6.8.2), libqt6network6 (>= 6.7.2), libqt6qml6 (>= 6.7.2), libqt6quick6 (>= 6.6.0), libqt6sql6 (>= 6.8.2), libqt6waylandclient6 (>= 6.6.0), libqt6webenginecore6 (>= 6.6.0), libqt6webenginecore6-bin (>= 6.6.0), libqt6webenginequick6 (>= 6.6.0), libqt6websockets6 (>= 6.6.0), libsqlite3-0 (>= 3.5.9), libssl3t64 (>= 3.0.0), libstdc++6 (>= 14), libvterm0 (>= 0.3), libwayland-client0 (>= 1.20.0), libwayland-server0 (>= 1.14.91), libwlroots-0.18 (>= 0.18.0), libxcb1, libxkbcommon0 (>= 0.5.0), libxml2 (>= 2.7.4), libzim9 (>= 9.2.3), qt6-base-private-abi (= 6.8.2), qt6-declarative-private-abi (= 6.8.2), qt6-waylandclient-private-abi (= 6.8.2), qt6-webengine-private-abi (= 6.8.2), zlib1g (>= 1:1.1.4), libqt6opengl6, qt6-qpa-plugins, qt6-svg-plugins, qt6-wayland, qt6-qmltooling-plugins, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-layouts, qml6-module-qtqml, qml6-module-qtcore, qml6-module-qtqml-workerscript, qml6-module-qt-labs-folderlistmodel, qml6-module-qtwebengine, libqt6sql6-sqlite, libqt6sql6-mysql, libqt6sql6-psql, qml6-module-qtmultimedia, libmp3lame0, libmpg123-0t64 | libmpg123-0, libflac14 | libflac12, libcdio-paranoia2t64 | libcdio-paranoia2, xwayland, dbus-user-session, polkitd, pkexec, libpam-modules-bin, libpam-runtime, passwd, fontconfig, fonts-liberation, fonts-noto-core, xdg-utils, xdg-desktop-portal, sshfs, openssh-client
+Recommends: fluid-soundfont-gm | timgm6mb-soundfont, network-manager, pipewire-bin, pipewire-pulse, wireplumber, sound-theme-freedesktop, bluez, upower, cups, cups-client, flatpak, packagekit, xdg-desktop-portal-gtk | xdg-desktop-portal-kde, xdg-user-dirs, udisks2, smartmontools, aria2, rsync, cron | cron-daemon, gsettings-desktop-schemas, dconf-gsettings-backend, 7zip, git, gh
+Suggests: unar, qemu-system-x86, qemu-system-gui, qemu-utils, qemu-system-sparc, qemu-system-ppc, qemu-system-misc
+Filename: pool/main/w/wayland95/wayland95_0.47.0_amd64.deb
+Size: 31917340
+MD5sum: 1603e15cfb641db7fbbadc5230210cb9
+SHA1: ee1d3dcd9df41e0586083eea6908da4463de6c21
+SHA256: 517885d736e2251465bf4ef2fcebc7299803a665ef7c972a9a0ae83630b2c96d
+SHA512: 5d3a88301525ba20beed5c024a1c325344811b4c70e1cbb577cdcb6765e1e1da466cf864013c454fab6450c948c5bef7421b0f7f12805188283f8cb0031ff5d5
 Description: Windows 95-style Wayland desktop
  A complete desktop session in the style of Windows 95: a Wayland
  compositor (wlroots) with Win95 window frames, a taskbar, Start menu and

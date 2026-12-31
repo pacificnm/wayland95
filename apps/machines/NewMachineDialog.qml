@@ -82,7 +82,7 @@ Dialog95 {
         width: 92
         height: parent.height - 60
         style: "sunken"
-        face: "#008080"
+        face: Theme.square ? Theme.edgeShadow : "#008080"
         filled: !Theme.flat
         role: "field"
         MachineIcon {
